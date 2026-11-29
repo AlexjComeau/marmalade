@@ -1,0 +1,35 @@
+name: A new AI bot
+description: An AI crawler or assistant shows up in your logs and Marmalade does not recognise it. No code needed.
+title: "New AI bot: "
+labels: ["good first issue"]
+body:
+  - type: markdown
+    attributes:
+      value: Paste what your log shows. Leave out anything private, such as IP addresses or paths with tokens in them.
+  - type: input
+    id: agent
+    attributes:
+      label: User agent
+      description: The user agent string, exactly as your log shows it.
+      placeholder: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ExampleBot/1.0; +https://example.com/bot"
+    validations:
+      required: true
+  - type: dropdown
+    id: purpose
+    attributes:
+      label: What it seems to do
+      options:
+        - Fetches pages live to answer someone's question
+        - Crawls pages for an AI search index
+        - Crawls pages to train models
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: owner
+    attributes:
+      label: Who runs it, if you know
+  - type: input
+    id: docs
+    attributes:
+      label: A page that documents it, if there is one

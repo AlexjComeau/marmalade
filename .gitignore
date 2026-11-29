@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.egg-info/
+marmalade.db
+marmalade-report.html
+marmalade-demo/
+export/
+.env
+build/
+dist/

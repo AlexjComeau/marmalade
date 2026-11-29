@@ -1,0 +1,27 @@
+# Documentation
+
+Which guide suits you: a marketer starts with [your first ten minutes](quickstart.md) and the [FAQ](faq.md). A developer adds [scheduling](schedule.md) and the [command reference](commands.md). An AI agent reads [agent.md](agent.md) and the project's `AGENTS.md`.
+
+**Start here**
+
+- [Your first ten minutes](quickstart.md): from install to a first real report.
+- [From an answer to a page](next-steps.md): what to do next, briefs, and checking a draft.
+- [Questions people ask](faq.md)
+- [When something goes wrong](troubleshooting.md)
+- [Words Marmalade uses](glossary.md): Treg, Jev, competitor, the plan, visibility and the rest.
+
+**Run it for real**
+
+- [A report in Slack every day](slack.md)
+- [Run it on a schedule, with no server](schedule.md)
+- [Using it from your agent](agent.md): let your AI coding agent call Marmalade, with the Claude Code plugin and JSON output.
+- [AI on your site](traffic.md): AI bots and visits from AI answers, read from your server logs.
+
+**Reference**
+
+- [Command reference](commands.md): every command and argument.
+- [Configuration reference](configuration.md): every key in `marmalade.toml`, every file, every variable.
+- [How the numbers are computed](scoring.md)
+- [Engines and what each costs](engines.md)
+- [What the paid trackers cost](compare.md)
+- [How it is built](architecture.md): modules, the database, and the rules the code keeps.

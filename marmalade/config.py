@@ -1,0 +1,513 @@
+"""Project config (marmalade.toml) and the SQLite store (marmalade.db)."""
+import json
+import math
+import os
+import re
+import sqlite3
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+CONFIG, DB = "marmalade.toml", "marmalade.db"
+PERSONAS = ("newcomer", "shopper", "expert", "names_competitor", "names_you")
+INTENTS = {"problem": "Has a problem", "shortlist": "Making a shortlist", "choosing": "Choosing now",
+           "versus": "Head to head", "checking_you": "Checking you out"}
+UNSCORED = ("names_competitor", "names_you")     # asked and kept, but left out of the scores
+
+TEMPLATE = '''# Marmalade project. Run `marmalade doctor` after editing.
+
+[brand]
+name = "Your Product"
+domain = "example.com"
+aliases = []                 # other spellings an answer might use
+niche = []                   # the platform, place or kind of customer you serve, as buyers write it, such as ["Shopify"]
+
+[[competitor]]
+name = "Competitor One"
+domain = "competitor-one.example"
+aliases = []
+
+[scan]
+engines = ["chatgpt", "gemini", "perplexity", "aimode", "overview", "copilot"]   # add "claude" if you want it
+country = "US"
+language = "en"
+max_cost = 2.00              # dollars: the cap on one scan. No call starts unless its estimate still fits
+facts = "facts.md"           # what is true about your product: graded answers are checked against it
+repeats = 1                  # ask each question this many times per scan: answers vary, repeats show by how much
+search_queries = false       # experimental: ask for the web searches ChatGPT ran (adds about $0.0008 an answer)
+judge = true                 # grade each answer with Jev, a model that checks which brand it means and how it describes it (about $0.0001 an answer). false turns grading off
+
+[report]
+url = ""                     # where you publish the report, if anywhere: the Slack message links to it
+
+# Treg (treg.to) is the service that asks the AI engines for you. Your key goes in .env, not here.
+[treg]
+tag = "marmalade"            # shows up in your Treg usage report
+
+# Same name as another product? Describe it here, and answers about that one are left out.
+# [[namesake]]
+# name = "Your Product (the other one)"
+# domain = "other.example"
+# terms = ["a phrase only the other product would get"]
+
+# Each question as a buyer would put it to an AI assistant, with no brand in it.
+# persona is who is asking: newcomer (default, new to the category), shopper (comparing options) or expert. It is a label and does not change the scores.
+# A question with your name or a competitor's in it is still asked, but left out of the scores, whatever its persona. Add `paused = true` to skip one.
+# Optional: intent (problem, shortlist, choosing, versus, checking_you) and audience (who is asking).
+# The report breaks your numbers down by both. `marmalade suggest` writes a brief for your agent to draft these.
+# Each question is one entry named prompt. `marmalade add-prompt` adds one without opening this file.
+[[prompt]]
+text = "best tool for the job you do"
+topic = "General"
+persona = "shopper"
+intent = "shortlist"
+'''
+
+FACTS_TEMPLATE = '''# Facts about your product
+
+Plain statements an answer can be checked against. Keep it short and current.
+
+- What it is, in one sentence.
+- Pricing: plan names and prices.
+- Free trial: length and limits.
+- What it does not do.
+'''
+_FACTS_HINTS = {x.strip() for x in FACTS_TEMPLATE.splitlines() if x.strip()}
+
+
+@dataclass
+class Brand:
+    name: str
+    domain: str = ""
+    aliases: list = field(default_factory=list)
+    own: bool = False
+
+
+@dataclass
+class Config:
+    root: Path
+    brand: Brand
+    competitors: list
+    prompts: list            # dicts: text, topic, persona, paused, intent, audience
+    engines: list
+    country: str = "US"
+    max_cost: float = 2.0
+    facts: str = "facts.md"
+    tag: str = "marmalade"
+    language: str = "en"
+    namesakes: list = field(default_factory=list)     # dicts: name, domain, terms
+    repeats: int = 1                 # ask each question this many times per scan
+    search_queries: bool = False     # ask for the web searches ChatGPT ran (about $0.0008 more an answer; often empty)
+    judge: bool = True               # every scan grades its answers with Jev (`--no-judge` skips it once)
+    report_url: str = ""             # where the report is published, for the link in the Slack message
+    niche: list = field(default_factory=list)   # what buyers in your niche write ("Shopify"): the report splits the numbers by it
+
+    @property
+    def brands(self):
+        return [self.brand] + self.competitors
+
+    def facts_text(self):
+        """facts.md without the template's own heading, hint and placeholder lines, so an answer is never
+        graded against "What it is, in one sentence.". "" until a real fact is written."""
+        p = self.root / self.facts
+        text = p.read_text(encoding="utf-8-sig", errors="replace") if p.is_file() else ""
+        lines = [x for x in text.splitlines() if x.strip() not in _FACTS_HINTS]
+        return "\n".join(lines).strip() if any(x.strip() and not x.lstrip().startswith("#") for x in lines) else ""
+
+
+ENV_FILE = ".env"
+
+
+def load_env(root="."):
+    """Read TREG_* and MARMALADE_* from the project's .env, so cron and launchd need no shell setup.
+    Values already in the environment win. Returns the names it set."""
+    path, got = Path(root) / ENV_FILE, []
+    if not path.exists():
+        return got
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        line = line.strip().removeprefix("export ").strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.strip(), value.strip().strip("'\"")
+        if key.startswith(("TREG_", "MARMALADE_")) and value and key not in os.environ:
+            os.environ[key] = value
+            got.append(key)
+    return got
+
+
+def _text(path):
+    """A project file as text: UTF-8, with or without a byte-order mark."""
+    try:
+        return path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        raise SystemExit(f"{path.name} is not saved as UTF-8. Save it as UTF-8 and run the command again.")
+
+
+def _table(d, key):
+    v = d.get(key) or {}
+    if not isinstance(v, dict):
+        raise SystemExit(f"{CONFIG}: [{key}] is a single table. Write it once, as [{key}] in single brackets.")
+    return v
+
+
+def _tables(d, key):
+    v = d.get(key) or []
+    if not isinstance(v, list) or not all(isinstance(x, dict) for x in v):
+        raise SystemExit(f"{CONFIG}: every {key} starts with [[{key}]] in double brackets.")
+    return v
+
+
+def _str(table, key, where, default=""):
+    v = table.get(key, default)
+    if not isinstance(v, str):
+        raise SystemExit(f"{CONFIG}: {where} must be text in quotes.")
+    return v.strip()
+
+
+def _strings(v, where):
+    """A list of strings, empty ones dropped. `aliases = "Acme"` would otherwise be read letter by letter."""
+    if v is None:
+        return []
+    if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+        raise SystemExit(f'{CONFIG}: {where} must be a list in square brackets, such as ["one", "two"].')
+    return [x.strip() for x in v if x.strip()]
+
+
+def _number(table, key, where, default, kind=float):
+    v = table.get(key, default)
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise SystemExit(f"{CONFIG}: {where} must be a number without quotes.")
+    if not math.isfinite(v):                   # TOML allows nan and inf; a nan cap would never stop a scan
+        raise SystemExit(f"{CONFIG}: {where} must be an ordinary number, not {v}.")
+    return kind(v)
+
+
+def _bool(table, key, where, default):
+    v = table.get(key, default)
+    if not isinstance(v, bool):                # "false" in quotes is text, and text reads as true
+        raise SystemExit(f"{CONFIG}: {where} must be true or false, without quotes.")
+    return v
+
+
+def _nth(i):
+    """1 -> "1st", 2 -> "2nd", 11 -> "11th": a position in a message."""
+    return f"{i}{'th' if 10 <= i % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(i % 10, 'th')}"
+
+
+def load(root="."):
+    """marmalade.toml -> Config. Every mistake a person can make in the file ends in one plain sentence."""
+    root = Path(root)
+    path = root / CONFIG
+    if not path.exists():
+        near = sorted(p.parent.name for p in root.glob(f"*/{CONFIG}"))[:3]   # `marmalade start` and `demo` make a folder for it
+        if near:
+            raise SystemExit(f"No {CONFIG} here, but there is a project in {', '.join(n + '/' for n in near)}. "
+                             f"`cd {near[0]}` first, or put `-C {near[0]}` before the command.")
+        raise SystemExit(f"No {CONFIG} here. Run `marmalade start yoursite.com`, `marmalade init` or `marmalade demo` first.")
+    try:
+        d = tomllib.loads(_text(path))
+    except tomllib.TOMLDecodeError as e:
+        raise SystemExit(f"{CONFIG} has a mistake in it: {e}. Fix that line and run the command again.")
+    b = _table(d, "brand")
+    if not isinstance(b.get("name"), str) or not b["name"].strip():
+        raise SystemExit(f"{CONFIG}: [brand] needs a name.")
+    brand = Brand(b["name"].strip(), _dom(_str(b, "domain", "[brand] domain")), _strings(b.get("aliases"), "[brand] aliases"), own=True)
+    comps = []
+    for c in _tables(d, "competitor"):
+        if not isinstance(c.get("name"), str) or not c["name"].strip():
+            raise SystemExit(f"{CONFIG}: every [[competitor]] needs a name.")
+        name = c["name"].strip()
+        host = _dom(_str(c, "domain", f"the domain of {name}"))   # a path narrows it to one product of a big vendor's site
+        comps.append(Brand(name, host + (_section(_str(c, "path", f"the path of {name}")) if host else ""), _strings(c.get("aliases"), f"the aliases of {name}")))
+    prompts = []
+    for i, p in enumerate(_tables(d, "prompt"), 1):
+        if not isinstance(p.get("text"), str) or not p["text"].strip():
+            raise SystemExit(f"{CONFIG}: question {i} (the {_nth(i)} [[prompt]]) needs a text.")
+        which = f'the question "{p["text"].strip()[:40]}"'
+        persona = p.get("persona", "newcomer")
+        if not isinstance(persona, str) or persona not in PERSONAS:
+            raise SystemExit(f"{CONFIG}: persona '{persona}' on {which} is not one of {', '.join(PERSONAS)}.")
+        if p.get("intent") and (not isinstance(p["intent"], str) or p["intent"] not in INTENTS):
+            raise SystemExit(f"{CONFIG}: intent '{p['intent']}' on {which} is not one of {', '.join(INTENTS)}.")
+        prompts.append({"text": p["text"].strip(), "topic": _str(p, "topic", f"the topic of {which}", "General") or "General", "persona": persona,
+                        "paused": _bool(p, "paused", f"paused on {which}", False), "intent": p.get("intent") or None, "audience": _str(p, "audience", f"the audience of {which}") or None})
+    texts = set()
+    for q in prompts:                           # each copy would be asked and paid for, and only one answer kept
+        if q["text"] in texts:
+            raise SystemExit(f'{CONFIG}: the question "{q["text"][:60]}" is written twice. Keep one.')
+        texts.add(q["text"])
+    scan, treg = _table(d, "scan"), _table(d, "treg")
+    facts = _str(scan, "facts", "[scan] facts", "facts.md")
+    if not (root / facts).resolve().is_relative_to(root.resolve()):
+        raise SystemExit(f'{CONFIG}: [scan] facts must be a file inside this project folder, such as "facts.md".')
+    return Config(root, brand, comps, prompts, _strings(scan.get("engines"), "[scan] engines") or ["chatgpt", "gemini", "perplexity"],
+                  _str(scan, "country", "[scan] country", "US"), _number(scan, "max_cost", "[scan] max_cost", 2.0), facts,
+                  _str(treg, "tag", "[treg] tag", "marmalade"), _str(scan, "language", "[scan] language", "en"),
+                  [{"name": _str(n, "name", "a namesake name"), "domain": _dom(_str(n, "domain", "a namesake domain")),
+                    "terms": _strings(n.get("terms"), "namesake terms")} for n in _tables(d, "namesake")],
+                  max(1, min(5, _number(scan, "repeats", "[scan] repeats", 1, int))), _bool(scan, "search_queries", "[scan] search_queries", False),
+                  judge=_bool(scan, "judge", "[scan] judge", True), report_url=_str(_table(d, "report"), "url", "[report] url"),
+                  niche=[b["niche"].strip()] if isinstance(b.get("niche"), str) and b["niche"].strip() else _strings(b.get("niche") or None, "[brand] niche"))
+
+
+def quote(v):
+    """A TOML basic string."""
+    return '"' + str(v).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
+
+
+def _section(p):
+    """A competitor's part of a site as typed -> "/en/products/viewpoint" ("" for the whole site)."""
+    p = (p or "").strip().split("?")[0].split("#")[0].strip("/").lower()
+    return f"/{p}" if p else ""
+
+
+def _dom(d):
+    """A site as someone typed it -> the bare host: no scheme, path, port or www."""
+    d = d.lower().strip().removeprefix("https://").removeprefix("http://")
+    for cut in "/?#":                           # yoursite.com?ref=1 and yoursite.com#top are yoursite.com
+        d = d.split(cut)[0]
+    return d.rsplit("@", 1)[-1].split(":")[0].removeprefix("www.")
+
+
+SCHEMA = '''
+create table if not exists answers (
+  id integer primary key, day text, prompt text, topic text, persona text, engine text, rep integer default 0,
+  answered int, text text, brands text, urls text, queries text, cost real default 0, grade text,
+  unique (day, prompt, engine, rep));
+create table if not exists actions (
+  id text primary key, kind text, title text, why text, evidence text, prompts text, target text,
+  score real, status text default 'open', handoff text, created text, updated text, baseline text);
+create table if not exists site (key text primary key, ok int, detail text, checked text);
+create table if not exists meta (key text primary key, value text);
+create table if not exists pages (url text primary key, title text, words int, own int, checked text);
+create table if not exists scans (id integer primary key, day text, started text, updated text, finished text,
+  planned int, saved int default 0, cost real default 0, pid int);
+'''
+
+
+def _migrate(c):
+    """Databases from before repeats kept one answer per question, engine and day, and no search queries. Rebuild in place."""
+    cols = {r[1] for r in c.execute("pragma table_info(answers)")}
+    if "rep" in cols:
+        return
+    try:                                        # all or nothing: a half-moved history would look like an empty one
+        c.executescript("begin; alter table answers rename to answers_v1;" + SCHEMA + """
+insert into answers (id, day, prompt, topic, persona, engine, answered, text, brands, urls, cost, grade)
+  select id, day, prompt, topic, persona, engine, answered, text, brands, urls, cost, grade from answers_v1;
+drop table answers_v1; commit;""")
+    except sqlite3.Error as e:
+        c.rollback()
+        raise SystemExit(f"{DB} is in an older layout that could not be updated ({e}). The file was left as it was.")
+
+
+def db(root="."):
+    """Open marmalade.db in `root`, creating or upgrading its tables. Rows come back as sqlite3.Row."""
+    c = sqlite3.connect(os.path.join(root, DB))
+    c.row_factory = sqlite3.Row
+    try:
+        c.executescript(SCHEMA)
+        _migrate(c)
+        if "handoff" not in {r[1] for r in c.execute("pragma table_info(actions)")}:
+            c.executescript("drop table actions;" + SCHEMA)     # actions from an older layout: `analyse` works them out again
+    except BaseException:
+        c.close()
+        raise
+    return c
+
+
+def rows(conn, sql, args=()):
+    """Run a query -> a list of dicts, with the JSON columns (brands, urls, grade and so on) already decoded."""
+    out = []
+    for r in conn.execute(sql, args):
+        d = dict(r)
+        for k in ("brands", "urls", "queries", "evidence", "prompts", "grade", "baseline"):
+            if k in d and isinstance(d[k], str):
+                try:
+                    d[k] = json.loads(d[k])
+                except ValueError:
+                    pass
+        out.append(d)
+    return out
+
+
+def get_meta(conn, key):
+    """One stored note about the project (the plan's last write, say) -> its value, or None."""
+    r = conn.execute("select value from meta where key = ?", (key,)).fetchone()
+    return json.loads(r[0]) if r else None
+
+
+def set_meta(conn, key, value):
+    conn.execute("insert or replace into meta (key, value) values (?, ?)", (key, json.dumps(value)))
+
+
+def _append(root, block):
+    """Add TOML to the end of marmalade.toml. The new file is parsed before anything on disk changes,
+    then written whole and swapped in, so a failure leaves the old file as it was."""
+    path = Path(root) / CONFIG
+    _write(root, _text(path).rstrip("\n") + "\n" + block)
+
+
+def set_brand(root, key, value):
+    """Set one key of [brand] in marmalade.toml (`value` is written as TOML), and change nothing else."""
+    lines = _text(Path(root) / CONFIG).splitlines(keepends=True)
+    start = next((i for i, x in enumerate(lines) if re.fullmatch(r"\[brand\]\s*(#.*)?", x.strip())), None)
+    if start is None:
+        raise SystemExit(f"{CONFIG} has no [brand] table.")
+    end = next((j for j in range(start + 1, len(lines)) if lines[j].lstrip().startswith("[")), len(lines))
+    line = f"{key} = {value}\n"
+    at = next((j for j in range(start + 1, end) if re.match(rf"\s*{re.escape(key)}\s*=", lines[j])), None)
+    if at is not None:
+        lines[at] = line
+    else:
+        last = max((j for j in range(start + 1, end) if lines[j].strip() and not lines[j].lstrip().startswith("#")), default=start)
+        lines.insert(last + 1, line)
+    _write(root, "".join(lines))
+
+
+PLACEHOLDER = "best tool for the job you do"      # the template's made-up question
+
+
+def has_placeholders(cfg):
+    """marmalade.toml still holds the template's made-up name, domain or question."""
+    return cfg.brand.name == "Your Product" or cfg.brand.domain == "example.com" or any(p["text"] == PLACEHOLDER for p in cfg.prompts)
+
+
+def drop_placeholder(root):
+    """Take the template's made-up question out of marmalade.toml and leave everything else as it is.
+    -> True when it was there."""
+    lines = _text(Path(root) / CONFIG).splitlines(keepends=True)
+    for i, line in enumerate(lines):
+        if line.strip() != "[[prompt]]":
+            continue
+        j = i + 1
+        while j < len(lines) and not lines[j].lstrip().startswith("["):
+            j += 1
+        if re.search(r'(?m)^\s*text\s*=\s*"%s"\s*(#.*)?$' % re.escape(PLACEHOLDER), "".join(lines[i:j])):
+            _write(root, "".join(lines[:i] + lines[j:]).rstrip("\n") + "\n")
+            return True
+    return False
+
+
+def _write(root, new):
+    """Replace marmalade.toml with `new`, parsed first and swapped in whole."""
+    path = Path(root) / CONFIG
+    try:
+        tomllib.loads(new)
+        data = new.encode("utf-8")
+    except (tomllib.TOMLDecodeError, UnicodeEncodeError):
+        raise SystemExit(f"That change would leave {CONFIG} unreadable (not valid TOML, or a character that cannot be saved), so nothing was changed. Type the text again as plain text.")
+    tmp = path.with_name(CONFIG + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+    load(root)                      # and it must still load as a project
+
+
+# Plain funnel words other trackers and spreadsheets use for the same stages, so an imported list keeps its tags.
+INTENT_WORDS = {"problem": ("pain", "awareness"), "shortlist": ("consideration", "research", "options"),
+                "choosing": ("decision", "purchase", "transactional"), "versus": ("vs", "comparison", "compare", "comparing"),
+                "checking_you": ("brand", "branded", "navigational")}
+
+
+def _intent(value):
+    """An intent key from a key, its label or a plain funnel word, any case ("Has a problem" -> problem). None when it is none of these."""
+    v = (value or "").strip().lower()
+    for key, label in INTENTS.items():
+        if v in (key, label.lower(), key.replace("_", " ")) or v in INTENT_WORDS[key]:
+            return key
+    return None
+
+
+def add_prompts(root, rows, topic="General", persona="newcomer", intent=None, audience=None):
+    """Append questions to marmalade.toml in one write. `rows` are dicts with `text` and, optionally,
+    topic, persona, intent and audience; the arguments are used where a row has none. Returns
+    (added, skipped): skipped are blanks and questions already tracked."""
+    cfg = load(root)
+    have = {p["text"].lower() for p in cfg.prompts}
+    blocks, skipped = [], []
+    for r in rows:
+        text = " ".join(str(r.get("text") or "").split())
+        if not text or text.lower() in have or len(text) > 400:
+            skipped.append(text)
+            continue
+        have.add(text.lower())
+        who = r.get("persona") if r.get("persona") in PERSONAS else persona if persona in PERSONAS else "newcomer"
+        why, aud = _intent(r.get("intent") or intent), " ".join(str(r.get("audience") or audience or "").split())
+        block = f"\n[[prompt]]\ntext = {quote(text)}\ntopic = {quote(' '.join(str(r.get('topic') or topic).split()) or 'General')}\npersona = {quote(who)}\n"
+        blocks.append(block + (f"intent = {quote(why)}\n" if why else "") + (f"audience = {quote(aud)}\n" if aud else ""))
+    if blocks:
+        _append(root, "".join(blocks))
+    return len(blocks), skipped
+
+
+def add_prompt(root, text, topic="General", persona="newcomer", intent=None, audience=None):
+    """Append one [[prompt]] to marmalade.toml. Returns False when that text is already tracked."""
+    added, _ = add_prompts(root, [{"text": text, "topic": topic, "persona": persona, "intent": intent, "audience": audience}])
+    return bool(added)
+
+
+def add_competitor(root, name, domain="", aliases=(), path=""):
+    """Append one [[competitor]] to marmalade.toml. Returns False when a brand of that name is already tracked.
+    `path` narrows the competitor to one part of its site (a product of a vendor with several)."""
+    name = " ".join(str(name or "").split())
+    if not name:
+        raise SystemExit("A competitor needs a name.")
+    cfg = load(root)
+    if any(b.name.lower() == name.lower() for b in cfg.brands):
+        return False
+    names = [" ".join(str(a).split()) for a in aliases if a and str(a).strip()]
+    short = [a for a in names if len(a) < 3 or not any(ch.isalpha() for ch in a)]
+    if short:                                  # "1" would match every numbered list, "AI" half of every answer
+        raise SystemExit(f"Too short to match safely: {', '.join(short)}. An alias needs three or more characters, one of them a letter.")
+    alias = ", ".join(quote(a) for a in names)
+    part = f"path = {quote(_section(path))}\n" if _section(path) and _dom(domain or "") else ""
+    _append(root, f"\n[[competitor]]\nname = {quote(name)}\ndomain = {quote(_dom(domain or ''))}\n{part}aliases = [{alias}]\n")
+    return True
+
+
+QUESTION_COLUMNS = ("question", "questions", "prompt", "prompts", "text", "query", "queries", "keyword")
+OTHER_COLUMNS = ("topic", "category", "tag", "group", "intent", "stage", "audience", "persona")
+
+
+def _col(name):
+    """A column name as it is compared: "Prompt_Text" -> "prompt text"."""
+    return " ".join(str(name).strip().strip('"').lower().replace("_", " ").replace("-", " ").split())
+
+
+def _question_col(name):
+    c = _col(name)
+    return c in QUESTION_COLUMNS or (c.endswith(" text") and c[:-5] in QUESTION_COLUMNS)
+
+
+def read_questions(path):
+    """Questions from a file you already have: a CSV or TSV export with a header row (a column called
+    question, prompt, text or query, and optionally topic, intent, audience), or plain text with one
+    question per line. Lines starting with # are skipped. -> [{"text", "topic", "intent", "audience"}]"""
+    import csv
+    import io
+    try:
+        raw = Path(path).read_text(encoding="utf-8-sig")
+    except OSError as e:
+        raise SystemExit(f"Could not read {path}: {e.strerror}.")
+    except UnicodeDecodeError:
+        raise SystemExit(f"{path} is not saved as UTF-8. Save it as UTF-8 and run the command again.")
+    lines = [line for line in raw.splitlines() if line.strip()]
+    if not lines:
+        return []
+    head = lines[0].lower()
+    delim = max((",", "\t", ";"), key=head.count)
+    cols = [_col(c) for c in head.split(delim)] if head.count(delim) else [_col(head)]
+    if len(cols) == 1 and _question_col(cols[0]):           # one column, under a header such as "Prompt"
+        return [{"text": line.strip().strip('"')} for line in lines[1:] if not line.lstrip().startswith("#")]
+    if any(_question_col(c) for c in cols):
+        rows = []
+        for r in csv.DictReader(io.StringIO("\n".join(lines)), delimiter=delim):
+            low = {_col(k): (v or "").strip() for k, v in r.items() if k}
+            text = next((v for k, v in low.items() if _question_col(k) and v), "")
+            rows.append({"text": text, "topic": low.get("topic") or low.get("category") or low.get("tag") or low.get("group") or None,
+                         "intent": low.get("intent") or low.get("stage") or None, "audience": low.get("audience") or low.get("persona") or None})
+        return rows
+    if len(cols) > 1 and any(c in OTHER_COLUMNS for c in cols):
+        raise SystemExit(f"{path} has a header row ({', '.join(c for c in cols if c)}) but no column of questions. "
+                         "Name that column question, prompt, text or query and run the command again.")
+    return [{"text": line.strip().strip('"')} for line in lines if not line.lstrip().startswith("#")]

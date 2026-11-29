@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "marmalade-ai"
+version = "0.1.0"
+description = "Open source alternative to Profound, Peec AI and Jam: find out which brands AI recommends to your buyers."
+readme = "docs/pypi.md"            # PyPI cannot show the README's relative images, so it gets a short page of its own
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Alex Comeau" }]
+dependencies = []
+keywords = ["aeo", "geo", "ai-visibility", "ai-search", "llm-seo", "generative-engine-optimization", "agent-skills", "mcp", "treg"]
+classifiers = ["Programming Language :: Python :: 3.12", "Programming Language :: Python :: 3.13", "Programming Language :: Python :: 3.14", "License :: OSI Approved :: MIT License", "Environment :: Console", "Topic :: Internet :: WWW/HTTP :: Indexing/Search"]
+
+[project.urls]
+Homepage = "https://github.com/AlexjComeau/marmalade"
+Documentation = "https://github.com/AlexjComeau/marmalade/tree/main/docs"
+Changelog = "https://github.com/AlexjComeau/marmalade/blob/main/CHANGELOG.md"
+Issues = "https://github.com/AlexjComeau/marmalade/issues"
+
+[project.scripts]
+marmalade = "marmalade.cli:main"
+marmalade-ai = "marmalade.cli:main"   # the same command under the package name, so `uvx marmalade-ai mcp` works from the MCP Registry
+
+[tool.setuptools]
+packages = ["marmalade"]
+
+[tool.setuptools.package-data]
+marmalade = ["packs/*.toml"]

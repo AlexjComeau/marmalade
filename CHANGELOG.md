@@ -1,0 +1,79 @@
+# Changelog
+
+## 0.1.0
+
+The first public release.
+
+### Tracking
+
+- Asks your buyers' questions on seven engines through Treg: ChatGPT, Gemini, Perplexity, Google AI Mode, Google AI
+  Overviews, Copilot and Claude. Claude stays off until you add it, because it costs the most.
+- Visibility, citation share, average position and share of voice, with a leaderboard, a trend line, and
+  breakdowns by engine, topic, question, buyer stage, who is asking and audience.
+- Every answer is graded by Jev, a decision model made by TypeSafe (`typesafe/jev-1.14`, through Treg), for about
+  $0.0001 an answer. It decides which brands an answer really means, the tone for each, which one it recommends, which
+  other names are competitors, and whether it gets your facts right. `--no-judge` skips it for one scan, and
+  `judge = false` turns it off.
+- A noise band on visibility, `scan --repeats N`, and "within noise" on small moves.
+- Your niche, set under `[brand]`, drafted by `init --site` or found in your questions. The report splits your numbers
+  between the questions that name it and the rest.
+- A competitor map from the first report, with the names you do not track yet. `marmalade discover` lists them with
+  the command to track each, and `marmalade add-competitor` re-reads the stored answers, so nothing is asked again.
+- Experimental and off by default: the web searches ChatGPT reports (`search_queries = true`).
+
+### Setup
+
+- `marmalade start yoursite.com`, the guided setup. It asks for your Treg key with the typing hidden, drafts your
+  competitors and questions from your home page, prices a first look and opens the report, and it asks before each
+  paid step. Run again, it picks up where it stopped. Run by an agent or in CI, it spends nothing and prints the next
+  command with its price.
+- `marmalade init --site` for the same steps by hand, starter question packs for six kinds of business
+  (`init --example`), `add-prompt --from FILE` to import a list of questions, `suggest --from FILE` to turn
+  sales call notes or support tickets into questions with your agent, and `doctor`, the setup check.
+- `marmalade audit yoursite.com`, a free site audit that needs no project and no key. It checks robots.txt, a CDN or
+  firewall that turns AI bots away, llms.txt, the sitemap, text without JavaScript, structured data, thin pages and,
+  for a site with docs, Markdown that coding agents can read. In a project it also checks that the pages AI cites are
+  still there and indexable, and that your prices show without JavaScript.
+
+### From answers to pages
+
+- `marmalade analyse` builds the plan: five kinds of ranked action, each with instructions for your agent.
+  It also finds open questions, where no competitor is named at all yet; pages of yours that AI cites but that
+  return 404, say noindex or name another page as canonical, which `marmalade audit` checks; and review or GitHub
+  pages that answers about you cite, to check against your facts.
+- `marmalade next` says what to do now. `marmalade brief ID` writes a page brief from the answers and the pages they
+  cite, `marmalade check FILE --for ID` holds a draft against it, and `marmalade verify` checks whether the work you
+  shipped moved the answers.
+- `marmalade why` compares the pages cited for a question with yours, and names the pages of yours that fit it.
+
+### Reports and data
+
+- A one-file HTML report, also as Markdown with `--md`. It opens with one sentence on how you did and the first three
+  actions, and every answer is laid out to read.
+- `marmalade card`, a "who AI names" image to share.
+- `marmalade run` does the scan, analysis, report and Slack message in one command. `marmalade schedule` puts it on cron,
+  launchd or GitHub Actions, and `marmalade slack` sends the report to Slack.
+- `marmalade changes`, alerts in the report and the digest, and `marmalade export` to CSV.
+- `marmalade traffic LOG` reads AI bots on your site and visits from AI answers from nginx, Apache, Caddy, Vercel,
+  Cloudflare, Netlify or CSV logs. It is free and sends nothing anywhere.
+- `marmalade volume`, AI search volume for every topic, brand and question, about a cent a refresh.
+
+### Cost and safety
+
+- Every scan prints its price before it asks, stays inside `max_cost`, and stores each answer as it arrives, so an
+  error or Ctrl-C keeps everything already paid for.
+- `marmalade cost` prices any setup, and docs/compare.md sets the paid trackers' list prices beside the same tracking
+  here.
+- Keys live in a `.env` file in the project, and a mistake in `marmalade.toml` ends in one plain sentence.
+
+### For agents
+
+- An MCP server with 24 tools, none of which spends money.
+- Claude Code, Codex and Cursor plugins, four agent skills (`npx skills add AlexjComeau/marmalade`), `--json` output,
+  and an AGENTS.md written into each project.
+
+### The project
+
+- A real example report in `examples/live-report/`, three "who AI names" cards in `examples/who-gets-named/`, a demo
+  report on the web, diagrams, a glossary, issue templates and a pull request checklist.
+- Tests on Linux and macOS, with Python 3.12 to 3.14, and on Windows as a report-only check.

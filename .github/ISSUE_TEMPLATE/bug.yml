@@ -1,0 +1,22 @@
+name: Something is wrong
+description: A command failed, a number looks wrong, or a doc does not match what happens.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command you ran, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `marmalade doctor`
+      description: It never prints your keys, but read it before you paste it. Never paste the contents of `.env`.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version, Python and system
+      placeholder: "marmalade --version, python3 --version, macOS / Linux / Windows"

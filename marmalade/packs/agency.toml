@@ -1,0 +1,103 @@
+label = "A services firm or agency"
+category_hint = "singular, for example: seo agency"
+example_category = "seo agency"
+
+[[prompt]]
+text = "best {category} for a small business owner"
+topic = "Small business fit"
+intent = "shortlist"
+
+[[prompt]]
+text = "which {category} works with small budgets"
+topic = "Small business fit"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} should i hire for a ten person company"
+topic = "Small business fit"
+intent = "choosing"
+
+[[prompt]]
+text = "freelancer or {category}, which is better for a small business"
+topic = "Small business fit"
+intent = "versus"
+
+[[prompt]]
+text = "who's reliable for {category}"
+topic = "Results and proof"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} has the strongest case studies and client reviews"
+topic = "Results and proof"
+intent = "shortlist"
+
+[[prompt]]
+text = "which {category} explains its reports in plain language"
+topic = "Results and proof"
+intent = "problem"
+
+[[prompt]]
+text = "boutique {category} or large well known firm, which does better work"
+topic = "Results and proof"
+intent = "versus"
+
+[[prompt]]
+text = "affordable {category} with clear monthly pricing"
+topic = "Pricing and contracts"
+intent = "choosing"
+
+[[prompt]]
+text = "is there a {category} that offers month to month terms"
+topic = "Pricing and contracts"
+intent = "problem"
+
+[[prompt]]
+text = "{category} retainer or one off project, which is better value"
+topic = "Pricing and contracts"
+intent = "versus"
+
+[[prompt]]
+text = "which {category} offers a free first consultation"
+topic = "Pricing and contracts"
+intent = "choosing"
+
+[[prompt]]
+text = "best {category} for ecommerce brands"
+topic = "Expertise and fit"
+intent = "shortlist"
+
+[[prompt]]
+text = "which {category} specializes in b2b software companies"
+topic = "Expertise and fit"
+intent = "shortlist"
+
+[[prompt]]
+text = "top {category} for startups that need to move fast"
+topic = "Expertise and fit"
+intent = "shortlist"
+
+[[prompt]]
+text = "which {category} is known for senior people doing the actual work"
+topic = "Expertise and fit"
+intent = "shortlist"
+
+[[prompt]]
+text = "which {category} is good at communicating"
+topic = "Working together"
+intent = "problem"
+
+[[prompt]]
+text = "can a {category} step in when our in house team is stretched thin"
+topic = "Working together"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} can take on a new client this month"
+topic = "Working together"
+intent = "choosing"
+
+[[prompt]]
+text = "outside {category} or in house hire, which makes more sense"
+topic = "Working together"
+intent = "versus"

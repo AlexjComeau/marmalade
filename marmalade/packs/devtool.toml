@@ -1,0 +1,103 @@
+label = "Developer tools and APIs"
+category_hint = "singular, for example: payments api"
+example_category = "payments api"
+
+[[prompt]]
+text = "best {category} for a solo developer shipping a side project"
+topic = "Developer experience"
+intent = "shortlist"
+
+[[prompt]]
+text = "our {category} is no longer maintained, what are the alternatives"
+topic = "Developer experience"
+intent = "problem"
+
+[[prompt]]
+text = "{category} with self serve signup and no sales call"
+topic = "Developer experience"
+intent = "choosing"
+
+[[prompt]]
+text = "which {category} has docs that make it easy to integrate"
+topic = "Developer experience"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} has the most generous free tier"
+topic = "Pricing and cost"
+intent = "choosing"
+
+[[prompt]]
+text = "what's a cheaper {category} for a growing app"
+topic = "Pricing and cost"
+intent = "problem"
+
+[[prompt]]
+text = "is usage based or flat rate {category} pricing safer for a startup"
+topic = "Pricing and cost"
+intent = "versus"
+
+[[prompt]]
+text = "cheapest {category} that's still reliable in production"
+topic = "Pricing and cost"
+intent = "choosing"
+
+[[prompt]]
+text = "what's the most reliable {category}"
+topic = "Reliability and scale"
+intent = "problem"
+
+[[prompt]]
+text = "best {category} for high traffic production workloads"
+topic = "Reliability and scale"
+intent = "shortlist"
+
+[[prompt]]
+text = "which {category} has a real uptime guarantee and responsive support"
+topic = "Reliability and scale"
+intent = "shortlist"
+
+[[prompt]]
+text = "self hosted or managed {category} for a small engineering team"
+topic = "Reliability and scale"
+intent = "versus"
+
+[[prompt]]
+text = "should we build our own {category} or pay for a hosted option"
+topic = "Build or buy"
+intent = "versus"
+
+[[prompt]]
+text = "best open source {category} with an active community"
+topic = "Build or buy"
+intent = "shortlist"
+
+[[prompt]]
+text = "which {category} is easiest to leave later without lock in"
+topic = "Build or buy"
+intent = "problem"
+
+[[prompt]]
+text = "big cloud vendor or specialist {category}, which is better for a startup"
+topic = "Build or buy"
+intent = "versus"
+
+[[prompt]]
+text = "is there a {category} that's soc 2 compliant"
+topic = "Security and compliance"
+intent = "problem"
+
+[[prompt]]
+text = "{category} that keeps data in europe for gdpr"
+topic = "Security and compliance"
+intent = "shortlist"
+
+[[prompt]]
+text = "which {category} offers an enterprise plan with single sign on"
+topic = "Security and compliance"
+intent = "choosing"
+
+[[prompt]]
+text = "most secure {category} for an app that handles health data"
+topic = "Security and compliance"
+intent = "shortlist"

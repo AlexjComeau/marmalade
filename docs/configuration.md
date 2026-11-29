@@ -1,0 +1,135 @@
+# Configuration reference
+
+A project is a folder. Everything Marmalade knows about it is in these files. Product words such as Jev, the
+plan and a brief are defined in [glossary.md](glossary.md).
+
+| File | What it is | Who writes it |
+| - | - | - |
+| `marmalade.toml` | Your brand, competitors, engines and questions | You (`marmalade init` starts it) |
+| `facts.md` | What is true about your product, for the accuracy check and for briefs | You |
+| `.env` | Your keys. `init` adds it to the project's `.gitignore` | You |
+| `marmalade.db` | Every answer, the plan, the site check, AI search volume and AI traffic from your logs (SQLite) | Marmalade |
+| `marmalade-report.html` | The report | `marmalade report`, `marmalade run` |
+| `marmalade-report.md` | A shorter cut: the headline numbers, the leaderboard and the plan | `marmalade report --md` |
+| `briefs/ID.md`, `briefs/ID.json` | Page briefs | `marmalade brief` |
+| `AGENTS.md` | What the project is and which commands cost money, for any AI agent | `marmalade init`, `marmalade connect` |
+| `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` | MCP settings for Claude Code, Cursor and VS Code. Kept out of git | `marmalade init`, `marmalade connect` |
+| `export/*.csv` | The numbers, the plan and every stored answer as CSV | `marmalade export` |
+| `marmalade.log` | Output of scheduled runs | cron or launchd |
+
+## marmalade.toml
+
+### `[brand]`
+
+| Key | Default | Meaning |
+| - | - | - |
+| `name` | required | Your product's name, as answers write it |
+| `domain` | none | Your site's host, such as `acme.com`. A scheme, path or port is dropped. Needed to count citations and to run `marmalade audit` |
+| `aliases` | `[]` | Other spellings an answer might use, such as `["Acme CRM", "AcmeCRM"]` |
+| `niche` | `[]` | The platform, place or kind of customer you serve, as buyers write it, such as `["Shopify"]` or `"Palantir Foundry"`. The report splits your numbers between the questions that name it and the rest. `marmalade init --site` drafts it. When it is empty, see [the niche split](scoring.md#the-niche-split) |
+
+### `[[competitor]]` (repeat for each competitor)
+
+| Key | Default | Meaning |
+| - | - | - |
+| `name` | required | The competitor's name |
+| `domain` | none | Its site. Pages on it are grouped as competitor sites in the sources |
+| `path` | none | Only this part of its site counts as its own, such as `"/en/products/viewpoint"`, for a vendor with several products. Without it, every page on the vendor's site counts as a citation of this competitor. `marmalade add-competitor NAME --domain SITE --path PATH` writes it |
+| `aliases` | `[]` | Other spellings |
+
+After you add a competitor or an alias, `marmalade rescore` re-reads every stored answer. It asks nothing.
+
+### `[scan]`
+
+| Key | Default | Meaning |
+| - | - | - |
+| `engines` | `["chatgpt", "gemini", "perplexity"]` if the key is missing | Which engines to ask. `init` writes six: those three plus `aimode`, `overview` and `copilot`. Claude is the seventh and stays off unless you add `"claude"` |
+| `country` | `"US"` | Two-letter country, sent to ChatGPT, Gemini, Claude and the two Google engines. `marmalade init --site` sets it from the home page when the site says where it sells (its address, its locale or its domain ending) |
+| `language` | `"en"` | Language for the two Google engines |
+| `max_cost` | `2.00` | Dollars. The cap on one scan: no call starts unless its estimate still fits under it |
+| `facts` | `"facts.md"` | The facts file |
+| `repeats` | `1` | Ask each question this many times per scan, 1 to 5 |
+| `judge` | `true` | Every scan grades its answers with [Jev](judging.md), about $0.0001 an answer; `false` turns it off (`--no-judge` skips one scan) |
+| `search_queries` | `false` | Experimental. Ask ChatGPT's tool for the web searches it ran. Costs about $0.0008 more an answer and was empty in our checks |
+
+### `[report]`
+
+| Key | Default | Meaning |
+| - | - | - |
+| `url` | `""` | Where you publish the report, if anywhere. The Slack message links to it |
+
+### `[treg]`
+
+| Key | Default | Meaning |
+| - | - | - |
+| `tag` | `"marmalade"` | A label sent with each call, so the spend is easy to find in your Treg usage |
+
+### `[[namesake]]` (optional, repeat as needed)
+
+For a different product with the same name as yours: answers about that one are left out of your numbers.
+
+| Key | Meaning |
+| - | - |
+| `name` | What to call the other product in the report |
+| `domain` | Its site. An answer that cites it and not you is taken to be about it |
+| `terms` | Phrases only the other product would get, such as `["smart bulbs"]` |
+
+### `[[prompt]]` (repeat for each question)
+
+| Key | Default | Meaning |
+| - | - | - |
+| `text` | required | The question, the way a buyer types it |
+| `topic` | `"General"` | A group for the report's topic table |
+| `persona` | `"newcomer"` | Who is asking. One of the five in [Question types](#question-types) |
+| `intent` | none | The buyer's stage. One of the five in [Buyer stages](#buyer-stages) |
+| `audience` | none | The kind of buyer, in your own words |
+| `paused` | `false` | `true` keeps the history and stops asking |
+
+A mistake in this file ends in one sentence that names it. Each question is a `[[prompt]]` entry, and
+`marmalade add-prompt` appends one without opening the file.
+
+Questions that name you or a competitor, and questions with the persona `names_competitor` or `names_you`,
+are asked and stored but not scored.
+
+#### Question types
+
+The `persona` key says who is asking. It is a label stored with each answer. Only the last two types change
+the scores.
+
+| Type | What it means |
+| - | - |
+| `newcomer` | Someone new to the category, asking in plain words. The default |
+| `shopper` | Someone comparing options to buy. `init` and the starter packs use it |
+| `expert` | Someone who knows the field and asks in its own terms |
+| `names_competitor` | A question with a competitor's name in it. Asked and stored, not scored |
+| `names_you` | A question with your name in it. Asked and stored, not scored |
+
+#### Buyer stages
+
+The `intent` key says where the buyer is in choosing a product. The report breaks your numbers down by it.
+
+| Stage | What it means |
+| - | - |
+| `problem` | The buyer has a problem and has not thought of a product yet |
+| `shortlist` | The buyer is collecting options |
+| `choosing` | The buyer is about to pick one |
+| `versus` | The buyer compares two products head to head |
+| `checking_you` | The buyer looks up your brand before deciding |
+
+## Keys and other environment variables
+
+Marmalade reads these from the environment, and from `.env` in the project folder when they are not
+already set. Only lines that start with `TREG_` or `MARMALADE_` are read from `.env`.
+
+| Variable | Needed for | Meaning |
+| - | - | - |
+| `TREG_TOKEN` | Every paid call | Your Treg key |
+| `TREG_ORG` | Personal sign-in tokens only | Your Treg team's name |
+| `MARMALADE_SLACK_WEBHOOK` | Slack | A Slack incoming-webhook URL |
+| `MARMALADE_CLAUDE_MODEL` | Rarely | The model name sent to the Claude engine. Default `claude-sonnet-4-6` |
+
+## facts.md
+
+Plain statements, one per line: what the product is, plan names and prices, the trial, what it does not
+do. Three uses: grading flags answers that contradict it, `marmalade brief` copies it into every
+brief as the only facts a writer may use, and `marmalade check` lists figures in a draft that are not in it.

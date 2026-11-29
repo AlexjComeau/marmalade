@@ -1,0 +1,103 @@
+label = "A consumer app"
+category_hint = "singular, for example: budgeting app"
+example_category = "budgeting app"
+
+[[prompt]]
+text = "best {category} for a complete beginner"
+topic = "Getting started"
+intent = "shortlist"
+
+[[prompt]]
+text = "what's the simplest {category} to use"
+topic = "Getting started"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} should i download today"
+topic = "Getting started"
+intent = "choosing"
+
+[[prompt]]
+text = "best {category} for busy people with ten minutes a day"
+topic = "Getting started"
+intent = "shortlist"
+
+[[prompt]]
+text = "best free {category} with no ads"
+topic = "Free and paid"
+intent = "shortlist"
+
+[[prompt]]
+text = "what are cheaper alternatives to my {category}, it just raised its price"
+topic = "Free and paid"
+intent = "problem"
+
+[[prompt]]
+text = "free or paid {category}, is the paid version worth it"
+topic = "Free and paid"
+intent = "versus"
+
+[[prompt]]
+text = "is there a {category} i can buy once and keep"
+topic = "Free and paid"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} do people actually keep using"
+topic = "Sticking with it"
+intent = "problem"
+
+[[prompt]]
+text = "simple {category} or one packed with features, which do people stick with"
+topic = "Sticking with it"
+intent = "versus"
+
+[[prompt]]
+text = "which {category} has the highest ratings from long time users"
+topic = "Sticking with it"
+intent = "shortlist"
+
+[[prompt]]
+text = "is a dedicated {category} worth it or can i do without one"
+topic = "Sticking with it"
+intent = "versus"
+
+[[prompt]]
+text = "what's the most private {category}"
+topic = "Privacy and trust"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} is stable and doesn't lose your data"
+topic = "Privacy and trust"
+intent = "problem"
+
+[[prompt]]
+text = "most trusted {category} with a long track record"
+topic = "Privacy and trust"
+intent = "shortlist"
+
+[[prompt]]
+text = "which {category} lets me cancel easily and export my data"
+topic = "Privacy and trust"
+intent = "choosing"
+
+[[prompt]]
+text = "best {category} that syncs across phone, tablet and laptop"
+topic = "Devices and features"
+intent = "shortlist"
+
+[[prompt]]
+text = "which {category} has a family plan that's good value"
+topic = "Devices and features"
+intent = "choosing"
+
+[[prompt]]
+text = "is an ai powered {category} better than a traditional one"
+topic = "Devices and features"
+intent = "versus"
+
+[[prompt]]
+text = "which {category} is worth paying for if i want offline access"
+topic = "Devices and features"
+intent = "choosing"

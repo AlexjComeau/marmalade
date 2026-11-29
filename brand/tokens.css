@@ -1,0 +1,65 @@
+/* Marmalade design tokens. Light is the default; dark follows the system setting.
+   Set data-theme="light" or data-theme="dark" on the root element to force one. */
+:root {
+  /* brand colours, the same in both themes */
+  --mm-marmalade: #E26F00;
+  --mm-peel: #A84A00;
+  --mm-ink: #1C1410;
+  --mm-paper: #FFF8EB;
+  --mm-white: #FFFFFF;
+  --mm-night: #0D1117;
+
+  /* roles, light */
+  --mm-bg: #FFFFFF;
+  --mm-surface: #FFF8EB;
+  --mm-text: #1C1410;
+  --mm-text-muted: #6A5A49;
+  --mm-accent: #E26F00;
+  --mm-accent-text: #A84A00;
+  --mm-on-accent: #1C1410;
+  --mm-rule: #EADFCB;
+
+  /* type */
+  --mm-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --mm-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --mm-size-display: 4rem;
+  --mm-size-h1: 2.5rem;
+  --mm-size-h2: 1.75rem;
+  --mm-size-h3: 1.25rem;
+  --mm-size-body: 1rem;
+  --mm-size-small: 0.8125rem;
+  --mm-size-mono: 0.875rem;
+  --mm-line-display: 1.02;
+  --mm-line-heading: 1.15;
+  --mm-line-body: 1.55;
+  --mm-weight-display: 800;
+  --mm-weight-heading: 700;
+  --mm-weight-body: 400;
+  --mm-weight-strong: 600;
+  --mm-tracking-display: -0.03em;
+  --mm-tracking-heading: -0.015em;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --mm-bg: #0D1117;
+    --mm-surface: #1C1410;
+    --mm-text: #FFF8EB;
+    --mm-text-muted: #B9AD9C;
+    --mm-accent: #E26F00;
+    --mm-accent-text: #E26F00;
+    --mm-on-accent: #1C1410;
+    --mm-rule: #3A3027;
+  }
+}
+
+:root[data-theme="dark"] {
+  --mm-bg: #0D1117;
+  --mm-surface: #1C1410;
+  --mm-text: #FFF8EB;
+  --mm-text-muted: #B9AD9C;
+  --mm-accent: #E26F00;
+  --mm-accent-text: #E26F00;
+  --mm-on-accent: #1C1410;
+  --mm-rule: #3A3027;
+}

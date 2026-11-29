@@ -1,0 +1,497 @@
+"""The numbers on the report, all computed from stored answers.
+
+visibility      answers that name the brand / answers given
+citation share  answers that cite the brand's site / answers given
+avg position    where the brand comes among the tracked brands an answer names, when it is named
+recommended     graded answers that put the brand first / graded answers (needs grading, which is on
+                unless judge = false in marmalade.toml)
+share of voice  answers that name the brand / the same count summed over every tracked brand
+A question that names a tracked brand (yours or a competitor's) is kept but left out of these scores.
+"""
+import datetime
+import math
+import re
+from collections import Counter, defaultdict
+
+from . import config, engines as engines_, score
+from .engines import ENGINES
+
+QUIET = "no AI answer shown"
+
+
+def _since(days, today=None):
+    today = today or datetime.date.today()
+    return (today - datetime.timedelta(days=days - 1)).isoformat(), today.isoformat()
+
+
+def window(conn, days, today=None, offset=0):
+    today = today or datetime.date.today()
+    lo, hi = _since(days, today - datetime.timedelta(days=offset))
+    return config.rows(conn, "select * from answers where answered = 1 and day between ? and ? order by day, id", (lo, hi))
+
+
+def scored(answers, cfg):
+    """Answers that count toward the scores: those to prompts that name no tracked brand."""
+    memo = {}
+    def ok(a):
+        k = (a["prompt"], a["persona"])
+        if k not in memo:
+            memo[k] = score.why_left_out(a["prompt"], a["persona"], cfg) is None
+        return memo[k]
+    return [a for a in answers if ok(a)]
+
+
+def margin(p, n):
+    """Half-width of a 95% interval on a share measured over n answers. A guide to run-to-run noise:
+    a move smaller than this is not evidence of a change."""
+    return 1.96 * math.sqrt(p * (1 - p) / n) if n else None
+
+
+def _clip(text, limit=6000):
+    """An answer short enough to keep in the report: whole when it fits, else up to the last line or sentence
+    that fits. -> (text, was it shortened)."""
+    if len(text) <= limit:
+        return text, False
+    end = max(text.rfind("\n", 0, limit), text.rfind(". ", 0, limit) + 1)
+    return text[:end if end > limit * 0.7 else limit].rstrip(), True
+
+
+def _brand_stats(answers, b):
+    n = len(answers)
+    named = [a for a in answers if b.name in a["brands"]]
+    cited = [a for a in answers if score.cites(a["urls"], b.domain)]
+    pos = [a["brands"].index(b.name) + 1 for a in named]
+    judged = [a for a in answers if isinstance((a.get("grade") or {}).get("tones"), dict)]
+    tones = [a["grade"]["tones"][b.name] for a in judged if b.name in a["grade"]["tones"] and b.name in a["brands"]]   # not for a namesake
+    vis = len(named) / n if n else 0.0
+    return {"brand": b.name, "own": b.own, "answers": n, "named": len(named), "cited": len(cited),
+            "named_any": sum(1 for a in answers if a["brands"]),
+            "visibility": vis, "citation": len(cited) / n if n else 0.0, "margin": margin(vis, n),
+            "position": sum(pos) / len(pos) if pos else None,
+            "judged": len(judged), "recommended": sum(1 for a in judged if a["grade"].get("recommended") == b.name and b.name in a["brands"]) / len(judged) if judged else None,
+            "toned": len(tones), "positive": sum(1 for t in tones if t == "positive") / len(tones) if tones else None}
+
+
+def _describing(name, answers, used, cfg):
+    """The sentence that best describes `name` in the newest 40 answers: one that starts with the name or
+    says what it is or does beats one that only lists it among competitors."""
+    pat, best, top = score._pattern(name), None, None
+    says = re.compile(r"%s\W{0,3}\s+(is|are|was|offers|has|lets|gives|provides|focuses|stands out|works|combines|includes|helps|bundles)\b" % re.escape(name), re.I)
+    for a in sorted(answers, key=lambda a: a["day"], reverse=True)[:40]:
+        for s in score.sentences(a["text"]):
+            if s in used or not 40 <= len(s) <= 320 or len(s.split()) < 7 or not pat.search(s):
+                continue
+            mark = (3 * bool(re.match(r"\W*%s\b" % re.escape(name), s, re.I)) + 2 * bool(says.search(s))
+                    - max(0, len(score.brands_in(s, cfg.brands)) - 2) - (not s.endswith((".", "!", "?"))))
+            if top is None or mark > top:
+                best, top = s, mark
+    return best
+
+
+def profile(answers, cfg, limit=6):
+    """How the engines describe your brand: the newest sentence naming you from each engine that names
+    you, busiest engine first, and the tone mix when answers were graded."""
+    me = cfg.brand.name
+    mine = [a for a in answers if me in a["brands"]]
+    by_engine = defaultdict(list)
+    for a in mine:
+        by_engine[a["engine"]].append(a)
+    quotes, used = [], []
+    for engine, rows in sorted(by_engine.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        sentence = _describing(me, rows, used, cfg)
+        if sentence:
+            used.append(sentence)
+            quotes.append({"engine": engine, "label": ENGINES.get(engine, {}).get("label", engine), "sentence": sentence, "answers": len(rows)})
+    tones = Counter(a["grade"]["tones"][me] for a in mine if isinstance((a.get("grade") or {}).get("tones"), dict) and me in a["grade"]["tones"])
+    return {"named": len(mine), "quotes": quotes[:limit], "tones": dict(tones), "toned": sum(tones.values())}
+
+
+COUNTRIES = {"US": "the US", "GB": "the UK", "UK": "the UK", "CA": "Canada", "AU": "Australia", "NZ": "New Zealand", "IE": "Ireland", "IN": "India",
+             "SG": "Singapore", "ZA": "South Africa", "DE": "Germany", "FR": "France", "ES": "Spain", "IT": "Italy", "NL": "the Netherlands",
+             "BE": "Belgium", "CH": "Switzerland", "AT": "Austria", "SE": "Sweden", "NO": "Norway", "DK": "Denmark", "FI": "Finland",
+             "PL": "Poland", "PT": "Portugal", "BR": "Brazil", "MX": "Mexico", "AR": "Argentina", "JP": "Japan", "KR": "South Korea",
+             "AE": "the United Arab Emirates", "IL": "Israel"}
+LANGUAGE_NAMES = {"en": "English", "fr": "French", "de": "German", "es": "Spanish", "it": "Italian", "nl": "Dutch", "pt": "Portuguese",
+                  "sv": "Swedish", "no": "Norwegian", "da": "Danish", "fi": "Finnish", "pl": "Polish", "ja": "Japanese", "ko": "Korean",
+                  "he": "Hebrew", "ar": "Arabic"}
+
+
+def date_text(iso):
+    """2026-11-20 -> "20 November 2026", the date style for text a person reads."""
+    d = datetime.date.fromisoformat(iso)
+    return f"{d.day} {d:%B %Y}"                     # no %-d: Windows' strftime refuses it
+
+
+def market(country, language):
+    """US, en -> "a buyer in the US, in English"."""
+    return f"a buyer in {COUNTRIES.get(country.upper(), country.upper())}, in {LANGUAGE_NAMES.get(language.lower(), language)}"
+
+
+def niche_terms(cfg):
+    """What buyers in your niche write: [brand] niche in marmalade.toml or, when it is not set, the capitalised word
+    that 40% or more of your questions share (Foundry, Shopify). -> (terms, True when it was found that way)."""
+    if cfg.niche:
+        return list(cfg.niche), False
+    qs = [p["text"] for p in cfg.prompts if not p.get("paused")]
+    if len(qs) < 5:
+        return [], False
+    known = {t.lower() for b in cfg.brands for t in [b.name, *b.aliases]}
+    skip = score._GENERIC | score._NOT_NAMES                # common words and non-brand names are never the niche
+    count = Counter()
+    for q in qs:
+        words = re.findall(r"[A-Za-z][A-Za-z0-9&+.-]*[A-Za-z0-9]|[A-Za-z]", q)
+        count.update({w for w in words[1:] if w[0].isupper() and len(w) >= 3 and not w.isupper() and w.lower() not in known and w.lower() not in skip})
+    word, n = count.most_common(1)[0] if count else ("", 0)
+    return ([word], True) if n >= 0.4 * len(qs) else ([], False)
+
+
+def names_niche(question, terms):
+    return any(re.search(r"(?<![A-Za-z0-9])" + re.escape(t) + r"(?![A-Za-z0-9])", question, re.I) for t in terms)
+
+
+def share_of_voice(board):
+    """Adds "sov" to each brand on the board: the answers that name it over that count summed for every tracked brand,
+    so the shares add up to 1. Visibility is a share of answers; this is a share of mentions. 0 for all when none is named."""
+    total = sum(s["named"] for s in board)
+    for s in board:
+        s["sov"] = s["named"] / total if total else 0.0
+    return board
+
+
+# Who is asking, for the persona split. names_competitor and names_you questions are never scored, so they never show.
+PERSONA_LABELS = {"newcomer": "Newcomer (new to the category)", "shopper": "Shopper (comparing options)", "expert": "Expert"}
+
+
+def compute(conn, cfg, days=30, today=None):
+    """Every number on the report for the last `days` days, from the stored answers -> one dict, grouped by report
+    section. The report, the digest and the alerts all read this dict."""
+    today = today or datetime.date.today()
+    everything = window(conn, days, today)
+    scored_ = scored(everything, cfg)
+    others = untracked(everything, cfg)
+    also = defaultdict(Counter)                      # per question, the untracked names its answers list
+    for a in everything:
+        if others and a.get("text"):
+            also[a["prompt"]].update({u["name"] for u in others} & score.names_in_lists(a["text"]))
+    prev = scored(window(conn, days, today, offset=days), cfg)
+    me = _brand_stats(scored_, cfg.brand)
+    before = _brand_stats(prev, cfg.brand) if prev else None
+    board = share_of_voice(sorted((_brand_stats(scored_, b) for b in cfg.brands), key=lambda s: (-s["visibility"], s["brand"])))
+
+    by_engine = defaultdict(list)
+    by_topic = defaultdict(list)
+    by_prompt = defaultdict(list)
+    by_day = defaultdict(list)
+    for a in scored_:
+        by_engine[a["engine"]].append(a)
+        by_topic[a["topic"]].append(a)
+        by_prompt[a["prompt"]].append(a)
+        by_day[a["day"]].append(a)
+
+    engines = [dict(_brand_stats(v, cfg.brand), engine=k) for k, v in sorted(by_engine.items())]
+    meta = {p["text"]: p for p in cfg.prompts}
+    segments = {}
+    for key in ("intent", "audience", "persona"):
+        groups = defaultdict(list)
+        for a in scored_:
+            label = a["persona"] if key == "persona" else (meta.get(a["prompt"]) or {}).get(key)    # persona is stored with each answer
+            if label:
+                groups[label].append(a)
+        names = {"intent": config.INTENTS, "persona": PERSONA_LABELS}.get(key, {})
+        first = [k for k in PERSONA_LABELS if k in groups] if key == "persona" else []          # newcomer, shopper, expert, in that order
+        segments[key] = [dict(_brand_stats(groups[k], cfg.brand), label=names.get(k, k)) for k in first + sorted(k for k in groups if k not in first)]
+    topics = []
+    cmap = competitor_map(by_topic, scored_, cfg, others)
+    for t, v in sorted(by_topic.items()):
+        ranks = sorted((_brand_stats(v, b) for b in cfg.brands), key=lambda s: (-s["visibility"], s["brand"]))
+        mine = next(i for i, s in enumerate(ranks) if s["own"])
+        row = {"topic": t, "answers": len(v), "visibility": ranks[mine]["visibility"], "rank": mine + 1,
+               "leader": ranks[0]["brand"], "leader_visibility": ranks[0]["visibility"], "other": None}
+        if not cfg.competitors and cmap:            # you track no competitors: a rank of 1 of 1 says nothing, so name who else is named
+            best = max((r for r in cmap["rows"] if not r["tracked"]), key=lambda r: (r["share"].get(t, 0), r["all"]), default=None)
+            if best and best["share"].get(t):
+                row["other"] = {"brand": best["brand"], "visibility": best["share"][t]}
+        topics.append(row)
+    prompts = []
+    for p, v in by_prompt.items():
+        ranks = sorted((_brand_stats(v, b) for b in cfg.brands), key=lambda s: (-s["visibility"], s["brand"]))
+        mine = next(s for s in ranks if s["own"])
+        prompts.append({"prompt": p, "topic": v[0]["topic"], "persona": v[0]["persona"], "answers": len(v),
+                        "visibility": mine["visibility"], "citation": mine["citation"],
+                        "winner": ranks[0]["brand"] if ranks[0]["visibility"] > 0 else None,
+                        "winner_visibility": ranks[0]["visibility"],
+                        "named": [{"brand": r["brand"], "visibility": r["visibility"], "own": r["own"]} for r in ranks if r["named"]],
+                        "also": [n for n, _ in sorted(also[p].items(), key=lambda kv: (-kv[1], kv[0]))[:3]]})
+    prompts.sort(key=lambda r: (r["visibility"], -r["answers"], r["prompt"]))
+
+    top = [s["brand"] for s in board if not s["own"]][:3]
+    trend = []
+    for day in sorted(by_day):
+        v = by_day[day]
+        row = {"day": day, cfg.brand.name: _brand_stats(v, cfg.brand)["visibility"]}
+        for name in top:
+            row[name] = _brand_stats(v, next(b for b in cfg.brands if b.name == name))["visibility"]
+        trend.append(row)
+
+    doms, kinds, pages, own_pages = Counter(), Counter(), Counter(), Counter()
+    for a in scored_:
+        seen = set()
+        for u in a["urls"]:
+            d = score.domain(u)
+            k = score.kind_of(u, cfg)
+            pages[u] += 1
+            if k == "own":
+                own_pages[u] += 1
+            if d not in seen:
+                seen.add(d)
+                doms[d] += 1
+                kinds[k] += 1
+    total_kinds = sum(kinds.values()) or 1
+    sources = {"kinds": [{"kind": k, "label": score.KIND_LABEL[k], "share": n / total_kinds, "answers": n} for k, n in kinds.most_common()],
+               "domains": [{"domain": d, "answers": n, "kind": score.kind_of(d, cfg)} for d, n in doms.most_common(25)],
+               "pages": [{"url": u, "answers": n, "kind": score.kind_of(u, cfg)} for u, n in pages.most_common(25)],
+               "own_pages": [{"url": u, "answers": n} for u, n in own_pages.most_common(25)]}
+
+    graded = [a for a in everything if a.get("grade") and cfg.brand.name in (a.get("brands") or [])
+              and ("tone" in a["grade"] or "wrong_fact" in a["grade"] or "wrong_product" in a["grade"])]
+    flags = [{"day": a["day"], "engine": a["engine"], "prompt": a["prompt"], "id": a["id"],
+              "wrong_fact": a["grade"].get("wrong_fact"), "wrong_product": a["grade"].get("wrong_product")}
+             for a in graded if _yes(a["grade"].get("wrong_fact")) or _yes(a["grade"].get("wrong_product"))]
+    tone = Counter(a["grade"].get("tone") for a in graded)
+
+    repeats = defaultdict(list)                      # the same question asked more than once in one scan
+    for a in scored_:
+        repeats[(a["day"], a["prompt"], a["engine"])].append(cfg.brand.name in a["brands"])
+    twice = [v for v in repeats.values() if len(v) > 1]
+    last_day = max(by_day) if by_day else None
+    latest = defaultdict(list)
+    for a in by_day.get(last_day, []):
+        text, cut = _clip(a["text"] or "")
+        latest[a["prompt"]].append({"engine": a["engine"], "brands": a["brands"], "text": text, "cut": cut,
+                                    "urls": a["urls"][:10], "queries": a.get("queries") or []})
+
+    m = {"brand": cfg.brand.name, "days": days, "from": _since(days, today)[0], "to": today.isoformat(),
+         "answers": len(scored_), "engines_n": len(by_engine), "prompts_n": len(by_prompt),
+         "roster": [{"name": b.name, "aliases": list(b.aliases), "own": b.own} for b in cfg.brands],
+         "health": health(conn), "changes": changes(conn, cfg), "untracked": others,
+         "confused": sum(1 for a in everything if (a.get("grade") or {}).get("confused_with")),
+         "me": me, "before": before, "board": board, "engines": engines, "segments": segments, "topics": topics, "prompts": prompts,
+         "trend": trend, "trend_names": [cfg.brand.name] + top, "sources": sources, "searches": searches(scored_),
+         "stability": {"groups": len(twice), "agree": sum(1 for v in twice if len(set(v)) == 1) / len(twice)} if twice else None,
+         "latest": {"day": last_day, "answers": dict(latest)},
+         "last_scan": last_scan(conn),
+         "accuracy": {"graded": len(graded), "flags": flags, "tone": dict(tone)},
+         "map": cmap, "jev": jev(everything), "rivals_n": len(cfg.competitors), "coverage": coverage(cfg, by_prompt, by_engine),
+         "niche": niche_split(cfg, scored_),
+         "cost": sum(a["cost"] or 0 for a in everything),
+         "profile": profile(scored_, cfg)}
+    from . import demand, traffic                    # imported here: both read optional tables
+    m["demand"] = demand.stored(conn)
+    m["traffic"] = traffic.summary(conn, days, today)
+    m["alerts"] = alerts(m)
+    return m
+
+
+def coverage(cfg, by_prompt, by_engine):
+    """How much of the project the answers cover: questions asked of those there are to score, engines used of
+    those set up, and the market they were asked in."""
+    scorable = [p for p in cfg.prompts if not p.get("paused") and score.why_left_out(p["text"], p["persona"], cfg) is None]
+    return {"asked": len(by_prompt), "questions": len(scorable), "engines": len(by_engine), "engines_set": len(cfg.engines),
+            "country": cfg.country, "language": cfg.language, "repeats": cfg.repeats}
+
+
+def niche_split(cfg, answers):
+    """Visibility on the questions that name your niche and on the rest -> dict, or None without a niche."""
+    terms, found = niche_terms(cfg)
+    if not terms or not answers:
+        return None
+    inside = [a for a in answers if names_niche(a["prompt"], terms)]
+    outside = [a for a in answers if not names_niche(a["prompt"], terms)]
+    side = lambda rows: dict(_brand_stats(rows, cfg.brand), questions=len({a["prompt"] for a in rows})) if rows else None
+    return {"terms": terms, "detected": found, "in": side(inside), "out": side(outside)}
+
+
+def _yes(v):
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return v >= 0.7
+    return v in (True, "true", "yes")
+
+
+def searches(answers, top=25):
+    """The web searches ChatGPT ran before answering: the phrases worth having a page for."""
+    count, where = Counter(), defaultdict(set)
+    for a in answers:
+        for q in a.get("queries") or []:
+            k = q.lower()
+            count[k] += 1
+            where[k].add(a["prompt"])
+    ranked = sorted(count.items(), key=lambda kv: (-kv[1], kv[0]))[:top]
+    return [{"query": q, "answers": n, "prompts": sorted(where[q])[:3]} for q, n in ranked]
+
+
+def last_scan(conn):
+    """The most recent scan day: how many questions were asked, how many answered, and what it cost."""
+    r = conn.execute("select day, count(*), sum(answered), sum(cost) from answers where day = (select max(day) from answers)").fetchone()
+    return {"day": r[0], "asked": r[1], "answers": r[2] or 0, "cost": r[3] or 0.0} if r and r[0] else None
+
+
+def health(conn):
+    """The latest scan, per engine: how many questions it answered and how many failed."""
+    last = conn.execute("select max(day) from answers").fetchone()[0]
+    out = []
+    for r in config.rows(conn, "select engine, sum(answered) as answered, count(*) as asked from answers where day = ? group by engine order by engine", (last,)) if last else []:
+        failed = r["asked"] - (r["answered"] or 0)
+        why = Counter((x["grade"] or {}).get("error", "unknown") for x in config.rows(conn, "select grade from answers where day = ? and engine = ? and answered = 0", (last, r["engine"])))
+        out.append({"engine": r["engine"], "day": last, "asked": r["asked"], "failed": failed, "degraded": r["asked"] > 0 and failed / r["asked"] >= 0.5,
+                    "reasons": dict(why.most_common(3))})
+    return out
+
+
+def _by_question(rows, me):
+    """One verdict per (question, engine) for a scan day. With repeats, named means named in at least half."""
+    groups = defaultdict(list)
+    for a in rows:
+        groups[(a["prompt"], a["engine"])].append(a)
+    return {k: {"named": sum(me in a["brands"] for a in v) * 2 >= len(v), "urls": [u for a in v for u in a["urls"]]} for k, v in groups.items()}
+
+
+def changes(conn, cfg):
+    """What moved between the last two scans: answers gained and lost, and pages cited for the first time."""
+    days = [r[0] for r in conn.execute("select distinct day from answers where answered = 1 order by day desc limit 2")]
+    if len(days) < 2:
+        return None
+    now, was = days
+    get = lambda d: _by_question(scored(config.rows(conn, "select * from answers where answered = 1 and day = ?", (d,)), cfg), cfg.brand.name)
+    new, old = get(now), get(was)
+    both = [k for k in new if k in old]
+    gained = sorted(k for k in both if new[k]["named"] and not old[k]["named"])
+    lost = sorted(k for k in both if not new[k]["named"] and old[k]["named"])
+    vis = lambda rows: (sum(rows[k]["named"] for k in both) / len(both)) if both else None    # over what both scans asked: a partial scan is not a fall
+    seen = {u for r in config.rows(conn, "select urls from answers where answered = 1 and day < ?", (now,)) for u in r["urls"]}
+    fresh = {}
+    for a in new.values():
+        for u in set(a["urls"]):
+            if u not in seen:
+                fresh[u] = fresh.get(u, 0) + 1
+    own = sorted((u for u in fresh if score.kind_of(u, cfg) == "own"), key=lambda u: (-fresh[u], u))
+    other = sorted((u for u in fresh if score.kind_of(u, cfg) != "own" and fresh[u] >= 2), key=lambda u: (-fresh[u], u))[:5]
+    v1, v0 = vis(new), vis(old)
+    noise = math.hypot(margin(v1, len(both)) or 0, margin(v0, len(both)) or 0) if both else None
+    return {"day": now, "previous": was, "visibility": v1, "visibility_before": v0, "noise": noise,
+            "gained": [{"prompt": p, "engine": e} for p, e in gained], "lost": [{"prompt": p, "engine": e} for p, e in lost],
+            "new_own_pages": own[:10], "new_sources": [{"url": u, "answers": fresh[u]} for u in other]}
+
+
+def competitor_map(by_topic, scored_, cfg, others, rivals=8, extra=5):
+    """Who the answers name in each topic: you, the tracked brands they name most, and the names they list that
+    you do not track yet. -> {"topics", "answers": {topic: n}, "rows": [{"brand", "own", "tracked", "share": {topic: v}, "all"}]}"""
+    topics = sorted(by_topic)
+    if not scored_ or not topics:
+        return None
+    def row(name, own, tracked, hit):
+        return {"brand": name, "own": own, "tracked": tracked, "all": sum(1 for a in scored_ if hit(a)) / len(scored_),
+                "share": {t: sum(1 for a in v if hit(a)) / len(v) for t, v in by_topic.items()}}
+    rows = [row(b.name, b.own, True, lambda a, n=b.name: n in a["brands"]) for b in cfg.brands]
+    rows = sorted((r for r in rows if r["all"] > 0 or r["own"]), key=lambda r: (-r["all"], r["brand"]))
+    keep = [r for r in rows if not r["own"]][:rivals]
+    rows = [r for r in rows if r["own"] or r in keep]
+    for u in others[:extra]:
+        pat = score._pattern(u["name"])
+        r = row(u["name"], False, False, lambda a, p=pat: bool(p.search(a.get("text") or "")))
+        if r["all"] > 0:
+            rows.append(r)
+    return {"topics": topics, "answers": {t: len(v) for t, v in by_topic.items()}, "rows": rows}
+
+
+def jev(answers):
+    """Which answers Jev graded, and with which model -> {"graded", "model", "namesakes": {brand: answers}}."""
+    models, namesakes = Counter(), Counter()
+    for a in answers:
+        g = a.get("grade") or {}
+        if g.get("model") or g.get("tones") or "mention" in g or "others" in g:
+            models[g.get("model") or "typesafe/jev-1.13"] += 1       # grades from before the model was stored were Jev 1.13
+        for b, p in (g.get("mention") or {}).items():
+            if isinstance(p, (int, float)) and p < engines_.MENTION_MIN:
+                namesakes[b] += 1
+    return {"graded": sum(models.values()), "model": models.most_common(1)[0][0] if models else None, "namesakes": dict(namesakes)}
+
+
+def untracked(answers, cfg, min_answers=None):
+    """Names the engines keep listing that you do not track: likely competitors. A name counts once 3 answers from
+    2 engines list it (in bold, as a list item or in a series of names). With under 100 answers, 2 answers from any
+    engine are enough, so the first scan already shows who gets named.
+    `answers` is every answer that names it anywhere, counted the way it will be once you track it.
+    `site` is the site those answers cite for it, when there is one."""
+    rows = [a for a in answers if a.get("text")]
+    small = len(rows) < 100
+    min_answers, min_engines = min_answers or (2 if small else 3), 1 if small else 2
+    kinds = lambda a: (a.get("grade") or {}).get("others") or {}
+    listed, where = Counter(), defaultdict(set)
+    for a in rows:
+        for name in score.untracked_in(a["text"], cfg.brands):
+            if kinds(a).get(name, "rival") == "rival":              # Jev said it is a tool used alongside, or not a product: skip it
+                listed[name] += 1
+                where[name].add(a["engine"])
+    found = []
+    for name, n in listed.items():
+        if n < min_answers or len(where[name]) < min_engines:
+            continue
+        pat = score._pattern(name)
+        hits = [a for a in rows if kinds(a).get(name, "rival") == "rival" and pat.search(a["text"])]
+        found.append({"name": name, "answers": len(hits), "listed": n, "engines": len({a["engine"] for a in hits}),
+                      "site": score.site_of(name, [u for a in hits for u in a.get("urls") or []])})
+    words = lambda u: u["name"].lower().split()
+
+    def shadowed(u):                            # "RANGR" counted inside every "RANGR Data": one name, listed once
+        for v in found:
+            a, b = words(u), words(v)
+            if v is not u and ((len(a) < len(b) and b[:len(a)] == a and v["answers"] >= u["answers"])
+                               or (len(a) > len(b) and a[:len(b)] == b and v["answers"] > u["answers"])):
+                return True
+        return False
+    found = [u for u in found if not shadowed(u)]
+    return sorted(found, key=lambda u: (-u["answers"], u["name"]))[:15]      # ties in name order, so the list is stable
+
+
+def alerts(m):
+    """The few things worth interrupting someone for after a scan, as the "Needs a look" list. Four things raise one:
+    a question lost on 3 or more engines since the previous scan, visibility down by more than 5 points and more
+    than the normal swing between scans, answers that contradict facts.md, and an engine that failed on half or more
+    of its questions."""
+    out, c = [], m["changes"]
+    if c:
+        for prompt, n in sorted(Counter(x["prompt"] for x in c["lost"]).items(), key=lambda kv: (-kv[1], kv[0])):
+            if n >= 3:
+                out.append(f'Lost "{prompt}" on {n} engines since {date_text(c["previous"])}.')
+        if c["visibility"] is not None and c["visibility_before"] is not None and c["visibility_before"] - c["visibility"] > max(0.05, c["noise"] or 0):
+            out.append(f"Visibility fell from {c['visibility_before'] * 100:.0f}% to {c['visibility'] * 100:.0f}% between the last two scans, more than the normal swing between scans.")
+    last = c["day"] if c else m["to"]
+    wrong = [f for f in m["accuracy"]["flags"] if f["day"] == last]
+    if wrong:
+        out.append(f"{len(wrong)} answer{'s' if len(wrong) != 1 else ''} in the latest scan {'say' if len(wrong) != 1 else 'says'} something about {m['brand']} that contradicts facts.md.")
+    for h in m["health"]:
+        if h["degraded"] and set(h["reasons"]) != {QUIET}:
+            out.append(f"{ENGINES.get(h['engine'], {}).get('label', h['engine'])} failed on {h['failed']} of {h['asked']} questions in the latest scan.")
+    return out
+
+
+def digest(m):
+    """A short plain-text read-out of the latest scan, for Slack or email."""
+    c, me = m["changes"], m["me"]
+    lines = [f"{m['brand']} on the AI shortlist, {date_text(m['to'])}: named in {me['visibility'] * 100:.0f}% and cited in {me['citation'] * 100:.0f}% of {m['answers']} answers over {m['days']} days."]
+    lines += ["ALERT: " + a for a in m.get("alerts") or []]
+    if c:
+        if c["visibility"] is not None and c["visibility_before"] is not None:
+            quiet = c.get("noise") is not None and abs(c["visibility"] - c["visibility_before"]) <= c["noise"]
+            lines.append(f"Latest scan ({date_text(c['day'])}): {c['visibility'] * 100:.0f}% vs {c['visibility_before'] * 100:.0f}% on {date_text(c['previous'])}" + (", within the normal swing between scans." if quiet else "."))
+        for label, key in (("Now naming you", "gained"), ("No longer naming you", "lost")):
+            if c[key]:
+                lines.append(f"{label} ({len(c[key])}): " + "; ".join(f"{x['prompt']} ({x['engine']})" for x in c[key][:5]) + (" ..." if len(c[key]) > 5 else ""))
+        if c["new_own_pages"]:
+            lines.append("First-time citations of your pages: " + ", ".join(c["new_own_pages"][:5]))
+    bad = [h for h in m["health"] if h["degraded"]]
+    if bad:
+        lines.append("Engines that mostly failed in the latest scan: " + ", ".join(h["engine"] for h in bad))
+    if m["untracked"]:
+        lines.append("Named but not tracked: " + ", ".join(u["name"] for u in m["untracked"][:5]))
+    return "\n".join(lines)

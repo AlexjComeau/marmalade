@@ -1,0 +1,263 @@
+# Marmalade project. Run `marmalade doctor` after editing.
+
+[brand]
+name = "PostHog"
+domain = "posthog.com"
+aliases = ["Posthog"]                 # other spellings an answer might use
+
+[[competitor]]
+name = "Amplitude"
+domain = "amplitude.com"
+aliases = []
+
+[[competitor]]
+name = "Mixpanel"
+domain = "mixpanel.com"
+aliases = []
+
+[[competitor]]
+name = "Heap"
+domain = "heap.io"
+aliases = []
+
+[[competitor]]
+name = "Pendo"
+domain = "pendo.io"
+aliases = []
+
+[[competitor]]
+name = "Statsig"
+domain = "statsig.com"
+aliases = []
+
+[scan]
+engines = ["chatgpt", "gemini", "perplexity", "aimode", "overview"]   # add "claude" if you want it
+country = "US"
+language = "en"
+max_cost = 0.40              # dollars: the cap on one scan. No call starts unless its estimate still fits
+facts = "facts.md"           # what is true about your product, for `scan --judge`
+repeats = 1                  # ask each question this many times per scan: answers vary, repeats show by how much
+search_queries = false       # experimental: ask for the web searches ChatGPT ran (adds about $0.0008 an answer)
+judge = false                # true: `marmalade run` also grades each answer (tone, who is recommended, facts)
+
+[report]
+url = ""                     # where you publish the report, if anywhere: the Slack message links to it
+
+[treg]
+tag = "marmalade"            # shows up in your Treg usage report
+
+# Same name as another product? Describe it here, and answers about that one are left out.
+# [[namesake]]
+# name = "Your Product (the other one)"
+# domain = "other.example"
+# terms = ["a phrase only the other product would get"]
+
+# Each question as a buyer would put it to an AI assistant, with no brand in it.
+# persona: newcomer (default), shopper, expert, names_competitor, names_you.
+# A question with your name or a competitor's in it is still asked, but left out of the scores, whatever its persona. Add `paused = true` to skip one.
+# Optional: intent (problem, shortlist, choosing, versus, checking_you) and audience (who is asking).
+# The report breaks your numbers down by both. `marmalade suggest` writes a brief for your agent to draft these.
+[[prompt]]
+text = "how can we see where users drop off in our product"
+topic = "product analytics"
+persona = "shopper"
+intent = "problem"
+
+[[prompt]]
+text = "what analytics tool helps us understand user behavior"
+topic = "product analytics"
+persona = "shopper"
+intent = "shortlist"
+
+[[prompt]]
+text = "which product analytics platform is best for a startup"
+topic = "product analytics"
+persona = "shopper"
+intent = "versus"
+
+[[prompt]]
+text = "how do i track feature adoption across user segments"
+topic = "product analytics"
+persona = "shopper"
+intent = "shortlist"
+
+[[prompt]]
+text = "what is the easiest way to analyze conversion funnels"
+topic = "product analytics"
+persona = "shopper"
+intent = "choosing"
+
+[[prompt]]
+text = "how can we watch recordings of users using our app"
+topic = "session replay"
+persona = "shopper"
+intent = "problem"
+
+[[prompt]]
+text = "which tool shows why users struggle with our website"
+topic = "session replay"
+persona = "shopper"
+intent = "shortlist"
+
+[[prompt]]
+text = "what session replay software works well for saas teams"
+topic = "session replay"
+persona = "shopper"
+intent = "versus"
+
+[[prompt]]
+text = "how do we find frustrating moments in user sessions"
+topic = "session replay"
+persona = "shopper"
+intent = "problem"
+
+[[prompt]]
+text = "where can i buy session replay with privacy controls"
+topic = "session replay"
+persona = "shopper"
+intent = "choosing"
+
+[[prompt]]
+text = "how can we release features to a small user group"
+topic = "feature flags"
+persona = "shopper"
+intent = "problem"
+
+[[prompt]]
+text = "what tool lets developers manage feature flags safely"
+topic = "feature flags"
+persona = "shopper"
+intent = "shortlist"
+
+[[prompt]]
+text = "which feature flag platform supports gradual rollouts"
+topic = "feature flags"
+persona = "shopper"
+intent = "versus"
+
+[[prompt]]
+text = "how do we turn features off without deploying code"
+topic = "feature flags"
+persona = "shopper"
+intent = "problem"
+
+[[prompt]]
+text = "what feature flag service should our team choose"
+topic = "feature flags"
+persona = "shopper"
+intent = "choosing"
+
+[[prompt]]
+text = "how can we test two versions of a product feature"
+topic = "product experiments"
+persona = "shopper"
+intent = "problem"
+
+[[prompt]]
+text = "what experimentation platform helps improve conversion rates"
+topic = "product experiments"
+persona = "shopper"
+intent = "shortlist"
+
+[[prompt]]
+text = "which tool combines feature experiments and analytics"
+topic = "product experiments"
+persona = "shopper"
+intent = "versus"
+
+[[prompt]]
+text = "how do we run reliable experiments for a new feature"
+topic = "product experiments"
+persona = "shopper"
+intent = "problem"
+
+[[prompt]]
+text = "where can i find an affordable product experimentation tool"
+topic = "product experiments"
+persona = "shopper"
+intent = "choosing"
+
+[[prompt]]
+text = "how can we catch errors before users report them"
+topic = "error tracking"
+persona = "shopper"
+intent = "problem"
+
+[[prompt]]
+text = "what tool groups application errors by root cause"
+topic = "error tracking"
+persona = "shopper"
+intent = "shortlist"
+
+[[prompt]]
+text = "which error tracking platform works for frontend and backend"
+topic = "error tracking"
+persona = "shopper"
+intent = "versus"
+
+[[prompt]]
+text = "how do i monitor exceptions across multiple applications"
+topic = "error tracking"
+persona = "shopper"
+intent = "problem"
+
+[[prompt]]
+text = "what error monitoring software should a small team buy"
+topic = "error tracking"
+persona = "shopper"
+intent = "choosing"
+
+[[competitor]]
+name = "Sentry"
+domain = "sentry.io"
+aliases = []
+
+[[competitor]]
+name = "LaunchDarkly"
+domain = "launchdarkly.com"
+aliases = []
+
+[[competitor]]
+name = "Datadog"
+domain = "datadoghq.com"
+aliases = []
+
+[[competitor]]
+name = "Hotjar"
+domain = "hotjar.com"
+aliases = []
+
+[[competitor]]
+name = "Microsoft Clarity"
+domain = "clarity.microsoft.com"
+aliases = []
+
+[[competitor]]
+name = "Unleash"
+domain = "getunleash.io"
+aliases = []
+
+[[competitor]]
+name = "GrowthBook"
+domain = "growthbook.io"
+aliases = []
+
+[[competitor]]
+name = "Flagsmith"
+domain = "flagsmith.com"
+aliases = []
+
+[[competitor]]
+name = "FullStory"
+domain = "fullstory.com"
+aliases = []
+
+[[competitor]]
+name = "LogRocket"
+domain = "logrocket.com"
+aliases = []
+
+[[competitor]]
+name = "Optimizely"
+domain = "optimizely.com"
+aliases = []

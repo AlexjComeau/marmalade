@@ -1,0 +1,63 @@
+# Engines
+
+Every engine is one tool in the catalog of [Treg](https://treg.to), the service Marmalade uses to ask each
+AI engine. One Treg key calls them all. Marmalade does not talk to a provider directly and needs no other
+account.
+
+| Engine | In `marmalade.toml` | Treg tool | Estimate used | Measured per answer |
+| - | - | - | - | - |
+| ChatGPT | `chatgpt` | [`cloro.ai-search.chatgpt.scrape`](https://treg.to/catalog/endpoints/cloro.ai-search.chatgpt.scrape) | $0.0028 | $0.0028 |
+| Gemini | `gemini` | [`cloro.ai-search.gemini.scrape`](https://treg.to/catalog/endpoints/cloro.ai-search.gemini.scrape) | $0.0024 | $0.0024 |
+| Perplexity | `perplexity` | [`perplexity.web.answer.low`](https://treg.to/catalog/endpoints/perplexity.web.answer.low) | $0.002 | $0.0016 to $0.002 |
+| Google AI Mode | `aimode` | [`litescrape.google.serp.ai_mode`](https://treg.to/catalog/endpoints/litescrape.google.serp.ai_mode) | $0.00015 | $0.0001 |
+| Google AI Overviews | `overview` | [`litescrape.google.serp.ai_overview`](https://treg.to/catalog/endpoints/litescrape.google.serp.ai_overview) | $0.00015 | $0.0001 |
+| Copilot (Bing) | `copilot` | [`serpapi.x.bing-copilot`](https://treg.to/catalog/endpoints/serpapi.x.bing-copilot) | $0.015 | $0.015 |
+| Claude | `claude` | [`dataforseo.x.ai-optimization-claude-llm-responses-live`](https://treg.to/catalog/endpoints/dataforseo.x.ai-optimization-claude-llm-responses-live) | $0.065 | $0.055 |
+| AI search volume | `marmalade volume` | [`dataforseo.x.ai-optimization-ai-keyword-data-keywords-search-volume-live`](https://treg.to/catalog/endpoints/dataforseo.x.ai-optimization-ai-keyword-data-keywords-search-volume-live) | $0.012 a call | $0.0114 for 14 phrases |
+| Grading with [Jev](judging.md) (on by default) | every scan | [`openrouter.ai-judge.decide`](https://treg.to/catalog/endpoints/openrouter.ai-judge.decide) | $0.0001 an answer | about $0.00004 to $0.0001 |
+
+"Estimate used" is what `marmalade doctor`, `marmalade cost` and the price line before a scan multiply
+by. "Measured" is one real question per engine on 26 November 2026; every one came in at or below its
+estimate. Prices are Treg's and can change: see [treg.to/pricing](https://treg.to/pricing). Treg reports what each call cost, and Marmalade stores
+that amount with the answer, so `marmalade report` shows what you really spent.
+
+## Getting a key
+
+1. Sign in at [treg.to](https://treg.to) and create an API key for your team.
+2. Put `TREG_TOKEN=...` in a `.env` file in your project folder, or export it in your shell.
+3. `marmalade doctor` confirms it is set and prices your scan.
+
+If your token is a personal sign-in token and not a team key, also `export TREG_ORG=<your-team-slug>`.
+
+You sign up and pay at Treg. Marmalade has no account of its own. On 26 November 2026 a new verified Treg
+account got $1.00 of free credit, about twenty first looks. A first look is a small first scan: 10
+questions on ChatGPT, Google AI Overviews and Perplexity, about 5 cents.
+
+## Things worth knowing
+
+- **Google sometimes shows no AI answer.** For AI Overviews and AI Mode that counts as a result, and
+  Marmalade does not retry it. The report's engine table files it under "Failed in last scan" even though
+  nothing went wrong. The reason, "no AI answer shown", is stored with the answer and returned by the
+  `get_changes` tool.
+- **A failed call gets one more try** after the main pass, when it was not billed. An engine that fails
+  three calls in a row is left alone for the rest of the main pass. If its second tries also miss three
+  times in a row, they stop too.
+- **What is still unanswered is stored as failed.** Running the scan again later that day asks it again.
+- **Every answer is stored as it arrives.** An error, a refused key or Ctrl-C keeps what was already
+  answered, and the same command later that day asks only what is missing.
+- **Claude costs more than the other six engines together:** about 6.5 cents an answer against about
+  2.2 cents for all six. It is off by default. Add `"claude"` to `engines` if you want it.
+- **`max_cost`** in `marmalade.toml` caps a scan. No call starts unless its estimate still fits under the cap.
+- **ChatGPT's own searches are experimental and off.** Treg's ChatGPT tool has a field for the web searches
+  ChatGPT ran before answering. On 26 November 2026 it came back empty on three questions out of three,
+  and asking for it costs two more credits ($0.0036 an answer in place of $0.0028). `search_queries = true`
+  under `[scan]` turns it on; when the field is filled, the report gains a "What ChatGPT searched for" section.
+- **Setup from a site is one Perplexity call.** `marmalade init --site` makes a single call, capped at 10 cents.
+  Two real runs on 26 November cost $0.0043 and $0.0020.
+- **Country and language** are set once in `[scan]` (`country = "US"`, `language = "en"`). The country
+  goes to ChatGPT, Gemini, Claude and the two Google engines, and the language to the two Google engines.
+  The Perplexity and Copilot tools take neither.
+
+Treg has many other tools behind the same key. To give your agent all of them, add
+`https://treg.to/mcp/` as a connector. Treg's own notes on go-to-market work are at
+[treg.to/gtm-engineering.md](https://treg.to/gtm-engineering.md).

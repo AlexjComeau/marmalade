@@ -1,0 +1,104 @@
+label = "A local service business"
+category_hint = "singular role, for example: plumber"
+example_category = "plumber"
+example_city = "Austin"
+
+[[prompt]]
+text = "which {category} in {city} can come today"
+topic = "Urgent help"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} in {city} actually answers the phone"
+topic = "Urgent help"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} in {city} can i book online today"
+topic = "Urgent help"
+intent = "choosing"
+
+[[prompt]]
+text = "{category} in {city} open evenings and weekends"
+topic = "Urgent help"
+intent = "shortlist"
+
+[[prompt]]
+text = "who's honest about pricing for {category} in {city}"
+topic = "Pricing and quotes"
+intent = "problem"
+
+[[prompt]]
+text = "is there a {category} in {city} that offers payment plans"
+topic = "Pricing and quotes"
+intent = "problem"
+
+[[prompt]]
+text = "{category} in {city} that gives a free quote before starting"
+topic = "Pricing and quotes"
+intent = "choosing"
+
+[[prompt]]
+text = "cheapest {category} in {city} or a pricier one, which is smarter"
+topic = "Pricing and quotes"
+intent = "versus"
+
+[[prompt]]
+text = "which {category} in {city} stands behind the work"
+topic = "Trust and reviews"
+intent = "problem"
+
+[[prompt]]
+text = "{category} in {city} with the best online reviews"
+topic = "Trust and reviews"
+intent = "shortlist"
+
+[[prompt]]
+text = "is a top reviewed {category} in {city} better than a referral"
+topic = "Trust and reviews"
+intent = "versus"
+
+[[prompt]]
+text = "which {category} do locals trust in {city}"
+topic = "Trust and reviews"
+intent = "problem"
+
+[[prompt]]
+text = "who's the best {category} in {city}"
+topic = "Best in town"
+intent = "shortlist"
+
+[[prompt]]
+text = "most experienced {category} in the {city} area"
+topic = "Best in town"
+intent = "shortlist"
+
+[[prompt]]
+text = "best {category} in the suburbs around {city}"
+topic = "Best in town"
+intent = "shortlist"
+
+[[prompt]]
+text = "which {category} in {city} should i call first"
+topic = "Best in town"
+intent = "choosing"
+
+[[prompt]]
+text = "locally owned {category} in {city} that people recommend"
+topic = "Choosing a provider"
+intent = "shortlist"
+
+[[prompt]]
+text = "independent {category} or big chain in {city}, which is better"
+topic = "Choosing a provider"
+intent = "versus"
+
+[[prompt]]
+text = "how do i tell a good {category} in {city} from a bad one"
+topic = "Choosing a provider"
+intent = "versus"
+
+[[prompt]]
+text = "{category} in {city} with deals for new customers"
+topic = "Choosing a provider"
+intent = "choosing"

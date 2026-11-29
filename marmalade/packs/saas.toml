@@ -1,0 +1,103 @@
+label = "Software sold to teams"
+category_hint = "singular, for example: help desk software"
+example_category = "help desk software"
+
+[[prompt]]
+text = "best {category} for a small team"
+topic = "Small teams"
+intent = "shortlist"
+
+[[prompt]]
+text = "is there a {category} that works for a team of five"
+topic = "Small teams"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} has a free plan that works for five people"
+topic = "Small teams"
+intent = "choosing"
+
+[[prompt]]
+text = "is {category} worth it compared with a shared spreadsheet"
+topic = "Small teams"
+intent = "versus"
+
+[[prompt]]
+text = "easiest {category} to set up without a technical person"
+topic = "Setup and support"
+intent = "shortlist"
+
+[[prompt]]
+text = "what's a {category} that's easy for a team to learn"
+topic = "Setup and support"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} has the best customer support and onboarding help"
+topic = "Setup and support"
+intent = "shortlist"
+
+[[prompt]]
+text = "{category} we can set up and start using this week"
+topic = "Setup and support"
+intent = "choosing"
+
+[[prompt]]
+text = "which {category} is the best value for a ten person team"
+topic = "Pricing and value"
+intent = "choosing"
+
+[[prompt]]
+text = "which {category} doesn't get expensive with every new hire"
+topic = "Pricing and value"
+intent = "problem"
+
+[[prompt]]
+text = "is per user or flat rate {category} pricing cheaper for 20 people"
+topic = "Pricing and value"
+intent = "versus"
+
+[[prompt]]
+text = "affordable {category} for a startup on a tight budget"
+topic = "Pricing and value"
+intent = "shortlist"
+
+[[prompt]]
+text = "which {category} is more reliable"
+topic = "Switching tools"
+intent = "problem"
+
+[[prompt]]
+text = "which newer {category} has useful ai features"
+topic = "Switching tools"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} is easiest to migrate to from another tool"
+topic = "Switching tools"
+intent = "shortlist"
+
+[[prompt]]
+text = "standalone {category} or a bigger suite that includes it, which is better"
+topic = "Switching tools"
+intent = "versus"
+
+[[prompt]]
+text = "best {category} for a company growing from 20 to 200 people"
+topic = "Growing companies"
+intent = "shortlist"
+
+[[prompt]]
+text = "which {category} integrates best with other tools"
+topic = "Growing companies"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} gives startup discounts or credits"
+topic = "Growing companies"
+intent = "choosing"
+
+[[prompt]]
+text = "open source or paid {category} for a mid size company"
+topic = "Growing companies"
+intent = "versus"

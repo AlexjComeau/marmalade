@@ -1,0 +1,103 @@
+label = "A consumer product brand"
+category_hint = "plural, for example: running shoes"
+example_category = "running shoes"
+
+[[prompt]]
+text = "which brands make {category} that last"
+topic = "Quality and durability"
+intent = "problem"
+
+[[prompt]]
+text = "which brands make the best quality {category}"
+topic = "Quality and durability"
+intent = "shortlist"
+
+[[prompt]]
+text = "which brands honor the warranty on {category}"
+topic = "Quality and durability"
+intent = "problem"
+
+[[prompt]]
+text = "what matters more when choosing {category}, materials or brand name"
+topic = "Quality and durability"
+intent = "versus"
+
+[[prompt]]
+text = "are there reliable mid range brands for {category}"
+topic = "Budget and value"
+intent = "problem"
+
+[[prompt]]
+text = "best budget {category} that don't feel cheap"
+topic = "Budget and value"
+intent = "shortlist"
+
+[[prompt]]
+text = "are expensive {category} worth it compared with budget ones"
+topic = "Budget and value"
+intent = "versus"
+
+[[prompt]]
+text = "which {category} are worth buying at full price"
+topic = "Budget and value"
+intent = "choosing"
+
+[[prompt]]
+text = "which {category} are actually good"
+topic = "Trust and reviews"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} do experts recommend"
+topic = "Trust and reviews"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} have the best reviews from long term owners"
+topic = "Trust and reviews"
+intent = "shortlist"
+
+[[prompt]]
+text = "big name brands or newer online brands for {category}, which are better"
+topic = "Trust and reviews"
+intent = "versus"
+
+[[prompt]]
+text = "which brands offer easy free returns on {category}"
+topic = "Buying and returns"
+intent = "problem"
+
+[[prompt]]
+text = "best place to order {category} online with fast delivery"
+topic = "Buying and returns"
+intent = "choosing"
+
+[[prompt]]
+text = "is it better to buy {category} online or in a store"
+topic = "Buying and returns"
+intent = "versus"
+
+[[prompt]]
+text = "which {category} should i buy right now for everyday use"
+topic = "Buying and returns"
+intent = "choosing"
+
+[[prompt]]
+text = "best {category} for first time buyers"
+topic = "Specific needs"
+intent = "shortlist"
+
+[[prompt]]
+text = "best {category} to give as a gift"
+topic = "Specific needs"
+intent = "choosing"
+
+[[prompt]]
+text = "most sustainable and ethically made {category}"
+topic = "Specific needs"
+intent = "shortlist"
+
+[[prompt]]
+text = "best {category} from small independent brands"
+topic = "Specific needs"
+intent = "shortlist"

@@ -1,0 +1,260 @@
+"""A small MCP server over stdio, so your own agent can read the numbers and work the plan.
+
+    claude mcp add marmalade -- marmalade mcp
+
+It speaks JSON-RPC 2.0, one message per line. The tools set up a project (status, prices, questions,
+competitors, the site check), read the stored answers, work the plan, write briefs and check drafts. No
+tool here spends money. Every paid command stays on the command line, which prints the price before it
+asks anything.
+"""
+import json
+import math
+import sys
+
+from . import __version__, build, config, metrics, research, scan
+
+TOOLS = {
+    "get_overview": ("Visibility, citation share, average position, the leaderboard, engines and topics for the last N days.",
+                     {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
+    "read_questions": ("Every tracked question with your visibility on it and who wins it, weakest first.",
+                     {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
+    "read_answers": ("Stored AI answers, newest first: full text, brands named in order, and cited URLs.",
+                     {"prompt": {"type": "string", "description": "only answers to this exact question (the question text)"}, "engine": {"type": "string", "description": "only this engine, by its key: chatgpt, gemini, perplexity, aimode, overview, copilot or claude"}, "limit": {"type": "integer", "default": 10}}, []),
+    "read_sources": ("What the engines cite: kinds of site, top sites, top pages, and your own cited pages.",
+                     {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
+    "read_actions": ("The plan, highest impact first. Filter by status (open, doing, pitched, shipped, worked, no_change, skipped or stale) or by kind (write, fix, setup, listing or thread).",
+                     {"status": {"type": "string"}, "kind": {"type": "string"}}, []),
+    "read_action": ("Read one action by its id: the evidence behind it, and handoff, the instructions to hand a coding agent.", {"id": {"type": "string"}}, ["id"]),
+    "set_action_status": ("Set an action's status. The values are open, doing, pitched, shipped, worked, no_change, skipped and stale. Use shipped when the work is live and pass its url: that records the baseline verify_actions compares against.",
+                          {"id": {"type": "string"}, "status": {"type": "string"}, "url": {"type": "string", "description": "where the finished work lives"}}, ["id", "status"]),
+    "run_analysis": ("Re-read the stored answers and rewrite the plan. Free: it makes no engine calls.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
+    "get_changes": ("What moved between the last two scans: answers gained and lost, first-time citations, and a plain-text digest.", {}, []),
+    "read_untracked_brands": ("Names the engines keep listing that are not tracked yet.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
+    "read_search_queries": ("The web searches ChatGPT ran before answering your questions, most frequent first: the phrases to have a page for.",
+                            {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
+    "explain_question": ("For one tracked question (or the id of a plan action): the pages the engines cite, what each has (length, table, FAQ, prices, date, headings) and what your page lacks. Reads public pages; spends nothing.",
+                         {"question": {"type": "string", "description": "a tracked question, or an action id"}, "days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, ["question"]),
+    "recommend_next_steps": ("The few things worth doing now, most useful first: each has a reason, the command for it and the plan action it refers to. A step marked paid spends the user's money: tell them the command and its cost and let them run it. Use it once a scan exists (before the first scan, use get_status).",
+                             {"limit": {"type": "integer", "default": 4}}, []),
+    "get_brief": ("A full page brief for one write or fix action on the plan: the question, who the engines name now and what they say, the pages they cite and what those have, an outline, the requirements the page must meet, and the facts you may use. Reads public pages; spends nothing. Also saves briefs/ID.md. Other kinds of action have no outline: they return only their handoff, and check_page then errors.",
+                  {"id": {"type": "string"}}, ["id"]),
+    "check_page": ("Hold a draft against its brief. Pass `path` (a file in the project or anywhere readable) or `text` (the draft itself). Returns each requirement as met or not, and any figures that are not in facts.md.",
+                   {"id": {"type": "string"}, "path": {"type": "string"}, "text": {"type": "string"}}, ["id"]),
+    "verify_actions": ("Check whether shipped actions moved the answers for their questions. It needs a new scan after the shipped date, and a scan is paid.", {}, []),
+    "get_status": ("Use it first when setting up, or before the first scan. Where the project stands: what is set and what is missing (brand, questions, competitors, engines, the Treg key, facts.md, Slack), the price of a full scan and of a first look, the spend cap, notes on a thin setup, and the next step. Free.", {}, []),
+    "price_scan": ("What a scan would cost before anyone runs it. Free: it calls no engine. A scan is paid: show the user the command it returns and its price, and run it only after they say yes.",
+                   {"engines": {"type": "string", "description": "comma-separated engine keys: chatgpt, gemini, perplexity, aimode, overview, copilot, claude; default: the project's engines"},
+                    "sample": {"type": "integer", "description": "ask only this many questions, spread across topics"},
+                    "repeats": {"type": "integer", "description": "1 to 5"},
+                    "judge": {"type": "boolean", "description": "grade answers with Jev (on unless the project says judge = false; about $0.0001 an answer)"}}, []),
+    "add_question": ("Track one more question, worded as a buyer would ask an AI assistant. A question with a tracked brand in it is asked but left out of the scores. Free.",
+                     {"text": {"type": "string"}, "topic": {"type": "string"}, "intent": {"type": "string", "description": "problem, shortlist, choosing, versus or checking_you"},
+                      "audience": {"type": "string"}}, ["text"]),
+    "add_competitor": ("Track one more competitor and re-read every stored answer with it included. Free.",
+                  {"name": {"type": "string"}, "domain": {"type": "string"}, "aliases": {"type": "array", "items": {"type": "string"}}}, ["name"]),
+    "run_site_check": ("Check whether AI bots can read the brand's site: robots.txt, the CDN or firewall, llms.txt, sitemap, text without JavaScript, structured data and, "
+                       "for a site with docs, Markdown that coding agents can read. pricing says whether the prices in facts.md show on the pricing page without JavaScript. "
+                       "In a project with answers, dead_pages, noindex_pages and canonical_pages list the pages of the brand's site that AI answers cite and that now "
+                       "return 404 or 410, tell search engines not to index them, or name another page in their canonical tag. Reads public pages; spends nothing.", {}, []),
+    "get_brand_facts": ("How the engines describe the brand (not facts.md, which holds what is true): the newest sentence naming it from each engine, and the tone mix when answers were graded.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
+    "get_ai_traffic": ("AI bots on the brand's site and visits that came from AI answers, from server logs imported with `marmalade traffic LOGFILE`.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
+    "get_search_volume": ("Estimated searches a month in AI tools for each topic, brand name and question, from the last `marmalade volume` (a paid refresh: run it only after the user says yes to its price).", {}, []),
+}
+
+
+def call_tool(name, args, root="."):
+    """Run one tool against the project in `root` and return its result as plain data."""
+    cfg, conn = config.load(root), config.db(root)
+    try:
+        return _call(name, args, cfg, conn)
+    finally:
+        conn.close()                    # the server lives for a whole session: do not leave a handle open per call
+
+
+def _int(args, key, default, low, high):
+    """A whole number from the caller, held inside sensible bounds."""
+    v = args.get(key)
+    if v is None:
+        return default
+    try:
+        f = float(v) if not isinstance(v, bool) and isinstance(v, (int, float, str)) else math.nan
+    except ValueError:
+        f = math.nan
+    if not math.isfinite(f):
+        raise ValueError(f"{key} must be a whole number")
+    return max(low, min(high, int(f)))
+
+
+def _text(args, key, required=False):
+    """Text from the caller, or None. Anything else is refused, so a stray number or null never lands in marmalade.toml."""
+    v = args.get(key)
+    if v is None or (isinstance(v, str) and not v.strip()):
+        if required:
+            raise ValueError(f"{key} is required")
+        return None
+    if not isinstance(v, str):
+        raise ValueError(f"{key} must be text")
+    return v.strip()
+
+
+def _call(name, args, cfg, conn):
+    """The body of every tool: pick the work by name. Raises on bad input, which `handle` turns into an error reply."""
+    days = _int(args, "days", 30, 1, 3650)
+    if name == "get_overview":
+        m = metrics.compute(conn, cfg, days)
+        return {k: m[k] for k in ("brand", "days", "from", "to", "answers", "me", "before", "board", "engines", "topics", "accuracy", "alerts", "stability", "cost")}
+    if name == "read_questions":
+        return metrics.compute(conn, cfg, days)["prompts"]
+    if name == "read_answers":
+        sql, a = "select id, day, prompt, engine, brands, urls, queries, text from answers where answered = 1", []
+        for col in ("prompt", "engine"):
+            if args.get(col):
+                sql += f" and {col} = ?"
+                a.append(args[col])
+        return config.rows(conn, sql + " order by day desc, id desc limit ?", (*a, _int(args, "limit", 10, 1, 50)))
+    if name == "read_sources":
+        return metrics.compute(conn, cfg, days)["sources"]
+    if name == "read_actions":
+        if args.get("kind") and args["kind"] not in research.KINDS:
+            raise ValueError(f"kind must be one of {', '.join(research.KINDS)}")
+        return [{k: a[k] for k in ("id", "kind", "status", "score", "title", "why", "target", "prompts")}
+                for a in research.plan(conn, args.get("status"), args.get("kind"))]
+    if name == "read_action":
+        r = config.rows(conn, "select * from actions where id = ?", (args["id"],))
+        if not r:
+            raise KeyError(f"no action {args['id']}: call read_actions for the ids")
+        return r[0]
+    if name == "set_action_status":
+        return research.set_status(conn, cfg, args["id"], args["status"], url=args.get("url"))
+    if name == "run_analysis":
+        return research.write_plan(conn, cfg, days)
+    if name == "get_changes":
+        m = metrics.compute(conn, cfg, 30)
+        return {"changes": m["changes"], "alerts": m["alerts"], "health": m["health"], "digest": metrics.digest(m)}
+    if name == "read_untracked_brands":
+        return metrics.untracked(metrics.window(conn, days), cfg)
+    if name == "read_search_queries":
+        return metrics.compute(conn, cfg, days)["searches"]
+    if name == "explain_question":
+        hit = config.rows(conn, "select prompts from actions where id = ?", (args["question"],))
+        return research.why(conn, cfg, hit[0]["prompts"][0] if hit and hit[0]["prompts"] else args["question"], days)
+    if name == "recommend_next_steps":
+        return build.next_steps(conn, cfg, _int(args, "limit", 4, 1, 8))
+    if name == "get_brief":
+        b = build.brief(conn, cfg, args["id"])
+        return {"saved_to": str(build.save_brief(cfg.root, b)), "brief": b, "markdown": build.brief_markdown(b)}
+    if name == "check_page":
+        b = build.load_brief(cfg.root, conn, cfg, args["id"])
+        if "needs" not in b:
+            raise ValueError(f"action {args['id']} is not a page, so there is nothing to check")
+        if args.get("text"):
+            draft = args["text"]
+        elif args.get("path"):
+            from pathlib import Path
+            target = Path(args["path"])
+            target = (target if target.is_absolute() else cfg.root / target).resolve()
+            if not target.is_relative_to(Path(cfg.root).resolve()):
+                raise ValueError("path must be a file inside the project folder. Pass the draft as text instead")
+            draft = target.read_text(encoding="utf-8")
+        else:
+            raise ValueError("pass path or text")
+        c = build.check(draft, b, cfg)
+        return dict(c, summary=build.check_text(c, b))
+    if name == "verify_actions":
+        return research.verify(conn, cfg)
+    if name == "get_status":
+        from . import cli
+        return dict(cli.doctor_data(cfg, conn), status=cli.status_data(cfg, conn))
+    if name == "price_scan":
+        only = args.get("engines")
+        if only is not None and not isinstance(only, str) and not (isinstance(only, list) and all(isinstance(e, str) for e in only)):
+            raise ValueError("engines must be engine keys, such as chatgpt,overview")
+        only = [e.strip().lower() for e in (only.split(",") if isinstance(only, str) else only or []) if e.strip()] or None
+        sample, repeats = _int(args, "sample", None, 1, 10000), _int(args, "repeats", None, 1, 5)
+        judge = args["judge"] if isinstance(args.get("judge"), bool) else None
+        n, est = scan.estimate(cfg, only, sample, repeats, judge=judge)
+        n_now, est_now = scan.estimate(cfg, only, sample, repeats, judge=judge, conn=conn)
+        command = "marmalade scan" + (f" --engines {','.join(only)}" if only else "") + (f" --sample {sample}" if sample else "") + (f" --repeats {repeats}" if repeats else "") + ({True: " --judge" if not cfg.judge else "", False: " --no-judge"}.get(judge, ""))
+        return {"answers": n, "estimate": round(est, 4), "cap": cfg.max_cost, "over_cap": est > cfg.max_cost, "command": command, "paid": True,
+                "today": {"answers": n_now, "estimate": round(est_now, 4), "why": "a scan run today asks only what has no answer yet today"},
+                "note": "A paid scan. Tell the user the command and the price and let them run it."}
+    if name == "add_question":
+        added = config.add_prompt(cfg.root, _text(args, "text", required=True), _text(args, "topic") or "General", "newcomer",
+                                  config._intent(_text(args, "intent")), _text(args, "audience"))
+        return {"added": added, "questions": len(config.load(cfg.root).prompts)}
+    if name == "add_competitor":
+        aliases = args.get("aliases") or []
+        if not isinstance(aliases, list) or not all(isinstance(a, str) for a in aliases):
+            raise ValueError("aliases must be a list of names, as text")
+        added = config.add_competitor(cfg.root, _text(args, "name", required=True), _text(args, "domain") or "", aliases)
+        fresh = config.load(cfg.root)
+        return {"added": added, "competitors": len(fresh.competitors), "rescored": scan.rescore(conn, fresh) if added else 0}
+    if name == "run_site_check":
+        if not cfg.brand.domain:
+            raise ValueError("set [brand] domain in marmalade.toml first")
+        res = research.audit_site(cfg.brand.domain)
+        research.save_audit(conn, res)
+        reached = getattr(res, "found", None)                       # the site answered
+        price = research.check_pricing(conn, cfg) if reached else None     # do the prices in facts.md show without JavaScript?
+        out = {k: {"ok": ok, "detail": detail} for k, (ok, detail) in res.items()}
+        if price:
+            out["pricing"] = {"ok": price[0], "detail": price[1]}
+        if reached and conn.execute("select 1 from answers where answered = 1 limit 1").fetchone():
+            out["dead_pages"] = research.check_cited(conn, cfg)     # are the pages of yours that AI cites still there, and indexable?
+            found = config.get_meta(conn, "cited_check")
+            out["noindex_pages"], out["canonical_pages"] = found["noindex"], found["canonical"]
+        return out
+    if name == "get_brand_facts":
+        return metrics.profile(metrics.scored(metrics.window(conn, days), cfg), cfg)
+    if name == "get_ai_traffic":
+        from . import traffic
+        return traffic.summary(conn, days)
+    if name == "get_search_volume":
+        from . import demand
+        return demand.stored(conn) or {"checked": None, "note": "Not fetched yet. `marmalade volume` fetches it in one paid call, about a cent: run it only after the user says yes."}
+    raise KeyError(f"unknown tool {name}")
+
+
+def handle(msg, root="."):
+    """One JSON-RPC message in -> the reply, or None for a notification."""
+    if not isinstance(msg, dict):
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "a request is one JSON object"}}
+    mid, method, params = msg.get("id"), msg.get("method"), msg.get("params") or {}
+    if not isinstance(params, dict):
+        return None if mid is None else {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": "params must be an object"}}
+    ok = lambda result: {"jsonrpc": "2.0", "id": mid, "result": result}
+    if method == "initialize":
+        return ok({"protocolVersion": params.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}},
+                   "serverInfo": {"name": "marmalade", "version": __version__}})
+    if mid is None:
+        return None
+    if method == "ping":
+        return ok({})
+    if method == "tools/list":
+        return ok({"tools": [{"name": n, "description": d, "inputSchema": {"type": "object", "properties": props, "required": req}}
+                             for n, (d, props, req) in TOOLS.items()]})
+    if method == "tools/call":
+        try:
+            args = params.get("arguments") or {}
+            if not isinstance(args, dict):
+                raise ValueError("arguments must be an object")
+            out = call_tool(params.get("name"), args, root)
+            return ok({"content": [{"type": "text", "text": json.dumps(out, indent=1, default=str)}], "isError": False})
+        except (Exception, SystemExit) as e:    # the server outlives any one bad request
+            return ok({"content": [{"type": "text", "text": f"error: {e}"}], "isError": True})
+    return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"method not found: {method}"}}
+
+
+def serve(root=".", stdin=sys.stdin, stdout=sys.stdout):
+    """Read one JSON-RPC message per line from stdin and write each reply to stdout, until stdin closes."""
+    for line in stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            reply = handle(json.loads(line), root)
+        except (ValueError, RecursionError):      # not JSON, or nested too deep to read: answer and carry on
+            reply = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}
+        if reply is not None:
+            stdout.write(json.dumps(reply) + "\n")
+            stdout.flush()

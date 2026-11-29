@@ -1,0 +1,16 @@
+{
+  "name": "marmalade",
+  "owner": {
+    "name": "Alex Comeau"
+  },
+  "metadata": {
+    "description": "Marmalade for Cursor: AI visibility tracking with four skills, four commands and an MCP server."
+  },
+  "plugins": [
+    {
+      "name": "marmalade",
+      "source": "plugin",
+      "description": "AI visibility tracking for your agent: which brands ChatGPT, Gemini, Perplexity, Google AI Mode, Google AI Overviews, Copilot and Claude name for your buyers' questions, whether AI bots can read your site, and the pages to write. Needs the marmalade command, which you install with pipx (see the project page)."
+    }
+  ]
+}

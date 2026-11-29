@@ -1,0 +1,30 @@
+# Marmalade
+
+> Marmalade is an open source AI visibility tracker, an alternative to Profound, Peec AI and Jam. It asks ChatGPT, Gemini, Perplexity, Google AI Mode, Google AI Overviews, Copilot and Claude the questions a brand's buyers ask, records which brands each answer names and cites, and turns the answers into a ranked plan of pages to write or fix, with a brief for each page and a check of the draft. It runs on your own machine and keeps every answer in one SQLite file. The only cost is the API calls, paid to Treg (treg.to), the service that asks each engine: about $4.80 a month for 50 questions on six engines once a week. MIT licensed. Python 3.12 or newer, no other dependencies.
+
+Install with `pipx install git+https://github.com/AlexjComeau/marmalade`. Try it with `marmalade demo`. Check whether AI bots can read a site, for free, with `marmalade audit yoursite.com`. Set up tracking with `marmalade start yoursite.com`: it asks for the Treg key with the typing hidden, and asks before it spends anything. For AI agents, `npx skills add AlexjComeau/marmalade` installs four skills.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/README.md): what it does, what it costs, how it compares
+- [Quick start](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/quickstart.md): from install to a first real report in ten minutes
+- [Glossary](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/glossary.md): what Treg, Jev, a first look, the plan and the other product words mean
+- [From an answer to a page](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/next-steps.md): next steps, page briefs and checking a draft
+- [AI on your site](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/traffic.md): AI bots and visits from AI answers, from your server logs
+- [Command reference](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/commands.md): every command and argument
+- [Configuration](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/configuration.md): every key in marmalade.toml, every file
+- [How the numbers are computed](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/scoring.md)
+- [How answers are graded](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/judging.md): Jev, a decision model made by TypeSafe, checks every answer for mentions, tone, recommendations, competitors and your facts, for about $0.0001 an answer
+- [Engines and costs](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/engines.md)
+- [Using it from your agent](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/agent.md): the MCP server, the Claude Code, Codex and Cursor plugins, JSON output
+- [What the paid trackers cost](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/compare.md): Jam, Peec AI, OtterlyAI and Profound side by side
+- [FAQ](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/faq.md)
+
+## Optional
+
+- [Notes for AI agents](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/AGENTS.md)
+- [Run it on a schedule](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/schedule.md)
+- [A report in Slack](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/slack.md)
+- [Troubleshooting](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/troubleshooting.md)
+- [Architecture](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/architecture.md)
+- [Changelog](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/CHANGELOG.md)

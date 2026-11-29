@@ -1,0 +1,16 @@
+name: An idea
+description: Something Marmalade should do, or do better.
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you want to do
+      description: The job you are trying to get done, and where Marmalade gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: Who it helps and how often you would use it.

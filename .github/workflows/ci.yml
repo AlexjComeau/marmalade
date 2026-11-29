@@ -1,0 +1,29 @@
+name: tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:          # every system on demand: Actions, tests, Run workflow
+permissions:
+  contents: read              # the tests only read the code
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true    # a newer push replaces a run that is still going
+jobs:
+  test:
+    strategy:
+      fail-fast: false        # let every job report, so one machine's trouble does not hide the others
+      matrix:
+        # A private repo pays for Actions, and a macOS minute counts as ten. While the repo is private, a push
+        # tests on Linux only and a manual run tests all three systems. A public repo runs free, so once it is
+        # public every push tests on all three again.
+        os: ${{ fromJSON(github.event.repository.private && github.event_name != 'workflow_dispatch' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        python: ["3.12", "3.13", "3.14"]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}      # reported, not yet required: Windows is new here
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests
+      - run: pip install . && marmalade demo && marmalade -C marmalade-demo plan

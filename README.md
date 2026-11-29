@@ -1,0 +1,395 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/banner-dark.svg">
+    <img src="brand/banner-light.svg" width="720" alt="Marmalade: find out which brands AI recommends to your buyers.">
+  </picture>
+</p>
+
+<p align="center">English&nbsp;&nbsp;·&nbsp;&nbsp;<a href="README.zh-CN.md">简体中文</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="README.ja.md">日本語</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="README.es.md">Español</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="README.pt-BR.md">Português</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="README.de.md">Deutsch</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="README.fr.md">Français</a></p>
+
+<p align="center">Built by <a href="https://github.com/AlexjComeau">Alex Comeau</a></p>
+
+<p align="center">
+  <a href="https://github.com/AlexjComeau/marmalade/actions/workflows/ci.yml"><img src="https://github.com/AlexjComeau/marmalade/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-b85a00" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/python-3.12%2B-b85a00" alt="Python 3.12 or newer">
+  <img src="https://img.shields.io/badge/dependencies-none-b85a00" alt="No dependencies">
+  <a href="docs/judging.md"><img src="https://img.shields.io/badge/graded%20by-Jev%201.14-b85a00" alt="Answers graded by Jev 1.14"></a>
+</p>
+
+<p align="center">
+  <a href="https://alexjcomeau.github.io/marmalade/">Demo report</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="docs/README.md">Docs</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="docs/compare.md">Compare</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="CHANGELOG.md">Changelog</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://github.com/AlexjComeau/marmalade/discussions">Discussions</a>
+</p>
+
+## Stop paying hundreds for AEO / GEO.
+
+**Marmalade asks ChatGPT, Gemini, Perplexity and four other AI engines the questions your buyers ask, and
+shows you which brands they recommend.** Then it gives you a ranked plan of pages to write or fix, so they
+name you too.
+
+For AEO (answer engine optimization), it is an open source alternative to Profound, Peec AI and Jam. It
+runs on your machine and keeps every answer. You pay only for the API calls: about **$4.80 a month** for 50
+questions on six engines every week. Jam's entry plan lists the same tracking at $144 a month
+([every plan compared](docs/compare.md)).
+
+Every answer is graded by [Jev](docs/judging.md), a decision model made by TypeSafe, for about $0.0001 an
+answer. Jev decides which brands an answer really means, so a common word, or another company with your
+name, is not counted as yours. It also grades how the answer describes each brand, which one it
+recommends, and whether it gets your facts right. Jev returns labels and probabilities, never text of its
+own.
+
+<p align="center">
+  <img src="docs/demo.gif" width="800" alt="One command builds a sample project, then the report opens: scores, a trend line and a leaderboard">
+</p>
+
+See it before you install: [the demo report](https://alexjcomeau.github.io/marmalade/), or
+[a real report on PostHog](https://alexjcomeau.github.io/marmalade/posthog/) ([its files](examples/live-report/)),
+which took 118 answers from five engines and cost 20 cents. There are also cards showing
+[who AI names](examples/who-gets-named/) for product analytics, CRMs and email marketing.
+
+## Get started
+
+Setting up with an AI agent? Give it this repo's link. [AGENTS.md](AGENTS.md) has the steps it follows.
+
+```bash
+pipx install git+https://github.com/AlexjComeau/marmalade    # Python 3.12 or newer, no other dependencies
+```
+
+New to pipx? [Install it first](https://pipx.pypa.io). Upgrade later with `pipx upgrade marmalade-ai`, and
+remove it with `pipx uninstall marmalade-ai`. Windows notes are in the [FAQ](docs/faq.md).
+
+1. **Audit your site for free.** `marmalade audit yoursite.com` checks whether AI bots can read your site.
+   It needs no key and no project.
+2. **Get a Treg key.** Marmalade reaches every engine through [Treg](https://treg.to), a service that gives
+   you one key and one bill for all of them. You sign up and pay there, per answer. There is no Marmalade
+   account. On 26 November 2026, a new verified Treg account came with $1.00 of free credit, enough for
+   about twenty first looks.
+3. **Set up and take a first look.** `marmalade start yoursite.com` asks for your key with the typing
+   hidden and saves it in the project's `.env` file. After you say yes, it drafts your competitors and about
+   25 questions from your home page, for under a cent. Then it offers a first look: 10 questions on
+   ChatGPT, Google AI Overviews and Perplexity, for about 5 cents. It asks before each paid step, and it
+   opens your report at the end.
+4. **Check the draft, then scan everything.** `start` makes a project folder, `marmalade-yoursite-com`. Read
+   its `marmalade.toml`, the file that lists your brand, competitors and questions. Fix any competitor it got
+   wrong, and cut the questions no buyer would ask. Then:
+
+   ```bash
+   cd marmalade-yoursite-com
+   marmalade run       # every question on every engine, then the plan and the report
+   ```
+
+   `marmalade run` prints its price and asks before it spends. `marmalade schedule` puts it on a timer: a
+   cron line, a macOS launchd job, or a [GitHub Actions workflow](examples/scheduled-scan/marmalade.yml)
+   that runs while your computer is off. Add a Slack webhook to `.env` and every run posts the headline
+   numbers to Slack ([two minutes of setup](docs/slack.md)).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/commands-dark.svg">
+    <img src="docs/commands-light.svg" width="1100" alt="The five steps and their commands: set up (init, doctor), scan, read (report, changes), fix (plan, why, verify), repeat (run, schedule, slack).">
+  </picture>
+</p>
+
+No key yet? `marmalade demo --open` builds a made-up project and opens its report. In a project, plain
+`marmalade` tells you where things stand and what to run next. [Your first ten minutes](docs/quickstart.md)
+walks through every step, including how to do each one by hand. The product's own words, such as first
+look, the plan and brief, are defined in the [glossary](docs/glossary.md).
+
+## How it works
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.svg">
+    <img src="docs/how-it-works-light.svg" width="1100" alt="Your questions go through Treg to seven AI engines. Every answer is stored on your machine. From the answers you get the report, the plan and an MCP server for your agent.">
+  </picture>
+</p>
+
+Marmalade sends each question through Treg and stores the full answer on your machine. Everything else,
+from the scores to the plan, is worked out from those stored answers. Each answer is graded once by Jev,
+through the same Treg key, and the model's version is stored with the grade
+([what Jev is asked, word for word](docs/judging.md)).
+
+## What you get
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/report-dark.png">
+    <img src="docs/report-light.png" width="900" alt="The marmalade report on demo data: a one-sentence summary, the first three actions, visibility, citation share, average position, a trend line and a leaderboard">
+  </picture>
+</p>
+
+### Three numbers
+
+| Number | What it means |
+| - | - |
+| Visibility | The share of answers that name you |
+| Citation share | The share of answers that link to your site |
+| Average position | Where you come among the brands you track, when you are named |
+
+A visibility of 40% means 40 of every 100 counted answers named you. Answers vary from one scan to the
+next, so each figure carries a noise band, and a move smaller than the band is marked "within noise".
+Questions that already name you or a competitor are asked but left out of the scores, so the numbers come
+from questions any brand could win. Each number is worked out from answers like this one
+([how, in detail](docs/scoring.md)):
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/anatomy-dark.svg">
+    <img src="docs/anatomy-light.svg" width="900" alt="One made-up AI answer to 'best crm for a small agency' naming three brands with Lumen second, citing a link on Lumen's own site and graded for tone, and how it adds to Visibility, Citation share and Average position.">
+  </picture>
+</p>
+
+### Who gets named, and how
+
+- **A leaderboard** against the competitors you pick, with each brand's share of voice, a trend line and
+  breakdowns by engine, topic, question, buyer stage, who is asking and audience.
+- **A competitor map from the first report.** It shows who the answers name in each topic, including names
+  you do not track yet. `marmalade discover` lists those names, and `marmalade add-competitor` tracks one by
+  re-reading the answers you already have, so nothing is asked again.
+- **How AI describes you.** The newest sentence each engine wrote about you, side by side, with the tone
+  of every mention. Answers that name you are checked against your `facts.md`, and a wrong price, a wrong
+  plan or a description of a different product is flagged.
+- **Your niche and the rest.** Set `niche`, or let Marmalade spot it in your questions, and the report
+  splits your numbers between the questions that name it and the rest.
+- **The answers themselves.** Open any question in the report to read what each engine said, with every
+  tracked brand marked, and the pages it cited, grouped by kind: your site, competitors' sites, review
+  sites, community and docs.
+
+### What to fix
+
+`marmalade analyse` turns the answers into the plan: ranked actions of five kinds.
+
+| Kind | When it appears |
+| - | - |
+| Write a page | A question with three or more answers names you in 34% of them or fewer, whether competitors win it or none is named yet |
+| Fix a page | Your page is cited but the answer does not name you; an answer gets a fact wrong; a page of yours the engines cite returns 404, says noindex or names another page as its canonical; or a review or GitHub page cited in answers about you should be checked against your facts |
+| Site setup | robots.txt or your CDN turns AI bots away; or there is no llms.txt, no sitemap, no structured data, no text or prices without JavaScript, no Markdown docs for coding agents, or there are pages with almost no text of their own |
+| Get listed | A third-party page carries your competitors into answers you are missing from |
+| Join a thread | A thread the engines quote names your competitors and not you |
+
+Each action says how many answers are behind it and comes with instructions you can hand to your own AI
+agent. `marmalade next` says what is worth doing now. `marmalade brief ID` writes a page brief from the
+answers and the pages the engines cite: who is named in your place, what those pages have that yours
+lacks, an outline, and the facts you may use. Your agent or a writer drafts the page, and the draft check,
+`marmalade check draft.md --for ID`, holds it against the brief and lists any figure that is not in your
+facts file.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/loop-dark.svg">
+    <img src="docs/loop-light.svg" width="1100" alt="The loop: scan, decide with marmalade next, get a brief, your agent writes the page, check the draft, verify on the next scan.">
+  </picture>
+</p>
+
+`marmalade why ID` reads the pages the engines cite for a question and lists how they differ from yours,
+such as a comparison table, a FAQ, prices, a date or structured data. It shows what those pages have; it
+cannot say why an engine chose them. When the page is live, mark it with
+`marmalade action ID --status shipped --url https://...`, keep scanning, and `marmalade verify` tells you
+whether the answers moved or the new page got cited. The whole loop, step by step:
+[docs/next-steps.md](docs/next-steps.md).
+
+### Alerts, data and extras
+
+- **Alerts.** A question lost on three engines, a wrong fact or an engine that is down leads the report, the
+  digest and the Slack message. `marmalade changes` prints what moved since the last scan.
+- **Demand.** `marmalade volume` estimates how often people ask AI tools about each topic and brand you
+  track, for about a cent. Busier topics move their actions up the plan.
+- **AI bots on your site.** `marmalade traffic access.log` reads your own server logs: which AI bots read
+  which pages, where they hit errors, and how many people arrived from AI answers. It is free and sends
+  nothing anywhere ([how to get the logs](docs/traffic.md)).
+- **A card to share.** `marmalade card` draws a "who AI names" image from your answers, with your brand in
+  orange. It is free.
+- **Your data as files.** `marmalade export` writes the numbers, the plan and every stored answer as CSV, and
+  `marmalade report --md` writes a short Markdown version for a pull request or a wiki.
+- **Your existing questions.** `marmalade add-prompt --from export.csv` imports a list from another tracker
+  or a spreadsheet. `marmalade suggest --from calls.txt` hands sales call notes or support tickets to your
+  agent, which pulls out the questions your buyers ask in their own words.
+
+## Use it from your agent
+
+`marmalade init` connects your AI agents as it sets up a project. It writes the MCP settings that Claude
+Code, Cursor and VS Code read when they open the folder (MCP is the standard way an agent calls a tool),
+and an `AGENTS.md` that tells any agent which commands cost money. `marmalade connect` does the same for an
+existing project, and every command an agent needs prints JSON with `--json`. For another MCP client, add
+the server yourself:
+
+```bash
+claude mcp add marmalade -- marmalade -C /path/to/project mcp
+```
+
+The plugin adds the same tools plus four commands, `/marmalade:setup`, `/marmalade:report`,
+`/marmalade:next-action` and `/marmalade:build-page`. Each one needs Marmalade installed first.
+
+| Agent | Install |
+| - | - |
+| Claude Code | `/plugin marketplace add AlexjComeau/marmalade`, then `/plugin install marmalade@marmalade` |
+| Codex | `codex plugin marketplace add AlexjComeau/marmalade`, then install Marmalade from `/plugins` |
+| Cursor | Copy the [plugin](plugin/) folder to `~/.cursor/plugins/local/marmalade`, then run Developer: Reload Window. The button below adds the MCP server alone. |
+| Other agents | `npx skills add AlexjComeau/marmalade` installs the four skills below (it needs Node.js 22 or newer) |
+
+<a href="https://cursor.com/install-mcp?name=marmalade&amp;config=eyJjb21tYW5kIjoibWFybWFsYWRlIiwiYXJncyI6WyJtY3AiXX0="><img src="https://cursor.com/deeplink/mcp-install-dark.svg" alt="Add Marmalade's MCP server to Cursor" height="32"></a>
+
+### Skills for your agent
+
+| Skill | What your agent can do with it |
+| - | - |
+| [ai-visibility-tracking](plugin/skills/ai-visibility-tracking/SKILL.md) | Set up tracking, price a first scan, run it with your yes, read the report |
+| [ai-crawler-check](plugin/skills/ai-crawler-check/SKILL.md) | Check whether AI bots can read your site, and fix what blocks them. Free |
+| [ai-bot-traffic](plugin/skills/ai-bot-traffic/SKILL.md) | Read which AI bots visit and who arrives from AI answers, from your logs. Free |
+| [ai-answer-to-page](plugin/skills/ai-answer-to-page/SKILL.md) | Turn a question you lose into a brief, a page and a checked draft |
+
+No Node.js 22? Copy the folders in [plugin/skills](plugin/skills/) into your agent's skills folder, for
+example `.claude/skills/` in your project for Claude Code.
+
+The tools set up a project, read the stored answers, work the plan, write briefs and check drafts.
+`/marmalade:build-page` writes the page, and puts it up as a pull request only when you say so. No MCP tool
+spends money. A paid command reaches your agent marked as paid, and the agent runs it only after it tells
+you the price and you say yes. Setup for other clients and the full list of tools:
+[docs/agent.md](docs/agent.md).
+
+## What it costs
+
+You pay Treg for the calls and nothing else. These are the estimates per answer that the setup check
+(`marmalade doctor`) and `--dry-run` use:
+
+| Engine | Per answer |
+| - | - |
+| Google AI Mode, Google AI Overviews | $0.00015 |
+| Gemini | $0.0024 |
+| ChatGPT | $0.0028 |
+| Perplexity | $0.002 |
+| Copilot (Bing) | $0.015 |
+| Claude | $0.065 |
+
+Fifty questions on the first six engines make 300 answers, about $1.12 a scan. Weekly, that is about $4.80
+a month; daily, about $34. Claude is off by default, because one Claude answer costs more than the other
+six engines together. Treg reports the real cost of each call, and Marmalade stores it with each answer.
+`max_cost` in `marmalade.toml` caps one scan: a call starts only if its estimate still fits under the cap.
+The measured prices, from real calls on 26 November 2026, and each engine's Treg tool are in
+[docs/engines.md](docs/engines.md).
+
+Four commands spend money, and each one says what it costs before it calls anything:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/costs-dark.svg">
+    <img src="docs/costs-light.svg" width="900" alt="scan, run, volume and init --site are paid through Treg and say what they cost first; every other command and every MCP tool is free, and max_cost caps every scan.">
+  </picture>
+</p>
+
+Claude is the engine the paid trackers charge most for. Jam sells it as an add-on. At every size its
+calculator showed on 26 November 2026, Marmalade's bill for all seven engines came to less than that
+add-on alone:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/claude-cost-dark.svg">
+    <img src="docs/claude-cost-light.svg" width="1100" alt="Monthly cost of asking every question every other day on seven engines. 50 questions: Jam $282, Marmalade $66. 200 questions: Jam $591, Marmalade $262. 400 questions: Jam $1,003, Marmalade $525. In each case Marmalade's whole bill is less than Jam's Claude add-on alone.">
+  </picture>
+</p>
+
+## Next to the hosted trackers
+
+This is what Jam, Peec AI, OtterlyAI and Profound list on their own sites, read on 26 November 2026, set
+against Marmalade. Every plan and feature, with each product named, is in [docs/compare.md](docs/compare.md).
+
+| | Marmalade | The hosted trackers |
+| - | - | - |
+| Price | The API calls: about $4.80 a month for 50 questions a week on six engines | A subscription: €29 to $974 a month on the plans they list, or by quote |
+| Your data | Every answer, in full, in one SQLite file on your machine | In their cloud |
+| Claude | At cost, about 6.5 cents an answer | An add-on, triple credits, or Enterprise only |
+| AI bots on your site | From your own server logs, free | Included at Peec AI, OtterlyAI and Profound |
+| Demand for a topic | AI search volume, about a cent a refresh | Included at Peec AI and Profound |
+| Page work | A brief, a draft check, and your agent opens the pull request | Jam and Profound draft pages for you |
+| Agents | MCP server, four agent skills, Claude Code, Codex and Cursor plugins, `--json` output, AGENTS.md | MCP at all four |
+| Team logins, AI shopping | Not built | Logins at all four; shopping at Peec AI and Profound |
+| Source | Open source, MIT | Closed |
+
+## Why I built it
+
+I'm a go-to-market engineer. Every week for months, I've asked all the major AI engines (ChatGPT, Claude,
+Gemini, Perplexity, Copilot and Google's AI) the questions a buyer would ask, to see who they name, which
+pages they cite and where AI search traffic comes from. Every round taught me something, and I kept
+improving the method: better questions, a stricter test for what counts as a mention, and a clearer order
+for what to fix first.
+
+Over the same months, more companies started selling this as a service, and in my opinion most of them are
+priced out of reach for a young company. Yet the work underneath is a set of API calls, and for a small
+setup those cost a few dollars a month, as the table above shows. So I built Marmalade to cost exactly
+that. It runs on your machine, keeps every answer in a file you can open, and turns the answers into a
+short, ranked list of what to fix. I made it for teams that can't justify an expensive AEO service but
+still want to do this work well. It is free and open source, and you pay only for the API calls.
+
+If you build growth systems too, I'd like to hear what you track. You can find me on
+[GitHub](https://github.com/AlexjComeau).
+
+## What leaves your machine
+
+Marmalade has no server of its own, no account and no telemetry. It makes nine kinds of call, all
+through [Treg's catalog](https://treg.to/catalog) with one key: the seven engines, grading and AI search
+volume.
+
+- Your questions, country and language go to Treg, which passes them to each engine.
+- Grading sends the question, the answer, the brand names and your facts file to Jev, through Treg.
+- `init --site` reads your home page, `volume` sends your topics and brand names, and Slack gets a message
+  only if you set a webhook.
+
+Everything else stays in the project folder. The full list is in [SECURITY.md](SECURITY.md).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/data-flow-dark.svg">
+    <img src="docs/data-flow-light.svg" width="900" alt="Your questions reach seven AI answer engines only through Treg, and the answers come back into a local database. Grading, volume and init --site send a little more, Slack, public web pages and server logs are optional, and there is no Marmalade server, account or telemetry.">
+  </picture>
+</p>
+
+More about Treg:
+
+- [treg.to/pricing](https://treg.to/pricing) - what each call costs
+- [treg.to/docs](https://treg.to/docs) - how keys and calls work
+- [treg.to/mcp/](https://treg.to/mcp/) - every Treg tool inside your agent, beyond these nine
+- [treg.to/gtm-engineering.md](https://treg.to/gtm-engineering.md) - Treg's guide to go-to-market work with these tools
+
+## FAQ
+
+**Is there a free, open source alternative to the paid AI visibility trackers?** Yes. Marmalade is MIT
+licensed and runs on your machine with no subscription. You pay only for the API calls.
+
+**How does the cost compare at a larger scale?** The gap narrows as volume grows. At 1,000 questions a day,
+the API bill is real money. Every plan, the method, and what the paid trackers' prices buy that Marmalade
+does not do are in [docs/compare.md](docs/compare.md).
+
+**Can I trust the numbers when AI answers change every time?** Read them with their noise band. Every
+visibility figure carries one, and a move inside it is chance.
+
+More questions, including Windows: [docs/faq.md](docs/faq.md). When something goes wrong:
+[docs/troubleshooting.md](docs/troubleshooting.md).
+
+## Documentation
+
+| Start here | Run it for real | Reference |
+| - | - | - |
+| [Your first ten minutes](docs/quickstart.md) | [A report in Slack every day](docs/slack.md) | [Every command](docs/commands.md) |
+| [From an answer to a page](docs/next-steps.md) | [Run it on a schedule](docs/schedule.md) | [Every config key](docs/configuration.md) |
+| [FAQ](docs/faq.md) and the [glossary](docs/glossary.md) | [Use it from your agent](docs/agent.md) | [How the numbers are computed](docs/scoring.md) |
+| [Troubleshooting](docs/troubleshooting.md) | [What the paid trackers cost](docs/compare.md) | [Engines and costs](docs/engines.md), [how it is built](docs/architecture.md) |
+| [A real example report](examples/live-report/), [who AI names](examples/who-gets-named/) | [AI on your site](docs/traffic.md) | [Notes for AI agents](AGENTS.md) |
+
+## Where Marmalade stops
+
+Marmalade gives you the plan, the brief, the instructions for your agent and the draft check. You, a
+writer or your agent writes the page, and your agent opens a pull request only when you say so. The report
+is a file you open, and the schedule is cron, launchd or a GitHub Action.
+
+## The files in a project
+
+`marmalade.toml` lists your brand, competitors, engines and questions; each question is a `[[prompt]]`
+entry. `facts.md` holds what is true about your product, so a wrong answer can be caught. `marmalade.db`
+keeps everything asked and answered, and `marmalade export` writes it out as CSV. Your Treg key lives in
+`.env`.
+
+[Quick start](docs/quickstart.md) - [Troubleshooting](docs/troubleshooting.md) - [Changelog](CHANGELOG.md) - [Contributing](CONTRIBUTING.md) - [Security](SECURITY.md) - MIT licensed.

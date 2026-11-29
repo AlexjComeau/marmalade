@@ -1,0 +1,134 @@
+# Questions people ask
+
+## Is there a free or open source alternative to paid AI visibility trackers?
+
+Yes. Marmalade is MIT licensed and runs on your own machine. It does the core job of hosted trackers
+such as Jam, Profound, Peec AI and OtterlyAI: it asks the AI engines your buyers' questions, records who
+gets named and cited, and tells you what to fix. There is no subscription. You pay only for the API
+calls, through [Treg](https://treg.to), a service that sells access to the AI engines under one key. Words
+such as Treg and plan are in the [glossary](glossary.md).
+
+On 26 November 2026 Jam's pricing page listed 50 questions tracked weekly on six engines at $144 a
+month. The same tracking costs about $4.80 a month here. Every plan, the method and the caveats are in
+[compare.md](compare.md).
+
+## How much does AI visibility tracking cost with Marmalade?
+
+About $4.80 a month for 50 questions on six engines once a week, and about $34 a month for the same
+set every day. A first look at 10 questions on three engines is about 5 cents. `marmalade doctor`
+prices your own setup, every scan prints its price before it asks anything, and `max_cost` caps what
+one scan can spend.
+
+## How do I check if ChatGPT mentions my brand?
+
+```bash
+pipx install git+https://github.com/AlexjComeau/marmalade
+marmalade start yourdomain.com             # asks for your Treg key, from https://treg.to
+marmalade scan --sample 10 --engines chatgpt
+marmalade report --open
+```
+
+Say no when `start` offers its three-engine first look. The ChatGPT scan is about 3 cents: one call to draft your questions and ten ChatGPT answers. The report shows which
+questions name you, who is named when you are not, and the pages ChatGPT cited.
+
+## Which AI engines does it track?
+
+ChatGPT, Gemini, Perplexity, Google AI Mode, Google AI Overviews, Copilot and Claude. Each one is asked
+the way a buyer would ask it, with web search on.
+
+## Can I self-host it? Where does my data go?
+
+It is self-hosted by design. The answers, your history and your plan live in one SQLite file next to
+your config. There is no account with us and no telemetry. This is everything that leaves your machine:
+
+- Each question, your country and language, to Treg, which passes them to the engine.
+- For grading (on by default, `judge = false` turns it off): the question, the answer, the brand names and domains, and your facts file, to Treg's judge tool, which runs Jev, the grader that checks each answer against your facts file ([how it works](judging.md)).
+- With `marmalade init --site`: your domain and product name, in one Perplexity call through Treg.
+- With `marmalade volume`: your topics, brand names and questions, to DataForSEO through Treg.
+- Plain web requests to your own site, or any site you name (the site audit, `init --site`), and to the public pages the engines
+  cite (`why`, `brief`, and the draft check when you give it a URL).
+- The Slack message, to Slack, when you have set a webhook.
+
+## Can it show which AI bots read my site, and how much traffic AI sends me?
+
+Yes, from your own server logs, for free: `marmalade traffic access.log`. It counts requests from AI
+crawlers (GPTBot, ClaudeBot, PerplexityBot and others), the live fetches assistants make when a person
+asks them something, the pages they get errors on, and visits that arrive from ChatGPT, Perplexity,
+Gemini, Copilot and Claude answers. The logs are read on your machine only. How to get the logs from nginx, Apache,
+Vercel, Cloudflare or Netlify: [traffic.md](traffic.md).
+
+## How are the questions made?
+
+`marmalade start yoursite.com` (or `init --site`) makes one call, under a cent, that reads your site and
+drafts five topics with five wordings each. The five wordings are:
+
+1. One that names your niche (the platform, ecosystem, place or kind of customer you serve) and asks which
+   product to use. A smaller brand gets named here, because a bare category question such as "best crm" is
+   won by the biggest brands.
+2. A specific case of the same need.
+3. A "best" or comparison wording.
+4. A longer, chat-style wording.
+5. One how-to question, which gets advice with no product in it.
+
+No question names you or a competitor, so every answer is a fair test. The draft is a starting point. Edit
+`marmalade.toml`, add your own with `marmalade add-prompt`, import a list with `--from`, or have your own
+agent draft them with `marmalade suggest`. One wording can be a coin flip, so read the report per topic.
+
+## How do I know which questions people actually ask AI?
+
+`marmalade volume` makes one call (about a cent) for an estimate of how often people search each of your
+topics and each brand name in AI tools. Whole questions rarely have a measurable volume, because people
+word them in endless ways; topics do. The report shows the volume next to each topic, and busier topics
+move their page actions up the plan.
+
+## Can my AI agent set it up for me?
+
+Yes. Ask it to read `AGENTS.md` in this repo. `marmalade init` writes the settings that let Claude Code,
+Cursor and VS Code call Marmalade directly, and an `AGENTS.md` for the project. Every command an agent needs
+has `--json` output, and its tools can check the setup, price a scan, add questions and competitors and run
+the site audit ([agent.md](agent.md)).
+Paid steps always come back to you with their price.
+
+## What do the paid tools do that Marmalade does not?
+
+A hosted dashboard with logins and seats for a team, pages written and published for you, tracking of
+products in AI shopping, their own data on how often questions are asked, customer support, and
+integrations you click to connect. Marmalade gives your own agent the plan, a brief for each page and a draft check. The
+writing and the publishing stay with you. A managed service suits a team that wants that work done for
+it; Marmalade suits a team that wants the numbers, the plan and the briefs for the price of the API calls.
+
+## AI answers change every time. Can the numbers be trusted?
+
+Not to the last point. The report shows a noise band next to visibility, and a change smaller than the
+band is labelled "within noise". `marmalade scan --repeats 3` asks each question three times
+and reports how often the engines agreed with themselves.
+
+## Do I need to write code?
+
+No. It is a handful of commands, and your AI agent can run them for you. With the GitHub Actions
+template in `examples/scheduled-scan/` it runs every week with no machine of yours switched on.
+
+## What is Treg, and why does Marmalade need it?
+
+Treg is a catalog of tools behind one key. You sign up and pay at [treg.to](https://treg.to), and there is
+no Marmalade account. Marmalade uses nine of its tools: the seven engines, grading with Jev and AI search
+volume. That is why there is no scraper to maintain and no seven vendor accounts to open.
+
+## Why is it called Marmalade?
+
+It is the preserve where you can see what is in it. Every answer is stored and readable, the code is
+open, and you make it in your own kitchen.
+
+## How do I upgrade or uninstall Marmalade?
+
+```bash
+pipx upgrade marmalade-ai
+pipx uninstall marmalade-ai
+```
+
+Your project folders are not touched by either. Delete a folder to remove its history, or run
+`marmalade export` first to keep a CSV copy.
+
+## Does it work on Windows?
+
+Marmalade is plain Python, so it installs on Windows. The `.env` file and scheduling work differently. See [the Windows notes](troubleshooting.md#on-windows).

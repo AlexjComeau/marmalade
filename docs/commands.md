@@ -1,0 +1,312 @@
+# Command reference
+
+Generated from the command table in `marmalade/cli.py` (a test keeps this file in step with it).
+Every command takes `-C DIR` before its name to work on a project in another folder, and `--help`.
+
+## Start
+
+### `marmalade start [--no-open] [--no-input] [SITE]`
+
+The guided setup: your Treg key, your project, then a first look at who AI names. It asks before it spends anything and picks up where it stopped. Run by an agent or a script, it spends nothing and prints the next command.
+
+| Argument | Meaning |
+| - | - |
+| `site` | your site, such as yoursite.com; leave it out inside a project |
+| `--no-open` | do not open the report in your browser at the end |
+| `--no-input` | ask nothing and spend nothing. It does the free steps and prints the next command and its price. For agents and scripts. It is on by itself when there is no terminal |
+
+### `marmalade demo [--open]`
+
+Build a made-up project and its report, with no key and no network.
+
+| Argument | Meaning |
+| - | - |
+| `--open` | open the report in your browser |
+
+### `marmalade init [--site DOMAIN] [--no-draft] [--example PACK] [--category CATEGORY] [--city CITY] [--no-agents]`
+
+Start a project here: writes marmalade.toml and facts.md.
+
+| Argument | Meaning |
+| - | - |
+| `--site` `DOMAIN` | read your home page for the name and description. With a Treg key it also drafts competitors and questions, in one paid call. In a project set up with --no-draft, it drafts only what is still missing |
+| `--no-draft` | with --site: read the home page only and make no paid call |
+| `--example` `PACK` | start from 20 ready questions for your kind of business; `list` shows the packs |
+| `--category` | with --example: what a buyer would call what you sell, such as "help desk software" |
+| `--city` | with --example local: the place you serve |
+| `--no-agents` | do not write the agent settings and AGENTS.md (`marmalade connect` writes them later) |
+
+### `marmalade connect`
+
+Set up Claude Code, Cursor and VS Code for this project (MCP settings) and write an AGENTS.md for any agent.
+
+### `marmalade doctor [--json]`
+
+The setup check: it reads the config and the key, prices a full scan and a first look, and points out what is thin.
+
+| Argument | Meaning |
+| - | - |
+| `--json` | print the result as JSON, for scripts and agents |
+
+### `marmalade cost [--questions N] [--engines LIST] [--per-month SCANS] [--json]`
+
+Price any setup without a project.
+
+| Argument | Meaning |
+| - | - |
+| `--questions` `N` | how many questions (default 50) |
+| `--engines` `LIST` | a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude (default: all except claude) |
+| `--per-month` `SCANS` | scans a month: 4.3 is weekly (the default), 15 every other day, 30 daily |
+| `--json` | print the result as JSON, for scripts and agents |
+
+## Measure
+
+### `marmalade scan [--engines LIST] [--sample N] [--repeats N] [--no-judge] [--judge] [--dry-run] [--json]`
+
+Ask every question on every engine and store the answers. This costs money through Treg, and the estimate prints first.
+
+| Argument | Meaning |
+| - | - |
+| `--engines` `LIST` | only these engines, as a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude |
+| `--sample` `N` | ask only N questions, spread across your topics |
+| `--repeats` `N` | ask each question N times, 1 to 5, to see how much the answers vary |
+| `--no-judge` | skip grading this time. Jev, the model that grades each answer, costs about $0.0001 an answer |
+| `--judge` | grade answers even when marmalade.toml says judge = false |
+| `--dry-run` | show how many answers and what it would cost, and ask nothing |
+| `--json` | print the result as JSON, for scripts and agents |
+
+### `marmalade run [--engines LIST] [--sample N] [--no-judge] [--judge] [--no-slack] [--fail-on-alert]`
+
+Scan, then run the site audit and the analysis, write the report and print its summary, and post to Slack if you set it up.
+
+| Argument | Meaning |
+| - | - |
+| `--engines` `LIST` | only these engines, as a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude |
+| `--sample` `N` | ask only N questions, spread across your topics |
+| `--no-judge` | skip grading this time |
+| `--judge` | grade answers even when marmalade.toml says judge = false |
+| `--no-slack` | do not post to Slack this time |
+| `--fail-on-alert` | exit with status 2 when there is an alert, for CI |
+
+### `marmalade volume [--dry-run] [--json]`
+
+How often people ask AI tools about your topics and the brands you track (one paid call, about a cent).
+
+| Argument | Meaning |
+| - | - |
+| `--dry-run` | show the price and ask nothing |
+| `--json` | print the result as JSON, for scripts and agents |
+
+### `marmalade traffic [--days N] [--json] [LOG ...]`
+
+Which AI bots read your site and how many people arrive from AI answers, from your server logs. It is free, and with no log files it shows what is already stored.
+
+| Argument | Meaning |
+| - | - |
+| `logs` | access log files to read. Formats: nginx, Apache or Caddy, JSON lines (Vercel, Cloudflare, Netlify) or CSV, and .gz is fine. Pass every file that covers a day in one go, rotated ones too, such as access.log*. Importing a file again never counts it twice |
+| `--days` `N` | how many days of answers to read (default 30) |
+| `--json` | print the result as JSON, for scripts and agents |
+
+### `marmalade audit [--json] [SITE]`
+
+The site audit: check whether AI bots can read your site. It looks at robots.txt, your CDN or firewall, llms.txt, the sitemap, text without JavaScript, structured data and, for a site with docs, Markdown that coding agents can read. In a project, it also checks that the pages of yours that AI answers cite are still there and indexable, and that the prices in facts.md show without JavaScript. It is free, and with a site name it needs no project and no key.
+
+| Argument | Meaning |
+| - | - |
+| `site` | a site to check without a project, such as yoursite.com |
+| `--json` | print the result as JSON, for scripts and agents |
+
+### `marmalade rescore`
+
+Re-read every stored answer after you add a competitor or an alias; asks nothing.
+
+## Read
+
+### `marmalade status [--json]`
+
+Where the project stands and the next command to run (plain `marmalade` does the same).
+
+| Argument | Meaning |
+| - | - |
+| `--json` | print the result as JSON, for scripts and agents |
+
+### `marmalade card [--title TEXT] [--about TEXT] [--rows N] [--days N] [--no-highlight] [--out NAME] [--open]`
+
+Write a shareable image of who AI names, from your stored answers.
+
+| Argument | Meaning |
+| - | - |
+| `--title` `TEXT` | the card's headline (default: Who AI names when buyers ask) |
+| `--about` `TEXT` | what the questions were about (default: your topics) |
+| `--rows` `N` | how many brands to show, 3 to 10 (default 6) |
+| `--days` `N` | how many days of answers to read (default 30) |
+| `--no-highlight` | draw every bar in orange instead of marking your brand |
+| `--out` `NAME` | file name without the extension (default marmalade-card) |
+| `--open` | open the page in your browser |
+
+### `marmalade report [--days {7,30,90}] [--open] [--md]`
+
+Write marmalade-report.html.
+
+| Argument | Meaning |
+| - | - |
+| `--days` | the period to report on (default 30) |
+| `--open` | open the report in your browser |
+| `--md` | also write marmalade-report.md |
+
+### `marmalade changes [--slack-webhook URL] [--fail-on-alert]`
+
+What moved since the last scan, as a few lines of text.
+
+| Argument | Meaning |
+| - | - |
+| `--slack-webhook` `URL` | also post the message to this Slack webhook. Without this flag nothing is posted. `marmalade slack` posts to the webhook in .env |
+| `--fail-on-alert` | exit with status 2 when there is an alert, for CI |
+
+### `marmalade discover [--days N]`
+
+Brands the answers keep naming that you do not track yet, each with the command to track it.
+
+| Argument | Meaning |
+| - | - |
+| `--days` `N` | how many days of answers to read (default 30) |
+
+### `marmalade export [--days N] [--out DIR]`
+
+Write the numbers, the plan and every stored answer as CSV files.
+
+| Argument | Meaning |
+| - | - |
+| `--days` `N` | how many days of answers to read (default 30) |
+| `--out` `DIR` | folder to write into (default: export) |
+
+## Act
+
+### `marmalade analyse [--days N]`
+
+Read the stored answers and write the plan; asks nothing.
+
+| Argument | Meaning |
+| - | - |
+| `--days` `N` | how many days of answers to read (default 30) |
+
+### `marmalade next [--json]`
+
+The few things worth doing now, each with its reason and its command.
+
+| Argument | Meaning |
+| - | - |
+| `--json` | print the result as JSON, for scripts and agents |
+
+### `marmalade plan [--kind {write,fix,setup,listing,thread}] [--status {open,doing,pitched,shipped,worked,no_change,skipped,stale}] [--all] [--json]`
+
+What to fix, most important first.
+
+| Argument | Meaning |
+| - | - |
+| `--kind` | only this kind of action |
+| `--status` | only actions with this status |
+| `--all` | include skipped and stale actions |
+| `--json` | print the result as JSON, for scripts and agents |
+
+### `marmalade action [--status {open,doing,pitched,shipped,worked,no_change,skipped,stale}] [--url URL] id`
+
+Show one action with the instructions for your agent, or change its status.
+
+| Argument | Meaning |
+| - | - |
+| `id` | an action id from `marmalade plan` |
+| `--status` | move the action. `shipped` with --url saves today's numbers, so `verify` can compare later |
+| `--url` | with --status shipped: where the finished work lives |
+
+### `marmalade brief [--no-fetch] [--print] id`
+
+Write a page brief for one action: what the engines say, what they cite, an outline, requirements.
+
+| Argument | Meaning |
+| - | - |
+| `id` | an action id from `marmalade plan` |
+| `--no-fetch` | do not read the cited pages |
+| `--print` | print the brief and write no file |
+
+### `marmalade check --for ID draft`
+
+The draft check: compare a draft with its brief and list what is missing.
+
+| Argument | Meaning |
+| - | - |
+| `draft` | a Markdown or HTML file, or the URL of the live page |
+| `--for` `ID` | the action the page is for |
+
+### `marmalade why [--days N] target`
+
+What the pages the engines cite for a question have that yours lacks.
+
+| Argument | Meaning |
+| - | - |
+| `target` | an action id, or a tracked question in quotes |
+| `--days` `N` | how many days of answers to read (default 30) |
+
+### `marmalade verify`
+
+Did the work you marked shipped change the answers?
+
+### `marmalade suggest [--from FILE [FILE ...]]`
+
+Print a brief for your own agent to draft questions, competitors and audiences.
+
+| Argument | Meaning |
+| - | - |
+| `--from` `FILE` | sales call notes, transcripts or support tickets to draft questions from, in your buyers' own words |
+
+### `marmalade add-prompt [--from FILE] [--topic TOPIC] [--persona {newcomer,shopper,expert,names_competitor,names_you}] [--intent {problem,shortlist,choosing,versus,checking_you}] [--audience AUDIENCE] [text]`
+
+Track one more question, or a whole list of them from a file.
+
+| Argument | Meaning |
+| - | - |
+| `text` | the question in quotes, worded as a buyer would ask it |
+| `--from` `FILE` | add every question in a file: a CSV with a question (or prompt) column, as most trackers export, or one question per line |
+| `--topic` | the topic it belongs to (default: General); with --from, for rows that have none |
+| `--persona` | who is asking (default: newcomer). `names_competitor` and `names_you` questions are stored but kept out of the scores |
+| `--intent` | what stage the buyer is at |
+| `--audience` | the kind of buyer, in your own words |
+
+### `marmalade add-competitor [--domain DOMAIN] [--path PATH] [--alias NAME] name`
+
+Track one more competitor, then re-read the stored answers for it; asks nothing.
+
+| Argument | Meaning |
+| - | - |
+| `name` | the competitor's name, as answers write it |
+| `--domain` | its site, such as competitor.com |
+| `--path` | only this part of its site, for a vendor with several products, such as /products/viewpoint |
+| `--alias` `NAME` | another spelling answers use; repeat for more |
+
+## Automate
+
+### `marmalade schedule [--weekly] [--at HH:MM] [--github | --launchd | --cron]`
+
+Put `marmalade run` on a timer and show what that costs a month.
+
+| Argument | Meaning |
+| - | - |
+| `--weekly` | Mondays only (default: every day) |
+| `--at` `HH:MM` | 24-hour time (default 08:00; GitHub reads it as UTC) |
+| `--github` | write .github/workflows/marmalade.yml |
+| `--launchd` | write a macOS launchd job |
+| `--cron` | print a cron line (the default) |
+
+### `marmalade slack [--test] [--print]`
+
+Post the latest report to Slack.
+
+| Argument | Meaning |
+| - | - |
+| `--test` | send a one-line test message |
+| `--print` | show the message and send nothing |
+
+### `marmalade mcp`
+
+Let Claude, Cursor and other agents run Marmalade commands directly (an MCP server). The agent starts it, not you.
+
