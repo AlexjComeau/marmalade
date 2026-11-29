@@ -27,6 +27,8 @@
   <a href="https://github.com/AlexjComeau/marmalade/discussions">ディスカッション</a>
 </p>
 
+https://github.com/user-attachments/assets/cdbd1ea8-db10-489b-b69c-afc2d44b8a5e
+
 ## AEO / GEO に何百ドルも払うのは、もうやめましょう。
 
 **Marmaladeは、購入者が尋ねる質問をChatGPT、Gemini、Perplexityなど7つのAIエンジンに投げかけ、どのブランドが推奨されるかを示します。** そのうえで、あなたの名前も挙がるようにするために、書くべきページや直すべきページを優先順位付きのプランにまとめます。

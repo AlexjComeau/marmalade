@@ -27,6 +27,8 @@
   <a href="https://github.com/AlexjComeau/marmalade/discussions">讨论区</a>
 </p>
 
+https://github.com/user-attachments/assets/cdbd1ea8-db10-489b-b69c-afc2d44b8a5e
+
 ## 别再为 AEO / GEO 花几百美元了。
 
 **Marmalade 会把买家会问的问题抛给 ChatGPT、Gemini、Perplexity 和另外四个 AI 引擎，让你看到它们推荐了哪些品牌。** 然后它给你一份按优先级排序的计划，列出要写或要修的页面，让这些引擎也点名你。

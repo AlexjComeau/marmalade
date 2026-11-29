@@ -27,6 +27,8 @@
   <a href="https://github.com/AlexjComeau/marmalade/discussions">Diskussionen</a>
 </p>
 
+https://github.com/user-attachments/assets/cdbd1ea8-db10-489b-b69c-afc2d44b8a5e
+
 ## Hör auf, Hunderte von Dollar für AEO / GEO zu zahlen.
 
 **Marmalade stellt ChatGPT, Gemini, Perplexity und vier weiteren KI-Engines die Fragen, die deine Käufer
