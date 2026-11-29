@@ -33,6 +33,10 @@
 compradores, y te muestra qué marcas recomiendan.** Después te da un plan ordenado de páginas que escribir o
 corregir, para que te nombren a ti también.
 
+Cómo configurarlo en Claude Code, de principio a fin (1:37):
+
+https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
+
 Para el AEO (optimización para motores de respuesta), es una alternativa de código abierto a Profound, Peec AI y Jam. Funciona en tu máquina y guarda cada
 respuesta. Solo pagas las llamadas a la API: unos **$4.80 al mes** por 50 preguntas en seis motores cada semana.
 El plan de entrada de Jam ofrece el mismo seguimiento por $144 al mes ([todos los planes comparados](docs/compare.md)).

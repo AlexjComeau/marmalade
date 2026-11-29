@@ -31,6 +31,10 @@
 shows you which brands they recommend.** Then it gives you a ranked plan of pages to write or fix, so they
 name you too.
 
+How to set it up in Claude Code, start to finish (1:37):
+
+https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
+
 For AEO (answer engine optimization), it is an open source alternative to Profound, Peec AI and Jam. It
 runs on your machine and keeps every answer. You pay only for the API calls: about **$4.80 a month** for 50
 questions on six engines every week. Jam's entry plan lists the same tracking at $144 a month

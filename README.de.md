@@ -33,6 +33,10 @@
 stellen, und zeigt dir, welche Marken sie empfehlen.** Dann bekommst du einen nach Priorität geordneten Plan
 mit Seiten, die du schreiben oder korrigieren solltest, damit sie auch dich nennen.
 
+So richtest du es in Claude Code ein, von Anfang bis Ende (1:37):
+
+https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
+
 Für AEO (Answer Engine Optimization) ist es eine Open-Source-Alternative zu Profound, Peec AI und Jam. Es läuft auf deinem Rechner und speichert
 jede Antwort. Du bezahlst nur die API-Aufrufe: etwa **$4.80 im Monat** für 50 Fragen auf sechs Engines,
 jede Woche. Der Einstiegsplan von Jam listet dasselbe Tracking für $144 im Monat

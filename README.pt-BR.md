@@ -33,6 +33,10 @@
 compradores fazem e mostra quais marcas eles recomendam.** Depois entrega um plano ranqueado de páginas para
 escrever ou corrigir, para que eles citem você também.
 
+Como configurar no Claude Code, do início ao fim (1:37):
+
+https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
+
 Para AEO (otimização para mecanismos de resposta), é uma alternativa open source ao Profound, ao Peec AI e ao Jam. Ele roda na sua máquina e guarda todas as
 respostas. Você paga só pelas chamadas de API: cerca de **$4.80 por mês** para 50 perguntas em seis mecanismos toda semana.
 O plano de entrada do Jam lista o mesmo rastreamento a $144 por mês ([todos os planos comparados](docs/compare.md)).
