@@ -62,10 +62,10 @@ der 118 Antworten von fünf Engines enthält und 20 Cent gekostet hat. Dazu gibt
 Einrichtung mit einem KI-Agenten? Gib ihm den Link zu diesem Repo. In [AGENTS.md](AGENTS.md) stehen die Schritte, denen er folgt.
 
 ```bash
-pipx install git+https://github.com/AlexjComeau/marmalade    # Python 3.12 or newer, no other dependencies
+pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 ```
 
-Neu bei pipx? [Installiere es zuerst](https://pipx.pypa.io). Aktualisieren kannst du später mit
+Neu bei pipx? [Installiere es zuerst](https://pipx.pypa.io). Mit uv stattdessen: `uv tool install marmalade-ai`. Aktualisieren kannst du später mit
 `pipx upgrade marmalade-ai`, entfernen mit `pipx uninstall marmalade-ai`. Hinweise zu Windows stehen in den
 [FAQ](docs/faq.md).
 
@@ -245,7 +245,7 @@ Das Plugin bringt dieselben Tools mit und dazu vier Befehle: `/marmalade:setup`,
 | Claude Code | `/plugin marketplace add AlexjComeau/marmalade`, dann `/plugin install marmalade@marmalade` |
 | Codex | `codex plugin marketplace add AlexjComeau/marmalade`, dann Marmalade über `/plugins` installieren |
 | Cursor | Kopiere den Ordner [plugin](plugin/) nach `~/.cursor/plugins/local/marmalade` und führe dann Developer: Reload Window aus. Der Button unten fügt nur den MCP-Server hinzu. |
-| Andere Agenten | `npx skills add AlexjComeau/marmalade` installiert die vier Skills unten (es braucht Node.js 22 oder neuer) |
+| Andere Agenten | `npx skills add AlexjComeau/marmalade` installiert die vier Skills unten (es braucht Node.js 22.20 oder neuer) |
 
 <a href="https://cursor.com/install-mcp?name=marmalade&amp;config=eyJjb21tYW5kIjoibWFybWFsYWRlIiwiYXJncyI6WyJtY3AiXX0="><img src="https://cursor.com/deeplink/mcp-install-dark.svg" alt="Marmalades MCP-Server zu Cursor hinzufügen" height="32"></a>
 

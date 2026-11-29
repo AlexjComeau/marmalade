@@ -35,8 +35,8 @@ Never ask the user to paste a key into the chat. The key goes in a `.env` file i
 ## Steps
 
 1. **Check the install.** Run `marmalade --version`. If it is missing, give the user the install line,
-   `pipx install git+https://github.com/AlexjComeau/marmalade` (Python 3.12 or newer, nothing else), and
-   wait. To try it with nothing installed (needs uv): `uvx --from git+https://github.com/AlexjComeau/marmalade marmalade demo`.
+   `pipx install marmalade-ai` (Python 3.12 or newer, nothing else), and
+   wait. To try it with nothing installed (needs uv): `uvx --from marmalade-ai marmalade demo`.
 2. **Step 1 of 3, free: check the site.** `marmalade audit THEIR-SITE` shows whether AI crawlers can read
    it (see the ai-crawler-check skill). For a look with no key, `marmalade demo` builds a made-up project
    and its report.

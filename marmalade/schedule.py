@@ -49,7 +49,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Marmalade
-        run: pip install git+https://github.com/AlexjComeau/marmalade
+        run: pip install marmalade-ai=={version}      # pinned: change the version here to upgrade
       - name: Scan, analyse, report, Slack
         env:
           TREG_TOKEN: ${{ secrets.TREG_TOKEN }}
@@ -113,7 +113,8 @@ def github_workflow(daily=False, hour=7, minute=17):
     """The GitHub Actions workflow as text. GitHub reads the time as UTC. The default (Mondays at 07:17) is also
     what examples/scheduled-scan/marmalade.yml holds, and a test keeps the two the same."""
     cron = f"{minute} {hour} * * {'*' if daily else '1'}"
-    return WORKFLOW.replace("{cron}", cron).replace("{when}", _when(daily, hour, minute))
+    from . import __version__
+    return WORKFLOW.replace("{cron}", cron).replace("{when}", _when(daily, hour, minute)).replace("{version}", __version__)
 
 
 def program():

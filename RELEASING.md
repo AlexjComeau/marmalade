@@ -33,12 +33,11 @@ PyPI's trusted publishing, so no PyPI token is stored in GitHub or anywhere else
 
 4. Watch the release run in the Actions tab. When it is green, `pipx install marmalade-ai` installs it.
 
-## After the first release
+## Install lines and the scheduled workflow
 
-Change every install line from `pipx install git+https://github.com/AlexjComeau/marmalade` to
-`pipx install marmalade-ai`. `git grep -l "pipx install git+"` lists the files: the README and its
-translations, AGENTS.md, llms.txt, the quick start and FAQ, the setup command and the main skill.
-
-The scheduled-scan workflow that `marmalade schedule --github` writes installs from GitHub. After the
-first PyPI release, change its install line to `pip install marmalade-ai==VERSION` so people's weekly runs
-do not change under them.
+Since 0.1.0 (29 Nov 2026) every install line points at PyPI: `pipx install marmalade-ai`, or
+`uv tool install marmalade-ai`. The scheduled-scan workflow that `marmalade schedule --github` writes pins
+the version that wrote it (`pip install marmalade-ai==VERSION`), so people's weekly runs do not change under
+them. For each new release, after changing the version, regenerate `examples/scheduled-scan/marmalade.yml`
+with `python3 -c "from marmalade import schedule; open('examples/scheduled-scan/marmalade.yml', 'w').write(schedule.github_workflow())"`:
+a test checks that the two match.

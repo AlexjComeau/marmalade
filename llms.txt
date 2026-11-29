@@ -2,7 +2,7 @@
 
 > Marmalade is an open source AI visibility tracker, an alternative to Profound, Peec AI and Jam. It asks ChatGPT, Gemini, Perplexity, Google AI Mode, Google AI Overviews, Copilot and Claude the questions a brand's buyers ask, records which brands each answer names and cites, and turns the answers into a ranked plan of pages to write or fix, with a brief for each page and a check of the draft. It runs on your own machine and keeps every answer in one SQLite file. The only cost is the API calls, paid to Treg (treg.to), the service that asks each engine: about $4.80 a month for 50 questions on six engines once a week. MIT licensed. Python 3.12 or newer, no other dependencies.
 
-Install with `pipx install git+https://github.com/AlexjComeau/marmalade`. Try it with `marmalade demo`. Check whether AI bots can read a site, for free, with `marmalade audit yoursite.com`. Set up tracking with `marmalade start yoursite.com`: it asks for the Treg key with the typing hidden, and asks before it spends anything. For AI agents, `npx skills add AlexjComeau/marmalade` installs four skills.
+Install with `pipx install marmalade-ai`. Try it with `marmalade demo`. Check whether AI bots can read a site, for free, with `marmalade audit yoursite.com`. Set up tracking with `marmalade start yoursite.com`: it asks for the Treg key with the typing hidden, and asks before it spends anything. For AI agents, `npx skills add AlexjComeau/marmalade` installs four skills.
 
 ## Docs
 

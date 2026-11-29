@@ -61,10 +61,10 @@ que reuniu 118 respostas de cinco mecanismos e custou 20 centavos. Há também c
 Vai configurar com um agente de IA? Passe o link deste repositório. O [AGENTS.md](AGENTS.md) tem os passos que ele segue.
 
 ```bash
-pipx install git+https://github.com/AlexjComeau/marmalade    # Python 3.12 or newer, no other dependencies
+pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 ```
 
-Novo no pipx? [Instale-o primeiro](https://pipx.pypa.io). Atualize depois com `pipx upgrade marmalade-ai` e
+Novo no pipx? [Instale-o primeiro](https://pipx.pypa.io). Com uv em vez disso: `uv tool install marmalade-ai`. Atualize depois com `pipx upgrade marmalade-ai` e
 remova com `pipx uninstall marmalade-ai`. As notas sobre Windows estão no [FAQ](docs/faq.md).
 
 1. **Confira seu site, de graça.** `marmalade audit yoursite.com` mostra se os bots de IA conseguem ler o seu site.
@@ -234,7 +234,7 @@ O plugin acrescenta as mesmas ferramentas mais quatro comandos, `/marmalade:setu
 | Claude Code | `/plugin marketplace add AlexjComeau/marmalade`, depois `/plugin install marmalade@marmalade` |
 | Codex | `codex plugin marketplace add AlexjComeau/marmalade`, depois instale o Marmalade em `/plugins` |
 | Cursor | Copie a pasta [plugin](plugin/) para `~/.cursor/plugins/local/marmalade` e rode Developer: Reload Window. O botão abaixo adiciona só o servidor MCP. |
-| Outros agentes | `npx skills add AlexjComeau/marmalade` instala as quatro skills abaixo (exige Node.js 22 ou mais recente) |
+| Outros agentes | `npx skills add AlexjComeau/marmalade` instala as quatro skills abaixo (exige Node.js 22.20 ou mais recente) |
 
 <a href="https://cursor.com/install-mcp?name=marmalade&amp;config=eyJjb21tYW5kIjoibWFybWFsYWRlIiwiYXJncyI6WyJtY3AiXX0="><img src="https://cursor.com/deeplink/mcp-install-dark.svg" alt="Adicionar o servidor MCP do Marmalade ao Cursor" height="32"></a>
 

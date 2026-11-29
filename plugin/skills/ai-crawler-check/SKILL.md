@@ -25,7 +25,7 @@ marmalade audit THEIR-SITE.com
 With nothing installed (needs [uv](https://docs.astral.sh/uv/)):
 
 ```bash
-uvx --from git+https://github.com/AlexjComeau/marmalade marmalade audit THEIR-SITE.com
+uvx --from marmalade-ai marmalade audit THEIR-SITE.com
 ```
 
 Add `--json` to read the result as data. It makes ordinary web requests only, so it is free. In a

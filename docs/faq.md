@@ -22,7 +22,7 @@ one scan can spend.
 ## How do I check if ChatGPT mentions my brand?
 
 ```bash
-pipx install git+https://github.com/AlexjComeau/marmalade
+pipx install marmalade-ai
 marmalade start yourdomain.com             # asks for your Treg key, from https://treg.to
 marmalade scan --sample 10 --engines chatgpt
 marmalade report --open

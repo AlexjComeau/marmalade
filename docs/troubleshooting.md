@@ -8,7 +8,7 @@
 ## The install fails with a message about `requires-python`
 
 Marmalade needs Python 3.12 or newer. Check with `python3 --version`, install a newer Python, then
-`pipx install --python python3.12 git+https://github.com/AlexjComeau/marmalade`.
+`pipx install --python python3.12 marmalade-ai`.
 
 ## "marmalade.toml has a mistake in it"
 
@@ -128,7 +128,7 @@ Your data is one file, `marmalade.db`. Move it away and the next scan starts a f
 
 Marmalade is plain Python and installs the same way as elsewhere.
 
-- **Install.** `pipx install git+https://github.com/AlexjComeau/marmalade`, then `pipx ensurepath` and a new
+- **Install.** `pipx install marmalade-ai`, then `pipx ensurepath` and a new
   terminal if `marmalade` is not found. `py -m marmalade` works anywhere the package is installed.
 - **The `.env` file.** Create a plain text file named `.env` in the project folder, next to `marmalade.toml`,
   with the line `TREG_TOKEN=your-key`. In Notepad, choose Save as, set "All files" as the type and type

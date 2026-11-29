@@ -50,10 +50,10 @@ AEO（アンサーエンジン最適化）において、Profound、Peec AI、Ja
 AIエージェントにセットアップを任せる場合は、このリポジトリのリンクを渡してください。エージェントが従う手順は[AGENTS.md](AGENTS.md)にあります。
 
 ```bash
-pipx install git+https://github.com/AlexjComeau/marmalade    # Python 3.12 or newer, no other dependencies
+pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 ```
 
-pipxは初めてですか。[先にインストールしてください](https://pipx.pypa.io)。アップグレードは `pipx upgrade marmalade-ai`、削除は `pipx uninstall marmalade-ai` です。Windowsに関する注意点は[FAQ](docs/faq.md)にあります。
+pipxは初めてですか。[先にインストールしてください](https://pipx.pypa.io)。uv を使う場合は `uv tool install marmalade-ai` です。アップグレードは `pipx upgrade marmalade-ai`、削除は `pipx uninstall marmalade-ai` です。Windowsに関する注意点は[FAQ](docs/faq.md)にあります。
 
 1. **サイトを無料でチェックします。** `marmalade audit yoursite.com` を実行すると、AIボットがサイトを読み取れるかどうかがわかります。キーもプロジェクトも不要です。
 2. **Tregのキーを取得します。** Marmaladeは[Treg](https://treg.to)を通じてすべてのエンジンにアクセスします。Tregは、すべてのエンジンを1つのキーと1つの請求にまとめるサービスです。登録も支払いもTregで行い、回答ごとの課金です。Marmaladeのアカウントはありません。26 November 2026時点では、認証済みの新規Tregアカウントに$1.00分の無料クレジットが付き、最初の確認なら約20回分になります。
@@ -168,7 +168,7 @@ claude mcp add marmalade -- marmalade -C /path/to/project mcp
 | Claude Code | `/plugin marketplace add AlexjComeau/marmalade`、その後 `/plugin install marmalade@marmalade` |
 | Codex | `codex plugin marketplace add AlexjComeau/marmalade`、その後 `/plugins` からMarmaladeをインストール |
 | Cursor | [plugin](plugin/)フォルダを `~/.cursor/plugins/local/marmalade` にコピーし、Developer: Reload Windowを実行します。下のボタンはMCPサーバーだけを追加します。 |
-| その他のエージェント | `npx skills add AlexjComeau/marmalade` で下の4つのスキルをインストールします(Node.js 22以降が必要です) |
+| その他のエージェント | `npx skills add AlexjComeau/marmalade` で下の4つのスキルをインストールします(Node.js 22.20以降が必要です) |
 
 <a href="https://cursor.com/install-mcp?name=marmalade&amp;config=eyJjb21tYW5kIjoibWFybWFsYWRlIiwiYXJncyI6WyJtY3AiXX0="><img src="https://cursor.com/deeplink/mcp-install-dark.svg" alt="MarmaladeのMCPサーバーをCursorに追加" height="32"></a>
 

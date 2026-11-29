@@ -10,7 +10,7 @@ This walks from nothing to a first real report. The paid steps come to about 6 c
 ## 1. Install and look at a made-up project (free)
 
 ```bash
-pipx install git+https://github.com/AlexjComeau/marmalade
+pipx install marmalade-ai
 marmalade demo --open
 ```
 
@@ -20,7 +20,7 @@ same address inside a virtual environment works too.
 On Windows, see [the Windows notes](troubleshooting.md#on-windows).
 
 To try the demo without installing Marmalade, use [uv](https://docs.astral.sh/uv/):
-`uvx --from git+https://github.com/AlexjComeau/marmalade marmalade demo --open`. Or [open the demo report in your browser](https://alexjcomeau.github.io/marmalade/).
+`uvx --from marmalade-ai marmalade demo --open`. Or [open the demo report in your browser](https://alexjcomeau.github.io/marmalade/).
 
 The demo builds a fictional CRM brand with about two months of invented answers and opens its report.
 Nothing is fetched and no key is needed. It is the fastest way to see what you will get. The project

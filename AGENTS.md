@@ -6,7 +6,7 @@ Jev, first look, the plan, brief) are defined in [docs/glossary.md](docs/glossar
 
 ## Setting Marmalade up for someone
 
-1. Install it: `pipx install git+https://github.com/AlexjComeau/marmalade` (Python 3.12 or newer, no other
+1. Install it: `pipx install marmalade-ai`, or `uv tool install marmalade-ai` where there is no pipx (Python 3.12 or newer, no other
    dependencies). Check with `marmalade --version`.
 2. Show them what it does with no key: `marmalade demo`, then `marmalade -C marmalade-demo next`. Check
    their site for free with the site audit: `marmalade audit THEIR-DOMAIN`.

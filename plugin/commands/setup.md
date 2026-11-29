@@ -10,7 +10,7 @@ and its key goes in `.env`. A first look is a small first scan: 10 questions on 
 Overviews and Perplexity, about 5 cents.
 
 1. Run `marmalade --version`. If the command is missing, tell me the install line
-   (`pipx install git+https://github.com/AlexjComeau/marmalade`, which needs Python 3.12 or newer) and wait
+   (`pipx install marmalade-ai`, which needs Python 3.12 or newer) and wait
    for me to run it.
 2. Run `marmalade start <domain> --no-input`. It makes no paid call. It reads my home page, creates the
    project here, writes the agent settings and an AGENTS.md, and prints the next command and its price.

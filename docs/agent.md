@@ -61,7 +61,7 @@ The same four skills install in any agent the [skills CLI](https://github.com/ve
 npx skills add AlexjComeau/marmalade
 ```
 
-The skills CLI needs Node.js 22 or newer. Without it, copy the folders in `plugin/skills/` into your
+The skills CLI needs Node.js 22.20 or newer. Without it, copy the folders in `plugin/skills/` into your
 agent's skills folder, for example `.claude/skills/` in your project for Claude Code.
 
 In Codex they also come as a plugin: `codex plugin marketplace add AlexjComeau/marmalade`, then install

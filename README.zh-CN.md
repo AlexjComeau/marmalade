@@ -53,10 +53,10 @@ https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
 想让 AI 智能体帮你安装？把这个仓库的链接发给它。[AGENTS.md](AGENTS.md) 里有它要遵循的步骤。
 
 ```bash
-pipx install git+https://github.com/AlexjComeau/marmalade    # Python 3.12 or newer, no other dependencies
+pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 ```
 
-没用过 pipx？[先安装它](https://pipx.pypa.io)。之后用 `pipx upgrade marmalade-ai` 升级，用 `pipx uninstall marmalade-ai` 卸载。Windows 的说明见 [FAQ](docs/faq.md)。
+没用过 pipx？[先安装它](https://pipx.pypa.io)。如果用 uv：`uv tool install marmalade-ai`。之后用 `pipx upgrade marmalade-ai` 升级，用 `pipx uninstall marmalade-ai` 卸载。Windows 的说明见 [FAQ](docs/faq.md)。
 
 1. **免费检查你的网站。** `marmalade audit yoursite.com` 会检查 AI 爬虫能否读取你的网站。无需密钥，无需项目。
 2. **获取 Treg 密钥。** Marmalade 通过 [Treg](https://treg.to) 接入每个引擎，一个密钥、一份账单覆盖全部引擎。你在那里注册并按回答付费。Marmalade 没有账户。2026 年 11 月 26 日，新的已验证 Treg 账户会获得 $1.00 的免费额度，足够做大约二十次初步查看。
@@ -171,7 +171,7 @@ claude mcp add marmalade -- marmalade -C /path/to/project mcp
 | Claude Code | `/plugin marketplace add AlexjComeau/marmalade`，然后 `/plugin install marmalade@marmalade` |
 | Codex | `codex plugin marketplace add AlexjComeau/marmalade`，然后在 `/plugins` 中安装 Marmalade |
 | Cursor | 把 [plugin](plugin/) 文件夹复制到 `~/.cursor/plugins/local/marmalade`，然后运行 Developer: Reload Window。下面的按钮只添加 MCP 服务器。 |
-| 其他智能体 | `npx skills add AlexjComeau/marmalade` 会安装下面的四个技能（需要 Node.js 22 或更高版本） |
+| 其他智能体 | `npx skills add AlexjComeau/marmalade` 会安装下面的四个技能（需要 Node.js 22.20 或更高版本） |
 
 <a href="https://cursor.com/install-mcp?name=marmalade&amp;config=eyJjb21tYW5kIjoibWFybWFsYWRlIiwiYXJncyI6WyJtY3AiXX0="><img src="https://cursor.com/deeplink/mcp-install-dark.svg" alt="将 Marmalade 的 MCP 服务器添加到 Cursor" height="32"></a>
 
