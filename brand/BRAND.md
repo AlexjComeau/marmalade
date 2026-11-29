@@ -69,8 +69,8 @@ display, 600 to 700 for headings, 400 for body. The values are in `tokens.css` a
 | Length | Text |
 | - | - |
 | Tagline | Find out which brands AI recommends to your buyers. |
-| One line | An open source tracker that runs on your machine for under $6 a month. |
+| One line | An open source tracker that runs on your machine for under $5 a month. |
 | Paragraph | Marmalade is an AI visibility tracker. It puts your buyers' questions to ChatGPT, Gemini, Perplexity, Google AI Mode, AI Overviews, Copilot and Claude, shows who gets named, and gives you a ranked plan for what to fix. It runs on your machine and keeps every answer. |
 
-The figure of under $6 a month is the API cost of 50 questions on six engines every week. The
+The figure of under $5 a month is the API cost of 50 questions on six engines every week. The
 [cost comparison](../docs/compare.md) has the detail.
