@@ -1246,7 +1246,7 @@ def _main(argv, db):
             raise SystemExit(f"Action {args.id} is not a page, so there is nothing to draft. `marmalade action {args.id}` shows what to do.")
         b = dict(b, facts=cfg.facts_text().strip())          # the facts as they are now, not as they were when the brief was saved
         if args.print:
-            print(build.draft_prompt(b, cfg))
+            print(build.request_text(build.draft_request(b, cfg, args.engine)))
             return 0
         label = engines.ENGINES[args.engine]["label"]
         if engines.ENGINES[args.engine].get("local"):

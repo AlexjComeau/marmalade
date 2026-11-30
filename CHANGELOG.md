@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - `marmalade draft ID`: a first draft of the page for an action, written from its brief and your facts file by
-  Claude through Treg (about 8 cents, confirmed first) or by a coding agent on your machine (`--engine
-  claude_code`, `codex` or `gemini_cli`), saved as `drafts/ID.md` and held against the brief at once.
+  Claude through Treg (about 3 cents, confirmed first) or by a coding agent on your machine (`--engine
+  claude_code`, `codex` or `gemini_cli`), saved as `drafts/ID.md` and held against the brief at once. Where
+  the facts fall short the draft carries an `[ADD: ...]` note instead of an invention.
 - Discord and Microsoft Teams join Slack: set `MARMALADE_DISCORD_WEBHOOK` or `MARMALADE_TEAMS_WEBHOOK` and
   `marmalade run` posts the report to every channel you set. `marmalade notify` posts, tests (`--test`) or
   shows (`--print`) the messages for all of them; `marmalade slack` stays for Slack alone. The scheduled

@@ -123,7 +123,7 @@ The report is saved as `marmalade-report.html` in the project folder, and `marma
 ```bash
 marmalade next                 # the few things worth doing now, with the command for each
 marmalade brief ID             # a page brief: what the engines say, what they cite, an outline
-marmalade draft ID             # a first draft of that page from the brief and your facts, about 8 cents
+marmalade draft ID             # a first draft of that page from the brief and your facts, about 3 cents
 marmalade check draft.md --for ID   # the draft check: does the draft meet the brief?
 ```
 
