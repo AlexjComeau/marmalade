@@ -1,0 +1,21 @@
+{
+  "name": "marmalade",
+  "version": "0.1.2",
+  "description": "AI visibility tracking for your agent: which brands ChatGPT, Gemini, Perplexity, Google AI Mode, Google AI Overviews, Copilot and Claude name for your buyers' questions, whether AI bots can read your site, and the pages to write. Needs the marmalade command, which you install with pipx (see the project page). This copy, for the Claude plugin directory, ships without the bundled MCP server: `marmalade connect` writes it into each project's MCP settings.",
+  "homepage": "https://github.com/AlexjComeau/marmalade",
+  "repository": "https://github.com/AlexjComeau/marmalade",
+  "author": {
+    "name": "Alex Comeau"
+  },
+  "license": "MIT",
+  "keywords": [
+    "ai-visibility",
+    "geo",
+    "aeo",
+    "seo",
+    "llm-seo",
+    "ai-search",
+    "mcp",
+    "skills"
+  ]
+}

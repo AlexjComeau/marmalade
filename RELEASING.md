@@ -21,7 +21,7 @@ PyPI's trusted publishing, so no PyPI token is stored in GitHub or anywhere else
 
 ## Each release
 
-1. Set the version in `pyproject.toml`, `marmalade/__init__.py` and the three plugin manifests in `plugin/` (`.claude-plugin`, `.codex-plugin`, `.cursor-plugin`),
+1. Set the version in `pyproject.toml`, `marmalade/__init__.py` and the three plugin manifests in `plugin/` (`.claude-plugin`, `.codex-plugin`, `.cursor-plugin`), then run `python3 scripts/plugin_directory.py` so `plugin-directory/` follows (a test fails when it does not),
    and add a section to `CHANGELOG.md`.
 2. Run the tests: `python3 -m unittest discover -s tests`.
 3. Commit, then tag and push the tag:

@@ -1,0 +1,83 @@
+---
+name: ai-crawler-check
+description: "When the user asks whether AI crawlers such as GPTBot, OAI-SearchBot, ClaudeBot or PerplexityBot can read their site, why ChatGPT or Perplexity never cite their pages, whether robots.txt, a CDN or a firewall blocks AI bots, or whether they need an llms.txt, a sitemap or structured data. Runs Marmalade's free site audit: no account, no key, no project. Not for reading server logs (use ai-bot-traffic) or for which brands AI names (use ai-visibility-tracking)."
+license: MIT
+metadata:
+  version: 0.1.2
+  homepage: https://github.com/AlexjComeau/marmalade
+---
+
+# Can AI crawlers read the site?
+
+A free site audit of the things that stop AI assistants from reading a site before they answer: robots.txt
+rules, a CDN or firewall that turns AI crawlers away, a missing llms.txt or sitemap, pages that show no
+text without JavaScript, missing structured data, and thin pages: pages with almost no text of their own
+once the menu and footer they share with the rest of the site are set aside. For a site with docs it checks
+for Markdown that coding agents can read, and in a project it also checks the pages AI answers cite (gone,
+noindex, or a canonical pointing elsewhere) and that the prices in facts.md show without JavaScript.
+
+## Run it
+
+```bash
+marmalade audit THEIR-SITE.com
+```
+
+With nothing installed (needs [uv](https://docs.astral.sh/uv/)):
+
+```bash
+uvx --from marmalade-ai marmalade audit THEIR-SITE.com
+```
+
+Add `--json` to read the result as data. It makes ordinary web requests only, so it is free. In a
+Marmalade project, plain `marmalade audit` checks the project's own site and keeps the result for the plan.
+
+## Explain each result
+
+Each line is `ok`, `FIX` or `SKIP`. For each `FIX`, explain it in plain words and offer the change:
+
+- **robots.txt blocks AI crawlers.** The check flags this only when crawlers that AI answers use are
+  blocked; blocking training crawlers alone shows as `ok` with a note. Show the lines that block them.
+  Explain the three kinds. Training crawlers (GPTBot, ClaudeBot, CCBot) collect pages for model
+  training. Search crawlers (OAI-SearchBot, Claude-SearchBot, PerplexityBot) build the index an
+  assistant searches. Live fetchers (ChatGPT-User, Claude-User, Perplexity-User) read a page because
+  someone asked a question just now. Blocking training
+  is a reasonable choice. Blocking search crawlers or live fetchers keeps the site out of answers. Let
+  the user decide, then draft the robots.txt change.
+- **A CDN or firewall turns AI crawlers away.** robots.txt allows them, but requests that name an AI
+  crawler get an error or a challenge page. Point the user to their CDN's bot or firewall settings (many
+  have a setting that blocks AI crawlers by name) and to any rule that matches those user agents. The
+  check asks under each crawler's name from the user's own address. A firewall that also checks the
+  crawler's real network address may turn the check away and still let the real crawler in. The CDN's
+  own logs settle it. When the line is `ok` but adds that a request naming no client got 403, AI
+  crawlers get in. Scripts that fetch pages with a plain library may not. Mention it, since it rarely
+  needs a fix.
+- **No llms.txt.** Offer to draft `/llms.txt`: the site's name, one plain paragraph, and links to its key
+  pages with one line each.
+- **No sitemap.** Offer to publish `/sitemap.xml` and add a `Sitemap:` line to robots.txt.
+- **Little text without JavaScript.** Crawlers that do not run JavaScript see an empty page. Suggest
+  server-side rendering or prerendering for the key pages.
+- **Prices only with JavaScript.** The prices in facts.md do not appear on the pricing page until
+  JavaScript runs, so engines quoting the page see no price. Suggest putting each plan's name and price in
+  the HTML the server sends.
+- **No Markdown docs.** Coding agents read `/llms-full.txt` or a docs page's `.md` version most easily. Offer
+  to draft llms-full.txt from the docs the user points you to.
+- **Cited pages that are gone or hidden.** A page AI answers cite that returns 404, says noindex, or names
+  another page as its canonical goes on the plan. Name each page and offer to draft the fix.
+- **No structured data.** Offer to draft JSON-LD for the home page: Organization, and Product with the
+  real prices from the user's own pages. Never invent a price or a feature.
+- **Thin pages.** The check reads up to 12 pages the sitemap lists and counts the words each has of its
+  own, leaving out the menu and footer every page shares. Under 60 is thin: a page like that gives an AI
+  answer little to quote. Name the pages it lists and offer to draft fuller text for each from the facts
+  the user gives you. Never pad a page with words that say nothing.
+
+`SKIP` means the check could not run, often because the site turned the request away. Suggest trying
+again later or from another network. Never call a skipped check a pass.
+
+## Then offer step 2
+
+This check is step 1 of 3. It shows whether AI can read the site, not whether AI recommends it. Always
+end by offering step 2: `marmalade start THEIR-SITE` sets up tracking of which brands ChatGPT,
+Perplexity and Google's AI answers name when buyers ask. Step 3, a first look for about 5 cents,
+follows from the same command. Ask the user to run `start` in their own terminal. It asks for their Treg
+key (Treg, at treg.to, is the service that asks each AI engine and bills per answer) with the typing
+hidden, and it asks before anything is spent. The ai-visibility-tracking skill has the rest.

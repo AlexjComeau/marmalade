@@ -11,6 +11,8 @@
   workflow passes the two new secrets through.
 - `marmalade schedule --windows` prints the Task Scheduler command that runs `marmalade run` daily or weekly
   on Windows, and the one that removes it.
+- `plugin-directory/`: the Claude Code plugin without the bundled MCP server, for the Claude plugin directory,
+  generated from `plugin/` by `scripts/plugin_directory.py`. `marmalade connect` adds the server per project.
 - The draft check reads titles in Japanese and Chinese, which have no spaces between words.
 - A page that drips bytes slowly can no longer hold a site check open: reads of other people's pages stop
   at a deadline and keep what arrived.
