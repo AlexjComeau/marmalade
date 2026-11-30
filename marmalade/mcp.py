@@ -49,7 +49,8 @@ TOOLS = {
                     "judge": {"type": "boolean", "description": "grade answers with Jev (on unless the project says judge = false; about $0.0001 an answer)"}}, []),
     "add_question": ("Track one more question, worded as a buyer would ask an AI assistant. A question with a tracked brand in it is asked but left out of the scores. Free.",
                      {"text": {"type": "string"}, "topic": {"type": "string"}, "intent": {"type": "string", "description": "problem, shortlist, choosing, versus or checking_you"},
-                      "audience": {"type": "string"}}, ["text"]),
+                      "audience": {"type": "string"}, "country": {"type": "string", "description": "two letters, such as DE, when this question is for another market than the project's country"},
+                      "language": {"type": "string", "description": "two letters, such as de, when it is asked in another language than the project's"}}, ["text"]),
     "add_competitor": ("Track one more competitor and re-read every stored answer with it included. Free.",
                   {"name": {"type": "string"}, "domain": {"type": "string"}, "aliases": {"type": "array", "items": {"type": "string"}}}, ["name"]),
     "run_site_check": ("Check whether AI bots can read the brand's site: robots.txt, the CDN or firewall, llms.txt, sitemap, text without JavaScript, structured data and, "
@@ -180,7 +181,7 @@ def _call(name, args, cfg, conn):
                 "note": "A paid scan. Tell the user the command and the price and let them run it."}
     if name == "add_question":
         added = config.add_prompt(cfg.root, _text(args, "text", required=True), _text(args, "topic") or "General", "newcomer",
-                                  config._intent(_text(args, "intent")), _text(args, "audience"))
+                                  config._intent(_text(args, "intent")), _text(args, "audience"), country=_text(args, "country"), language=_text(args, "language"))
         return {"added": added, "questions": len(config.load(cfg.root).prompts)}
     if name == "add_competitor":
         aliases = args.get("aliases") or []

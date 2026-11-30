@@ -237,6 +237,9 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
   box finds a word in the questions and in the answers under them.
 - **The report in your language.** Its labels and sentences come in Spanish, French, German, Portuguese,
   Japanese and Chinese too, following `language` in marmalade.toml or `[report] language`.
+- **Several countries in one project.** Give a question its own `country` (and `language`) and it is asked as a
+  buyer there; the report splits the numbers by country and the Questions table filters by it. The same words
+  in two countries are two questions.
 - **Your existing questions.** `marmalade add-prompt --from export.csv` imports a list from another tracker
   or a spreadsheet. `marmalade suggest --from calls.txt` hands sales call notes or support tickets to your
   agent, which pulls out the questions your buyers ask in their own words.

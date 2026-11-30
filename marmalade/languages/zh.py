@@ -270,4 +270,13 @@ TABLE = {
     "Reference and code": "参考资料与代码",
     "Docs": "文档",
     "Other sites": "其他网站",
+    # Several countries in one project (0.5.0)
+    "By country": "按国家",
+    "Country": "国家",
+    "asked in {countries}, in {language}": "在{countries}以{language}提问",
+    "asked in {markets}": "在{markets}提问",
+    "{country} ({language})": "{country}（{language}）",
+    "The numbers for each country the questions were asked in.": "按提问所在国家分列的数据。",
+    "The questions were {who}.": "问题{who}。",
+    "Asked in {country}": "在{country}提问",
 }

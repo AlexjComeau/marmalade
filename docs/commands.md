@@ -100,12 +100,13 @@ Scan, then run the site audit and the analysis, write the report and print its s
 | `--no-slack` | do not post to Slack, Discord or Teams this time |
 | `--fail-on-alert` | exit with status 2 when there is an alert, for CI |
 
-### `marmalade volume [--dry-run] [--json]`
+### `marmalade volume [--country CC] [--dry-run] [--json]`
 
 How often people ask AI tools about your topics and the brands you track (one paid call, about a cent).
 
 | Argument | Meaning |
 | - | - |
+| `--country` `CC` | the country to ask about, as two letters (default: country under [scan]). Volumes are per country: the questions asked in that country go with your topics and brands, and a run replaces the last one |
 | `--dry-run` | show the price and ask nothing |
 | `--json` | print the result as JSON, for scripts and agents |
 
@@ -303,7 +304,7 @@ Print a brief for your own agent to draft questions, competitors and audiences.
 | - | - |
 | `--from` `FILE` | sales call notes, transcripts or support tickets to draft questions from, in your buyers' own words |
 
-### `marmalade add-prompt [--from FILE] [--topic TOPIC] [--persona {newcomer,shopper,expert,names_competitor,names_you}] [--intent {problem,shortlist,choosing,versus,checking_you}] [--audience AUDIENCE] [text]`
+### `marmalade add-prompt [--from FILE] [--topic TOPIC] [--persona {newcomer,shopper,expert,names_competitor,names_you}] [--intent {problem,shortlist,choosing,versus,checking_you}] [--audience AUDIENCE] [--country CC] [--language LL] [text]`
 
 Track one more question, or a whole list of them from a file.
 
@@ -315,6 +316,8 @@ Track one more question, or a whole list of them from a file.
 | `--persona` | who is asking (default: newcomer). `names_competitor` and `names_you` questions are stored but kept out of the scores |
 | `--intent` | what stage the buyer is at |
 | `--audience` | the kind of buyer, in your own words |
+| `--country` `CC` | the country this question is asked in, as two letters such as DE (default: country under [scan]). The same words in another country are another question |
+| `--language` `LL` | the language it is asked in, as two letters such as de (default: language under [scan]) |
 
 ### `marmalade add-competitor [--domain DOMAIN] [--path PATH] [--alias NAME] name`
 

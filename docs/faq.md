@@ -41,7 +41,7 @@ the way a buyer would ask it, with web search on.
 It is self-hosted by design. The answers, your history and your plan live in one SQLite file next to
 your config. There is no account with us and no telemetry. This is everything that leaves your machine:
 
-- Each question, your country and language, to Treg, which passes them to the engine.
+- Each question, with the country and language it is asked in, to Treg, which passes them to the engine.
 - For grading (on by default, `judge = false` turns it off): the question, the answer, the brand names and domains, and your facts file, to Treg's judge tool, which runs Jev, the grader that checks each answer against your facts file ([how it works](judging.md)).
 - With `marmalade init --site`: your domain and product name, in one Perplexity call through Treg.
 - With `marmalade volume`: your topics, brand names and questions, to DataForSEO through Treg.

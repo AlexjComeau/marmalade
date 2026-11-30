@@ -238,6 +238,9 @@ dice si las respuestas cambiaron o si la página nueva fue citada. El ciclo comp
   búsqueda encuentra una palabra en las preguntas y en las respuestas que hay debajo.
 - **El informe en tu idioma.** Sus etiquetas y frases están también en español, francés, alemán, portugués,
   japonés y chino, según `language` en marmalade.toml o `[report] language`.
+- **Varios países en un proyecto.** Da a una pregunta su propio `country` (y `language`) y se hace como un comprador
+  de allí; el informe separa las cifras por país y la tabla de preguntas filtra por él. Las mismas palabras en dos
+  países son dos preguntas.
 - **Tus preguntas actuales.** `marmalade add-prompt --from export.csv` importa una lista de otro rastreador o de
   una hoja de cálculo. `marmalade suggest --from calls.txt` le pasa a tu agente las notas de llamadas de venta o
   los tickets de soporte, y él saca las preguntas que hacen tus compradores con sus propias palabras.

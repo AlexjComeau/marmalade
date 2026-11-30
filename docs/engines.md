@@ -65,9 +65,10 @@ questions on ChatGPT, Google AI Overviews and Perplexity, about 5 cents.
   under `[scan]` turns it on; when the field is filled, the report gains a "What ChatGPT searched for" section.
 - **Setup from a site is one Perplexity call.** `marmalade init --site` makes a single call, capped at 10 cents.
   Two real runs on 26 November cost $0.0043 and $0.0020.
-- **Country and language** are set once in `[scan]` (`country = "US"`, `language = "en"`). The country
-  goes to ChatGPT, Gemini, Claude and the two Google engines, and the language to the two Google engines.
-  The Perplexity and Copilot tools take neither.
+- **Country and language** are set in `[scan]` (`country = "US"`, `language = "en"`), and a question can
+  carry its own for another market (`country = "DE"` on that `[[prompt]]`). The country goes to ChatGPT,
+  Gemini, Claude and the two Google engines, and the language to the two Google engines. The Perplexity and
+  Copilot tools take neither.
 
 Treg has many other tools behind the same key. To give your agent all of them, add
 `https://treg.to/mcp/` as a connector. Treg's own notes on go-to-market work are at

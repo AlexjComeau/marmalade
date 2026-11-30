@@ -249,6 +249,9 @@ ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
   und ein Suchfeld findet ein Wort in den Fragen und in den Antworten darunter.
 - **Der Report in deiner Sprache.** Seine Beschriftungen und Sätze gibt es auch auf Deutsch, Spanisch, Französisch,
   Portugiesisch, Japanisch und Chinesisch, nach `language` in marmalade.toml oder `[report] language`.
+- **Mehrere Länder in einem Projekt.** Gib einer Frage ihr eigenes `country` (und `language`), und sie wird als
+  Käufer dort gestellt; der Report trennt die Zahlen nach Land, und die Fragentabelle filtert danach. Dieselben
+  Worte in zwei Ländern sind zwei Fragen.
 - **Deine vorhandenen Fragen.** `marmalade add-prompt --from export.csv` importiert eine Liste aus einem
   anderen Tracker oder einer Tabelle. `marmalade suggest --from calls.txt` gibt Notizen aus Sales-Calls
   oder Support-Tickets an deinen Agenten, der daraus die Fragen deiner Käufer in ihren eigenen Worten zieht.

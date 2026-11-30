@@ -44,8 +44,8 @@ After you add a competitor or an alias, `marmalade rescore` re-reads every store
 | Key | Default | Meaning |
 | - | - | - |
 | `engines` | `["chatgpt", "gemini", "perplexity"]` if the key is missing | Which engines to ask. `init` writes six: those three plus `aimode`, `overview` and `copilot`. Claude is the seventh and stays off unless you add `"claude"` |
-| `country` | `"US"` | Two-letter country, sent to ChatGPT, Gemini, Claude and the two Google engines. `marmalade init --site` sets it from the home page when the site says where it sells (its address, its locale or its domain ending) |
-| `language` | `"en"` | Language for the two Google engines |
+| `country` | `"US"` | Two-letter country, sent to ChatGPT, Gemini, Claude and the two Google engines. `marmalade init --site` sets it from the home page when the site says where it sells (its address, its locale or its domain ending). A question can set its own, see [Several countries](#several-countries) |
+| `language` | `"en"` | Language for the two Google engines, and the language of the report unless `[report] language` says otherwise. A question can set its own |
 | `max_cost` | `2.00` | Dollars. The cap on one scan: no call starts unless its estimate still fits under it |
 | `facts` | `"facts.md"` | The facts file |
 | `repeats` | `1` | Ask each question this many times per scan, 1 to 5 |
@@ -85,6 +85,8 @@ For a different product with the same name as yours: answers about that one are 
 | `persona` | `"newcomer"` | Who is asking. One of the five in [Question types](#question-types) |
 | `intent` | none | The buyer's stage. One of the five in [Buyer stages](#buyer-stages) |
 | `audience` | none | The kind of buyer, in your own words |
+| `country` | `[scan] country` | Two letters, such as `"DE"`: the country this question is asked in. The same words in two countries are two questions |
+| `language` | `[scan] language` | Two letters, such as `"de"`: the language it is asked in |
 | `paused` | `false` | `true` keeps the history and stops asking |
 
 A mistake in this file ends in one sentence that names it. Each question is a `[[prompt]]` entry, and
@@ -92,6 +94,18 @@ A mistake in this file ends in one sentence that names it. Each question is a `[
 
 Questions that name you or a competitor, and questions with the persona `names_competitor` or `names_you`,
 are asked and stored but not scored.
+
+#### Several countries
+
+A second market does not need a second folder. Give a question its own `country` (and `language` when it is
+asked in another language) and it goes to the engines as a buyer there; every other question follows `[scan]`.
+The same words can be tracked once per country, so a question written for the US and again with
+`country = "DE"` is two questions with their own answers, and `marmalade add-prompt "..." --country DE`
+appends one. With questions in more than one country the report gains a "By country" table, a country chip on
+each question, a country toggle in the Questions table's filter bar, and its first line names every market.
+Each stored answer carries the country it was asked in. The plan's actions are by question text, so an action
+for a page covers that question in every country. `marmalade volume` asks about one country at a time
+(`--country DE`); a run replaces the last one.
 
 #### Question types
 

@@ -251,11 +251,13 @@ def _link(u):
     return f'<a href="{e(u)}" rel="noopener noreferrer" target="_blank">{e(research._short(u))}</a>'
 
 
-def _answers(prompt, m, L=EN):
+def _answers(prompt, m, L=EN, country=None):
     """The latest scan's answers to one question, each in its own card. A card shows the tracked brands the answer
     names and the untracked names the engines keep listing, then the answer laid out to read, then what the engine
     searched for and which pages it cites."""
     rows = (m.get("latest") or {}).get("answers", {}).get(prompt) or []
+    if country:                                 # the same words asked in two countries: each row shows its own answers
+        rows = [a for a in rows if a.get("country") in (None, country)]
     if not rows:
         return ""
     label = lambda x: ENGINES.get(x, {}).get("label", x)
@@ -281,13 +283,14 @@ PERSONAS = {"newcomer": "Newcomer", "shopper": "Shopper", "expert": "Expert", "n
 
 
 def _filters(m, L=EN):
-    """The bar above the Questions table: toggles for each topic, persona and engine with two or more values, a search
+    """The bar above the Questions table: toggles for each topic, country, persona and engine with two or more values, a search
     box over the questions and their answers, and a count. Plain buttons and an input, so it works with a keyboard and
     a screen reader; FILTER_JS does the showing and hiding, and without scripts the table is simply whole."""
     if len(m["prompts"]) < 2:
         return ""
     label = lambda x: ENGINES.get(x, {}).get("label", x)
     groups = [("topic", L("Topic"), list(dict.fromkeys(p["topic"] for p in m["prompts"]))),
+              ("country", L("Country"), list(dict.fromkeys(p.get("country") or "" for p in m["prompts"] if p.get("country")))),
               ("persona", L("Asked as"), list(dict.fromkeys(p.get("persona") or "" for p in m["prompts"] if p.get("persona")))),
               ("engine", L("Engine"), [x["engine"] for x in m.get("engines") or []])]
     out = []
@@ -304,15 +307,16 @@ def _filters(m, L=EN):
     return f'<div class="filters" id="filters" data-count="{count}">' + "".join(out) + '</div><p id="count" aria-live="polite"></p>'
 
 
-# Vanilla, inline, no network: toggles narrow the Questions table by topic, persona and engine, and the search box matches
+# Vanilla, inline, no network: toggles narrow the Questions table by topic, country, persona and engine, and the search box matches
 # the question row and the answers under it. An answer card from an engine that is switched off is hidden with its row's
 # other cards; a row stays when any of its engines is on. The count's wording comes from the bar's data-count attribute.
 FILTER_JS = """<script>(function(){var bar=document.getElementById('filters');if(!bar)return;var find=document.getElementById('find'),count=document.getElementById('count'),
 rows=[].slice.call(document.querySelectorAll('tr.qr')),togs=[].slice.call(bar.querySelectorAll('.tog[data-k]')),tmpl=bar.getAttribute('data-count')||'{shown} / {total}';
 function on(kind){var s={},all=true;togs.forEach(function(b){if(b.getAttribute('data-k')===kind){var v=b.getAttribute('aria-pressed')!=='false';s[b.getAttribute('data-v')]=v;if(!v)all=false}});return {set:s,all:all}}
-function apply(){var t=on('topic'),p=on('persona'),g=on('engine'),q=find.value.trim().toLowerCase(),shown=0;
+function apply(){var t=on('topic'),c=on('country'),p=on('persona'),g=on('engine'),q=find.value.trim().toLowerCase(),shown=0;
 rows.forEach(function(r){var a=r.nextElementSibling,arow=a&&a.classList.contains('arow')?a:null,ok=true;
 if(!t.all&&t.set[r.getAttribute('data-topic')]===false)ok=false;
+if(ok&&!c.all&&c.set[r.getAttribute('data-country')]===false)ok=false;
 if(ok&&!p.all&&p.set[r.getAttribute('data-persona')]===false)ok=false;
 var eng=(r.getAttribute('data-engines')||'').split(' ').filter(Boolean);
 if(ok&&!g.all&&eng.length&&!eng.some(function(x){return g.set[x]!==false}))ok=false;
@@ -351,12 +355,23 @@ def _demand_note(d, L=EN):
     return L("Search volumes are estimates from DataForSEO, a keyword data provider, for searches in {country}, fetched through Treg on {day}.", country=e(where), day=e(checked))
 
 
+def _markets(markets, L=EN):
+    """Several markets in a few words: "asked in the US and Germany, in English" when they share a language, else
+    "asked in the US (English) and Germany (German)"."""
+    pairs = list(dict.fromkeys((x["country"].upper(), x["language"].lower()) for x in markets))
+    if len({l_ for _, l_ in pairs}) == 1:
+        return L("asked in {countries}, in {language}", countries=L.names([L.country(c) for c, _ in pairs], cap=6), language=L.language(pairs[0][1]))
+    return L("asked in {markets}", markets=L.names([L("{country} ({language})", country=L.country(c), language=L.language(l_)) for c, l_ in pairs], cap=6))
+
+
 def covers(m, L=EN):
     """What the answers cover, in a sentence. It says how many of your questions and engines a scan used, and the market."""
     c = m.get("coverage") or {}
     if not c or not m.get("answers"):
         return ""
-    who = L("asked as {market}", market=L.market(c["country"], c["language"])) + ("" if c["repeats"] <= 1 else L(", {n} times each", n=c["repeats"]))
+    markets = c.get("markets") or [{"country": c["country"], "language": c["language"]}]
+    who = (L("asked as {market}", market=L.market(markets[0]["country"], markets[0]["language"])) if len(markets) == 1 else _markets(markets, L)) + (
+        "" if c["repeats"] <= 1 else L(", {n} times each", n=c["repeats"]))
     part = ([L("{n} of your {total} questions", n=c["asked"], total=c["questions"])] if c["asked"] < c["questions"] else []) + (
         [L("{n} of your {total} engines", n=c["engines"], total=c["engines_set"])] if c["engines"] < c["engines_set"] else [])
     n = m.get("niche") or {}
@@ -368,7 +383,7 @@ def covers(m, L=EN):
         lean = L.sp + L("Every question asked names {niche}.", niche=L.either(n["terms"]))
     if part:
         return L("These answers cover {part}, {who}. The numbers describe these questions only.", part=L(" on ").join(part), who=who) + lean
-    return L("Every question was {who}.", who=who) + lean
+    return (L("The questions were {who}.", who=who) if len(markets) > 1 else L("Every question was {who}.", who=who)) + lean
 
 
 def _niche(m, L=EN):
@@ -407,6 +422,8 @@ def render(m, actions, site, demo=False, title="", lang="en"):
     L = Lang(lang)
     me, before = m["me"], m["before"] or {}
     demand_ = m.get("demand")
+    several = len(m.get("countries") or []) > 1          # questions in more than one country: the report says which is which
+    flag = lambda code: f' <span class="chip" title="{e(L("Asked in {country}", country=L.country(code)))}">{e(code)}</span>' if several and code else ""
     top = max((s["visibility"] for s in m["board"]), default=0) or 1
     page_title = L("{brand} on the AI shortlist", brand=e(m["brand"]))
     h = [f'<!doctype html><html lang="{L.code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title}</title><style>{CSS}</style></head><body><main><div id="tip"></div>']
@@ -454,7 +471,7 @@ def render(m, actions, site, demo=False, title="", lang="en"):
         items = []
         for label, key, tone in (("Gained", "gained", "good"), ("Lost", "lost", "bad")):
             for x in c[key][:6]:
-                items.append(f'<tr><td><span class="chip {tone}">{L(label)}</span></td><td class="wrap">{e(x["prompt"])}</td><td>{e(engine(x["engine"]))}</td></tr>')
+                items.append(f'<tr><td><span class="chip {tone}">{L(label)}</span></td><td class="wrap">{e(x["prompt"])}{flag(x.get("country"))}</td><td>{e(engine(x["engine"]))}</td></tr>')
         for u in c["new_own_pages"][:4]:
             items.append(f'<tr><td><span class="chip">{L("First citation")}</span></td><td class="wrap">{e(u)}</td><td>{L("your page")}</td></tr>')
         for s_ in c["new_sources"][:3]:
@@ -527,6 +544,15 @@ def render(m, actions, site, demo=False, title="", lang="en"):
             h.append(f'<tr><td>{e(label(s["engine"]))}</td><td class="n">{pct(s["visibility"])}</td><td class="n">{pct(s["citation"])}</td><td class="n">{pos}</td><td class="n">{s["answers"]}</td><td class="n">{fail}</td></tr>')
         h.append("</table></div>")
 
+    if several:
+        h.append(f'<h2>{L("By country")}</h2><p class="note">{L("The numbers for each country the questions were asked in.")}</p><div class="card scroll"><table><tr><th>{L("Country")}</th>'
+                 f'<th class="n">{L("Questions")}</th><th class="n">{L("Visibility")}</th><th class="n">{L("Citation share")}</th><th class="n">{L("Avg position")}</th><th class="n">{L("Answers")}</th></tr>')
+        for s in sorted(m["countries"], key=lambda s: (-s["visibility"], s["country"])):
+            pos = "-" if s["position"] is None else f'{s["position"]:.1f}'
+            h.append(f'<tr><td><span class="chip" title="{e(L("Asked in {country}", country=L.country(s["country"])))}">{e(s["country"])}</span></td><td class="n">{s["questions"]}</td>'
+                     f'<td class="n">{pct(s["visibility"])}</td><td class="n">{pct(s["citation"])}</td><td class="n">{pos}</td><td class="n">{s["answers"]}</td></tr>')
+        h.append("</table></div>")
+
     for key, title_, column, whoever in (("intent", "By buyer intent", "Buyer intent", "whatever the buyer intent"), ("audience", "By audience", "Audience", "whatever the audience"),
                                          ("persona", "By who is asking", "Who is asking", "whoever was asking")):
         rows_ = (m.get("segments") or {}).get(key) or []
@@ -567,9 +593,11 @@ def render(m, actions, site, demo=False, title="", lang="en"):
     for p in m["prompts"]:
         vol = ((demand_ or {}).get("questions") or {}).get(p["prompt"].lower())
         chip = f' <span class="chip" title="{e(L("Searches a month in AI tools for this exact question"))}">{L("{n} a month", n=f"{vol:,}")}</span>' if vol else ""
-        read = _answers(p["prompt"], m, L)
-        tags = f' data-topic="{e(p["topic"])}" data-persona="{e(p.get("persona") or "")}" data-engines="{e(" ".join(sorted({a["engine"] for a in latest.get(p["prompt"]) or []})))}"'
-        h.append(f'<tr class="qr{" q" if read else ""}"{tags}><td class="wrap">{e(p["prompt"])}{chip}</td><td class="topic">{e(p["topic"])}</td><td class="n">{pct(p["visibility"])}</td>'
+        read = _answers(p["prompt"], m, L, country=p.get("country") if several else None)
+        cards = [a for a in latest.get(p["prompt"]) or [] if not several or a.get("country") in (None, p.get("country"))]
+        tags = (f' data-topic="{e(p["topic"])}" data-persona="{e(p.get("persona") or "")}" data-engines="{e(" ".join(sorted({a["engine"] for a in cards})))}"'
+                + (f' data-country="{e(p["country"])}"' if several and p.get("country") else ""))
+        h.append(f'<tr class="qr{" q" if read else ""}"{tags}><td class="wrap">{e(p["prompt"])}{flag(p.get("country"))}{chip}</td><td class="topic">{e(p["topic"])}</td><td class="n">{pct(p["visibility"])}</td>'
                  f'<td class="n">{pct(p["citation"])}</td><td class="who">{_who(p, L)}</td></tr>' + (f'<tr class="arow"><td colspan="5">{read}</td></tr>' if read else ""))
     h.append("</table></div>" + (FILTER_JS if len(m["prompts"]) > 1 else ""))
 
@@ -745,6 +773,10 @@ def markdown(m, actions):
         out += ["", f"## How the engines describe {m['brand']}", ""] + [f"> {_md(q['sentence'])}\n>\n> {_md(q['label'])}\n" for q in prof["quotes"]]
     out += ["", "## By engine", "", "| Engine | Visibility | Citation share | Answers |", "| - | - | - | - |"]
     out += [f"| {engine(s['engine'])} | {pct(s['visibility'])} | {pct(s['citation'])} | {s['answers']} |" for s in sorted(m["engines"], key=lambda s: -s["visibility"])]
+    several = len(m.get("countries") or []) > 1
+    if several:
+        out += ["", "## By country", "", "| Country | Questions | Visibility | Citation share | Answers |", "| - | - | - | - | - |"]
+        out += [f"| {s['country']} | {s['questions']} | {pct(s['visibility'])} | {pct(s['citation'])} | {s['answers']} |" for s in sorted(m["countries"], key=lambda s: (-s["visibility"], s["country"]))]
     cm = m.get("map") or {}
     if len(cm.get("topics") or []) >= 2:
         out += ["", "## Competitor map", "", "| Brand | " + " | ".join(cell(t) for t in cm["topics"]) + " | All topics |", "| - " * (len(cm["topics"]) + 2) + "|"]
@@ -757,7 +789,7 @@ def markdown(m, actions):
                 f"| Questions that name {cell(_either(n['terms']))} | {n['in']['questions']} | {pct(n['in']['visibility'])} | {n['in']['answers']} |",
                 f"| Questions that do not | {n['out']['questions']} | {pct(n['out']['visibility'])} | {n['out']['answers']} |"]
     out += ["", "## Weakest questions", "", "| Question | Visibility | Who AI named |", "| - | - | - |"]
-    out += [f"| {cell(p['prompt'])} | {pct(p['visibility'])} | {cell((', '.join(r['brand'] + ' ' + pct(r['visibility']) for r in (p.get('named') or [])[:3]) or ('none you track' if p.get('also') else 'nobody')) + (' (also named: ' + ', '.join(p['also']) + ')' if p.get('also') else ''))} |" for p in m["prompts"][:10]]
+    out += [f"| {cell(p['prompt'])}{' (' + p['country'] + ')' if several and p.get('country') else ''} | {pct(p['visibility'])} | {cell((', '.join(r['brand'] + ' ' + pct(r['visibility']) for r in (p.get('named') or [])[:3]) or ('none you track' if p.get('also') else 'nobody')) + (' (also named: ' + ', '.join(p['also']) + ')' if p.get('also') else ''))} |" for p in m["prompts"][:10]]
     t = m.get("traffic") or {}
     if t.get("bot_hits") or t.get("referrals"):
         out += ["", "## AI on your site", "", f"From your server logs, {_date(t['from'])} to {_date(t['to'])}: {t['bot_hits']:,} requests from AI bots "
@@ -778,9 +810,9 @@ def export_answers(conn, out_dir, days=30):
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "answers.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["day", "engine", "question", "topic", "repeat", "brands_named", "cited_urls", "cost_usd", "answer"])
+        w.writerow(["day", "engine", "question", "country", "topic", "repeat", "brands_named", "cited_urls", "cost_usd", "answer"])
         for a in metrics.window(conn, days):
-            w.writerow([_csv(x) for x in (a["day"], a["engine"], a["prompt"], a["topic"], a["rep"], "; ".join(a["brands"]), " ".join(a["urls"]), a["cost"] or 0, a["text"])])
+            w.writerow([_csv(x) for x in (a["day"], a["engine"], a["prompt"], a["country"], a["topic"], a["rep"], "; ".join(a["brands"]), " ".join(a["urls"]), a["cost"] or 0, a["text"])])
     return ["answers.csv"]
 
 

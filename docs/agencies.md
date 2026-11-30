@@ -62,6 +62,13 @@ Set `[report] language` in that client's `marmalade.toml` (`es`, `fr`, `de`, `pt
 labels and sentences come in that language, whatever language the questions are asked in. The overview page itself
 stays in English.
 
+## A client who sells in several countries
+
+One folder still. Give the questions for the second market their own `country` (and `language`) in that
+client's `marmalade.toml`, or add them with `marmalade add-prompt "..." --country DE --language de`. Their report
+gets a "By country" table and a country toggle above the Questions table; the overview shows the client's
+numbers across all of them. See [Several countries](configuration.md#several-countries).
+
 ## Handing a client the report
 
 `marmalade report --md` writes a short Markdown version, and `marmalade summary` prints six plain lines for

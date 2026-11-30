@@ -127,6 +127,22 @@ def market(country, language):
     return f"a buyer in {COUNTRIES.get(country.upper(), country.upper())}, in {LANGUAGE_NAMES.get(language.lower(), language)}"
 
 
+def markets_text(markets):
+    """[{"country", "language"}, ...] -> "a buyer in the US, in English" for one market; for several, "buyers in the US
+    and Germany, in English" when the language is shared, else "buyers in the US (English) and Germany (German)"."""
+    pairs = list(dict.fromkeys((m["country"].upper(), m["language"].lower()) for m in markets))
+    if not pairs:
+        return ""
+    if len(pairs) == 1:
+        return market(*pairs[0])
+    where = lambda c: COUNTRIES.get(c, c)
+    tongue = lambda l_: LANGUAGE_NAMES.get(l_, l_)
+    both = lambda items: items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+    if len({l_ for _, l_ in pairs}) == 1:
+        return f"buyers in {both([where(c) for c, _ in pairs])}, in {tongue(pairs[0][1])}"
+    return "buyers in " + both([f"{where(c)} ({tongue(l_)})" for c, l_ in pairs])
+
+
 def niche_terms(cfg):
     """What buyers in your niche write: [brand] niche in marmalade.toml or, when it is not set, the capitalised word
     that 40% or more of your questions share (Foundry, Shopify). -> (terms, True when it was found that way)."""
@@ -169,10 +185,10 @@ def compute(conn, cfg, days=30, today=None):
     everything = window(conn, days, today)
     scored_ = scored(everything, cfg)
     others = untracked(everything, cfg)
-    also = defaultdict(Counter)                      # per question, the untracked names its answers list
+    also = defaultdict(Counter)                      # per question and country, the untracked names its answers list
     for a in everything:
         if others and a.get("text"):
-            also[a["prompt"]].update({u["name"] for u in others} & score.names_in_lists(a["text"]))
+            also[(a["prompt"], a["country"])].update({u["name"] for u in others} & score.names_in_lists(a["text"]))
     prev = scored(window(conn, days, today, offset=days), cfg)
     me = _brand_stats(scored_, cfg.brand)
     before = _brand_stats(prev, cfg.brand) if prev else None
@@ -180,21 +196,26 @@ def compute(conn, cfg, days=30, today=None):
 
     by_engine = defaultdict(list)
     by_topic = defaultdict(list)
-    by_prompt = defaultdict(list)
+    by_prompt = defaultdict(list)                    # keyed (question, country): the same words asked in two countries are two questions
+    by_country = defaultdict(list)
     by_day = defaultdict(list)
     for a in scored_:
         by_engine[a["engine"]].append(a)
         by_topic[a["topic"]].append(a)
-        by_prompt[a["prompt"]].append(a)
+        by_prompt[(a["prompt"], a["country"])].append(a)
+        by_country[a["country"]].append(a)
         by_day[a["day"]].append(a)
 
     engines = [dict(_brand_stats(v, cfg.brand), engine=k) for k, v in sorted(by_engine.items())]
-    meta = {p["text"]: p for p in cfg.prompts}
+    meta = {(p["text"], p["country"]): p for p in cfg.prompts}
+    tongue = lambda key: (meta.get(key) or {}).get("language") or cfg.language.lower()
+    countries = [dict(_brand_stats(v, cfg.brand), country=k, languages=sorted({tongue((a["prompt"], k)) for a in v}),
+                      questions=len({a["prompt"] for a in v})) for k, v in sorted(by_country.items())]
     segments = {}
     for key in ("intent", "audience", "persona"):
         groups = defaultdict(list)
         for a in scored_:
-            label = a["persona"] if key == "persona" else (meta.get(a["prompt"]) or {}).get(key)    # persona is stored with each answer
+            label = a["persona"] if key == "persona" else (meta.get((a["prompt"], a["country"])) or {}).get(key)    # persona is stored with each answer
             if label:
                 groups[label].append(a)
         names = {"intent": config.INTENTS, "persona": PERSONA_LABELS}.get(key, {})
@@ -213,16 +234,16 @@ def compute(conn, cfg, days=30, today=None):
                 row["other"] = {"brand": best["brand"], "visibility": best["share"][t]}
         topics.append(row)
     prompts = []
-    for p, v in by_prompt.items():
+    for (p, country), v in by_prompt.items():
         ranks = sorted((_brand_stats(v, b) for b in cfg.brands), key=lambda s: (-s["visibility"], s["brand"]))
         mine = next(s for s in ranks if s["own"])
-        prompts.append({"prompt": p, "topic": v[0]["topic"], "persona": v[0]["persona"], "answers": len(v),
-                        "visibility": mine["visibility"], "citation": mine["citation"],
+        prompts.append({"prompt": p, "country": country, "language": tongue((p, country)), "topic": v[0]["topic"], "persona": v[0]["persona"],
+                        "answers": len(v), "visibility": mine["visibility"], "citation": mine["citation"],
                         "winner": ranks[0]["brand"] if ranks[0]["visibility"] > 0 else None,
                         "winner_visibility": ranks[0]["visibility"],
                         "named": [{"brand": r["brand"], "visibility": r["visibility"], "own": r["own"]} for r in ranks if r["named"]],
-                        "also": [n for n, _ in sorted(also[p].items(), key=lambda kv: (-kv[1], kv[0]))[:3]]})
-    prompts.sort(key=lambda r: (r["visibility"], -r["answers"], r["prompt"]))
+                        "also": [n for n, _ in sorted(also[(p, country)].items(), key=lambda kv: (-kv[1], kv[0]))[:3]]})
+    prompts.sort(key=lambda r: (r["visibility"], -r["answers"], r["prompt"], r["country"]))
 
     top = [s["brand"] for s in board if not s["own"]][:3]
     trend = []
@@ -267,7 +288,7 @@ def compute(conn, cfg, days=30, today=None):
     latest = defaultdict(list)
     for a in by_day.get(last_day, []):
         text, cut = _clip(a["text"] or "")
-        latest[a["prompt"]].append({"engine": a["engine"], "brands": a["brands"], "text": text, "cut": cut,
+        latest[a["prompt"]].append({"engine": a["engine"], "country": a["country"], "brands": a["brands"], "text": text, "cut": cut,
                                     "urls": a["urls"][:10], "queries": a.get("queries") or []})
 
     m = {"brand": cfg.brand.name, "days": days, "from": _since(days, today)[0], "to": today.isoformat(),
@@ -275,13 +296,13 @@ def compute(conn, cfg, days=30, today=None):
          "roster": [{"name": b.name, "aliases": list(b.aliases), "own": b.own} for b in cfg.brands],
          "health": health(conn), "changes": changes(conn, cfg), "untracked": others,
          "confused": sum(1 for a in everything if (a.get("grade") or {}).get("confused_with")),
-         "me": me, "before": before, "board": board, "engines": engines, "segments": segments, "topics": topics, "prompts": prompts,
+         "me": me, "before": before, "board": board, "engines": engines, "countries": countries, "segments": segments, "topics": topics, "prompts": prompts,
          "trend": trend, "trend_names": [cfg.brand.name] + top, "sources": sources, "searches": searches(scored_),
          "stability": {"groups": len(twice), "agree": sum(1 for v in twice if len(set(v)) == 1) / len(twice)} if twice else None,
          "latest": {"day": last_day, "answers": dict(latest)},
          "last_scan": last_scan(conn),
          "accuracy": {"graded": len(graded), "flags": flags, "tone": dict(tone)},
-         "map": cmap, "jev": jev(everything), "rivals_n": len(cfg.competitors), "coverage": coverage(cfg, by_prompt, by_engine),
+         "map": cmap, "jev": jev(everything), "rivals_n": len(cfg.competitors), "coverage": coverage(cfg, by_prompt, by_engine, tongue),
          "niche": niche_split(cfg, scored_),
          "cost": sum(a["cost"] or 0 for a in everything),
          "profile": profile(scored_, cfg)}
@@ -292,12 +313,16 @@ def compute(conn, cfg, days=30, today=None):
     return m
 
 
-def coverage(cfg, by_prompt, by_engine):
+def coverage(cfg, by_prompt, by_engine, tongue=None):
     """How much of the project the answers cover: questions asked of those there are to score, engines used of
-    those set up, and the market they were asked in."""
+    those set up, and the markets they were asked in. `country` and `language` are the project's; `markets` lists every
+    (country, language) the answered questions were asked in, the project's first."""
     scorable = [p for p in cfg.prompts if not p.get("paused") and score.why_left_out(p["text"], p["persona"], cfg) is None]
+    tongue = tongue or (lambda key: cfg.language.lower())
+    pairs = sorted({(key[1], tongue(key)) for key in by_prompt}, key=lambda m: (m != (cfg.country.upper(), cfg.language.lower()), m))
     return {"asked": len(by_prompt), "questions": len(scorable), "engines": len(by_engine), "engines_set": len(cfg.engines),
-            "country": cfg.country, "language": cfg.language, "repeats": cfg.repeats}
+            "country": cfg.country, "language": cfg.language, "repeats": cfg.repeats,
+            "markets": [{"country": c, "language": l_} for c, l_ in pairs] or [{"country": cfg.country.upper(), "language": cfg.language.lower()}]}
 
 
 def niche_split(cfg, answers):
@@ -348,10 +373,10 @@ def health(conn):
 
 
 def _by_question(rows, me):
-    """One verdict per (question, engine) for a scan day. With repeats, named means named in at least half."""
+    """One verdict per (question, country, engine) for a scan day. With repeats, named means named in at least half."""
     groups = defaultdict(list)
     for a in rows:
-        groups[(a["prompt"], a["engine"])].append(a)
+        groups[(a["prompt"], a["country"], a["engine"])].append(a)
     return {k: {"named": sum(me in a["brands"] for a in v) * 2 >= len(v), "urls": [u for a in v for u in a["urls"]]} for k, v in groups.items()}
 
 
@@ -378,7 +403,7 @@ def changes(conn, cfg):
     v1, v0 = vis(new), vis(old)
     noise = math.hypot(margin(v1, len(both)) or 0, margin(v0, len(both)) or 0) if both else None
     return {"day": now, "previous": was, "visibility": v1, "visibility_before": v0, "noise": noise,
-            "gained": [{"prompt": p, "engine": e} for p, e in gained], "lost": [{"prompt": p, "engine": e} for p, e in lost],
+            "gained": [{"prompt": p, "country": c, "engine": e} for p, c, e in gained], "lost": [{"prompt": p, "country": c, "engine": e} for p, c, e in lost],
             "new_own_pages": own[:10], "new_sources": [{"url": u, "answers": fresh[u]} for u in other]}
 
 

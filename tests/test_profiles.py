@@ -29,8 +29,8 @@ class Profiles(unittest.TestCase):
     def answer(self, prompt, brands, urls):
         """One made-up answer from today; each gets its own repeat number, so none replaces another."""
         self.n += 1
-        self.conn.execute("insert into answers (day, prompt, topic, persona, engine, rep, answered, text, brands, urls, cost) values (?,?,?,?,?,?,?,?,?,?,?)",
-                          (datetime.date.today().isoformat(), prompt, "CRM", "newcomer", "chatgpt", self.n, 1, "An answer.", json.dumps(brands), json.dumps(urls), 0.003))
+        self.conn.execute("insert into answers (day, prompt, country, topic, persona, engine, rep, answered, text, brands, urls, cost) values (?,?,?,?,?,?,?,?,?,?,?,?)",
+                          (datetime.date.today().isoformat(), prompt, "US", "CRM", "newcomer", "chatgpt", self.n, 1, "An answer.", json.dumps(brands), json.dumps(urls), 0.003))
         self.conn.commit()
 
     def profiles(self):

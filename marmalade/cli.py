@@ -64,6 +64,17 @@ def _status(cfg, conn):
         print(f"Next: `{d['next']['command']}` ({d['next']['step']}). `marmalade next` lists the rest.")
 
 
+def _markets(cfg):
+    """Every country and language the live questions are asked in, the project's first -> [{"country", "language", "questions"}]."""
+    count = {}
+    for p in cfg.prompts:
+        if not p.get("paused"):
+            k = (p["country"], p["language"])
+            count[k] = count.get(k, 0) + 1
+    home = (cfg.country.upper(), cfg.language.lower())
+    return [{"country": c, "language": l_, "questions": n} for (c, l_), n in sorted(count.items(), key=lambda kv: (kv[0] != home, kv[0]))]
+
+
 def doctor_data(cfg, conn):
     """The setup check -> dict (shared by `doctor`, `doctor --json` and the MCP server)."""
     from . import score
@@ -102,7 +113,7 @@ def doctor_data(cfg, conn):
     d = demand.stored(conn)
     agents = connect.connected(cfg.root)
     return {"brand": cfg.brand.name, "domain": cfg.brand.domain, "competitors": len(cfg.competitors), "questions": len(cfg.prompts), "scored_questions": len(scored),
-            "engines": list(cfg.engines), "repeats": cfg.repeats, "country": cfg.country, "language": cfg.language,
+            "engines": list(cfg.engines), "repeats": cfg.repeats, "country": cfg.country, "language": cfg.language, "markets": _markets(cfg),
             "niche": metrics.niche_terms(cfg)[0], "niche_found": metrics.niche_terms(cfg)[1],
             "scan": {"answers": n, "estimate": round(est, 4), "weekly_month": round(est * 4.3, 2), "daily_month": round(est * 30, 2),
                      "cap": cfg.max_cost, "over_cap": est > cfg.max_cost, "cap_to_set": math.ceil(est * 4) / 4 if est > cfg.max_cost else None},
@@ -117,7 +128,7 @@ def _doctor(cfg, conn):
     d = doctor_data(cfg, conn)
     s_ = d["scan"]
     print(f"Brand: {d['brand']} ({d['domain'] or 'no domain set'}), {_plural(d['competitors'], 'competitor')}, {_plural(d['questions'], 'question')}.")
-    print(f"Engines: {', '.join(engines.ENGINES[e]['label'] for e in d['engines'])}. Asked as {metrics.market(cfg.country, cfg.language)}.")
+    print(f"Engines: {', '.join(engines.ENGINES[e]['label'] for e in d['engines'])}. Asked as {metrics.markets_text(d['markets'] or [{'country': cfg.country, 'language': cfg.language}])}.")
     for e, here in d["local_engines"].items():
         print(f"{engines.ENGINES[e]['label']}: " + (f"the `{engines.LOCAL[e]['exe']}` command is here. Its answers use your own plan, not Treg." if here
                                                      else f"NOT FOUND. Install it or take {e} out of engines."))
@@ -792,9 +803,12 @@ def _asks_text(a, cfg, market_hint=True):
     n, of = len(a["questions"]), a["of"]
     names = [engines.ENGINES[e]["label"] for e in a["engines"]]
     eng = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
-    lines = [(f"It asks {n} of your {of} questions" if n < of else f"It asks {_plural(n, 'question')}") + f", on {eng}, as {metrics.market(a['country'], a['language'])}, "
+    where = metrics.markets_text(a.get("markets") or [{"country": a["country"], "language": a["language"]}])
+    lines = [(f"It asks {n} of your {of} questions" if n < of else f"It asks {_plural(n, 'question')}") + f", on {eng}, as {where}, "
              + ("once each:" if a["repeats"] <= 1 else f"{a['repeats']} times each:")]
-    lines += [f"  {i}. {q['text']}" + (f"  ({q['topic']})" if q["topic"] else "") for i, q in enumerate(a["questions"][:30], 1)]
+    several = len(a.get("markets") or []) > 1
+    lines += [f"  {i}. {q['text']}" + (f" [{q['country']}]" if several and q.get("country") else "") + (f"  ({q['topic']})" if q["topic"] else "")
+              for i, q in enumerate(a["questions"][:30], 1)]
     if n > 30:
         lines.append(f"  ... and {n - 30} more")
     terms, _ = metrics.niche_terms(cfg)
@@ -802,7 +816,7 @@ def _asks_text(a, cfg, market_hint=True):
     if n and k * 2 > n:
         lines.append(f"{k} of these {n} name {' or '.join(terms)}, so the numbers will mostly describe that niche.")
     if market_hint:
-        lines.append("Another market? Set country and language under [scan] in marmalade.toml.")
+        lines.append("Another market? Set country and language under [scan] in marmalade.toml, or on one question (country = \"DE\") to ask it there.")
     return "\n".join(lines)
 
 
@@ -886,6 +900,7 @@ COMMANDS = [
             F("--no-slack", action="store_true", help="do not post to Slack, Discord or Teams this time"),
             F("--fail-on-alert", action="store_true", help="exit with status 2 when there is an alert, for CI")]),
         ("volume", "how often people ask AI tools about your topics and the brands you track (one paid call, about a cent)", [
+            F("--country", metavar="CC", help="the country to ask about, as two letters (default: country under [scan]). Volumes are per country: the questions asked in that country go with your topics and brands, and a run replaces the last one"),
             F("--dry-run", action="store_true", help="show the price and ask nothing"), JSON]),
         ("traffic", "which AI bots read your site and how many people arrive from AI answers, from your server logs. It is free, and with no log files it shows what is already stored", [
             F("logs", nargs="*", metavar="LOG", help="access log files to read. Formats: nginx, Apache or Caddy, JSON lines (Vercel, Cloudflare, Netlify) or CSV, and .gz is fine. Pass every file that covers a day in one go, rotated ones too, such as access.log*. Importing a file again never counts it twice"),
@@ -958,7 +973,9 @@ COMMANDS = [
             F("--topic", default="General", help="the topic it belongs to (default: General); with --from, for rows that have none"),
             F("--persona", default="newcomer", choices=config.PERSONAS, help="who is asking (default: newcomer). `names_competitor` and `names_you` questions are stored but kept out of the scores"),
             F("--intent", choices=list(config.INTENTS), help="what stage the buyer is at"),
-            F("--audience", help="the kind of buyer, in your own words")]),
+            F("--audience", help="the kind of buyer, in your own words"),
+            F("--country", metavar="CC", help="the country this question is asked in, as two letters such as DE (default: country under [scan]). The same words in another country are another question"),
+            F("--language", metavar="LL", help="the language it is asked in, as two letters such as de (default: language under [scan])")]),
         ("add-competitor", "track one more competitor, then re-read the stored answers for it; asks nothing", [
             F("name", help="the competitor's name, as answers write it"),
             F("--domain", help="its site, such as competitor.com"),
@@ -1213,19 +1230,20 @@ def _main(argv, db):
         _say(args, steps, build.next_text(steps))
         return 0
     if args.cmd == "volume":
-        n, est = demand.estimate(cfg)
-        demand.location(cfg)
+        where = (args.country or cfg.country).upper()
+        n, est = demand.estimate(cfg, where)
+        demand.location(cfg, where)
         if args.dry_run:
-            _say(args, {"phrases": n, "estimate": est, "asked": False}, f"Would ask for the AI search volume of {_plural(n, 'phrase')} (your topics, brand names and questions), about {_usd(est)} through Treg. Nothing was asked.")
+            _say(args, {"phrases": n, "estimate": est, "country": where, "asked": False}, f"Would ask for the AI search volume in {metrics.COUNTRIES.get(where, where)} of {_plural(n, 'phrase')} (your topics, brand names and the questions asked there), about {_usd(est)} through Treg. Nothing was asked.")
             return 0
         _need_key()
-        print(f"Asking for the AI search volume of {_plural(n, 'phrase')}, about {_usd(est)} through Treg.", file=sys.stderr if args.json else sys.stdout)
+        print(f"Asking for the AI search volume in {metrics.COUNTRIES.get(where, where)} of {_plural(n, 'phrase')}, about {_usd(est)} through Treg.", file=sys.stderr if args.json else sys.stdout)
         try:
-            rows, cost = demand.fetch(cfg)
+            rows, cost = demand.fetch(cfg, country=where)
         except engines.TregError as e:
             print(e, file=sys.stderr)
             return 1
-        demand.save(conn, rows, cfg.country)
+        demand.save(conn, rows, where)
         d = demand.stored(conn)
         _say(args, dict(d, cost=cost), demand.text(d, cfg) + f"\n\nBilled ${cost:.4f}. The report shows these next to your topics. `marmalade analyse` uses them to put the pages worth writing first.")
         return 0
@@ -1434,13 +1452,14 @@ def _main(argv, db):
             raise SystemExit("Give one question in quotes, or --from FILE for a list.")
         if args.from_file:
             rows = config.read_questions(args.from_file)
-            added, skipped = config.add_prompts(root, rows, topic=args.topic, persona=args.persona, intent=args.intent, audience=args.audience)
+            added, skipped = config.add_prompts(root, rows, topic=args.topic, persona=args.persona, intent=args.intent, audience=args.audience,
+                                                country=args.country, language=args.language)
             print(f"Now tracking {_plural(added, 'new question')} from {args.from_file}." + (f" {_plural(len(skipped), 'question')} skipped (blank, too long or already tracked)." if skipped else ""))
             if added:
                 print("Next: `marmalade doctor` to see what a scan of them costs.")
             return 0
-        added = config.add_prompt(root, args.text, args.topic, args.persona, args.intent, args.audience)
-        print(f"Now tracking: {args.text}" if added else "Already tracked, nothing added.")
+        added = config.add_prompt(root, args.text, args.topic, args.persona, args.intent, args.audience, country=args.country, language=args.language)
+        print(f"Now tracking: {args.text}" + (f" (asked in {args.country.upper()})" if args.country else "") if added else "Already tracked, nothing added.")
         return 0
     if args.cmd == "add-competitor":
         if not config.add_competitor(root, args.name, args.domain or "", args.alias, path=args.path):

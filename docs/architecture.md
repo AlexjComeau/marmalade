@@ -44,7 +44,8 @@ plan are defined in [glossary.md](glossary.md).
 
 Three tables. Lists and objects are stored as JSON text.
 
-**`answers`**: one row per question, engine, day and repeat.
+**`answers`**: one row per question, country, engine, day and repeat. A database from before answers carried a
+country is rebuilt on first open, and its rows get the project's `[scan] country`.
 
 | Column | Meaning |
 | - | - |

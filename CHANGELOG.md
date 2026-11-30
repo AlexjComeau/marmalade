@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Several countries in one project. A question can carry its own `country` and `language` in marmalade.toml
+  (`marmalade add-prompt "..." --country DE --language de`, or a `country` column in an imported CSV), and it goes
+  to the engines as a buyer there; the rest follow `[scan]`. The same words can be tracked once per country.
+  With questions in more than one country the report gains a "By country" table, a country chip on each
+  question, a country toggle in the filter bar and a first line that names every market; the Markdown cut and
+  `marmalade export` carry the country too. `marmalade doctor` and the price lines name every market.
+  `marmalade volume --country DE` asks about one country at a time. Every stored answer now carries its country:
+  an existing database is rebuilt on first open and its rows get the project's country. The agent's
+  `add_question` tool takes `country` and `language`. [docs/configuration.md](docs/configuration.md#several-countries).
+
 ## 0.4.0
 
 - The report in your language. Every label and sentence of the HTML report comes in Spanish, French, German,

@@ -57,6 +57,8 @@ tag = "marmalade"            # shows up in your Treg usage report
 # A question with your name or a competitor's in it is still asked, but left out of the scores, whatever its persona. Add `paused = true` to skip one.
 # Optional: intent (problem, shortlist, choosing, versus, checking_you) and audience (who is asking).
 # The report breaks your numbers down by both. `marmalade suggest` writes a brief for your agent to draft these.
+# A question for another market takes its own country and language (country = "DE", language = "de");
+# without them a question is asked as [scan] says. The report splits the numbers by country.
 # Each question is one entry named prompt. `marmalade add-prompt` adds one without opening this file.
 [[prompt]]
 text = "best tool for the job you do"
@@ -90,7 +92,7 @@ class Config:
     root: Path
     brand: Brand
     competitors: list
-    prompts: list            # dicts: text, topic, persona, paused, intent, audience
+    prompts: list            # dicts: text, topic, persona, paused, intent, audience, country, language
     engines: list
     country: str = "US"
     max_cost: float = 2.0
@@ -169,6 +171,17 @@ def _str(table, key, where, default=""):
     return v.strip()
 
 
+def _code(table, key, where, default):
+    """A country or language code on a question: two letters, or two letters, a hyphen and two more (pt-BR).
+    `default` is the project's own code, used when the key is absent."""
+    if table.get(key) is None:
+        return default
+    v = _str(table, key, where)
+    if not re.fullmatch(r"[A-Za-z]{2}(-[A-Za-z]{2})?", v):
+        raise SystemExit(f"{CONFIG}: {where} must be a two-letter code such as {default}, not '{v}'.")
+    return v
+
+
 def _strings(v, where):
     """A list of strings, empty ones dropped. `aliases = "Acme"` would otherwise be read letter by letter."""
     if v is None:
@@ -224,6 +237,8 @@ def load(root="."):
         name = c["name"].strip()
         host = _dom(_str(c, "domain", f"the domain of {name}"))   # a path narrows it to one product of a big vendor's site
         comps.append(Brand(name, host + (_section(_str(c, "path", f"the path of {name}")) if host else ""), _strings(c.get("aliases"), f"the aliases of {name}")))
+    scan, treg = _table(d, "scan"), _table(d, "treg")
+    home = (_str(scan, "country", "[scan] country", "US") or "US", _str(scan, "language", "[scan] language", "en") or "en")
     prompts = []
     for i, p in enumerate(_tables(d, "prompt"), 1):
         if not isinstance(p.get("text"), str) or not p["text"].strip():
@@ -235,19 +250,20 @@ def load(root="."):
         if p.get("intent") and (not isinstance(p["intent"], str) or p["intent"] not in INTENTS):
             raise SystemExit(f"{CONFIG}: intent '{p['intent']}' on {which} is not one of {', '.join(INTENTS)}.")
         prompts.append({"text": p["text"].strip(), "topic": _str(p, "topic", f"the topic of {which}", "General") or "General", "persona": persona,
-                        "paused": _bool(p, "paused", f"paused on {which}", False), "intent": p.get("intent") or None, "audience": _str(p, "audience", f"the audience of {which}") or None})
-    texts = set()
-    for q in prompts:                           # each copy would be asked and paid for, and only one answer kept
-        if q["text"] in texts:
-            raise SystemExit(f'{CONFIG}: the question "{q["text"][:60]}" is written twice. Keep one.')
-        texts.add(q["text"])
-    scan, treg = _table(d, "scan"), _table(d, "treg")
+                        "paused": _bool(p, "paused", f"paused on {which}", False), "intent": p.get("intent") or None, "audience": _str(p, "audience", f"the audience of {which}") or None,
+                        "country": _code(p, "country", f"the country of {which}", home[0]).upper(),      # the market it is asked in: its own, else the project's
+                        "language": _code(p, "language", f"the language of {which}", home[1]).lower()})
+    seen = set()
+    for q in prompts:                           # each copy would be asked and paid for, and only one answer kept; in another country it is another question
+        if (q["text"], q["country"]) in seen:
+            raise SystemExit(f'{CONFIG}: the question "{q["text"][:60]}" is written twice' + ("" if q["country"] == home[0].upper() else f" for {q['country']}") + ". Keep one.")
+        seen.add((q["text"], q["country"]))
     facts = _str(scan, "facts", "[scan] facts", "facts.md")
     if not (root / facts).resolve().is_relative_to(root.resolve()):
         raise SystemExit(f'{CONFIG}: [scan] facts must be a file inside this project folder, such as "facts.md".')
     return Config(root, brand, comps, prompts, _strings(scan.get("engines"), "[scan] engines") or ["chatgpt", "gemini", "perplexity"],
-                  _str(scan, "country", "[scan] country", "US"), _number(scan, "max_cost", "[scan] max_cost", 2.0), facts,
-                  _str(treg, "tag", "[treg] tag", "marmalade"), _str(scan, "language", "[scan] language", "en"),
+                  home[0], _number(scan, "max_cost", "[scan] max_cost", 2.0), facts,
+                  _str(treg, "tag", "[treg] tag", "marmalade"), home[1],
                   [{"name": _str(n, "name", "a namesake name"), "domain": _dom(_str(n, "domain", "a namesake domain")),
                     "terms": _strings(n.get("terms"), "namesake terms")} for n in _tables(d, "namesake")],
                   max(1, min(5, _number(scan, "repeats", "[scan] repeats", 1, int))), _bool(scan, "search_queries", "[scan] search_queries", False),
@@ -279,8 +295,8 @@ def _dom(d):
 SCHEMA = '''
 create table if not exists answers (
   id integer primary key, day text, prompt text, topic text, persona text, engine text, rep integer default 0,
-  answered int, text text, brands text, urls text, queries text, cost real default 0, grade text,
-  unique (day, prompt, engine, rep));
+  answered int, text text, brands text, urls text, queries text, cost real default 0, grade text, country text not null,
+  unique (day, prompt, country, engine, rep));
 create table if not exists actions (
   id text primary key, kind text, title text, why text, evidence text, prompts text, target text,
   score real, status text default 'open', handoff text, created text, updated text, baseline text);
@@ -292,16 +308,35 @@ create table if not exists scans (id integer primary key, day text, started text
 '''
 
 
-def _migrate(c):
-    """Databases from before repeats kept one answer per question, engine and day, and no search queries. Rebuild in place."""
+ANSWER_COLUMNS = ("id", "day", "prompt", "topic", "persona", "engine", "rep", "answered", "text", "brands", "urls", "queries", "cost", "grade")
+NEEDED = {"day", "prompt", "engine", "answered", "text"}         # a table without these is not an answers history
+
+
+def _project_country(root):
+    """[scan] country from marmalade.toml, in capitals, for answers stored before each carried its own country.
+    US when there is no file to read, as the key's default is US."""
+    try:
+        with open(os.path.join(root, CONFIG), "rb") as f:
+            v = (tomllib.load(f).get("scan") or {}).get("country")
+    except (OSError, ValueError):
+        return "US"
+    v = v.strip().upper() if isinstance(v, str) else ""
+    return v if re.fullmatch(r"[A-Z]{2}(-[A-Z]{2})?", v) else "US"
+
+
+def _migrate(c, root="."):
+    """Older layouts are rebuilt in place, all or nothing: a half-moved history would look like an empty one.
+    Before repeats there was one answer per question, engine and day, and no search queries; before countries, every
+    answer was asked in the project's country, so those rows get it from marmalade.toml."""
     cols = {r[1] for r in c.execute("pragma table_info(answers)")}
-    if "rep" in cols:
+    if {"rep", "country"} <= cols:
         return
-    try:                                        # all or nothing: a half-moved history would look like an empty one
-        c.executescript("begin; alter table answers rename to answers_v1;" + SCHEMA + """
-insert into answers (id, day, prompt, topic, persona, engine, answered, text, brands, urls, cost, grade)
-  select id, day, prompt, topic, persona, engine, answered, text, brands, urls, cost, grade from answers_v1;
-drop table answers_v1; commit;""")
+    if not NEEDED <= cols:
+        raise SystemExit(f"{DB} is in an older layout that could not be updated (its answers table has no {', '.join(sorted(NEEDED - cols))} column). The file was left as it was.")
+    keep = ", ".join(k for k in ANSWER_COLUMNS if k in cols)
+    try:
+        c.executescript(f"begin; alter table answers rename to answers_old;{SCHEMA}"
+                        f"insert into answers ({keep}, country) select {keep}, '{_project_country(root)}' from answers_old; drop table answers_old; commit;")
     except sqlite3.Error as e:
         c.rollback()
         raise SystemExit(f"{DB} is in an older layout that could not be updated ({e}). The file was left as it was.")
@@ -313,7 +348,7 @@ def db(root="."):
     c.row_factory = sqlite3.Row
     try:
         c.executescript(SCHEMA)
-        _migrate(c)
+        _migrate(c, root)
         if "handoff" not in {r[1] for r in c.execute("pragma table_info(actions)")}:
             c.executescript("drop table actions;" + SCHEMA)     # actions from an older layout: `analyse` works them out again
     except BaseException:
@@ -424,31 +459,48 @@ def _intent(value):
     return None
 
 
-def add_prompts(root, rows, topic="General", persona="newcomer", intent=None, audience=None):
+def market_codes(country, language, which):
+    """A question's own country and language, checked -> (COUNTRY or None, language or None). `which` names the
+    question in the error. Two-letter codes, or two letters, a hyphen and two more (pt-BR)."""
+    out = []
+    for value, what, example in ((country, "country", "US"), (language, "language", "en")):
+        v = " ".join(str(value or "").split())
+        if v and not re.fullmatch(r"[A-Za-z]{2}(-[A-Za-z]{2})?", v):
+            raise SystemExit(f'The {what} "{v}" on {which} must be a two-letter code such as {example}.')
+        out.append((v.upper() if what == "country" else v.lower()) or None)
+    return tuple(out)
+
+
+def add_prompts(root, rows, topic="General", persona="newcomer", intent=None, audience=None, country=None, language=None):
     """Append questions to marmalade.toml in one write. `rows` are dicts with `text` and, optionally,
-    topic, persona, intent and audience; the arguments are used where a row has none. Returns
-    (added, skipped): skipped are blanks and questions already tracked."""
+    topic, persona, intent, audience, country and language; the arguments are used where a row has none.
+    A country or language is written only when given, so a question without one follows [scan]. Returns
+    (added, skipped): skipped are blanks and questions already tracked in that country."""
     cfg = load(root)
-    have = {p["text"].lower() for p in cfg.prompts}
+    have = {(p["text"].lower(), p["country"]) for p in cfg.prompts}
     blocks, skipped = [], []
     for r in rows:
         text = " ".join(str(r.get("text") or "").split())
-        if not text or text.lower() in have or len(text) > 400:
+        where, tongue = market_codes(r.get("country") or country, r.get("language") or language, f'"{text[:40]}"')
+        key = (text.lower(), where or cfg.country.upper())
+        if not text or key in have or len(text) > 400:
             skipped.append(text)
             continue
-        have.add(text.lower())
+        have.add(key)
         who = r.get("persona") if r.get("persona") in PERSONAS else persona if persona in PERSONAS else "newcomer"
         why, aud = _intent(r.get("intent") or intent), " ".join(str(r.get("audience") or audience or "").split())
         block = f"\n[[prompt]]\ntext = {quote(text)}\ntopic = {quote(' '.join(str(r.get('topic') or topic).split()) or 'General')}\npersona = {quote(who)}\n"
-        blocks.append(block + (f"intent = {quote(why)}\n" if why else "") + (f"audience = {quote(aud)}\n" if aud else ""))
+        blocks.append(block + (f"intent = {quote(why)}\n" if why else "") + (f"audience = {quote(aud)}\n" if aud else "")
+                      + (f"country = {quote(where)}\n" if where else "") + (f"language = {quote(tongue)}\n" if tongue else ""))
     if blocks:
         _append(root, "".join(blocks))
     return len(blocks), skipped
 
 
-def add_prompt(root, text, topic="General", persona="newcomer", intent=None, audience=None):
-    """Append one [[prompt]] to marmalade.toml. Returns False when that text is already tracked."""
-    added, _ = add_prompts(root, [{"text": text, "topic": topic, "persona": persona, "intent": intent, "audience": audience}])
+def add_prompt(root, text, topic="General", persona="newcomer", intent=None, audience=None, country=None, language=None):
+    """Append one [[prompt]] to marmalade.toml. Returns False when that text is already tracked in that country."""
+    added, _ = add_prompts(root, [{"text": text, "topic": topic, "persona": persona, "intent": intent, "audience": audience,
+                                   "country": country, "language": language}])
     return bool(added)
 
 
@@ -472,7 +524,7 @@ def add_competitor(root, name, domain="", aliases=(), path=""):
 
 
 QUESTION_COLUMNS = ("question", "questions", "prompt", "prompts", "text", "query", "queries", "keyword")
-OTHER_COLUMNS = ("topic", "category", "tag", "group", "intent", "stage", "audience", "persona")
+OTHER_COLUMNS = ("topic", "category", "tag", "group", "intent", "stage", "audience", "persona", "country", "market", "language")
 
 
 def _col(name):
@@ -487,8 +539,9 @@ def _question_col(name):
 
 def read_questions(path):
     """Questions from a file you already have: a CSV or TSV export with a header row (a column called
-    question, prompt, text or query, and optionally topic, intent, audience), or plain text with one
-    question per line. Lines starting with # are skipped. -> [{"text", "topic", "intent", "audience"}]"""
+    question, prompt, text or query, and optionally topic, intent, audience, country and language), or
+    plain text with one question per line. Lines starting with # are skipped.
+    -> [{"text", "topic", "intent", "audience", "country", "language"}]"""
     import csv
     import io
     try:
@@ -511,7 +564,8 @@ def read_questions(path):
             low = {_col(k): (v or "").strip() for k, v in r.items() if k}
             text = next((v for k, v in low.items() if _question_col(k) and v), "")
             rows.append({"text": text, "topic": low.get("topic") or low.get("category") or low.get("tag") or low.get("group") or None,
-                         "intent": low.get("intent") or low.get("stage") or None, "audience": low.get("audience") or low.get("persona") or None})
+                         "intent": low.get("intent") or low.get("stage") or None, "audience": low.get("audience") or low.get("persona") or None,
+                         "country": low.get("country") or low.get("market") or None, "language": low.get("language") or None})
         return rows
     if len(cols) > 1 and any(c in OTHER_COLUMNS for c in cols):
         raise SystemExit(f"{path} has a header row ({', '.join(c for c in cols if c)}) but no column of questions. "

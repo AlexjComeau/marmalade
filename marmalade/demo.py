@@ -142,8 +142,8 @@ def build(root):
                     if "Lumen" in named:
                         grade.update(tone=tones["Lumen"], wrong_product=False, pick="brand" if grade["recommended"] == "Lumen" else "none",
                                      wrong_fact=p["topic"] == "Cheap CRM" and rng.random() < 0.3)
-                conn.execute("insert or replace into answers (day, prompt, topic, persona, engine, answered, text, brands, urls, queries, cost, grade) values (?,?,?,?,?,?,?,?,?,?,?,?)",
-                             (day.isoformat(), p["text"], p["topic"], p["persona"], engine, 1, text,
+                conn.execute("insert or replace into answers (day, prompt, country, topic, persona, engine, answered, text, brands, urls, queries, cost, grade) values (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                             (day.isoformat(), p["text"], p["country"], p["topic"], p["persona"], engine, 1, text,
                               json.dumps(named), json.dumps(urls), None, engines.ENGINES[engine]["est"],     # what a real scan would have been billed
                               json.dumps(grade) if grade else None))
     calm = random.Random(7)                              # the open question's own draws, so every other answer stays as it was
@@ -153,8 +153,8 @@ def build(root):
             if calm.random() < 0.04:
                 continue
             text, urls = _open_answer(calm)
-            conn.execute("insert or replace into answers (day, prompt, topic, persona, engine, answered, text, brands, urls, queries, cost, grade) values (?,?,?,?,?,?,?,?,?,?,?,?)",
-                         (day.isoformat(), *OPEN, engine, 1, text, json.dumps(score.brands_in(text, cfg.brands)), json.dumps(urls), None,
+            conn.execute("insert or replace into answers (day, prompt, country, topic, persona, engine, answered, text, brands, urls, queries, cost, grade) values (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                         (day.isoformat(), OPEN[0], cfg.country.upper(), *OPEN[1:], engine, 1, text, json.dumps(score.brands_in(text, cfg.brands)), json.dumps(urls), None,
                           engines.ENGINES[engine]["est"], None))
     conn.commit()
     traffic.save(conn, _traffic(rng, today))

@@ -39,7 +39,14 @@ def planned(cfg, only=None, n=None, repeats=None):
 
 def _done(conn, day):
     """What already has an answer for that day: a second run the same day asks only the rest."""
-    return {(r["prompt"], r["engine"], r["rep"]) for r in config.rows(conn, "select prompt, engine, rep from answers where day = ? and answered = 1", (day,))}
+    return {(r["prompt"], r["country"], r["engine"], r["rep"])
+            for r in config.rows(conn, "select prompt, country, engine, rep from answers where day = ? and answered = 1", (day,))}
+
+
+def _key(job):
+    """A job as _done keys it: (question, country, engine, repeat)."""
+    p, e, rep = job
+    return p["text"], p["country"], e, rep
 
 
 def estimate(cfg, only=None, n=None, repeats=None, judge=None, conn=None, today=None):
@@ -54,17 +61,23 @@ def estimate(cfg, only=None, n=None, repeats=None, judge=None, conn=None, today=
 
 
 def asks(cfg, only=None, n=None, repeats=None, conn=None, today=None):
-    """What a scan would ask, to show before it spends -> {"questions": [{"text", "topic"}], "of", "engines", "country",
-    "language", "repeats"}: the questions in the order they are asked, out of how many there are to score."""
+    """What a scan would ask, to show before it spends -> {"questions": [{"text", "topic", "country", "language"}], "of",
+    "engines", "country", "language", "markets": [{"country", "language", "questions"}], "repeats"}: the questions in the
+    order they are asked, out of how many there are to score; country and language are the project's, markets every
+    one the questions are asked in."""
     jobs = planned(cfg, only, n, repeats)
     if conn is not None:
         done = _done(conn, (today or datetime.date.today()).isoformat())
-        jobs = [j for j in jobs if (j[0]["text"], j[1], j[2]) not in done]
-    topic = {p["text"]: p["topic"] for p in cfg.prompts}
+        jobs = [j for j in jobs if _key(j) not in done]
+    asked = list({(p["text"], p["country"]): p for p, _, _ in jobs}.values())
+    markets = {}
+    for p in asked:
+        markets[(p["country"], p["language"])] = markets.get((p["country"], p["language"]), 0) + 1
     scorable = [p for p in cfg.prompts if not p.get("paused") and score.why_left_out(p["text"], p["persona"], cfg) is None]
-    return {"questions": [{"text": t, "topic": topic.get(t, "")} for t in dict.fromkeys(j[0]["text"] for j in jobs)], "of": len(scorable),
+    return {"questions": [{"text": p["text"], "topic": p["topic"], "country": p["country"], "language": p["language"]} for p in asked], "of": len(scorable),
             "engines": list(dict.fromkeys(e for _, e, _ in jobs)) or list(only or cfg.engines), "country": cfg.country,
-            "language": cfg.language, "repeats": repeats or cfg.repeats}
+            "language": cfg.language, "markets": [{"country": c, "language": l_, "questions": n_} for (c, l_), n_ in markets.items()],
+            "repeats": repeats or cfg.repeats}
 
 
 def meant(brands, grade, urls, cfg):
@@ -80,9 +93,9 @@ def rescore(conn, cfg):
     answer's topic and persona, as its question has them now. Run it after adding a competitor or an alias, or after
     changing a question's topic: the history updates, and nothing is asked again."""
     changed = 0
-    meta = {p["text"]: p for p in cfg.prompts}
-    for r in config.rows(conn, "select id, prompt, topic, persona from answers"):     # a question's topic or persona was edited
-        p = meta.get(r["prompt"])
+    meta = {(p["text"], p["country"]): p for p in cfg.prompts}
+    for r in config.rows(conn, "select id, prompt, country, topic, persona from answers"):     # a question's topic or persona was edited
+        p = meta.get((r["prompt"], r["country"]))
         if p and (p["topic"], p["persona"]) != (r["topic"], r["persona"]):
             conn.execute("update answers set topic = ?, persona = ? where id = ?", (p["topic"], p["persona"], r["id"]))
             changed += 1
@@ -131,9 +144,9 @@ def record(conn, cfg, day, prompt, engine, raw, cost, grade=None, rep=0):
         brands = [b for b in brands if b != cfg.brand.name]
         grade = dict(grade or {}, confused_with=other)
     searched = engines.queries(engine, raw) if answered else []
-    conn.execute("insert or replace into answers (day, prompt, topic, persona, engine, rep, answered, text, brands, urls, queries, cost, grade) values (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                 (day, prompt["text"], prompt["topic"], prompt["persona"], engine, rep, int(answered), text, json.dumps(brands), json.dumps(urls),
-                  json.dumps(searched) if searched else None, cost, json.dumps(grade) if grade else None))
+    conn.execute("insert or replace into answers (day, prompt, country, topic, persona, engine, rep, answered, text, brands, urls, queries, cost, grade) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                 (day, prompt["text"], prompt.get("country") or cfg.country.upper(), prompt["topic"], prompt["persona"], engine, rep, int(answered), text,
+                  json.dumps(brands), json.dumps(urls), json.dumps(searched) if searched else None, cost, json.dumps(grade) if grade else None))
     return answered, brands, text
 
 
@@ -179,7 +192,7 @@ def run(cfg, conn, only=None, judge=False, today=None, ask=engines.ask, grade=en
     partial; `progress(done, total, answered, spent)` is called after each answer is stored."""
     day = (today or datetime.date.today()).isoformat()
     done = _done(conn, day)
-    jobs = [j for j in planned(cfg, only, n, repeats) if (j[0]["text"], j[1], j[2]) not in done]
+    jobs = [j for j in planned(cfg, only, n, repeats) if _key(j) not in done]
     if not jobs:                                # nothing to ask, so nothing is under way
         return _run(cfg, conn, day, done, jobs, None, judge, ask, grade, workers, log, progress)
     now = _now()
@@ -196,7 +209,7 @@ def run(cfg, conn, only=None, judge=False, today=None, ask=engines.ask, grade=en
 def _run(cfg, conn, day, done, jobs, scan_id, judge, ask, grade, workers, log, progress):
     spent, held, lock, stop = [0.0], [0.0], threading.Lock(), threading.Event()
     facts = cfg.facts_text() if judge else ""
-    results, kept = [], {}                      # kept: (question, engine, repeat) -> (answered, you were named)
+    results, kept = [], {}                      # kept: (question, country, engine, repeat) -> (answered, you were named)
     misses, benched = {}, set()                 # unbilled failures in a row per engine; engines left alone for this scan
 
     def one(job, retry=False, **kw):
@@ -210,7 +223,7 @@ def _run(cfg, conn, day, done, jobs, scan_id, judge, ask, grade, workers, log, p
             held[0] += est
         raw, cost, g = "", 0.0, None
         try:
-            raw, cost = ask(e, p["text"], cfg.country, cfg.tag, language=cfg.language, search_queries=cfg.search_queries,
+            raw, cost = ask(e, p["text"], p["country"], cfg.tag, language=p["language"], search_queries=cfg.search_queries,
                             max_cost=min(0.25, cfg.max_cost), **kw)       # Treg refuses a single call dearer than the cap
             text = engines.extract(e, raw)[1]
             seen = text[:engines.JUDGE_CHARS]       # Jev reads this much: a name first given later is left ungraded, never ruled out
@@ -242,7 +255,7 @@ def _run(cfg, conn, day, done, jobs, scan_id, judge, ask, grade, workers, log, p
     def keep(res):                              # one writer: SQLite stays on this thread
         p, e, rep, raw, cost, g = res
         ok, brands, _ = record(conn, cfg, day, p, e, raw, cost, g, rep)
-        kept[(p["text"], e, rep)] = (ok, cfg.brand.name in brands)
+        kept[(p["text"], p["country"], e, rep)] = (ok, cfg.brand.name in brands)
         if scan_id is not None:
             conn.execute("update scans set saved = ?, cost = ?, updated = ? where id = ?", (len(kept), spent[0], _now(), scan_id))
         conn.commit()                           # on disk as soon as it is paid for

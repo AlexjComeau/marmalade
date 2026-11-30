@@ -129,15 +129,24 @@ class Lang:
         """["Shopify"] -> Shopify, ["Palantir Foundry", "Foundry"] -> Palantir Foundry or Foundry."""
         return terms[0] if len(terms) == 1 else self("{list} or {last}", list=", ".join(terms[:-1]), last=terms[-1])
 
+    def country(self, code):
+        """DE -> Germany, as it reads after "in" in this language. The code itself when the name is not known."""
+        from . import metrics
+        c = code.upper()
+        return (COUNTRY_NAMES.get(self.code, {}).get(c) if self.code != "en" else None) or metrics.COUNTRIES.get(c, c)
+
+    def language(self, code):
+        """de -> German, in this language. The code itself when the name is not known."""
+        from . import metrics
+        l_ = code.lower()
+        return (LANGUAGE_WORDS.get(self.code, {}).get(l_) if self.code != "en" else None) or metrics.LANGUAGE_NAMES.get(l_, code)
+
     def market(self, country, language):
         """US, en -> "a buyer in the US, in English"."""
         from . import metrics
-        c, l_ = country.upper(), language.lower()
         if self.code == "en":
             return metrics.market(country, language)
-        where = COUNTRY_NAMES.get(self.code, {}).get(c) or metrics.COUNTRIES.get(c, c)
-        tongue = LANGUAGE_WORDS.get(self.code, {}).get(l_) or metrics.LANGUAGE_NAMES.get(l_, language)
-        return self("a buyer in {country}, in {language}", country=where, language=tongue)
+        return self("a buyer in {country}, in {language}", country=self.country(country), language=self.language(language))
 
 
 EN = Lang("en")

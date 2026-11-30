@@ -270,4 +270,13 @@ TABLE = {
     "Reference and code": "Referenz und Code",
     "Docs": "Doku",
     "Other sites": "Andere Seiten",
+    # Several countries in one project (0.5.0)
+    "By country": "Nach Land",
+    "Country": "Land",
+    "asked in {countries}, in {language}": "gestellt in {countries}, auf {language}",
+    "asked in {markets}": "gestellt in {markets}",
+    "{country} ({language})": "{country} ({language})",
+    "The numbers for each country the questions were asked in.": "Die Zahlen für jedes Land, in dem die Fragen gestellt wurden.",
+    "The questions were {who}.": "Die Fragen wurden {who}.",
+    "Asked in {country}": "Gestellt in {country}",
 }

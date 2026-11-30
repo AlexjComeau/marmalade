@@ -270,4 +270,13 @@ TABLE = {
     "Reference and code": "リファレンスとコード",
     "Docs": "ドキュメント",
     "Other sites": "その他のサイト",
+    # Several countries in one project (0.5.0)
+    "By country": "国別",
+    "Country": "国",
+    "asked in {countries}, in {language}": "{countries}で、{language}で質問",
+    "asked in {markets}": "{markets}で質問",
+    "{country} ({language})": "{country}（{language}）",
+    "The numbers for each country the questions were asked in.": "質問した国ごとの数値。",
+    "The questions were {who}.": "質問は{who}しました。",
+    "Asked in {country}": "{country}で質問",
 }

@@ -160,10 +160,10 @@ class OldDatabases(unittest.TestCase):
     def test_a_failed_upgrade_leaves_the_history_where_it_was(self):
         import sqlite3
         d = tempfile.mkdtemp()
-        old = sqlite3.connect(str(Path(d) / config.DB))       # a layout too old to upgrade: no grade column
-        old.executescript("""create table answers (id integer primary key, day text, prompt text, topic text, persona text, engine text,
-            answered int, text text, brands text, urls text, cost real default 0, unique (day, prompt, engine));
-            insert into answers (day, prompt, engine, answered, text) values ('2026-11-01', 'q', 'chatgpt', 1, 'hello');""")
+        old = sqlite3.connect(str(Path(d) / config.DB))       # a layout too old to upgrade: no engine column
+        old.executescript("""create table answers (id integer primary key, day text, prompt text, topic text, persona text,
+            answered int, text text, brands text, urls text, cost real default 0, unique (day, prompt));
+            insert into answers (day, prompt, answered, text) values ('2026-11-01', 'q', 1, 'hello');""")
         old.commit()
         old.close()
         for _ in range(2):                                      # twice: the second try must not find an empty table
@@ -173,7 +173,8 @@ class OldDatabases(unittest.TestCase):
         check = sqlite3.connect(str(Path(d) / config.DB))
         self.addCleanup(check.close)
         self.assertEqual(check.execute("select count(*) from answers").fetchone()[0], 1)
-        self.assertEqual(check.execute("select count(*) from sqlite_master where name = 'answers_v1'").fetchone()[0], 0)
+        self.assertEqual(check.execute("select count(*) from sqlite_master where name in ('answers_v1', 'answers_old')").fetchone()[0], 0)
+        self.assertNotIn("country", {r[1] for r in check.execute("pragma table_info(answers)")})
 
 
 class ConfigMistakes(unittest.TestCase):

@@ -23,10 +23,13 @@ SCHEMA = """create table if not exists demand (phrase text, kind text, volume in
             primary key (phrase, kind))"""
 
 
-def phrases(cfg):
-    """-> [(phrase, kind)]: every topic, every tracked brand name and every live question, no repeats."""
+def phrases(cfg, country=None):
+    """-> [(phrase, kind)]: every topic, every tracked brand name and every live question asked in `country` (the
+    project's country when none is given), no repeats. Volumes are per country, so a question for another market
+    waits for a run with that country."""
     out, seen = [], set()
-    live = [p for p in cfg.prompts if not p.get("paused")]
+    where = (country or cfg.country).upper()
+    live = [p for p in cfg.prompts if not p.get("paused") and (p.get("country") or cfg.country).upper() == where]
     for text, kind in ([(p["topic"], "topic") for p in live] + [(b.name, "brand") for b in cfg.brands]
                        + [(p["text"], "question") for p in live]):
         text = " ".join(str(text).split())
@@ -36,28 +39,37 @@ def phrases(cfg):
     return out
 
 
-def estimate(cfg):
+def estimate(cfg, country=None):
     """-> (phrases, dollars) for one refresh."""
-    n = len(phrases(cfg))
+    n = len(phrases(cfg, country))
     return n, EST * max(1, -(-n // MAX))
 
 
-def location(cfg):
-    """The provider's location code for the project's country. Stops with the list of covered countries when there is none."""
-    code = LOCATIONS.get(cfg.country.upper())
+def location(cfg, country=None):
+    """The provider's location code for a country, the project's when none is given. Stops with the list of covered
+    countries when there is none."""
+    where = (country or cfg.country).upper()
+    code = LOCATIONS.get(where)
     if not code:
-        raise SystemExit(f"AI search volume is not available for the country {cfg.country}. It covers {', '.join(sorted(LOCATIONS))}.")
+        raise SystemExit(f"AI search volume is not available for the country {where}. It covers {', '.join(sorted(LOCATIONS))}.")
     return code
 
 
-def fetch(cfg, call=engines.call):
+def language_for(cfg, country=None):
+    """The language the questions in `country` are asked in: the project's, unless every question there has another."""
+    where = (country or cfg.country).upper()
+    tongues = {p.get("language") or cfg.language for p in cfg.prompts if not p.get("paused") and (p.get("country") or cfg.country).upper() == where}
+    return (tongues.pop() if len(tongues) == 1 else cfg.language).lower()
+
+
+def fetch(cfg, call=engines.call, country=None):
     """One paid call per 1,000 phrases. -> (rows, dollars billed); each row is
     {"phrase", "kind", "volume" (None when the provider has no figure), "monthly": [[YYYY-MM, volume], ...] oldest first}."""
-    code, rows, cost = location(cfg), [], 0.0
-    todo = phrases(cfg)
+    code, rows, cost = location(cfg, country), [], 0.0
+    todo = phrases(cfg, country)
     for i in range(0, len(todo), MAX):
         batch = todo[i:i + MAX]
-        raw, billed = call(TOOL, [{"language_code": cfg.language.lower(), "location_code": code, "keywords": [p for p, _ in batch]}],
+        raw, billed = call(TOOL, [{"language_code": language_for(cfg, country), "location_code": code, "keywords": [p for p, _ in batch]}],
                            "POST", cfg.tag, max_cost=0.05)
         cost += billed
         try:

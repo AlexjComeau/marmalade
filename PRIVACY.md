@@ -10,7 +10,7 @@ Last reviewed 30 November 2026, for version 0.4.0.
 Nothing leaves until you run a command that needs it. Each line names the command.
 
 - **Scans** (`scan`, `run`, a first look): each question, which may name your brand and competitors, with
-  your country and language, to Treg (treg.to), which passes it to the AI engine you chose. With grading on
+  the country and language it is asked in, to Treg (treg.to), which passes it to the AI engine you chose. With grading on
   (the default; `judge = false` in `marmalade.toml` turns it off), the question, the answer, your brand and
   competitor names and domains, and your facts file go to Treg's judge tool.
 - **Demand** (`volume`): your topics, brand names and questions, to DataForSEO through Treg.

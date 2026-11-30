@@ -238,6 +238,9 @@ se as respostas mudaram ou se a nova página foi citada. O ciclo completo, passo
   uma caixa de busca encontra uma palavra nas perguntas e nas respostas logo abaixo.
 - **O relatório no seu idioma.** Os rótulos e as frases dele também existem em português, espanhol, francês,
   alemão, japonês e chinês, conforme `language` no marmalade.toml ou `[report] language`.
+- **Vários países em um projeto.** Dê a uma pergunta o seu próprio `country` (e `language`) e ela é feita como um
+  comprador de lá; o relatório separa os números por país e a tabela de perguntas filtra por ele. As mesmas
+  palavras em dois países são duas perguntas.
 - **Suas perguntas atuais.** `marmalade add-prompt --from export.csv` importa uma lista de outro rastreador
   ou de uma planilha. `marmalade suggest --from calls.txt` entrega notas de ligações de vendas ou tickets de
   suporte ao seu agente, que extrai as perguntas que seus compradores fazem com as próprias palavras.
