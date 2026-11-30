@@ -258,7 +258,7 @@ Marmaladeには、独自のサーバーもアカウントもテレメトリー�
 - `init --site` はトップページを読みます。`volume` はトピックとブランド名を送ります。Slack、Discord、Teamsにメッセージが届くのは、webhookを設定した場合だけです。
 - `draft` は、ページのブリーフと事実ファイルをTreg経由でClaudeに、またはお使いのマシンのコーディングエージェントに送ります。実行したときだけです。
 
-それ以外はすべて、プロジェクトフォルダに残ります。完全な一覧は[SECURITY.md](SECURITY.md)にあります。
+それ以外はすべて、プロジェクトフォルダに残ります。完全な一覧は[SECURITY.md](SECURITY.md)にあります。[PRIVACY.md](PRIVACY.md)はプライバシーに関する説明です。何がお使いのマシンから出るか、何がどこに保存されるかを記しています(英語)。
 
 <p align="center">
   <picture>
@@ -302,4 +302,4 @@ Marmaladeが提供するのは、プラン、ブリーフ、エージェント�
 
 `marmalade.toml` には、ブランド、競合、エンジン、質問を記録します。各質問は `[[prompt]]` エントリです。`facts.md` には、あなたの製品について正しい内容を記録します。これにより、誤った回答を見つけられます。`marmalade.db` には、尋ねたこととその回答のすべてが入っていて、`marmalade export` でCSVとして書き出せます。Tregのキーは `.env` に保存されます。
 
-[クイックスタート](docs/quickstart.md) - [トラブルシューティング](docs/troubleshooting.md) - [変更履歴](CHANGELOG.md) - [コントリビューション](CONTRIBUTING.md) - [セキュリティ](SECURITY.md) - MITライセンス。
+[クイックスタート](docs/quickstart.md) - [トラブルシューティング](docs/troubleshooting.md) - [変更履歴](CHANGELOG.md) - [コントリビューション](CONTRIBUTING.md) - [セキュリティ](SECURITY.md) - [プライバシー](PRIVACY.md) - MITライセンス。

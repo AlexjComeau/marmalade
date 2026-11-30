@@ -261,7 +261,7 @@ Marmalade 没有自己的服务器，没有账户，也没有遥测。它发起�
 - `init --site` 会读取你的首页，`volume` 会发送你的主题和品牌名称，只有在你设置了 webhook 时，Slack、Discord 或 Teams 才会收到消息。
 - `draft` 会把页面简报和你的事实文件通过 Treg 发给 Claude，或发给你电脑上的编码智能体，而且只在你运行它时。
 
-其余一切都留在项目文件夹中。完整列表见 [SECURITY.md](SECURITY.md)。
+其余一切都留在项目文件夹中。完整列表见 [SECURITY.md](SECURITY.md)；[PRIVACY.md](PRIVACY.md) 是隐私说明：哪些内容会离开你的电脑、哪些会被保存以及保存在哪里（英文）。
 
 <p align="center">
   <picture>
@@ -305,4 +305,4 @@ Marmalade 提供计划、简报、给你的智能体的说明、你要求时的�
 
 `marmalade.toml` 列出你的品牌、竞争对手、引擎和问题，每个问题是一个 `[[prompt]]` 条目。`facts.md` 保存关于你产品的真实情况，这样错误的回答才能被发现。`marmalade.db` 保存所有被问过和被回答过的内容，`marmalade export` 会把它导出为 CSV。你的 Treg 密钥保存在 `.env` 中。
 
-[快速开始](docs/quickstart.md) - [故障排查](docs/troubleshooting.md) - [更新日志](CHANGELOG.md) - [参与贡献](CONTRIBUTING.md) - [安全](SECURITY.md) - MIT 许可。
+[快速开始](docs/quickstart.md) - [故障排查](docs/troubleshooting.md) - [更新日志](CHANGELOG.md) - [参与贡献](CONTRIBUTING.md) - [安全](SECURITY.md) - [隐私](PRIVACY.md) - MIT 许可。

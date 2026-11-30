@@ -356,7 +356,7 @@ em IA.
 - `draft` envia o briefing da página e o seu arquivo de fatos ao Claude pelo Treg, ou a um agente de código na sua
   máquina, só quando você o roda.
 
-Todo o resto fica na pasta do projeto. A lista completa está em [SECURITY.md](SECURITY.md).
+Todo o resto fica na pasta do projeto. A lista completa está em [SECURITY.md](SECURITY.md), e [PRIVACY.md](PRIVACY.md) é a declaração de privacidade: o que sai da sua máquina, o que fica guardado e onde (em inglês).
 
 <p align="center">
   <picture>
@@ -411,4 +411,4 @@ Agendador de Tarefas do Windows ou uma GitHub Action.
 guarda tudo o que foi perguntado e respondido, e `marmalade export` o grava em CSV. A sua chave do Treg fica no
 `.env`.
 
-[Início rápido](docs/quickstart.md) - [Solução de problemas](docs/troubleshooting.md) - [Changelog](CHANGELOG.md) - [Contribuindo](CONTRIBUTING.md) - [Segurança](SECURITY.md) - Licença MIT.
+[Início rápido](docs/quickstart.md) - [Solução de problemas](docs/troubleshooting.md) - [Changelog](CHANGELOG.md) - [Contribuindo](CONTRIBUTING.md) - [Segurança](SECURITY.md) - [Privacidade](PRIVACY.md) - Licença MIT.

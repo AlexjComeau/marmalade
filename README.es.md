@@ -356,7 +356,7 @@ búsqueda en IA.
 - `draft` envía el brief de la página y tu archivo de datos a Claude a través de Treg, o a un agente de código en tu
   máquina, solo cuando lo ejecutas.
 
-Todo lo demás se queda en la carpeta del proyecto. La lista completa está en [SECURITY.md](SECURITY.md).
+Todo lo demás se queda en la carpeta del proyecto. La lista completa está en [SECURITY.md](SECURITY.md), y [PRIVACY.md](PRIVACY.md) es la declaración de privacidad: qué sale de tu máquina, qué se guarda y dónde (en inglés).
 
 <p align="center">
   <picture>
@@ -411,4 +411,4 @@ o una GitHub Action.
 `marmalade.db` guarda todo lo que se preguntó y respondió, y `marmalade export` lo escribe como CSV. Tu clave de
 Treg vive en `.env`.
 
-[Inicio rápido](docs/quickstart.md) - [Solución de problemas](docs/troubleshooting.md) - [Registro de cambios](CHANGELOG.md) - [Cómo contribuir](CONTRIBUTING.md) - [Seguridad](SECURITY.md) - Licencia MIT.
+[Inicio rápido](docs/quickstart.md) - [Solución de problemas](docs/troubleshooting.md) - [Registro de cambios](CHANGELOG.md) - [Cómo contribuir](CONTRIBUTING.md) - [Seguridad](SECURITY.md) - [Privacidad](PRIVACY.md) - Licencia MIT.

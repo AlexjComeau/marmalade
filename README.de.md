@@ -370,7 +370,7 @@ KI-Suchvolumen.
 - `draft` sendet das Seiten-Briefing und deine Fakten-Datei über Treg an Claude, oder an einen Coding-Agenten auf
   deinem Rechner, nur wenn du es ausführst.
 
-Alles andere bleibt im Projektordner. Die vollständige Liste steht in [SECURITY.md](SECURITY.md).
+Alles andere bleibt im Projektordner. Die vollständige Liste steht in [SECURITY.md](SECURITY.md), und [PRIVACY.md](PRIVACY.md) ist die Datenschutzerklärung: was deinen Rechner verlässt, was gespeichert wird und wo (auf Englisch).
 
 <p align="center">
   <picture>
@@ -426,4 +426,4 @@ launchd, die Windows-Aufgabenplanung oder eine GitHub Action.
 `marmalade.db` speichert alles, was gefragt und beantwortet wurde, und `marmalade export` schreibt es als CSV
 aus. Dein Treg-Key liegt in `.env`.
 
-[Schnellstart](docs/quickstart.md) - [Fehlerbehebung](docs/troubleshooting.md) - [Changelog](CHANGELOG.md) - [Mitwirken](CONTRIBUTING.md) - [Sicherheit](SECURITY.md) - MIT-lizenziert.
+[Schnellstart](docs/quickstart.md) - [Fehlerbehebung](docs/troubleshooting.md) - [Changelog](CHANGELOG.md) - [Mitwirken](CONTRIBUTING.md) - [Sicherheit](SECURITY.md) - [Datenschutz](PRIVACY.md) - MIT-lizenziert.

@@ -5,4 +5,10 @@ accepts a bundled local server only from verified organizations. The four comman
 tools; `marmalade connect` writes the server into each project's own MCP settings, and `marmalade start` does
 it while setting a project up.
 
+To install the full plugin, with the server, from this repository's marketplace in one step:
+
+```
+/plugin install marmalade --marketplace AlexjComeau/marmalade
+```
+
 This folder is generated. Edit `plugin/`, then run `python3 scripts/plugin_directory.py`.

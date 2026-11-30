@@ -354,7 +354,7 @@ volume.
 - `draft` sends the page brief and your facts file to Claude through Treg, or to a coding agent on your
   machine, only when you run it.
 
-Everything else stays in the project folder. The full list is in [SECURITY.md](SECURITY.md).
+Everything else stays in the project folder. The full list is in [SECURITY.md](SECURITY.md), and [PRIVACY.md](PRIVACY.md) is the privacy statement: what leaves your machine, what is stored, and where.
 
 <p align="center">
   <picture>
@@ -409,4 +409,4 @@ entry. `facts.md` holds what is true about your product, so a wrong answer can b
 keeps everything asked and answered, and `marmalade export` writes it out as CSV. Your Treg key lives in
 `.env`.
 
-[Quick start](docs/quickstart.md) - [Troubleshooting](docs/troubleshooting.md) - [Changelog](CHANGELOG.md) - [Contributing](CONTRIBUTING.md) - [Security](SECURITY.md) - MIT licensed.
+[Quick start](docs/quickstart.md) - [Troubleshooting](docs/troubleshooting.md) - [Changelog](CHANGELOG.md) - [Contributing](CONTRIBUTING.md) - [Security](SECURITY.md) - [Privacy](PRIVACY.md) - MIT licensed.

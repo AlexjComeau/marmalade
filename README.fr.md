@@ -357,7 +357,7 @@ recherche IA.
 - `draft` envoie le brief de la page et votre fichier de faits à Claude par Treg, ou à un agent de code sur votre
   machine, seulement quand vous le lancez.
 
-Tout le reste reste dans le dossier du projet. La liste complète est dans [SECURITY.md](SECURITY.md).
+Tout le reste reste dans le dossier du projet. La liste complète est dans [SECURITY.md](SECURITY.md), et [PRIVACY.md](PRIVACY.md) est la déclaration de confidentialité : ce qui quitte votre machine, ce qui est stocké et où (en anglais).
 
 <p align="center">
   <picture>
@@ -412,4 +412,4 @@ passe par cron, launchd, le Planificateur de tâches Windows ou une GitHub Actio
 garde tout ce qui a été demandé et répondu, et `marmalade export` l'écrit en CSV. Votre clé Treg se trouve dans
 `.env`.
 
-[Démarrage rapide](docs/quickstart.md) - [Dépannage](docs/troubleshooting.md) - [Journal des modifications](CHANGELOG.md) - [Contribuer](CONTRIBUTING.md) - [Sécurité](SECURITY.md) - Licence MIT.
+[Démarrage rapide](docs/quickstart.md) - [Dépannage](docs/troubleshooting.md) - [Journal des modifications](CHANGELOG.md) - [Contribuer](CONTRIBUTING.md) - [Sécurité](SECURITY.md) - [Confidentialité](PRIVACY.md) - Licence MIT.

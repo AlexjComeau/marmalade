@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `PRIVACY.md`: what leaves your machine and when, what is stored and where, and your choices, with a Privacy
+  link in every README. The Claude Code plugin manifests point at it, at the issues page for support and at
+  the quick start for documentation, which the Claude plugin directory asks for.
+
 ## 0.2.0
 
 - `marmalade draft ID`: a first draft of the page for an action, written from its brief and your facts file by
