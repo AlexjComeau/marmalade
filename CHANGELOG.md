@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - The report in your language. Every label and sentence of the HTML report comes in Spanish, French, German,
   Portuguese, Japanese and Chinese as well as English, with dates, plurals and ordinals done each language's

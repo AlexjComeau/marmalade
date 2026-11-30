@@ -3,7 +3,7 @@ name: ai-bot-traffic
 description: "When the user wants to know which AI bots (GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot, ChatGPT-User and others) visit their site, which pages they read or fail on, or how many people arrive from ChatGPT, Perplexity, Gemini, Copilot or Claude answers, from their own server logs. Uses Marmalade's free log reader: it runs on the user's machine and sends nothing anywhere. Not for whether a site allows AI bots (use ai-crawler-check) or which brands AI names (use ai-visibility-tracking)."
 license: MIT
 metadata:
-  version: 0.3.0
+  version: 0.4.0
   homepage: https://github.com/AlexjComeau/marmalade
 ---
 
