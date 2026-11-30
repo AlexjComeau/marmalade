@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - Codex and Gemini CLI join Claude Code as engines you run on your own machine: `codex` and `gemini_cli`
   in `engines`, at no Treg cost.
