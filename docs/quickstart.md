@@ -123,6 +123,7 @@ The report is saved as `marmalade-report.html` in the project folder, and `marma
 ```bash
 marmalade next                 # the few things worth doing now, with the command for each
 marmalade brief ID             # a page brief: what the engines say, what they cite, an outline
+marmalade draft ID             # a first draft of that page from the brief and your facts, about 8 cents
 marmalade check draft.md --for ID   # the draft check: does the draft meet the brief?
 ```
 
@@ -136,12 +137,12 @@ After the next scans, `marmalade verify` tells you whether the answers moved.
 ## 6. Keep it running
 
 ```bash
-marmalade run                  # scan, analysis, report, and Slack if set up
+marmalade run                  # scan, analysis, report, and Slack, Discord or Teams if set up
 marmalade schedule             # put that on a timer and see the monthly cost
 ```
 
 A scan of 50 questions on six engines is about $1.12. Weekly is about $4.80 a month. A new project
 caps one scan at $2.00 (`max_cost` in `marmalade.toml`); `marmalade doctor` says when a scan will not fit.
-Daily reports in Slack: [slack.md](slack.md). Running it on GitHub with no machine of your own: [schedule.md](schedule.md).
+Daily reports in Slack, Discord or Teams: [slack.md](slack.md). Running it on GitHub with no machine of your own: [schedule.md](schedule.md).
 
 At any point, plain `marmalade` in the project folder tells you where things stand and what to run next.

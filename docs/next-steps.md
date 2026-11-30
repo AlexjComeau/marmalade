@@ -1,7 +1,7 @@
 # From an answer to a page
 
 A report tells you where you stand. This is the part that changes it: Marmalade says what to do next,
-writes a brief for the page, and runs a draft check on what your agent or writer produces. None of it makes a paid call. Words such as brief, action and the plan are in the [glossary](glossary.md).
+writes a brief for the page, writes a first draft when you ask for one (`marmalade draft`, the one step here that pays, about 8 cents), and runs a draft check on what your agent or writer produces. Nothing else on this page makes a paid call. Words such as brief, action and the plan are in the [glossary](glossary.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="loop-dark.svg">
@@ -98,6 +98,23 @@ check on its own draft until it passes. It shows you the diff and stops. It open
 
 Any other agent can do the same through the Marmalade tools in your agent: `recommend_next_steps`,
 `get_brief` and `check_page`. Setup: [agent.md](agent.md).
+
+## 3b. No agent? Ask for a first draft
+
+```bash
+marmalade draft wr_0e7dbfd7
+```
+
+One Claude call through Treg (about 8 cents; the price is shown and confirmed first) writes `drafts/wr_0e7dbfd7.md`
+from the brief and your facts file, then runs the draft check on it. The writer may state nothing about you
+that is not in `facts.md`: where the outline asks for something the facts do not cover, the draft carries a
+note such as `[ADD: the price of the Pro plan]` for you to fill in. It is a first draft, not a page to publish
+as it is. Read every sentence, fill the notes, and run the check again. `--engine claude_code`, `codex` or
+`gemini_cli` has a coding agent on your machine write it instead, on your own plan and at no Treg cost;
+`--print` shows what the writer would be asked and asks nothing.
+
+The Treg draft is tested against a stand-in for Treg's reply; its first live run is still to come, and this
+line goes when it has.
 
 ## 4. Check the draft
 

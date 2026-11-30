@@ -26,10 +26,10 @@ plan are defined in [glossary.md](glossary.md).
 | `score.py` | Name matching, source kinds, which questions are scored, names in lists |
 | `metrics.py` | Scores, leaderboard, trend, sources, the change feed, alerts, the noise band |
 | `research.py` | The site check, the five finders that write the plan, `verify`, and `why` |
-| `build.py` | `next`, `brief` and `check` |
+| `build.py` | `next`, `brief`, `draft` and `check` |
 | `report.py` | The HTML report, the shorter Markdown cut, CSV export |
-| `notify.py` | The Slack message |
-| `schedule.py` | The GitHub workflow, the launchd job and the cron line |
+| `notify.py` | The Slack, Discord and Teams messages |
+| `schedule.py` | The GitHub workflow, the launchd job, the cron line and the Windows task |
 | `draft.py` | Setup from a website |
 | `demand.py` | AI search volume for topics, brand names and questions: one paid call for up to 1,000 phrases |
 | `traffic.py` | AI bots and visits from AI answers, read from server logs; nothing leaves the machine |

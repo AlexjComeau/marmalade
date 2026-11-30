@@ -107,12 +107,12 @@ know, or show a challenge page. A robots.txt, llms.txt or sitemap that answers w
 too. Nothing skipped is judged and no action is written for it. Run the site audit (`marmalade audit`)
 again later; some sites refuse every automated request.
 
-## Nothing arrives in Slack
+## Nothing arrives in Slack, Discord or Teams
 
-Run `marmalade slack --test`. If it says the webhook is not set, add `MARMALADE_SLACK_WEBHOOK=...` to
-`.env`. If Slack refuses the message, the URL is wrong or the webhook was removed: make a new one.
-The answers and the report are saved before Slack is tried, so a Slack problem does not stop `marmalade run`.
-Steps: [slack.md](slack.md).
+Run `marmalade notify --test`. If it says no webhook is set, add `MARMALADE_SLACK_WEBHOOK=...`,
+`MARMALADE_DISCORD_WEBHOOK=...` or `MARMALADE_TEAMS_WEBHOOK=...` to `.env`. If the channel refuses the
+message, the URL is wrong or the webhook was removed: make a new one. The answers and the report are saved
+before any channel is tried, so a webhook problem does not stop `marmalade run`. Steps: [slack.md](slack.md).
 
 ## The scheduled run on GitHub fails before it starts
 

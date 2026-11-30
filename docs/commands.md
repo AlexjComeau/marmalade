@@ -85,7 +85,7 @@ Scan, then run the site audit and the analysis, write the report and print its s
 | `--sample` `N` | ask only N questions, spread across your topics |
 | `--no-judge` | skip grading this time |
 | `--judge` | grade answers even when marmalade.toml says judge = false |
-| `--no-slack` | do not post to Slack this time |
+| `--no-slack` | do not post to Slack, Discord or Teams this time |
 | `--fail-on-alert` | exit with status 2 when there is an alert, for CI |
 
 ### `marmalade volume [--dry-run] [--json]`
@@ -250,6 +250,17 @@ Write a page brief for one action: what the engines say, what they cite, an outl
 | `--no-fetch` | do not read the cited pages |
 | `--print` | print the brief and write no file |
 
+### `marmalade draft [--engine {claude,claude_code,codex,gemini_cli}] [--print] [--yes] id`
+
+A first draft of the page for one action, written from its brief and your facts, then held against the brief.
+
+| Argument | Meaning |
+| - | - |
+| `id` | an action id from `marmalade plan` |
+| `--engine` | who writes it: Claude through Treg (the default), or a coding agent on this machine |
+| `--print` | print what the writer would be asked and ask nothing |
+| `--yes` | do not ask before the call |
+
 ### `marmalade check --for ID draft`
 
 The draft check: compare a draft with its brief and list what is missing.
@@ -306,7 +317,7 @@ Track one more competitor, then re-read the stored answers for it; asks nothing.
 
 ## Automate
 
-### `marmalade schedule [--weekly] [--at HH:MM] [--github | --launchd | --cron]`
+### `marmalade schedule [--weekly] [--at HH:MM] [--github | --launchd | --windows | --cron]`
 
 Put `marmalade run` on a timer and show what that costs a month.
 
@@ -316,11 +327,21 @@ Put `marmalade run` on a timer and show what that costs a month.
 | `--at` `HH:MM` | 24-hour time (default 08:00; GitHub reads it as UTC) |
 | `--github` | write .github/workflows/marmalade.yml |
 | `--launchd` | write a macOS launchd job |
+| `--windows` | print the Windows Task Scheduler commands |
 | `--cron` | print a cron line (the default) |
+
+### `marmalade notify [--test] [--print]`
+
+Post the latest report to every channel with a webhook set: Slack, Discord, Teams.
+
+| Argument | Meaning |
+| - | - |
+| `--test` | send a one-line test message |
+| `--print` | show the messages and send nothing |
 
 ### `marmalade slack [--test] [--print]`
 
-Post the latest report to Slack.
+Post the latest report to Slack (`marmalade notify` does every channel).
 
 | Argument | Meaning |
 | - | - |

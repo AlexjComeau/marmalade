@@ -55,6 +55,8 @@ jobs:
           TREG_TOKEN: ${{ secrets.TREG_TOKEN }}
           TREG_ORG: ${{ secrets.TREG_ORG }}                         # only for a personal sign-in token
           MARMALADE_SLACK_WEBHOOK: ${{ secrets.MARMALADE_SLACK_WEBHOOK || secrets.SLACK_WEBHOOK }}   # optional: no secret, no Slack
+          MARMALADE_DISCORD_WEBHOOK: ${{ secrets.MARMALADE_DISCORD_WEBHOOK }}                      # optional, the same for Discord
+          MARMALADE_TEAMS_WEBHOOK: ${{ secrets.MARMALADE_TEAMS_WEBHOOK }}                          # and for Teams
         run: |
           marmalade doctor
           marmalade run             # stops at max_cost from marmalade.toml
@@ -130,6 +132,23 @@ def cron_line(root, daily=True, hour=8, minute=0):
     """One crontab line that runs `marmalade run` in this project and appends its output to marmalade.log."""
     root = Path(root).resolve()
     return f"{minute} {hour} * * {'*' if daily else '1'}  cd {shlex.quote(str(root))} && {shlex.join(program())} run >> marmalade.log 2>&1"
+
+
+def task_name(root):
+    """The Windows scheduled task's name, from the project folder's name."""
+    name = "".join(ch if ch.isalnum() else "-" for ch in Path(root).resolve().name).strip("-") or "project"
+    return f"Marmalade {name}"
+
+
+def schtasks_lines(root, daily=True, hour=8, minute=0):
+    """The two Windows commands: one creates a scheduled task that runs `marmalade run` in this project, one removes it.
+    `schtasks` is Windows' own scheduler, so the lines are for a Windows terminal in this folder."""
+    root = Path(root).resolve()
+    inner = lambda s: '\\"' + str(s) + '\\"'                  # a quoted path inside /TR is written \"...\", as schtasks documents
+    run = f'cmd /c cd /d {inner(root)} && {" ".join(inner(a) if " " in a else a for a in program())} run >> marmalade.log 2>&1'
+    when = "/SC DAILY" if daily else "/SC WEEKLY /D MON"
+    name = task_name(root)
+    return (f'schtasks /Create /TN "{name}" {when} /ST {hour:02d}:{minute:02d} /TR "{run}" /F', f'schtasks /Delete /TN "{name}" /F')
 
 
 def launchd_label(root):

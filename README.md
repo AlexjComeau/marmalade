@@ -90,9 +90,9 @@ remove it with `pipx uninstall marmalade-ai`. Windows notes are in the [FAQ](doc
    ```
 
    `marmalade run` prints its price and asks before it spends. `marmalade schedule` puts it on a timer: a
-   cron line, a macOS launchd job, or a [GitHub Actions workflow](examples/scheduled-scan/marmalade.yml)
-   that runs while your computer is off. Add a Slack webhook to `.env` and every run posts the headline
-   numbers to Slack ([two minutes of setup](docs/slack.md)).
+   cron line, a macOS launchd job, a Windows scheduled task, or a [GitHub Actions workflow](examples/scheduled-scan/marmalade.yml)
+   that runs while your computer is off. Add a Slack, Discord or Teams webhook to `.env` and every run posts
+   the headline numbers there ([two minutes of setup](docs/slack.md)).
 
 <p align="center">
   <picture>
@@ -181,9 +181,10 @@ from questions any brand could win. Each number is worked out from answers like 
 Each action says how many answers are behind it and comes with instructions you can hand to your own AI
 agent. `marmalade next` says what is worth doing now. `marmalade brief ID` writes a page brief from the
 answers and the pages the engines cite: who is named in your place, what those pages have that yours
-lacks, an outline, and the facts you may use. Your agent or a writer drafts the page, and the draft check,
-`marmalade check draft.md --for ID`, holds it against the brief and lists any figure that is not in your
-facts file.
+lacks, an outline, and the facts you may use. Your agent or a writer drafts the page, or `marmalade draft ID`
+writes a first draft from the brief and your facts, through Treg or through a coding agent on your machine.
+The draft check, `marmalade check draft.md --for ID`, holds any draft against the brief and lists every
+figure that is not in your facts file.
 
 <p align="center">
   <picture>
@@ -202,7 +203,7 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
 ### Alerts, data and extras
 
 - **Alerts.** A question lost on three engines, a wrong fact or an engine that is down leads the report, the
-  digest and the Slack message. `marmalade changes` prints what moved since the last scan.
+  digest and the message in Slack, Discord or Teams. `marmalade changes` prints what moved since the last scan.
 - **Demand.** `marmalade volume` estimates how often people ask AI tools about each topic and brand you
   track, for about a cent. Busier topics move their actions up the plan.
 - **AI bots on your site.** `marmalade traffic access.log` reads your own server logs: which AI bots read
@@ -317,7 +318,7 @@ against Marmalade. Every plan and feature, with each product named, is in [docs/
 | Claude | At cost, about 6.5 cents an answer | An add-on, triple credits, or Enterprise only |
 | AI bots on your site | From your own server logs, free | Included at Peec AI, OtterlyAI and Profound |
 | Demand for a topic | AI search volume, about a cent a refresh | Included at Peec AI and Profound |
-| Page work | A brief, a draft check, and your agent opens the pull request | Jam and Profound draft pages for you |
+| Page work | A brief, a first draft on request, a draft check, and your agent opens the pull request | Jam and Profound draft pages for you |
 | Agents | MCP server, four agent skills, Claude Code, Codex and Cursor plugins, `--json` output, AGENTS.md | MCP at all four |
 | Team logins, AI shopping | Not built | Logins at all four; shopping at Peec AI and Profound |
 | Source | Open source, MIT | Closed |
@@ -348,8 +349,10 @@ volume.
 
 - Your questions, country and language go to Treg, which passes them to each engine.
 - Grading sends the question, the answer, the brand names and your facts file to Jev, through Treg.
-- `init --site` reads your home page, `volume` sends your topics and brand names, and Slack gets a message
-  only if you set a webhook.
+- `init --site` reads your home page, `volume` sends your topics and brand names, and Slack, Discord or
+  Teams get a message only if you set a webhook.
+- `draft` sends the page brief and your facts file to Claude through Treg, or to a coding agent on your
+  machine, only when you run it.
 
 Everything else stays in the project folder. The full list is in [SECURITY.md](SECURITY.md).
 
@@ -386,7 +389,7 @@ More questions, including Windows: [docs/faq.md](docs/faq.md). When something go
 
 | Start here | Run it for real | Reference |
 | - | - | - |
-| [Your first ten minutes](docs/quickstart.md) | [A report in Slack every day](docs/slack.md) | [Every command](docs/commands.md) |
+| [Your first ten minutes](docs/quickstart.md) | [A report in Slack, Discord or Teams every day](docs/slack.md) | [Every command](docs/commands.md) |
 | [From an answer to a page](docs/next-steps.md) | [Run it on a schedule](docs/schedule.md) | [Every config key](docs/configuration.md) |
 | [FAQ](docs/faq.md) and the [glossary](docs/glossary.md) | [Use it from your agent](docs/agent.md) | [How the numbers are computed](docs/scoring.md) |
 | [Troubleshooting](docs/troubleshooting.md) | [What the paid trackers cost](docs/compare.md) | [Engines and costs](docs/engines.md), [how it is built](docs/architecture.md) |
@@ -394,9 +397,10 @@ More questions, including Windows: [docs/faq.md](docs/faq.md). When something go
 
 ## Where Marmalade stops
 
-Marmalade gives you the plan, the brief, the instructions for your agent and the draft check. You, a
-writer or your agent writes the page, and your agent opens a pull request only when you say so. The report
-is a file you open, and the schedule is cron, launchd or a GitHub Action.
+Marmalade gives you the plan, the brief, the instructions for your agent, a first draft when you ask for
+one, and the draft check. You, a writer or your agent finishes the page, and your agent opens a pull request
+only when you say so. The report is a file you open, and the schedule is cron, launchd, Windows Task
+Scheduler or a GitHub Action.
 
 ## The files in a project
 

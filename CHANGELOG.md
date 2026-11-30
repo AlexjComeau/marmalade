@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- `marmalade draft ID`: a first draft of the page for an action, written from its brief and your facts file by
+  Claude through Treg (about 8 cents, confirmed first) or by a coding agent on your machine (`--engine
+  claude_code`, `codex` or `gemini_cli`), saved as `drafts/ID.md` and held against the brief at once.
+- Discord and Microsoft Teams join Slack: set `MARMALADE_DISCORD_WEBHOOK` or `MARMALADE_TEAMS_WEBHOOK` and
+  `marmalade run` posts the report to every channel you set. `marmalade notify` posts, tests (`--test`) or
+  shows (`--print`) the messages for all of them; `marmalade slack` stays for Slack alone. The scheduled
+  workflow passes the two new secrets through.
+- `marmalade schedule --windows` prints the Task Scheduler command that runs `marmalade run` daily or weekly
+  on Windows, and the one that removes it.
+- The draft check reads titles in Japanese and Chinese, which have no spaces between words.
+- A page that drips bytes slowly can no longer hold a site check open: reads of other people's pages stop
+  at a deadline and keep what arrived.
+
 ## 0.1.2
 
 - Codex and Gemini CLI join Claude Code as engines you run on your own machine: `codex` and `gemini_cli`

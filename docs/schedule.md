@@ -41,8 +41,9 @@ for public repos and within the free allowance for most private ones.
 
 Optional extras:
 
-- **Slack.** Add the secret `MARMALADE_SLACK_WEBHOOK` (a Slack incoming webhook URL; `SLACK_WEBHOOK`
-  works too) and the report message is posted after every scan, with alerts near the top.
+- **A channel.** Add the secret `MARMALADE_SLACK_WEBHOOK` (a Slack incoming webhook URL; `SLACK_WEBHOOK`
+  works too), `MARMALADE_DISCORD_WEBHOOK` or `MARMALADE_TEAMS_WEBHOOK`, and the report message is posted
+  there after every scan, with alerts near the top. [How to make each webhook](slack.md).
 - **A report page.** Set the repository variable `MARMALADE_PAGES` to `true` and choose "GitHub Actions"
   as the Pages source. The report is then served as a web page. On most plans that page is public even
   when the repo is private, so leave this off unless you are happy for anyone with the link to read it.
@@ -61,14 +62,23 @@ marmalade schedule                       # prints a cron line for every day at 0
 marmalade schedule --launchd --at 07:30  # macOS: writes a launchd job and the command that loads it
 ```
 
-Keep `TREG_TOKEN` (and `MARMALADE_SLACK_WEBHOOK` for Slack) in a `.env` file in the project folder.
+Keep `TREG_TOKEN` (and a webhook for Slack, Discord or Teams) in a `.env` file in the project folder.
 Marmalade reads it on every start, so the timer needs no shell setup. Output goes to `marmalade.log`.
 
 ## On Windows
 
-Cron and launchd do not exist on Windows, so use the GitHub route above. It needs only a GitHub account, and
-the GitHub CLI works on Windows too. Your `.env` file stays on your machine, and `gh secret set -f .env`
-sends its lines to GitHub as secrets.
+```
+marmalade schedule --windows             # prints the Task Scheduler command for every day at 08:00
+marmalade schedule --windows --weekly --at 07:30
+```
+
+Windows has its own timer, Task Scheduler, and `schtasks` is its command line. `marmalade schedule --windows`
+prints one `schtasks /Create` line that runs `marmalade run` in the project folder at the time you chose,
+with the output in `marmalade.log`, and the `schtasks /Delete` line that removes it again. Paste the first
+into a terminal in the project folder. The task runs when you are signed in; for a machine that is off at
+that hour, the GitHub route above runs without it. The command is built from Windows' own documentation and
+has been checked for shape, not yet run on a Windows machine by us: if it does not take, open an issue
+with what `schtasks` said.
 
 ## How to stop a schedule
 
@@ -77,6 +87,7 @@ sends its lines to GitHub as secrets.
 - **launchd (macOS).** Run `launchctl unload ~/Library/LaunchAgents/LABEL.plist`, then delete that file.
   LABEL is `local.marmalade.` followed by your project folder's name, as printed when you wrote the job.
 - **cron.** Run `crontab -e` and delete the line that calls `marmalade run`.
+- **Windows.** Run the `schtasks /Delete` line that `marmalade schedule --windows` printed.
 
 ## What counts as an alert
 

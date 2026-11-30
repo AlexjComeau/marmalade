@@ -108,7 +108,7 @@ def doctor_data(cfg, conn):
             "first_look": {"answers": look_n, "estimate": round(look, 4), "command": "marmalade scan --sample 10 --engines " + ",".join(build.FIRST_LOOK)},
             "treg_token": bool(os.environ.get("TREG_TOKEN")), "treg_org": os.environ.get("TREG_ORG") or None,
             "local_engines": {e: engines.local_ready(e) for e in engines.local_engines(cfg.engines)},
-            "facts": bool(cfg.facts_text().strip()), "slack": bool(notify.webhook()),
+            "facts": bool(cfg.facts_text().strip()), "slack": bool(notify.webhook()), "channels": list(notify.webhooks()),
             "volume_checked": d["checked"] if d else None, "agents_connected": agents, "notes": notes}
 
 
@@ -129,7 +129,8 @@ def _doctor(cfg, conn):
     print("TREG_TOKEN: " + ("set" + (f", team {d['treg_org']}" if d["treg_org"] else "") if d["treg_token"]
                             else "NOT SET. Create a key at https://treg.to and put TREG_TOKEN=... in a .env file in this folder."))
     print("facts.md: " + ("found" if d["facts"] else "missing, empty or still the template. Graded answers are checked against it."))
-    print("Slack: " + ("webhook set" if d["slack"] else f"not set up. Put {notify.ENV}=... in .env, then run `marmalade slack --test`."))
+    print("Alerts: " + (", ".join(notify.LABELS[k] for k in d["channels"]) + " webhook set" if d["channels"]
+                        else f"not set up. Put {notify.ENV}=... (or the Discord or Teams one) in .env, then run `marmalade notify --test`."))
     print("AI search volume: " + (f"checked {d['volume_checked']}" if d["volume_checked"] else "not fetched yet. `marmalade volume` fetches it for about a cent."))
     print("Agents: " + ("set up for " + ", ".join({".mcp.json": "Claude Code", ".cursor/mcp.json": "Cursor", ".vscode/mcp.json": "VS Code"}[f] for f in d["agents_connected"])
                         if d["agents_connected"] else "not connected. `marmalade connect` sets up Claude Code, Cursor and VS Code."))
@@ -876,7 +877,7 @@ COMMANDS = [
             F("--sample", type=_whole(1, 10000), metavar="N", help="ask only N questions, spread across your topics"),
             F("--no-judge", action="store_true", help="skip grading this time"),
             F("--judge", action="store_true", help="grade answers even when marmalade.toml says judge = false"),
-            F("--no-slack", action="store_true", help="do not post to Slack this time"),
+            F("--no-slack", action="store_true", help="do not post to Slack, Discord or Teams this time"),
             F("--fail-on-alert", action="store_true", help="exit with status 2 when there is an alert, for CI")]),
         ("volume", "how often people ask AI tools about your topics and the brands you track (one paid call, about a cent)", [
             F("--dry-run", action="store_true", help="show the price and ask nothing"), JSON]),
@@ -931,6 +932,11 @@ COMMANDS = [
             F("id", help="an action id from `marmalade plan`"),
             F("--no-fetch", action="store_true", help="do not read the cited pages"),
             F("--print", action="store_true", help="print the brief and write no file")]),
+        ("draft", "a first draft of the page for one action, written from its brief and your facts, then held against the brief", [
+            F("id", help="an action id from `marmalade plan`"),
+            F("--engine", choices=build.WRITERS, default="claude", help="who writes it: Claude through Treg (the default), or a coding agent on this machine"),
+            F("--print", action="store_true", help="print what the writer would be asked and ask nothing"),
+            F("--yes", action="store_true", help="do not ask before the call")]),
         ("check", "the draft check: compare a draft with its brief and list what is missing", [
             F("draft", help="a Markdown or HTML file, or the URL of the live page"),
             F("--for", dest="action", required=True, metavar="ID", help="the action the page is for")]),
@@ -959,8 +965,12 @@ COMMANDS = [
             F("--at", default="08:00", metavar="HH:MM", help="24-hour time (default 08:00; GitHub reads it as UTC)"),
             F("--github", action="store_true", only_one_of="where", help="write .github/workflows/marmalade.yml"),
             F("--launchd", action="store_true", only_one_of="where", help="write a macOS launchd job"),
+            F("--windows", action="store_true", only_one_of="where", help="print the Windows Task Scheduler commands"),
             F("--cron", action="store_true", only_one_of="where", help="print a cron line (the default)")]),
-        ("slack", "post the latest report to Slack", [
+        ("notify", "post the latest report to every channel with a webhook set: Slack, Discord, Teams", [
+            F("--test", action="store_true", help="send a one-line test message"),
+            F("--print", action="store_true", help="show the messages and send nothing")]),
+        ("slack", "post the latest report to Slack (`marmalade notify` does every channel)", [
             F("--test", action="store_true", help="send a one-line test message"),
             F("--print", action="store_true", help="show the message and send nothing")]),
         ("mcp", "let Claude, Cursor and other agents run Marmalade commands directly (an MCP server). The agent starts it, not you", []),
@@ -1227,6 +1237,40 @@ def _main(argv, db):
                   f'{_plural(must, "requirement")} and {_plural(len(b["needs"]) - must, "suggestion")}.')
             print(f"Hand that file to your agent, or run /marmalade:build-page {b['id']} in Claude Code. Then: marmalade check YOUR-DRAFT --for {b['id']}")
         return 0
+    if args.cmd == "draft":
+        try:
+            b = build.load_brief(root, conn, cfg, args.id)
+        except KeyError:
+            raise SystemExit(f"No action {args.id}. See `marmalade plan`.")
+        if "needs" not in b:
+            raise SystemExit(f"Action {args.id} is not a page, so there is nothing to draft. `marmalade action {args.id}` shows what to do.")
+        b = dict(b, facts=cfg.facts_text().strip())          # the facts as they are now, not as they were when the brief was saved
+        if args.print:
+            print(build.draft_prompt(b, cfg))
+            return 0
+        label = engines.ENGINES[args.engine]["label"]
+        if engines.ENGINES[args.engine].get("local"):
+            _need_local(cfg, [args.engine])
+            price = f"{label} writes it on this machine, on your own plan, not through Treg."
+        else:
+            _need_key()
+            price = f"One {label} call through Treg, about {_usd(build.DRAFT_EST)} (cap ${build.DRAFT_MAX_COST:.2f})."
+        if not (Path(root) / build.BRIEFS / f"{args.id}.json").exists():
+            print(f"No saved brief for {args.id}, so this one was built without reading the cited pages. `marmalade brief {args.id}` first gives a fuller one.")
+        if not b["facts"]:
+            print(f"facts.md is empty, so the draft can say nothing about {cfg.brand.name} beyond its name. Fill it in first for a draft worth keeping.")
+        if not args.yes and not _yes(f'Draft the page for "{b["question"]}"? {price}'):
+            print("Nothing drafted.")
+            return 1
+        try:
+            text, cost = build.draft_page(b, cfg, args.engine)
+        except build.NoDraft as e:
+            raise SystemExit(f"No draft: {e}")
+        path = build.save_draft(root, args.id, text)
+        print(f"Wrote {path}" + (f" for ${cost:.2f}" if cost else "") + ". A first draft: read every sentence before it goes live, "
+              "and fill each [ADD: ...] note from your own facts.")
+        print(build.check_text(build.check(text, b, cfg), b))
+        return 0
     if args.cmd == "check":
         try:
             b = build.load_brief(root, conn, cfg, args.action)
@@ -1267,24 +1311,28 @@ def _main(argv, db):
         path, m = _write_report(cfg, conn, 30)
         print(f"Plan: {out['proposed']} actions ({out['new']} new).\n" + _saved(cfg, root, path))
         print(metrics.digest(m))
-        if notify.webhook() and not args.no_slack:
-            try:
-                notify.post(notify.webhook(), notify.payload(m, research.plan(conn), cfg.report_url))
-                print("Posted to Slack.")
-            except SystemExit as e:             # the scan is paid for and stored: a Slack problem must not fail the run
-                print(f"Not posted to Slack. {e}", file=sys.stderr)
+        if notify.webhooks() and not args.no_slack:     # the scan is paid for and stored: a channel's trouble must not fail the run
+            sent = notify.post_all(m, research.plan(conn), cfg.report_url, log=lambda s_: print(s_, file=sys.stderr))
+            if sent:
+                print("Posted to " + ", ".join(notify.LABELS[k] for k in sent) + ".")
         return 2 if args.fail_on_alert and m["alerts"] else 0
-    if args.cmd == "slack":
-        body = notify.test_payload(cfg.brand.name) if args.test else notify.payload(metrics.compute(conn, cfg, 30), research.plan(conn), cfg.report_url)
-        if args.print:
-            print(json.dumps(body, indent=1))
-            return 0
-        if not notify.webhook():
+    if args.cmd in ("slack", "notify"):
+        kinds = ["slack"] if args.cmd == "slack" else (list(notify.webhooks()) or list(notify.ENVS)) if args.print else list(notify.webhooks())
+        if not kinds:
+            raise SystemExit("No webhook is set. Put one or more of " + ", ".join(f"{v}=https://..." for v in notify.ENVS.values())
+                             + f" in .env here. Guide: {DOCS}slack.md")
+        if args.cmd == "slack" and not notify.webhook() and not args.print:
             raise SystemExit(f"{notify.ENV} is not set. Create an incoming webhook in Slack and put {notify.ENV}=https://hooks.slack.com/... in .env here. Guide: {DOCS}slack.md")
-        if not args.test and not metrics.last_scan(conn):
-            raise SystemExit("Nothing to report yet. Run a scan first, or use `marmalade slack --test` to check the webhook.")
-        notify.post(notify.webhook(), body)
-        print("Posted to Slack.")
+        if not args.test and not args.print and not metrics.last_scan(conn):
+            raise SystemExit(f"Nothing to report yet. Run a scan first, or use `marmalade {args.cmd} --test` to check the webhook.")
+        m, acts = (None, None) if args.test else (metrics.compute(conn, cfg, 30), research.plan(conn))
+        for kind in kinds:
+            body = notify.test_payload(cfg.brand.name, kind) if args.test else notify.message(kind, m, acts, cfg.report_url)
+            if args.print:
+                print((f"{notify.LABELS[kind]}:\n" if args.cmd == "notify" else "") + json.dumps(body, indent=1))     # `slack --print` stays bare JSON
+                continue
+            notify.post(notify.webhook(kind), body, kind=kind)
+            print(f"Posted to {notify.LABELS[kind]}.")
         return 0
     if args.cmd == "schedule":
         try:
@@ -1314,13 +1362,17 @@ def _main(argv, db):
             path.write_text(schedule.launchd_plist(root, daily, hour, minute), encoding="utf-8")
             print(f"Wrote {path}.")
             print(f"To switch it on: cp {shlex.quote(str(path))} ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/{label}.plist")
-            print(f"Keep TREG_TOKEN (and {notify.ENV} for Slack) in .env in this folder. Output goes to marmalade.log.")
+            print("Keep TREG_TOKEN (and a webhook for Slack, Discord or Teams) in .env in this folder. Output goes to marmalade.log.")
+        elif args.windows:
+            create, delete = schedule.schtasks_lines(root, daily, hour, minute)
+            print("In a Windows terminal, in this folder, this creates the task:\n  " + create)
+            print(f"Keep TREG_TOKEN (and a webhook for Slack, Discord or Teams) in .env in this folder. Output goes to marmalade.log.\nTo remove it:\n  {delete}")
         else:
             print(schedule.cron_line(root, daily, hour, minute))
             if sys.platform == "win32":
                 print("Windows has no cron. Use --github, or have Task Scheduler run `marmalade run` in this folder at that time.")
             else:
-                print(f"To switch it on: run `crontab -e` and paste that line. Keep TREG_TOKEN (and {notify.ENV} for Slack) in .env in this folder.")
+                print("To switch it on: run `crontab -e` and paste that line. Keep TREG_TOKEN (and a webhook for Slack, Discord or Teams) in .env in this folder.")
         return 0
     if args.cmd == "scan":
         only = _engines(args.engines)

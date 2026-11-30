@@ -71,7 +71,7 @@ pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
    marmalade run       # every question on every engine, then the plan and the report
    ```
 
-   `marmalade run` 会先打印价格，花钱之前先询问你。`marmalade schedule` 把它放到定时器上：一行 cron、一个 macOS launchd 任务，或者一个 [GitHub Actions 工作流](examples/scheduled-scan/marmalade.yml)，后者在你的电脑关机时也能运行。在 `.env` 中加入 Slack webhook，每次运行都会把核心数字发到 Slack（[两分钟设置](docs/slack.md)）。
+   `marmalade run` 会先打印价格，花钱之前先询问你。`marmalade schedule` 把它放到定时器上：一行 cron、一个 macOS launchd 任务、一个 Windows 计划任务，或者一个 [GitHub Actions 工作流](examples/scheduled-scan/marmalade.yml)，后者在你的电脑关机时也能运行。在 `.env` 中加入 Slack、Discord 或 Teams 的 webhook，每次运行都会把核心数字发到那里（[两分钟设置](docs/slack.md)）。
 
 <p align="center">
   <picture>
@@ -139,7 +139,7 @@ Marmalade 通过 Treg 发出每个问题，并把完整回答存储在你的机�
 | 获得收录 | 某个第三方页面把你的竞争对手带进了你缺席的回答 |
 | 加入讨论串 | 引擎引用的某个讨论串点名了你的竞争对手，没有点名你 |
 
-每项行动都会说明背后有多少条回答，并附带可以交给你自己的智能体的说明。`marmalade next` 会告诉你现在值得做什么。`marmalade brief ID` 会根据回答和引擎引用的页面写出一份页面简报：谁取代你被点名、那些页面有哪些你的页面缺少的内容、一份大纲，以及你可以使用的事实。你的智能体或撰稿人来起草页面，草稿检查 `marmalade check draft.md --for ID` 会把草稿与简报对照，并列出任何不在你的事实文件中的数字。
+每项行动都会说明背后有多少条回答，并附带可以交给你自己的智能体的说明。`marmalade next` 会告诉你现在值得做什么。`marmalade brief ID` 会根据回答和引擎引用的页面写出一份页面简报：谁取代你被点名、那些页面有哪些你的页面缺少的内容、一份大纲，以及你可以使用的事实。你的智能体或撰稿人来起草页面，或者由 `marmalade draft ID` 根据简报和你的事实写出第一稿，通过 Treg 或你电脑上的编码智能体。草稿检查 `marmalade check draft.md --for ID` 会把任何草稿与简报对照，并列出任何不在你的事实文件中的数字。
 
 <p align="center">
   <picture>
@@ -152,7 +152,7 @@ Marmalade 通过 Treg 发出每个问题，并把完整回答存储在你的机�
 
 ### 警报、数据和其他功能
 
-- **警报。** 一个问题在三个引擎上丢失、事实说错或某个引擎宕机，这些内容会排在报告、摘要和 Slack 消息的最前面。`marmalade changes` 会打印自上次扫描以来的变化。
+- **警报。** 一个问题在三个引擎上丢失、事实说错或某个引擎宕机，这些内容会排在报告、摘要以及 Slack、Discord 或 Teams 消息的最前面。`marmalade changes` 会打印自上次扫描以来的变化。
 - **需求。** `marmalade volume` 估算人们就你追踪的每个主题和每个品牌询问 AI 工具的频率，约一美分。更热门的主题会把相应的行动在计划中排得更靠前。
 - **你网站上的 AI 机器人。** `marmalade traffic access.log` 读取你自己的服务器日志：哪些 AI 机器人读了哪些页面，它们在哪里遇到错误，以及有多少人从 AI 回答来到你的网站。免费，也不会向任何地方发送任何内容（[如何获取日志](docs/traffic.md)）。
 - **可分享的卡片。** `marmalade card` 根据你的回答画出一张“AI 点名了谁”的图片，你的品牌用橙色标出。免费。
@@ -239,7 +239,7 @@ Claude 是付费追踪工具收费最高的引擎。Jam 把它作为附加项出
 | Claude | 按成本价，每条回答约 6.5 美分 | 附加项、三倍额度，或仅限 Enterprise |
 | 你网站上的 AI 机器人 | 来自你自己的服务器日志，免费 | Peec AI、OtterlyAI 和 Profound 已包含 |
 | 主题需求 | AI 搜索量，每次刷新约一美分 | Peec AI 和 Profound 已包含 |
-| 页面工作 | 一份简报、草稿检查，由你的智能体提交拉取请求 | Jam 和 Profound 替你起草页面 |
+| 页面工作 | 一份简报、按需的第一稿、草稿检查，由你的智能体提交拉取请求 | Jam 和 Profound 替你起草页面 |
 | 智能体 | MCP 服务器、四个智能体技能、Claude Code、Codex 和 Cursor 插件、`--json` 输出、AGENTS.md | 四家都有 MCP |
 | 团队登录、AI 购物 | 未开发 | 四家都有登录；购物功能在 Peec AI 和 Profound |
 | 源代码 | 开源，MIT | 闭源 |
@@ -258,7 +258,8 @@ Marmalade 没有自己的服务器，没有账户，也没有遥测。它发起�
 
 - 你的问题、国家和语言会发给 Treg，由 Treg 转给每个引擎。
 - 评分会把问题、回答、品牌名称和你的事实文件通过 Treg 发给 Jev。
-- `init --site` 会读取你的首页，`volume` 会发送你的主题和品牌名称，只有在你设置了 webhook 时，Slack 才会收到消息。
+- `init --site` 会读取你的首页，`volume` 会发送你的主题和品牌名称，只有在你设置了 webhook 时，Slack、Discord 或 Teams 才会收到消息。
+- `draft` 会把页面简报和你的事实文件通过 Treg 发给 Claude，或发给你电脑上的编码智能体，而且只在你运行它时。
 
 其余一切都留在项目文件夹中。完整列表见 [SECURITY.md](SECURITY.md)。
 
@@ -290,7 +291,7 @@ Marmalade 没有自己的服务器，没有账户，也没有遥测。它发起�
 
 | 从这里开始 | 真正用起来 | 参考 |
 | - | - | - |
-| [你的头十分钟](docs/quickstart.md) | [每天在 Slack 收到报告](docs/slack.md) | [所有命令](docs/commands.md) |
+| [你的头十分钟](docs/quickstart.md) | [每天在 Slack、Discord 或 Teams 收到报告](docs/slack.md) | [所有命令](docs/commands.md) |
 | [从回答到页面](docs/next-steps.md) | [按计划运行](docs/schedule.md) | [所有配置项](docs/configuration.md) |
 | [FAQ](docs/faq.md) 和[术语表](docs/glossary.md) | [在你的智能体中使用](docs/agent.md) | [数字如何计算](docs/scoring.md) |
 | [故障排查](docs/troubleshooting.md) | [付费追踪工具的费用](docs/compare.md) | [引擎和费用](docs/engines.md)、[它是如何构建的](docs/architecture.md) |
@@ -298,7 +299,7 @@ Marmalade 没有自己的服务器，没有账户，也没有遥测。它发起�
 
 ## Marmalade 止步于哪里
 
-Marmalade 提供计划、简报、给你的智能体的说明和草稿检查。页面由你、撰稿人或你的智能体来写，只有在你同意时，你的智能体才会提交拉取请求。报告是一个你打开的文件，定时任务靠 cron、launchd 或 GitHub Action。
+Marmalade 提供计划、简报、给你的智能体的说明、你要求时的第一稿，以及草稿检查。页面由你、撰稿人或你的智能体来完成，只有在你同意时，你的智能体才会提交拉取请求。报告是一个你打开的文件，定时任务靠 cron、launchd、Windows 任务计划程序或 GitHub Action。
 
 ## 项目中的文件
 

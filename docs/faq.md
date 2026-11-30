@@ -47,7 +47,9 @@ your config. There is no account with us and no telemetry. This is everything th
 - With `marmalade volume`: your topics, brand names and questions, to DataForSEO through Treg.
 - Plain web requests to your own site, or any site you name (the site audit, `init --site`), and to the public pages the engines
   cite (`why`, `brief`, and the draft check when you give it a URL).
-- The Slack message, to Slack, when you have set a webhook.
+- The report message, to Slack, Discord or Teams, when you have set a webhook.
+- With `marmalade draft`: the page brief and your facts file, to Claude through Treg, or to a coding agent
+  on your machine if you choose one.
 
 ## Can it show which AI bots read my site, and how much traffic AI sends me?
 

@@ -126,6 +126,8 @@ already set. Only lines that start with `TREG_` or `MARMALADE_` are read from `.
 | `TREG_TOKEN` | Every paid call | Your Treg key |
 | `TREG_ORG` | Personal sign-in tokens only | Your Treg team's name |
 | `MARMALADE_SLACK_WEBHOOK` | Slack | A Slack incoming-webhook URL |
+| `MARMALADE_DISCORD_WEBHOOK` | Discord | A Discord channel webhook URL |
+| `MARMALADE_TEAMS_WEBHOOK` | Microsoft Teams | A Teams Workflows webhook URL |
 | `MARMALADE_CLAUDE_MODEL` | Rarely | The model name sent to the Claude engine. Default `claude-sonnet-4-6` |
 
 ## facts.md

@@ -35,7 +35,7 @@ class Daily(unittest.TestCase):
         os.environ.pop(notify.ENV, None)
         self.sent = []
         self.real_post = notify.post
-        notify.post = lambda url, body, opener=None: self.sent.append((url, body)) or 200
+        notify.post = lambda url, body, opener=None, kind="slack": self.sent.append((url, body)) or 200
 
     def tearDown(self):
         notify.post = self.real_post
@@ -199,7 +199,7 @@ class Daily(unittest.TestCase):
         finally:
             draft.read_site = real
         out = run("-C", d, "doctor")[1]
-        for needle in ("Note: No competitors listed", "Note: Only 1 scored question:", "Slack: not set up"):
+        for needle in ("Note: No competitors listed", "Note: Only 1 scored question:", "Alerts: not set up"):
             self.assertIn(needle, out)
         self.assertNotIn("Note:", run("-C", self.dir, "doctor")[1].replace("Note: Kept out of the scores because they are paused or name a tracked brand: 2 questions.", "").replace("Note: Only 9 scored questions", ""))
 

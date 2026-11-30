@@ -292,7 +292,7 @@ class CommandLine(unittest.TestCase):
         self.addCleanup(lambda: os.environ.update({"TREG_TOKEN": self.key}) if self.key else os.environ.pop("TREG_TOKEN", None))
         os.environ.pop(notify.ENV, None)
         self.sent, self.real_post = [], notify.post
-        notify.post = lambda url, body, opener=None: self.sent.append(url) or 200
+        notify.post = lambda url, body, opener=None, kind="slack": self.sent.append(url) or 200
 
     def tearDown(self):
         notify.post = self.real_post
@@ -339,7 +339,7 @@ class CommandLine(unittest.TestCase):
         run("-C", self.dir, "changes", "--slack-webhook", "https://hooks.slack.example/T/B/y")
         self.assertEqual(self.sent, ["https://hooks.slack.example/T/B/y"])
 
-        def refuse(url, body, opener=None):
+        def refuse(url, body, opener=None, kind="slack"):
             raise SystemExit("Slack refused the message (404).")
         notify.post, real_run, real_audit = refuse, scan.run, research.audit_site
         scan.run, research.audit_site = (lambda *a, **k: {}), (lambda domain: {})

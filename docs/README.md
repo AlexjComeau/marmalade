@@ -12,7 +12,7 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 
 **Run it for real**
 
-- [A report in Slack every day](slack.md)
+- [A report in Slack, Discord or Teams every day](slack.md)
 - [Run it on a schedule, with no server](schedule.md)
 - [Using it from your agent](agent.md): let your AI coding agent call Marmalade, with the Claude Code plugin and JSON output.
 - [AI on your site](traffic.md): AI bots and visits from AI answers, read from your server logs.

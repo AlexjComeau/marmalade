@@ -94,9 +94,9 @@ Neu bei pipx? [Installiere es zuerst](https://pipx.pypa.io). Mit uv stattdessen:
    ```
 
    `marmalade run` nennt seinen Preis und fragt nach, bevor es Geld ausgibt. `marmalade schedule` legt es auf
-   einen Timer: eine Cron-Zeile, einen macOS-launchd-Job oder einen
+   einen Timer: eine Cron-Zeile, einen macOS-launchd-Job, eine geplante Windows-Aufgabe oder einen
    [GitHub-Actions-Workflow](examples/scheduled-scan/marmalade.yml), der läuft, während dein Rechner aus ist.
-   Trage einen Slack-Webhook in `.env` ein, und jeder Lauf postet die wichtigsten Kennzahlen nach Slack
+   Trage einen Webhook für Slack, Discord oder Teams in `.env` ein, und jeder Lauf postet die wichtigsten Kennzahlen dorthin
    ([zwei Minuten Einrichtung](docs/slack.md)).
 
 <p align="center">
@@ -191,8 +191,9 @@ Jede Aktion nennt, wie viele Antworten dahinterstehen, und kommt mit Anweisungen
 KI-Agenten übergeben kannst. `marmalade next` sagt, was sich jetzt lohnt. `marmalade brief ID` schreibt ein
 Seiten-Briefing aus den Antworten und den Seiten, die die Engines zitieren: wer an deiner Stelle genannt
 wird, was diese Seiten haben und deine nicht, eine Gliederung und die Fakten, die du verwenden darfst. Dein
-Agent oder ein Autor schreibt den Entwurf der Seite, und die Entwurfsprüfung,
-`marmalade check draft.md --for ID`, hält ihn gegen das Briefing und listet jede Zahl auf, die nicht in
+Agent oder ein Autor schreibt den Entwurf der Seite, oder `marmalade draft ID` schreibt einen ersten Entwurf aus
+dem Briefing und deinen Fakten, über Treg oder über einen Coding-Agenten auf deinem Rechner. Die Entwurfsprüfung,
+`marmalade check draft.md --for ID`, hält jeden Entwurf gegen das Briefing und listet jede Zahl auf, die nicht in
 deiner Fakten-Datei steht.
 
 <p align="center">
@@ -212,7 +213,7 @@ ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
 ### Warnungen, Daten und Extras
 
 - **Warnungen.** Eine Frage auf drei Engines verloren, ein falscher Fakt oder eine ausgefallene Engine
-  stehen ganz oben im Report, im Digest und in der Slack-Nachricht. `marmalade changes` gibt aus, was sich
+  stehen ganz oben im Report, im Digest und in der Nachricht in Slack, Discord oder Teams. `marmalade changes` gibt aus, was sich
   seit dem letzten Scan verändert hat.
 - **Nachfrage.** `marmalade volume` schätzt für etwa einen Cent, wie oft Leute KI-Tools zu jedem Thema und
   jeder getrackten Marke fragen. Gefragtere Themen rücken ihre Aktionen im Plan nach oben.
@@ -331,7 +332,7 @@ in [docs/compare.md](docs/compare.md).
 | Claude | Zum Selbstkostenpreis, etwa 6.5 Cent pro Antwort | Eine Zusatzoption, dreifache Credits oder nur Enterprise |
 | KI-Bots auf deiner Website | Aus deinen eigenen Server-Logs, kostenlos | Enthalten bei Peec AI, OtterlyAI und Profound |
 | Nachfrage nach einem Thema | KI-Suchvolumen, etwa ein Cent pro Aktualisierung | Enthalten bei Peec AI und Profound |
-| Seitenarbeit | Ein Briefing, eine Entwurfsprüfung, und dein Agent öffnet den Pull Request | Jam und Profound entwerfen Seiten für dich |
+| Seitenarbeit | Ein Briefing, auf Wunsch ein erster Entwurf, eine Entwurfsprüfung, und dein Agent öffnet den Pull Request | Jam und Profound entwerfen Seiten für dich |
 | Agenten | MCP-Server, vier Agent-Skills, Plugins für Claude Code, Codex und Cursor, `--json`-Ausgabe, AGENTS.md | MCP bei allen vier |
 | Team-Logins, KI-Shopping | Nicht gebaut | Logins bei allen vier; Shopping bei Peec AI und Profound |
 | Quellcode | Open Source, MIT | Geschlossen |
@@ -364,8 +365,10 @@ KI-Suchvolumen.
 
 - Deine Fragen, dein Land und deine Sprache gehen an Treg, das sie an jede Engine weitergibt.
 - Die Bewertung sendet die Frage, die Antwort, die Markennamen und deine Fakten-Datei über Treg an Jev.
-- `init --site` liest deine Startseite, `volume` sendet deine Themen und Markennamen, und Slack bekommt nur
-  dann eine Nachricht, wenn du einen Webhook setzt.
+- `init --site` liest deine Startseite, `volume` sendet deine Themen und Markennamen, und Slack, Discord oder
+  Teams bekommen nur dann eine Nachricht, wenn du einen Webhook setzt.
+- `draft` sendet das Seiten-Briefing und deine Fakten-Datei über Treg an Claude, oder an einen Coding-Agenten auf
+  deinem Rechner, nur wenn du es ausführst.
 
 Alles andere bleibt im Projektordner. Die vollständige Liste steht in [SECURITY.md](SECURITY.md).
 
@@ -403,7 +406,7 @@ Mehr Fragen, auch zu Windows: [docs/faq.md](docs/faq.md). Wenn etwas schiefgeht:
 
 | Hier anfangen | Im Ernst einsetzen | Referenz |
 | - | - | - |
-| [Deine ersten zehn Minuten](docs/quickstart.md) | [Jeden Tag ein Report in Slack](docs/slack.md) | [Jeder Befehl](docs/commands.md) |
+| [Deine ersten zehn Minuten](docs/quickstart.md) | [Jeden Tag ein Report in Slack, Discord oder Teams](docs/slack.md) | [Jeder Befehl](docs/commands.md) |
 | [Von der Antwort zur Seite](docs/next-steps.md) | [Nach Zeitplan ausführen](docs/schedule.md) | [Jeder Konfigurationsschlüssel](docs/configuration.md) |
 | [FAQ](docs/faq.md) und das [Glossar](docs/glossary.md) | [Aus deinem Agenten nutzen](docs/agent.md) | [Wie die Zahlen berechnet werden](docs/scoring.md) |
 | [Fehlerbehebung](docs/troubleshooting.md) | [Was die bezahlten Tracker kosten](docs/compare.md) | [Engines und Kosten](docs/engines.md), [wie es gebaut ist](docs/architecture.md) |
@@ -411,10 +414,10 @@ Mehr Fragen, auch zu Windows: [docs/faq.md](docs/faq.md). Wenn etwas schiefgeht:
 
 ## Wo Marmalade aufhört
 
-Marmalade liefert dir den Plan, das Briefing, die Anweisungen für deinen Agenten und die Entwurfsprüfung.
-Du, ein Autor oder dein Agent schreibt die Seite, und dein Agent öffnet nur dann einen Pull Request, wenn du
-es sagst. Der Report ist eine Datei, die du öffnest, und der Zeitplan ist Cron, launchd oder eine GitHub
-Action.
+Marmalade liefert dir den Plan, das Briefing, die Anweisungen für deinen Agenten, auf Wunsch einen ersten Entwurf
+und die Entwurfsprüfung. Du, ein Autor oder dein Agent stellt die Seite fertig, und dein Agent öffnet nur dann
+einen Pull Request, wenn du es sagst. Der Report ist eine Datei, die du öffnest, und der Zeitplan ist Cron,
+launchd, die Windows-Aufgabenplanung oder eine GitHub Action.
 
 ## Die Dateien in einem Projekt
 

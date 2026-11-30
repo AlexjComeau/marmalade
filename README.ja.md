@@ -68,7 +68,7 @@ pipxは初めてですか。[先にインストールしてください](https:/
    marmalade run       # every question on every engine, then the plan and the report
    ```
 
-   `marmalade run` は費用を表示し、使う前に確認します。`marmalade schedule` はこれをタイマーに登録します。cronの1行、macOSのlaunchdジョブ、またはお使いのマシンの電源が切れていても動く[GitHub Actionsワークフロー](examples/scheduled-scan/marmalade.yml)から選べます。`.env` にSlackのwebhookを追加すると、実行のたびに主要な数値がSlackに投稿されます([設定は2分](docs/slack.md))。
+   `marmalade run` は費用を表示し、使う前に確認します。`marmalade schedule` はこれをタイマーに登録します。cronの1行、macOSのlaunchdジョブ、Windowsのタスクスケジューラ、またはお使いのマシンの電源が切れていても動く[GitHub Actionsワークフロー](examples/scheduled-scan/marmalade.yml)から選べます。`.env` にSlack、Discord、またはTeamsのwebhookを追加すると、実行のたびに主要な数値がそこに投稿されます([設定は2分](docs/slack.md))。
 
 <p align="center">
   <picture>
@@ -136,7 +136,7 @@ Marmaladeは各質問をTreg経由で投げ、完全な回答をお使いのマ�
 | 掲載を獲得する | 第三者のページが、あなたが挙がっていない回答に競合を運んでいる |
 | スレッドに参加する | エンジンが引用するスレッドが、あなたではなく競合の名前を挙げている |
 
-各アクションには、裏付けとなる回答の数が示され、お使いのAIエージェントに渡せる指示が付いています。`marmalade next` は、今やる価値があることを教えます。`marmalade brief ID` は、回答とエンジンが引用するページから、ページのブリーフを書きます。あなたの代わりに名前が挙がっているのは誰か、引用されているページにあってあなたのページにないものは何か、構成案、使ってよい事実が含まれます。ページは、お使いのエージェントかライターが下書きします。下書きチェックの `marmalade check draft.md --for ID` は、下書きをブリーフと照らし合わせ、事実ファイルにない数値を一覧にします。
+各アクションには、裏付けとなる回答の数が示され、お使いのAIエージェントに渡せる指示が付いています。`marmalade next` は、今やる価値があることを教えます。`marmalade brief ID` は、回答とエンジンが引用するページから、ページのブリーフを書きます。あなたの代わりに名前が挙がっているのは誰か、引用されているページにあってあなたのページにないものは何か、構成案、使ってよい事実が含まれます。ページは、お使いのエージェントかライターが下書きします。あるいは `marmalade draft ID` が、ブリーフと事実から最初の下書きを書きます。Treg経由か、お使いのマシンのコーディングエージェントのどちらかです。下書きチェックの `marmalade check draft.md --for ID` は、どの下書きもブリーフと照らし合わせ、事実ファイルにない数値を一覧にします。
 
 <p align="center">
   <picture>
@@ -149,7 +149,7 @@ Marmaladeは各質問をTreg経由で投げ、完全な回答をお使いのマ�
 
 ### アラート、データ、その他の機能
 
-- **アラート。** 3つのエンジンで質問を失った、誤った事実がある、エンジンが停止している、といった情報は、レポート、ダイジェスト、Slackメッセージの先頭に表示されます。`marmalade changes` は、前回のスキャン以降に動いたものを出力します。
+- **アラート。** 3つのエンジンで質問を失った、誤った事実がある、エンジンが停止している、といった情報は、レポート、ダイジェスト、Slack・Discord・Teamsのメッセージの先頭に表示されます。`marmalade changes` は、前回のスキャン以降に動いたものを出力します。
 - **需要。** `marmalade volume`(約1セント)は、トラッキング中の各トピックと各ブランドについて、人々がAIツールにどのくらいの頻度で尋ねているかを推定します。需要の大きいトピックは、アクションがプランの上位に上がります。
 - **サイトに来るAIボット。** `marmalade traffic access.log` は、お使いのサーバーログを読みます。どのAIボットがどのページを読んだか、どのページでエラーが出たか、AIの回答から何人が訪れたかがわかります。無料で、どこにも何も送りません([ログの取得方法](docs/traffic.md))。
 - **共有用カード。** `marmalade card` は回答から「AIが挙げる名前」の画像を描き、あなたのブランドをオレンジで示します。無料です。
@@ -236,7 +236,7 @@ Jam、Peec AI、OtterlyAI、Profoundが各社のサイトに掲載している�
 | Claude | 原価で、1回答あたり約6.5セント | アドオン、クレジット3倍消費、またはEnterpriseのみ |
 | サイトに来るAIボット | お使いのサーバーログから、無料 | Peec AI、OtterlyAI、Profoundに含まれる |
 | トピックの需要 | AI検索ボリューム、1回の更新で約1セント | Peec AIとProfoundに含まれる |
-| ページ制作 | ブリーフ、下書きチェック、エージェントがプルリクエストを作成 | JamとProfoundがページの下書きを作成 |
+| ページ制作 | ブリーフ、求めれば最初の下書き、下書きチェック、エージェントがプルリクエストを作成 | JamとProfoundがページの下書きを作成 |
 | エージェント | MCPサーバー、4つのエージェントスキル、Claude Code・Codex・Cursorのプラグイン、`--json` 出力、AGENTS.md | 4社すべてがMCPに対応 |
 | チームログイン、AIショッピング | 未対応 | ログインは4社すべて、ショッピングはPeec AIとProfound |
 | ソース | オープンソース、MIT | クローズド |
@@ -255,7 +255,8 @@ Marmaladeには、独自のサーバーもアカウントもテレメトリー�
 
 - 質問、国、言語はTregに送られ、Tregが各エンジンに渡します。
 - 採点では、質問、回答、ブランド名、事実ファイルがTreg経由でJevに送られます。
-- `init --site` はトップページを読みます。`volume` はトピックとブランド名を送ります。Slackにメッセージが届くのは、webhookを設定した場合だけです。
+- `init --site` はトップページを読みます。`volume` はトピックとブランド名を送ります。Slack、Discord、Teamsにメッセージが届くのは、webhookを設定した場合だけです。
+- `draft` は、ページのブリーフと事実ファイルをTreg経由でClaudeに、またはお使いのマシンのコーディングエージェントに送ります。実行したときだけです。
 
 それ以外はすべて、プロジェクトフォルダに残ります。完全な一覧は[SECURITY.md](SECURITY.md)にあります。
 
@@ -287,7 +288,7 @@ Windowsを含む、そのほかの質問: [docs/faq.md](docs/faq.md)。問題が
 
 | はじめに | 本番で使う | リファレンス |
 | - | - | - |
-| [最初の10分](docs/quickstart.md) | [毎日のレポートをSlackで](docs/slack.md) | [すべてのコマンド](docs/commands.md) |
+| [最初の10分](docs/quickstart.md) | [毎日のレポートをSlack、Discord、Teamsで](docs/slack.md) | [すべてのコマンド](docs/commands.md) |
 | [回答からページへ](docs/next-steps.md) | [スケジュール実行](docs/schedule.md) | [すべての設定キー](docs/configuration.md) |
 | [FAQ](docs/faq.md)と[用語集](docs/glossary.md) | [エージェントから使う](docs/agent.md) | [数値の算出方法](docs/scoring.md) |
 | [トラブルシューティング](docs/troubleshooting.md) | [有料トラッカーの費用](docs/compare.md) | [エンジンと費用](docs/engines.md)、[内部構成](docs/architecture.md) |
@@ -295,7 +296,7 @@ Windowsを含む、そのほかの質問: [docs/faq.md](docs/faq.md)。問題が
 
 ## Marmaladeが担う範囲
 
-Marmaladeが提供するのは、プラン、ブリーフ、エージェント向けの指示、下書きチェックです。ページは、あなた、ライター、またはお使いのエージェントが書きます。エージェントがプルリクエストを開くのは、あなたが指示したときだけです。レポートはファイルで、スケジュール実行はcron、launchd、またはGitHub Actionで行います。
+Marmaladeが提供するのは、プラン、ブリーフ、エージェント向けの指示、求めたときの最初の下書き、下書きチェックです。ページを仕上げるのは、あなた、ライター、またはお使いのエージェントです。エージェントがプルリクエストを開くのは、あなたが指示したときだけです。レポートはファイルで、スケジュール実行はcron、launchd、Windowsのタスクスケジューラ、またはGitHub Actionで行います。
 
 ## プロジェクト内のファイル
 

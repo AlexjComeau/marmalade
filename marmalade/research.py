@@ -99,11 +99,25 @@ def _get(url, timeout=20, local=False, ua=None, limit=600_000, into=None):
             if into is not None:
                 into.update({k.lower(): ", ".join(r.headers.get_all(k)) for k in r.headers})
                 into[":url"] = r.url
-            return r.status, r.read(limit).decode("utf-8", "replace")
+            return r.status, _read_until(r, limit, timeout * 3)
     except urllib.error.HTTPError as e:
         return e.code, ""
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
         return 0, ""
+
+
+def _read_until(r, limit, seconds):
+    """Up to `limit` bytes of a reply within `seconds` in all: a page that drips one byte at a time cannot hold a check
+    open for longer than that. What arrived by the deadline is kept."""
+    import time
+    stop, chunks, got = time.monotonic() + seconds, [], 0
+    while got < limit and time.monotonic() < stop:
+        chunk = r.read(min(65_536, limit - got))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        got += len(chunk)
+    return b"".join(chunks).decode("utf-8", "replace")
 
 
 def _get_page(url, timeout=20, limit=600_000):

@@ -91,9 +91,9 @@ las [FAQ](docs/faq.md).
    ```
 
    `marmalade run` muestra su precio y pregunta antes de gastar. `marmalade schedule` lo pone en un
-   temporizador: una línea de cron, una tarea de launchd en macOS o un [flujo de trabajo de GitHub Actions](examples/scheduled-scan/marmalade.yml)
-   que se ejecuta aunque tu computadora esté apagada. Añade un webhook de Slack a `.env` y cada ejecución
-   publica las cifras principales en Slack ([dos minutos de configuración](docs/slack.md)).
+   temporizador: una línea de cron, una tarea de launchd en macOS, una tarea programada de Windows o un [flujo de trabajo de GitHub Actions](examples/scheduled-scan/marmalade.yml)
+   que se ejecuta aunque tu computadora esté apagada. Añade un webhook de Slack, Discord o Teams a `.env` y cada
+   ejecución publica allí las cifras principales ([dos minutos de configuración](docs/slack.md)).
 
 <p align="center">
   <picture>
@@ -182,9 +182,10 @@ Cada cifra se calcula a partir de respuestas como esta ([cómo, en detalle](docs
 Cada acción indica cuántas respuestas la respaldan y viene con instrucciones que puedes dar a tu propio agente de IA.
 `marmalade next` dice qué conviene hacer ahora. `marmalade brief ID` escribe un brief de página a partir de las
 respuestas y de las páginas que citan los motores: quién se nombra en tu lugar, qué tienen esas páginas que la
-tuya no, un esquema y los datos que puedes usar. Tu agente o un redactor escribe el borrador de la página, y la
-revisión del borrador, `marmalade check draft.md --for ID`, lo contrasta con el brief y lista cualquier cifra que
-no esté en tu archivo de datos.
+tuya no, un esquema y los datos que puedes usar. Tu agente o un redactor escribe el borrador de la página, o
+`marmalade draft ID` escribe un primer borrador a partir del brief y tus datos, a través de Treg o de un agente de
+código en tu máquina. La revisión del borrador, `marmalade check draft.md --for ID`, contrasta cualquier borrador
+con el brief y lista cualquier cifra que no esté en tu archivo de datos.
 
 <p align="center">
   <picture>
@@ -203,7 +204,7 @@ dice si las respuestas cambiaron o si la página nueva fue citada. El ciclo comp
 ### Alertas, datos y extras
 
 - **Alertas.** Una pregunta perdida en tres motores, un dato erróneo o un motor caído encabezan el informe, el
-  resumen y el mensaje de Slack. `marmalade changes` imprime lo que cambió desde el último escaneo.
+  resumen y el mensaje de Slack, Discord o Teams. `marmalade changes` imprime lo que cambió desde el último escaneo.
 - **Demanda.** `marmalade volume` estima con qué frecuencia la gente pregunta a las herramientas de IA por cada
   tema y cada marca que rastreas, por alrededor de un céntimo. Los temas con más actividad suben sus acciones en el plan.
 - **Bots de IA en tu sitio.** `marmalade traffic access.log` lee los registros de tu propio servidor: qué bots de IA
@@ -318,7 +319,7 @@ frente a Marmalade. Todos los planes y funciones, con cada producto nombrado, es
 | Claude | A precio de costo, unos 6.5 céntimos por respuesta | Un complemento, créditos triples o solo Enterprise |
 | Bots de IA en tu sitio | Desde los registros de tu propio servidor, gratis | Incluido en Peec AI, OtterlyAI y Profound |
 | Demanda de un tema | Volumen de búsqueda en IA, unos céntimos por actualización | Incluido en Peec AI y Profound |
-| Trabajo de páginas | Un brief, una revisión del borrador, y tu agente abre el pull request | Jam y Profound redactan páginas por ti |
+| Trabajo de páginas | Un brief, un primer borrador si lo pides, una revisión del borrador, y tu agente abre el pull request | Jam y Profound redactan páginas por ti |
 | Agentes | Servidor MCP, cuatro skills para agentes, plugins de Claude Code, Codex y Cursor, salida `--json`, AGENTS.md | MCP en los cuatro |
 | Accesos de equipo, compras con IA | No incluido | Accesos en los cuatro; compras en Peec AI y Profound |
 | Código | Código abierto, MIT | Cerrado |
@@ -350,8 +351,10 @@ búsqueda en IA.
 
 - Tus preguntas, país e idioma van a Treg, que los pasa a cada motor.
 - La calificación envía a Jev, a través de Treg, la pregunta, la respuesta, los nombres de las marcas y tu archivo de datos.
-- `init --site` lee tu página de inicio, `volume` envía tus temas y los nombres de las marcas, y Slack recibe un
-  mensaje solo si configuras un webhook.
+- `init --site` lee tu página de inicio, `volume` envía tus temas y los nombres de las marcas, y Slack, Discord o Teams
+  reciben un mensaje solo si configuras un webhook.
+- `draft` envía el brief de la página y tu archivo de datos a Claude a través de Treg, o a un agente de código en tu
+  máquina, solo cuando lo ejecutas.
 
 Todo lo demás se queda en la carpeta del proyecto. La lista completa está en [SECURITY.md](SECURITY.md).
 
@@ -388,7 +391,7 @@ Más preguntas, incluido Windows: [docs/faq.md](docs/faq.md). Cuando algo sale m
 
 | Empieza aquí | Úsalo en serio | Referencia |
 | - | - | - |
-| [Tus primeros diez minutos](docs/quickstart.md) | [Un informe en Slack cada día](docs/slack.md) | [Todos los comandos](docs/commands.md) |
+| [Tus primeros diez minutos](docs/quickstart.md) | [Un informe en Slack, Discord o Teams cada día](docs/slack.md) | [Todos los comandos](docs/commands.md) |
 | [De una respuesta a una página](docs/next-steps.md) | [Ejecútalo con un horario](docs/schedule.md) | [Todas las claves de configuración](docs/configuration.md) |
 | [FAQ](docs/faq.md) y el [glosario](docs/glossary.md) | [Úsalo desde tu agente](docs/agent.md) | [Cómo se calculan las cifras](docs/scoring.md) |
 | [Solución de problemas](docs/troubleshooting.md) | [Cuánto cuestan los rastreadores de pago](docs/compare.md) | [Motores y costos](docs/engines.md), [cómo está construido](docs/architecture.md) |
@@ -396,9 +399,10 @@ Más preguntas, incluido Windows: [docs/faq.md](docs/faq.md). Cuando algo sale m
 
 ## Hasta dónde llega Marmalade
 
-Marmalade te da el plan, el brief, las instrucciones para tu agente y la revisión del borrador. Tú, un redactor o
-tu agente escribe la página, y tu agente abre un pull request solo cuando tú lo indicas. El informe es un archivo
-que abres, y la programación es cron, launchd o una GitHub Action.
+Marmalade te da el plan, el brief, las instrucciones para tu agente, un primer borrador cuando lo pides y la revisión
+del borrador. Tú, un redactor o tu agente termina la página, y tu agente abre un pull request solo cuando tú lo
+indicas. El informe es un archivo que abres, y la programación es cron, launchd, el Programador de tareas de Windows
+o una GitHub Action.
 
 ## Los archivos de un proyecto
 

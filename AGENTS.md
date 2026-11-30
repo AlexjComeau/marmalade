@@ -37,12 +37,15 @@ Jev, first look, the plan, brief) are defined in [docs/glossary.md](docs/glossar
 ## Money
 
 Paid calls go through Treg, and only these commands make them: `marmalade scan`, `marmalade run`,
-`marmalade volume`, `marmalade init --site` without `--no-draft`, and the runs a `marmalade schedule`
-timer starts. Before each one, tell the user the command and its price, and wait for a yes.
+`marmalade volume`, `marmalade init --site` without `--no-draft`, `marmalade draft` unless `--engine` names a
+coding agent on this machine, and the runs a `marmalade schedule` timer starts. Before each one, tell the user
+the command and its price, and wait for a yes.
 
 - `marmalade scan --dry-run` prices a scan, and `run` costs what its scan costs.
 - `marmalade volume --dry-run` prices a volume refresh. Drafting with `init --site` costs under a cent.
 - `marmalade start` asks the user before each paid step, and with `--no-input` it spends nothing.
+- `marmalade draft ID` has Claude write a first draft through Treg for about 8 cents. You are an agent: write
+  the page yourself from `marmalade brief ID` unless the user asks for that draft.
 - `max_cost` in `marmalade.toml` caps one scan.
 
 Every other command and every MCP tool is free.
