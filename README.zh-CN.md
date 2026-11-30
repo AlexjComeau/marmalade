@@ -17,6 +17,7 @@
   <img src="https://img.shields.io/badge/python-3.12%2B-b85a00" alt="Python 3.12 或更高版本">
   <img src="https://img.shields.io/badge/dependencies-none-b85a00" alt="无依赖">
   <a href="docs/judging.md"><img src="https://img.shields.io/badge/graded%20by-Jev%201.14-b85a00" alt="回答由 Jev 1.14 评分"></a>
+  <a href="https://glama.ai/mcp/servers/AlexjComeau/marmalade"><img src="https://img.shields.io/badge/MCP-Glama-b85a00" alt="Glama 上的 Marmalade"></a>
 </p>
 
 <p align="center">
@@ -165,6 +166,8 @@ Marmalade 通过 Treg 发出每个问题，并把完整回答存储在你的机�
 ```bash
 claude mcp add marmalade -- marmalade -C /path/to/project mcp
 ```
+
+这个服务器已收录在官方 [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.AlexjComeau/marmalade)（名称 `io.github.AlexjComeau/marmalade`）和 [Glama](https://glama.ai/mcp/servers/AlexjComeau/marmalade) 上。
 
 插件提供同样的工具，另外增加四条命令：`/marmalade:setup`、`/marmalade:report`、`/marmalade:next-action` 和 `/marmalade:build-page`。每一种都需要先安装 Marmalade。
 

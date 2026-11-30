@@ -17,6 +17,7 @@
   <img src="https://img.shields.io/badge/python-3.12%2B-b85a00" alt="Python 3.12 ou mais recente">
   <img src="https://img.shields.io/badge/dependencies-none-b85a00" alt="Sem dependências">
   <a href="docs/judging.md"><img src="https://img.shields.io/badge/graded%20by-Jev%201.14-b85a00" alt="Respostas avaliadas pelo Jev 1.14"></a>
+  <a href="https://glama.ai/mcp/servers/AlexjComeau/marmalade"><img src="https://img.shields.io/badge/MCP-Glama-b85a00" alt="Marmalade no Glama"></a>
 </p>
 
 <p align="center">
@@ -227,6 +228,8 @@ o servidor você mesmo:
 ```bash
 claude mcp add marmalade -- marmalade -C /path/to/project mcp
 ```
+
+O servidor está listado no [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.AlexjComeau/marmalade) oficial como `io.github.AlexjComeau/marmalade`, e no [Glama](https://glama.ai/mcp/servers/AlexjComeau/marmalade).
 
 O plugin acrescenta as mesmas ferramentas mais quatro comandos, `/marmalade:setup`, `/marmalade:report`,
 `/marmalade:next-action` e `/marmalade:build-page`. Cada um exige que o Marmalade esteja instalado antes.

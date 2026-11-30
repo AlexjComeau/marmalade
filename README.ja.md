@@ -17,6 +17,7 @@
   <img src="https://img.shields.io/badge/python-3.12%2B-b85a00" alt="Python 3.12以降">
   <img src="https://img.shields.io/badge/dependencies-none-b85a00" alt="依存パッケージなし">
   <a href="docs/judging.md"><img src="https://img.shields.io/badge/graded%20by-Jev%201.14-b85a00" alt="回答はJev 1.14が採点"></a>
+  <a href="https://glama.ai/mcp/servers/AlexjComeau/marmalade"><img src="https://img.shields.io/badge/MCP-Glama-b85a00" alt="Glama の Marmalade"></a>
 </p>
 
 <p align="center">
@@ -162,6 +163,8 @@ Marmaladeは各質問をTreg経由で投げ、完全な回答をお使いのマ�
 ```bash
 claude mcp add marmalade -- marmalade -C /path/to/project mcp
 ```
+
+このサーバーは公式の [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.AlexjComeau/marmalade) に `io.github.AlexjComeau/marmalade` として、また [Glama](https://glama.ai/mcp/servers/AlexjComeau/marmalade) にも掲載されています。
 
 プラグインは、同じツールに加えて、4つのコマンド `/marmalade:setup`、`/marmalade:report`、`/marmalade:next-action`、`/marmalade:build-page` を追加します。どれも、先にMarmaladeをインストールしておく必要があります。
 
