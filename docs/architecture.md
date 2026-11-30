@@ -29,6 +29,7 @@ plan are defined in [glossary.md](glossary.md).
 | `build.py` | `next`, `brief`, `draft` and `check` |
 | `report.py` | The HTML report, the shorter Markdown cut, CSV export |
 | `overview.py` | One page across several project folders |
+| `i18n.py`, `languages/` | The report's text in six languages: one table per language, looked up by the English text |
 | `notify.py` | The Slack, Discord and Teams messages |
 | `schedule.py` | The GitHub workflow, the launchd job, the cron line and the Windows task |
 | `draft.py` | Setup from a website |

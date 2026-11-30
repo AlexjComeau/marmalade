@@ -174,6 +174,7 @@ Marmalade 通过 Treg 发出每个问题，并把完整回答存储在你的机�
 - **你的数据就是文件。** `marmalade export` 会把数字、计划和每条已存的回答写成 CSV，`marmalade report --md` 会写出一份简短的 Markdown 版本，可用于拉取请求或 wiki。
 - **多个客户。** `marmalade overview` 会读取每个客户的项目文件夹，写出一个页面：每个客户的可见度、自上次扫描以来的变化、谁领先、警报和下一步。`[report] title` 会把客户名字放到每份报告上（[面向代理机构](docs/agencies.md)）。
 - **可以筛选的报告。** 问题表可以按主题、角色和引擎自行筛选，搜索框能在问题和它们下面的回答里找到某个词。
+- **用你的语言写的报告。** 报告的标签和句子也有中文、西班牙语、法语、德语、葡萄牙语和日语版本，依据 marmalade.toml 中的 `language` 或 `[report] language`。
 - **你已有的问题。** `marmalade add-prompt --from export.csv` 会导入从其他追踪工具或电子表格导出的清单。`marmalade suggest --from calls.txt` 会把销售通话记录或客服工单交给你的智能体，让它用买家自己的话整理出他们会问的问题。
 
 ## 在你的智能体中使用

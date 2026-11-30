@@ -236,6 +236,8 @@ se as respostas mudaram ou se a nova página foi citada. O ciclo completo, passo
   `[report] title` põe o nome do cliente em cada relatório ([para agências](docs/agencies.md)).
 - **Um relatório que você pode afunilar.** A tabela de perguntas se filtra sozinha por tema, persona e mecanismo, e
   uma caixa de busca encontra uma palavra nas perguntas e nas respostas logo abaixo.
+- **O relatório no seu idioma.** Os rótulos e as frases dele também existem em português, espanhol, francês,
+  alemão, japonês e chinês, conforme `language` no marmalade.toml ou `[report] language`.
 - **Suas perguntas atuais.** `marmalade add-prompt --from export.csv` importa uma lista de outro rastreador
   ou de uma planilha. `marmalade suggest --from calls.txt` entrega notas de ligações de vendas ou tickets de
   suporte ao seu agente, que extrai as perguntas que seus compradores fazem com as próprias palavras.

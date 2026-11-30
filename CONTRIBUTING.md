@@ -18,6 +18,14 @@ Not ready to write code? [Report a new AI bot](https://github.com/AlexjComeau/ma
 and it will be added, or pick an issue labelled
 [good first issue](https://github.com/AlexjComeau/marmalade/labels/good%20first%20issue).
 
+## Adding a language to the report
+
+The report's text lives in `marmalade/languages/`, one file per language, keyed by the English text. Copy
+`es.py` to the new two-letter code, translate every value and keep every `{field}` and `<code>` tag, then add
+the code to `LANGUAGES` in `marmalade/i18n.py` and its month names to `MONTHS` and `SHORT_MONTHS`.
+`python3 -m marmalade.i18n` lists what is still missing, and `tests/test_languages.py` renders a page in
+each language.
+
 ## Before you open a pull request
 
 - Python 3.12 or newer, standard library only. A new dependency needs a strong reason.

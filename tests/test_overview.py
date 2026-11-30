@@ -114,7 +114,8 @@ class Filters(unittest.TestCase):
         self.assertIn('data-k="persona" data-v="expert">Expert</button>', self.page)
         self.assertIn('<input class="find" type="search" id="find"', self.page)
         self.assertIn('<p id="count" aria-live="polite"></p>', self.page)
-        self.assertIn("Showing '+shown+' of '+rows.length+' questions", self.page)
+        self.assertIn('data-count="Showing {shown} of {total} questions"', self.page)
+        self.assertIn("tmpl.replace('{shown}',shown).replace('{total}',rows.length)", self.page)
 
     def test_every_question_row_carries_its_topic_persona_and_engines(self):
         for p in self.m["prompts"]:

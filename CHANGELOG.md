@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- The report in your language. Every label and sentence of the HTML report comes in Spanish, French, German,
+  Portuguese, Japanese and Chinese as well as English, with dates, plurals and ordinals done each language's
+  way. The report follows `language` in marmalade.toml, or `[report] language` when the questions are in
+  one language and the readers in another. Answers, questions, alerts and the plan's actions stay as they are.
+  A language is one table in `marmalade/languages/`; `python3 -m marmalade.i18n` lists any gap.
+
 ## 0.3.0
 
 - `marmalade overview`: one page across several project folders, for agencies. Each client's visibility

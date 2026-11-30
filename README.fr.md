@@ -236,6 +236,8 @@ si les réponses ont bougé ou si la nouvelle page a été citée. La boucle com
   `[report] title` met le nom du client sur chaque rapport ([pour les agences](docs/agencies.md)).
 - **Un rapport que vous pouvez resserrer.** Le tableau des questions se filtre lui-même par thème, persona et moteur,
   et un champ de recherche trouve un mot dans les questions et dans les réponses en dessous.
+- **Le rapport dans votre langue.** Ses libellés et ses phrases existent aussi en français, espagnol, allemand,
+  portugais, japonais et chinois, selon `language` dans marmalade.toml ou `[report] language`.
 - **Vos questions existantes.** `marmalade add-prompt --from export.csv` importe une liste depuis un autre outil de suivi
   ou un tableur. `marmalade suggest --from calls.txt` confie vos notes d'appels commerciaux ou vos tickets de support à
   votre agent, qui en tire les questions de vos acheteurs, dans leurs propres mots.

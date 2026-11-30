@@ -23,7 +23,7 @@ def _write_report(cfg, conn, days, is_demo=False):
     m = metrics.compute(conn, cfg, days)
     site = config.rows(conn, "select * from site order by ok, key")
     path = Path(cfg.root) / REPORT
-    path.write_text(report.render(m, research.plan(conn), site, demo=is_demo, title=cfg.report_title), encoding="utf-8")
+    path.write_text(report.render(m, research.plan(conn), site, demo=is_demo, title=cfg.report_title, lang=cfg.report_language), encoding="utf-8")
     return path, m
 
 

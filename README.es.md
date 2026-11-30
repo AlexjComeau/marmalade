@@ -236,6 +236,8 @@ dice si las respuestas cambiaron o si la página nueva fue citada. El ciclo comp
   `[report] title` pone el nombre del cliente en cada informe ([para agencias](docs/agencies.md)).
 - **Un informe que puedes acotar.** La tabla de preguntas se filtra sola por tema, persona y motor, y un cuadro de
   búsqueda encuentra una palabra en las preguntas y en las respuestas que hay debajo.
+- **El informe en tu idioma.** Sus etiquetas y frases están también en español, francés, alemán, portugués,
+  japonés y chino, según `language` en marmalade.toml o `[report] language`.
 - **Tus preguntas actuales.** `marmalade add-prompt --from export.csv` importa una lista de otro rastreador o de
   una hoja de cálculo. `marmalade suggest --from calls.txt` le pasa a tu agente las notas de llamadas de venta o
   los tickets de soporte, y él saca las preguntas que hacen tus compradores con sus propias palabras.

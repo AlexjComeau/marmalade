@@ -58,6 +58,7 @@ After you add a competitor or an alias, `marmalade rescore` re-reads every store
 | - | - | - |
 | `url` | `""` | Where you publish the report, if anywhere. The Slack message links to it |
 | `title` | `""` | A line under the report's heading, such as the client's name. `marmalade overview` labels the client with it |
+| `language` | `""` | The language of the report's labels and sentences: `en`, `es`, `fr`, `de`, `pt`, `ja` or `zh`. Empty means `[scan] language`, so a project that asks in French gets a French report. Answers, your questions and the plan's actions stay as they are |
 
 ### `[treg]`
 

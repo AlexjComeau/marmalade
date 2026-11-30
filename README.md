@@ -235,6 +235,8 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
   puts the client's name on each report ([for agencies](docs/agencies.md)).
 - **A report you can narrow.** The Questions table filters itself by topic, persona and engine, and a search
   box finds a word in the questions and in the answers under them.
+- **The report in your language.** Its labels and sentences come in Spanish, French, German, Portuguese,
+  Japanese and Chinese too, following `language` in marmalade.toml or `[report] language`.
 - **Your existing questions.** `marmalade add-prompt --from export.csv` imports a list from another tracker
   or a spreadsheet. `marmalade suggest --from calls.txt` hands sales call notes or support tickets to your
   agent, which pulls out the questions your buyers ask in their own words.

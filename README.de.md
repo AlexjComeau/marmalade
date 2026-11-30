@@ -247,6 +247,8 @@ ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
   Schritt. `[report] title` setzt den Namen des Kunden auf jeden Report ([für Agenturen](docs/agencies.md)).
 - **Ein Report, den du eingrenzen kannst.** Die Fragen-Tabelle filtert sich selbst nach Thema, Persona und Engine,
   und ein Suchfeld findet ein Wort in den Fragen und in den Antworten darunter.
+- **Der Report in deiner Sprache.** Seine Beschriftungen und Sätze gibt es auch auf Deutsch, Spanisch, Französisch,
+  Portugiesisch, Japanisch und Chinesisch, nach `language` in marmalade.toml oder `[report] language`.
 - **Deine vorhandenen Fragen.** `marmalade add-prompt --from export.csv` importiert eine Liste aus einem
   anderen Tracker oder einer Tabelle. `marmalade suggest --from calls.txt` gibt Notizen aus Sales-Calls
   oder Support-Tickets an deinen Agenten, der daraus die Fragen deiner Käufer in ihren eigenen Worten zieht.

@@ -8,6 +8,7 @@ import re
 
 from . import layout, metrics, research, score
 from .engines import ENGINES
+from .i18n import COUNTRY_NAMES, EN, Lang
 
 # The Graphite theme: neutral greys, white cards, and one accent, Marmalade orange, for you and the logo.
 # Categorical slots, light and dark, checked with a colour-blindness validator against the card surface (#ffffff,
@@ -81,44 +82,45 @@ pct = lambda v: "-" if v is None else f"{v * 100:.0f}%"
 # One line each under the leaderboard and the who-is-asking split, the same in the HTML and the Markdown.
 SOV_NOTE = "Share of voice is each brand's part of all the times a tracked brand is named, so the column adds up to 100%."
 WHO_NOTE = "The same need, asked in plain words or in expert terms, can get different answers."
+QUESTIONS_NOTE = 'Weakest first. "Who AI named" is every brand you track that the answers name, most named first, then names they list that you do not track yet. Open a question to read what each engine said.'
 
 
-def _delta(now, before, lower_is_better=False, points=True, noise=None):
+def _delta(now, before, lower_is_better=False, points=True, noise=None, L=EN):
     """How a tile moved against the period before: nothing on the first scan, a plain "within the normal swing"
     for a move smaller than `noise`, and a coloured up or down otherwise. `points` says the values are shares."""
     if before is None or now is None:              # the first scan has nothing to compare with: say nothing
         return ""
     d = (now - before) * (100 if points else 1)
     if abs(d) < 0.05:
-        return '<span class="d">same as the period before</span>'
+        return f'<span class="d">{L("same as the period before")}</span>'
+    signed = f'{"+" if d > 0 else ""}{d:.1f}'
     if noise and abs(now - before) <= noise:           # too small a move to tell from the normal swing between scans
-        return f'<span class="d">{"+" if d > 0 else ""}{d:.1f} points vs the period before, within the normal swing between scans</span>'
+        return f'<span class="d">{L("{d} points vs the period before, within the normal swing between scans", d=signed)}</span>'
     good = (d < 0) if lower_is_better else (d > 0)
-    unit = " points" if points else ""
-    return f'<span class="d {"up" if good else "down"}">{"+" if d > 0 else ""}{d:.1f}{unit} vs the period before</span>'
+    text = L("{d} points vs the period before", d=signed) if points else L("{d} vs the period before", d=signed)
+    return f'<span class="d {"up" if good else "down"}">{text}</span>'
 
 
-def _day(iso):
+def _day(iso, L=EN):
     """2026-10-31 -> "31 Oct", for an axis or a table inside one report period."""
-    d = datetime.date.fromisoformat(iso)
-    return f"{d.day} {d:%b}"
+    return L.day(iso)
 
 
-def _trend(m):
+def _trend(m, L=EN):
     rows, names = m["trend"], m["trend_names"]
     if len(rows) < 2:
-        return '<p class="note">The trend appears after two scans.</p>'
-    W, H, L, R, T, B = 960, 260, 40, 120, 12, 28
+        return f'<p class="note">{L("The trend appears after two scans.")}</p>'
+    W, H, L_, R, T, B = 960, 260, 40, 120, 12, 28
     top = max(0.2, max(r.get(n, 0) for r in rows for n in names))
     top = min(1.0, (int(top * 10) + 1) / 10)
-    x = lambda i: L + (W - L - R) * i / (len(rows) - 1)
+    x = lambda i: L_ + (W - L_ - R) * i / (len(rows) - 1)
     y = lambda v: T + (H - T - B) * (1 - v / top)
-    out = [f'<svg id="trend" viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="Share of answers naming each brand, by scan day">']
+    out = [f'<svg id="trend" viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{e(L("Share of answers naming each brand, by scan day"))}">']
     for k in range(0, int(top * 10) + 1, max(1, int(top * 10) // 4)):
         v = k / 10
-        out.append(f'<line x1="{L}" x2="{W - R}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="var(--grid)"/><text x="{L - 8}" y="{y(v) + 4:.1f}" text-anchor="end">{k * 10}%</text>')
+        out.append(f'<line x1="{L_}" x2="{W - R}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="var(--grid)"/><text x="{L_ - 8}" y="{y(v) + 4:.1f}" text-anchor="end">{k * 10}%</text>')
     for i in sorted({0, len(rows) // 2, len(rows) - 1}):
-        out.append(f'<text x="{x(i):.1f}" y="{H - 8}" text-anchor="middle">{e(_day(rows[i]["day"]))}</text>')
+        out.append(f'<text x="{x(i):.1f}" y="{H - 8}" text-anchor="middle">{e(_day(rows[i]["day"], L))}</text>')
     ends = []
     for s, name in enumerate(names):
         pts = " ".join(f"{x(i):.1f},{y(r.get(name, 0)):.1f}" for i, r in enumerate(rows))
@@ -135,7 +137,7 @@ def _trend(m):
         out.append(f'<text class="lab" x="{W - R + 10}" y="{ly + 4:.1f}">{e(name[:16])}</text>')
     out.append(f'<line id="cross" x1="0" x2="0" y1="{T}" y2="{H - B}" stroke="var(--axis)" style="display:none"/></svg>')
     legend = "".join(f'<span><i{" class=\"ring\"" if s == 3 else ""} style="background:var(--s{s + 1})"></i>{e(n)}</span>' for s, n in enumerate(names))
-    data = json.dumps({"rows": rows, "names": names, "L": L, "R": R, "W": W}).replace("<", "\\u003c")     # a name with </script> in it stays inside the script
+    data = json.dumps({"rows": rows, "names": names, "L": L_, "R": R, "W": W}).replace("<", "\\u003c")     # a name with </script> in it stays inside the script
     js = """<script>(function(){var d=%s,svg=document.getElementById('trend'),tip=document.getElementById('tip'),cross=document.getElementById('cross');
 svg.addEventListener('mousemove',function(ev){var b=svg.getBoundingClientRect(),px=(ev.clientX-b.left)/b.width*d.W,n=d.rows.length-1,
 i=Math.max(0,Math.min(n,Math.round((px-d.L)/(d.W-d.L-d.R)*n))),r=d.rows[i],cx=d.L+(d.W-d.L-d.R)*i/n;
@@ -152,85 +154,85 @@ def _jev(model):
     return f"Jev {v.group(1)}" if v else "Jev"
 
 
-def _map(cm):
+def _map(cm, L=EN):
     """The competitor map: for each brand, the share of answers in each topic that name it, shaded by size."""
     cols = cm["topics"]
-    out = ['<div class="card scroll"><table class="map"><tr><th>Brand</th>' + "".join(f'<th class="n tcol">{e(t)}</th>' for t in cols)
-           + '<th class="n tcol">All topics</th></tr>']
+    out = [f'<div class="card scroll"><table class="map"><tr><th>{L("Brand")}</th>' + "".join(f'<th class="n tcol">{e(t)}</th>' for t in cols)
+           + f'<th class="n tcol">{L("All topics")}</th></tr>']
     for r in cm["rows"]:
         tint = "var(--s1)" if r["own"] else "var(--bar)"
         cell = lambda v: f'<td class="n" style="background:color-mix(in srgb,{tint} {round(min(v, 1) * 55)}%,transparent)">{pct(v)}</td>'
-        name = e(r["brand"]) + ('<span class="you">you</span>' if r["own"] else "") + ("" if r["tracked"] else ' <span class="chip x">not tracked</span>')
+        name = e(r["brand"]) + (f'<span class="you">{L("you")}</span>' if r["own"] else "") + ("" if r["tracked"] else f' <span class="chip x">{L("not tracked")}</span>')
         out.append(f'<tr{"" if r["tracked"] else " class=" + chr(34) + "untracked" + chr(34)}><td>{name}</td>' + "".join(cell(r["share"][t]) for t in cols) + cell(r["all"]) + "</tr>")
     return "".join(out) + "</table></div>"
 
 
-def _n(n, word):
+def _n(n, word, L=EN):
     """1 answer, 2 answers."""
-    return f"{n:,} {word}" + ("" if n == 1 else "s")
+    return L.n(n, word)
 
 
-def _date(iso):
-    return metrics.date_text(iso)
+def _date(iso, L=EN):
+    return L.date(iso)
 
 
-def _when(m):
+def _when(m, L=EN):
     """When the answers were asked: the one scan day, or the first and last scan day in the period."""
     days = sorted(r["day"] for r in m.get("trend") or [])
     if not days:
-        return f"from {_date(m['from'])} to {_date(m['to'])}"
+        return L("from {a} to {b}", a=_date(m["from"], L), b=_date(m["to"], L))
     if len(days) == 1:
-        return f"on {_date(days[0])}"
-    first = _date(days[0])
-    return f"from {first.rsplit(' ', 1)[0] if days[0][:4] == days[-1][:4] else first} to {_date(days[-1])}"
+        return L("on {day}", day=_date(days[0], L))
+    first = L.date_no_year(days[0]) if days[0][:4] == days[-1][:4] else _date(days[0], L)     # the same year once: "from 3 May to 9 June 2026"
+    return L("from {a} to {b}", a=first, b=_date(days[-1], L))
 
 
-def _ordinal(n):
-    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+def _ordinal(n, L=EN):
+    return L.ordinal(n)
 
 
-def _share(v):
+def _share(v, L=EN):
     """A share for a sentence: "under 1%" rather than a 0% that is not zero."""
-    return "under 1%" if 0 < v < 0.005 else pct(v)
+    return L.share(v)
 
 
-def _either(terms):
+def _either(terms, L=EN):
     """["Shopify"] -> Shopify, ["Palantir Foundry", "Foundry"] -> Palantir Foundry or Foundry."""
-    return terms[0] if len(terms) == 1 else ", ".join(terms[:-1]) + " or " + terms[-1]
+    return L.either(terms)
 
 
-def _names(names, cap=3):
+def _names(names, cap=3, L=EN):
     """["A"] -> A, ["A", "B"] -> A and B, more -> A, B and 2 others."""
-    if len(names) > cap:
-        names = names[:cap - 1] + [f"{len(names) - cap + 1} others"]
-    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    return L.names(names, cap)
 
 
-def headline(m):
+def headline(m, L=EN):
     """The report in one sentence: how often AI named you, where that puts you, and who it named most.
     Ties are said as ties, and a share that rounds to 0% but is not zero says "under 1%"."""
     me, board = m["me"], m["board"]
     if not me.get("answers"):
-        return "No answers to report yet."
+        return L("No answers to report yet.")
     mine = me.get("visibility") or 0
     rivals = [b_ for b_ in board if not b_["own"]]      # the other tracked brands, the competitors
     same = lambda a_, b_: abs(a_ - b_) < 1e-9
     if not me.get("named"):
-        out = f"AI named {m['brand']} in none of the {_n(me['answers'], 'answer')}."
+        out = L("AI named {brand} in none of the {answers}.", brand=m["brand"], answers=L.n(me["answers"], "answer"))
     else:
         above = sum(1 for r in rivals if r["visibility"] > mine and not same(r["visibility"], mine))
         tied = any(same(r["visibility"], mine) for r in rivals)
-        out = f"AI named {m['brand']} in {_share(mine)} of {_n(me['answers'], 'answer')}" + (
-            f", {'joint ' if tied else ''}{_ordinal(above + 1)} of the {len(board)} brands you track." if rivals else ".")
+        out = L("AI named {brand} in {share} of {answers}", brand=m["brand"], share=L.share(mine), answers=L.n(me["answers"], "answer"))
+        if rivals:
+            out += L(", joint {ordinal} of the {n} brands you track." if tied else ", {ordinal} of the {n} brands you track.", ordinal=L.ordinal(above + 1), n=len(board))
+        else:
+            out += "."
     top = max((r["visibility"] for r in rivals), default=0)
     leaders = [r["brand"] for r in rivals if top and same(r["visibility"], top)]
-    verb = "was" if len(leaders) == 1 else "were"
     if leaders and top > mine and not same(top, mine):
-        out += f" {_names(leaders)} {verb} named most, in {_share(top)}{'' if len(leaders) == 1 else ' each'}."
+        out += L.sp + L.one(len(leaders), "{names} was named most, in {share}.", "{names} were named most, in {share} each.", names=L.names(leaders), share=L.share(top))
     elif leaders and me.get("named") and same(top, mine):
-        out += f" {_names(leaders)} {verb} named as often."
+        out += L.sp + L.one(len(leaders), "{names} was named as often.", "{names} were named as often.", names=L.names(leaders))
     elif me.get("named") and rivals:
-        out += " No competitor you track was named more often."
+        out += L.sp + L("No competitor you track was named more often.")
     return out
 
 
@@ -249,7 +251,7 @@ def _link(u):
     return f'<a href="{e(u)}" rel="noopener noreferrer" target="_blank">{e(research._short(u))}</a>'
 
 
-def _answers(prompt, m):
+def _answers(prompt, m, L=EN):
     """The latest scan's answers to one question, each in its own card. A card shows the tracked brands the answer
     names and the untracked names the engines keep listing, then the answer laid out to read, then what the engine
     searched for and which pages it cites."""
@@ -264,43 +266,49 @@ def _answers(prompt, m):
         chips = "".join(f'<span class="chip{" me" if b == m["brand"] else ""}">{e(b)}</span>' for b in a["brands"])
         listed = score.names_in_lists(a["text"]) if others else set()
         extra = [n for n in others if n in listed]
-        chips += (f'<span class="note">also names</span>' + "".join(f'<span class="chip x">{e(n)}</span>' for n in extra[:6])) if extra else ""
-        chips = chips or '<span class="note">names no brand you track</span>'
-        searched = f'<div class="src">Searched for: {e("; ".join(a["queries"][:6]))}</div>' if a.get("queries") else ""
-        cited = f'<div class="src">Cites: {" &middot; ".join(_link(u) for u in a["urls"])}</div>' if a["urls"] else ""
-        cut = '<p class="cut">Shortened here. <code>marmalade export</code> writes every answer in full.</p>' if a.get("cut") else ""
+        chips += (f'<span class="note">{L("also names")}</span>' + "".join(f'<span class="chip x">{e(n)}</span>' for n in extra[:6])) if extra else ""
+        chips = chips or f'<span class="note">{L("names no brand you track")}</span>'
+        searched = f'<div class="src">{L("Searched for: {searches}", searches=e("; ".join(a["queries"][:6])))}</div>' if a.get("queries") else ""
+        cited = f'<div class="src">{L("Cites: {links}", links=" &middot; ".join(_link(u) for u in a["urls"]))}</div>' if a["urls"] else ""
+        cut = f'<p class="cut">{L("Shortened here. <code>marmalade export</code> writes every answer in full.")}</p>' if a.get("cut") else ""
         parts.append(f'<div class="ans" data-engine="{e(a["engine"])}"><div class="ah"><b>{e(label(a["engine"]))}</b>{chips}</div>'
                      f'<div class="ab">{layout.answer_html(a["text"], known)}{cut}</div>{searched}{cited}</div>')
-    return f'<details><summary>Read {"the answer" if len(rows) == 1 else f"the {len(rows)} answers"} from {e(_date(m["latest"]["day"]))}</summary>{"".join(parts)}</details>'
+    summary = L.one(len(rows), "Read the answer from {day}", "Read the {n} answers from {day}", n=len(rows), day=e(_date(m["latest"]["day"], L)))
+    return f'<details><summary>{summary}</summary>{"".join(parts)}</details>'
 
 
-def _filters(m):
+PERSONAS = {"newcomer": "Newcomer", "shopper": "Shopper", "expert": "Expert", "names_competitor": "Names a competitor", "names_you": "Names you"}
+
+
+def _filters(m, L=EN):
     """The bar above the Questions table: toggles for each topic, persona and engine with two or more values, a search
     box over the questions and their answers, and a count. Plain buttons and an input, so it works with a keyboard and
     a screen reader; FILTER_JS does the showing and hiding, and without scripts the table is simply whole."""
     if len(m["prompts"]) < 2:
         return ""
     label = lambda x: ENGINES.get(x, {}).get("label", x)
-    groups = [("topic", "Topic", list(dict.fromkeys(p["topic"] for p in m["prompts"]))),
-              ("persona", "Asked as", list(dict.fromkeys(p.get("persona") or "" for p in m["prompts"] if p.get("persona")))),
-              ("engine", "Engine", [x["engine"] for x in m.get("engines") or []])]
+    groups = [("topic", L("Topic"), list(dict.fromkeys(p["topic"] for p in m["prompts"]))),
+              ("persona", L("Asked as"), list(dict.fromkeys(p.get("persona") or "" for p in m["prompts"] if p.get("persona")))),
+              ("engine", L("Engine"), [x["engine"] for x in m.get("engines") or []])]
     out = []
     for kind, name, values in groups:
         if len(values) < 2:
             continue
-        shown = (lambda v: label(v)) if kind == "engine" else (lambda v: v.replace("_", " ").capitalize() if kind == "persona" else v)
+        shown = (lambda v: label(v)) if kind == "engine" else (lambda v: L(PERSONAS.get(v, v.replace("_", " ").capitalize())) if kind == "persona" else v)
         out.append(f'<div class="grp"><span class="lbl">{name}</span>' + "".join(
             f'<button type="button" class="tog" aria-pressed="true" data-k="{kind}" data-v="{e(v)}">{e(shown(v))}</button>' for v in values) + "</div>")
-    out.append('<div class="grp"><input class="find" type="search" id="find" placeholder="Search questions and answers" aria-label="Search questions and answers">'
-               '<button type="button" class="tog" id="reset">Show all</button></div>')
-    return '<div class="filters" id="filters">' + "".join(out) + '</div><p id="count" aria-live="polite"></p>'
+    find = e(L("Search questions and answers"))
+    out.append(f'<div class="grp"><input class="find" type="search" id="find" placeholder="{find}" aria-label="{find}">'
+               f'<button type="button" class="tog" id="reset">{L("Show all")}</button></div>')
+    count = e(L("Showing {shown} of {total} questions"))
+    return f'<div class="filters" id="filters" data-count="{count}">' + "".join(out) + '</div><p id="count" aria-live="polite"></p>'
 
 
 # Vanilla, inline, no network: toggles narrow the Questions table by topic, persona and engine, and the search box matches
 # the question row and the answers under it. An answer card from an engine that is switched off is hidden with its row's
-# other cards; a row stays when any of its engines is on.
+# other cards; a row stays when any of its engines is on. The count's wording comes from the bar's data-count attribute.
 FILTER_JS = """<script>(function(){var bar=document.getElementById('filters');if(!bar)return;var find=document.getElementById('find'),count=document.getElementById('count'),
-rows=[].slice.call(document.querySelectorAll('tr.qr')),togs=[].slice.call(bar.querySelectorAll('.tog[data-k]'));
+rows=[].slice.call(document.querySelectorAll('tr.qr')),togs=[].slice.call(bar.querySelectorAll('.tog[data-k]')),tmpl=bar.getAttribute('data-count')||'{shown} / {total}';
 function on(kind){var s={},all=true;togs.forEach(function(b){if(b.getAttribute('data-k')===kind){var v=b.getAttribute('aria-pressed')!=='false';s[b.getAttribute('data-v')]=v;if(!v)all=false}});return {set:s,all:all}}
 function apply(){var t=on('topic'),p=on('persona'),g=on('engine'),q=find.value.trim().toLowerCase(),shown=0;
 rows.forEach(function(r){var a=r.nextElementSibling,arow=a&&a.classList.contains('arow')?a:null,ok=true;
@@ -312,175 +320,184 @@ var text=r.textContent.toLowerCase();
 if(arow){[].slice.call(arow.querySelectorAll('.ans')).forEach(function(c){var off=!g.all&&g.set[c.getAttribute('data-engine')]===false;c.classList.toggle('hide',off);if(!off)text+=' '+c.textContent.toLowerCase()})}
 if(ok&&q&&text.indexOf(q)<0)ok=false;
 r.classList.toggle('hide',!ok);if(arow)arow.classList.toggle('hide',!ok);if(ok)shown++});
-count.textContent=shown===rows.length&&!q?'':'Showing '+shown+' of '+rows.length+' questions'}
+count.textContent=shown===rows.length&&!q?'':tmpl.replace('{shown}',shown).replace('{total}',rows.length)}
 togs.forEach(function(b){b.addEventListener('click',function(){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='false'?'true':'false');apply()})});
 find.addEventListener('input',apply);
 document.getElementById('reset').addEventListener('click',function(){togs.forEach(function(b){b.setAttribute('aria-pressed','true')});find.value='';apply();find.focus()});
 })();</script>"""
 
 
-def _who(p):
+def _who(p, L=EN):
     """The tracked brands the answers to one question name, most named first, you in orange; then the names
     the answers list that you do not track yet."""
     named, also = p.get("named") or [], p.get("also") or []
     if not named and not also:
-        return '<span class="note">nobody</span>'
+        return f'<span class="note">{L("nobody")}</span>'
     shown = ", ".join(f'<span class="{"me" if r["own"] else ""}">{e(r["brand"])}</span> <span class="note">{pct(r["visibility"])}</span>' for r in named[:4])
-    shown = (shown + (f' <span class="note">and {len(named) - 4} more</span>' if len(named) > 4 else "")) or '<span class="note">none you track</span>'
-    return shown + (f'<div class="also">also named: {", ".join(e(n) for n in also)}</div>' if also else "")
+    shown = (shown + (f' <span class="note">{L("and {n} more", n=len(named) - 4)}</span>' if len(named) > 4 else "")) or f'<span class="note">{L("none you track")}</span>'
+    return shown + (f'<div class="also">{L("also named: {names}", names=", ".join(e(n) for n in also))}</div>' if also else "")
 
 
 def _num(v):
     return "-" if v is None else f"{v:,}"
 
 
-def _demand_note(d):
+def _demand_note(d, L=EN):
     try:
-        checked = metrics.date_text(d["checked"])
+        checked = L.date(d["checked"])
     except ValueError:
         checked = d["checked"]
-    return f"Search volumes are estimates from DataForSEO, a keyword data provider, for searches in {e(metrics.COUNTRIES.get(str(d['location']).upper(), d['location']))}, fetched through Treg on {e(checked)}."
+    where = metrics.COUNTRIES.get(str(d["location"]).upper(), d["location"]) if L.code == "en" else COUNTRY_NAMES.get(L.code, {}).get(str(d["location"]).upper()) or metrics.COUNTRIES.get(str(d["location"]).upper(), d["location"])
+    return L("Search volumes are estimates from DataForSEO, a keyword data provider, for searches in {country}, fetched through Treg on {day}.", country=e(where), day=e(checked))
 
 
-def covers(m):
+def covers(m, L=EN):
     """What the answers cover, in a sentence. It says how many of your questions and engines a scan used, and the market."""
     c = m.get("coverage") or {}
     if not c or not m.get("answers"):
         return ""
-    who = "asked as " + metrics.market(c["country"], c["language"]) + ("" if c["repeats"] <= 1 else f", {c['repeats']} times each")
-    part = ([f"{c['asked']} of your {c['questions']} questions"] if c["asked"] < c["questions"] else []) + (
-        [f"{c['engines']} of your {c['engines_set']} engines"] if c["engines"] < c["engines_set"] else [])
+    who = L("asked as {market}", market=L.market(c["country"], c["language"])) + ("" if c["repeats"] <= 1 else L(", {n} times each", n=c["repeats"]))
+    part = ([L("{n} of your {total} questions", n=c["asked"], total=c["questions"])] if c["asked"] < c["questions"] else []) + (
+        [L("{n} of your {total} engines", n=c["engines"], total=c["engines_set"])] if c["engines"] < c["engines_set"] else [])
     n = m.get("niche") or {}
     lean = ""
     if n.get("in") and n.get("out") is not None and n["in"]["questions"] > 2 * ((n.get("out") or {}).get("questions") or 0):
-        lean = f" {n['in']['questions']} of the {n['in']['questions'] + ((n.get('out') or {}).get('questions') or 0)} questions name {_either(n['terms'])}, so the numbers lean toward that niche."
+        lean = L.sp + L("{n} of the {total} questions name {niche}, so the numbers lean toward that niche.", n=n["in"]["questions"],
+                       total=n["in"]["questions"] + ((n.get("out") or {}).get("questions") or 0), niche=L.either(n["terms"]))
     elif n.get("in") and not n.get("out"):
-        lean = f" Every question asked names {_either(n['terms'])}."
+        lean = L.sp + L("Every question asked names {niche}.", niche=L.either(n["terms"]))
     if part:
-        return f"These answers cover {' on '.join(part)}, {who}. The numbers describe these questions only.{lean}"
-    return f"Every question was {who}.{lean}"
+        return L("These answers cover {part}, {who}. The numbers describe these questions only.", part=L(" on ").join(part), who=who) + lean
+    return L("Every question was {who}.", who=who) + lean
 
 
-def _niche(m):
+def _niche(m, L=EN):
     """Your numbers on the questions that name your niche, and on the rest."""
     n = m.get("niche") or {}
     if not (n.get("in") and n.get("out")) or n["in"]["answers"] < 3 or n["out"]["answers"] < 3:
         return ""
-    name = _either(n["terms"])
+    name = L.either(n["terms"])
     rows = "".join(f'<tr><td>{label}</td><td class="n">{x["questions"]}</td><td class="n">{pct(x["visibility"])}</td><td class="n">{x["answers"]}</td></tr>'
-                   for label, x in ((f"Questions that name {e(name)}", n["in"]), ("Questions that do not", n["out"])))
-    how = (f'{e(name)} is in most of your questions, so it is read as your niche: set <code>niche</code> under [brand] in marmalade.toml to change it. '
+                   for label, x in ((L("Questions that name {niche}", niche=e(name)), n["in"]), (L("Questions that do not"), n["out"])))
+    how = (L("{niche} is in most of your questions, so it is read as your niche: set <code>niche</code> under [brand] in marmalade.toml to change it.", niche=e(name)) + " "
            if n["detected"] else "")
-    return (f'<h2>Your niche and the rest</h2><p class="note">A question that names your niche is where a smaller brand gets named; the rest shows '
-            f'how you do when buyers leave it out. {how}</p><div class="card scroll"><table><tr><th>Kind of question</th><th class="n">Questions</th>'
-            f'<th class="n">Visibility</th><th class="n">Answers</th></tr>{rows}</table></div>')
+    return (f'<h2>{L("Your niche and the rest")}</h2><p class="note">{L("A question that names your niche is where a smaller brand gets named; the rest shows how you do when buyers leave it out.")} {how}</p>'
+            f'<div class="card scroll"><table><tr><th>{L("Kind of question")}</th><th class="n">{L("Questions")}</th>'
+            f'<th class="n">{L("Visibility")}</th><th class="n">{L("Answers")}</th></tr>{rows}</table></div>')
 
 
-def _also_tile(m):
+def _also_tile(m, L=EN):
     """With no competitor tracked, a position among the brands you track is always 1: show who else is named most instead."""
     rows = [r for r in (m.get("map") or {}).get("rows", []) if not r["tracked"]]
     top = max(rows, key=lambda r: r["all"], default=None)
     if not top:
-        return '<div class="card tile"><div class="k">Competitors</div><div class="v quiet">none tracked</div><div class="d">and the answers name no one else often</div></div>'
-    return (f'<div class="card tile"><div class="k">Named most after you</div><div class="v">{e(top["brand"])}</div>'
-            f'<div class="d">in {pct(top["all"])} of answers, not tracked yet</div></div>')
+        return f'<div class="card tile"><div class="k">{L("Competitors")}</div><div class="v quiet">{L("none tracked")}</div><div class="d">{L("and the answers name no one else often")}</div></div>'
+    return (f'<div class="card tile"><div class="k">{L("Named most after you")}</div><div class="v">{e(top["brand"])}</div>'
+            f'<div class="d">{L("in {share} of answers, not tracked yet", share=pct(top["all"]))}</div></div>')
 
 
-def render(m, actions, site, demo=False, title=""):
+SITE_CHECKS = {"robots": "robots.txt", "bots": "CDN or firewall", "llms_txt": "llms.txt", "sitemap": "Sitemap", "renders": "Readable without JavaScript",
+               "schema": "Structured data", "thin": "Pages with text of their own", "pricing": "Prices without JavaScript", "agent_docs": "Docs for coding agents"}
+
+
+def render(m, actions, site, demo=False, title="", lang="en"):
     """The whole report as one HTML page -> str. `m` is metrics.compute, `actions` is the plan, `site` is the site
-    check (or None to leave that section out), `demo` adds a "Demo data" label and `title` is the line under the
-    heading from `[report] title`, such as a client's name."""
+    check (or None to leave that section out), `demo` adds a "Demo data" label, `title` is the line under the
+    heading from `[report] title`, such as a client's name, and `lang` is the language of every label and sentence."""
+    L = Lang(lang)
     me, before = m["me"], m["before"] or {}
     demand_ = m.get("demand")
     top = max((s["visibility"] for s in m["board"]), default=0) or 1
-    h = [f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(m["brand"])} on the AI shortlist</title><style>{CSS}</style></head><body><main><div id="tip"></div>']
+    page_title = L("{brand} on the AI shortlist", brand=e(m["brand"]))
+    h = [f'<!doctype html><html lang="{L.code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title}</title><style>{CSS}</style></head><body><main><div id="tip"></div>']
     h.append(f'<a class="brand" href="{REPO}">{LOGO}</a>')
-    h.append(f'<h1>{e(m["brand"])} on the AI shortlist</h1>' + (f'<p class="client">{e(title)}</p>' if title else "") + '<p class="sub">{_n(m["answers"], "answer")} to {_n(m["prompts_n"], "question")} '
-             f'across {_n(m["engines_n"], "engine")}, {e(_when(m))}.' + (' <span class="chip">Demo data, not real brands</span>' if demo else "") + "</p>")
-    h.append(f'<p class="headline">{e(headline(m))}</p>')
-    if covers(m):
-        h.append(f'<p class="note">{e(covers(m))}</p>')
+    h.append(f'<h1>{page_title}</h1>' + (f'<p class="client">{e(title)}</p>' if title else "") + '<p class="sub">'
+             + L("{answers} to {questions} across {engines}, {when}.", answers=L.n(m["answers"], "answer"), questions=L.n(m["prompts_n"], "question"),
+                 engines=L.n(m["engines_n"], "engine"), when=e(_when(m, L)))
+             + (f' <span class="chip">{L("Demo data, not real brands")}</span>' if demo else "") + "</p>")
+    h.append(f'<p class="headline">{e(headline(m, L))}</p>')
+    if covers(m, L):
+        h.append(f'<p class="note">{e(covers(m, L))}</p>')
     if m.get("alerts"):
-        h.append('<div class="card alert"><b>Needs a look</b>' + "".join(f"<div>{e(a)}</div>" for a in m["alerts"])
-                 + '<div class="note" style="margin-top:8px">This list appears when a question is lost on 3 or more engines, visibility falls by more than 5 points and more than the normal swing between scans, answers contradict facts.md, or an engine fails on half or more of its questions.</div></div>')
+        h.append(f'<div class="card alert"><b>{L("Needs a look")}</b>' + "".join(f"<div>{e(a)}</div>" for a in m["alerts"])
+                 + f'<div class="note" style="margin-top:8px">{L("This list appears when a question is lost on 3 or more engines, visibility falls by more than 5 points and more than the normal swing between scans, answers contradict facts.md, or an engine fails on half or more of its questions.")}</div></div>')
     noise = None
     if me.get("margin") is not None and before.get("margin") is not None:
         noise = (me["margin"] ** 2 + before["margin"] ** 2) ** 0.5
-    band = f' <span class="d">plus or minus {me["margin"] * 100:.0f} points</span>' if me.get("margin") else ""
-    overlap = (f'<div class="d">Of the {me["named_any"]} answers that named any tracked brand, {me["named"] / me["named_any"] * 100:.0f}% named you.</div>'
+    band = f' <span class="d">{L("plus or minus {n} points", n=f"{me["margin"] * 100:.0f}")}</span>' if me.get("margin") else ""
+    overlap = (f'<div class="d">{L("Of the {n} answers that named any tracked brand, {share}% named you.", n=me["named_any"], share=f"{me["named"] / me["named_any"] * 100:.0f}")}</div>'
                if me.get("named_any") and m.get("rivals_n") else "")
+    position = (f'<div class="v quiet">{L("not named in this period") if before.get("position") is not None else L("not named yet")}</div>' if me["position"] is None
+                else f'<div class="v">{me["position"]:.1f}</div>')
     h.append('<div class="tiles">'
-             f'<div class="card tile"><div class="k">Visibility</div><div class="v">{pct(me["visibility"])}{band}</div><div class="d">of answers name you</div>{_delta(me["visibility"], before.get("visibility"), noise=noise)}{overlap}</div>'
-             f'<div class="card tile"><div class="k">Citation share</div><div class="v">{pct(me["citation"])}</div><div class="d">of answers cite your site</div>{_delta(me["citation"], before.get("citation"))}</div>'
-             + (f'<div class="card tile"><div class="k">Average position</div>{f'<div class="v quiet">{"not named in this period" if before.get("position") is not None else "not named yet"}</div>' if me["position"] is None else f'<div class="v">{me["position"]:.1f}</div>'}<div class="d">among tracked brands, when named</div>{_delta(me["position"], before.get("position"), True, False)}</div>'
-                if m.get("rivals_n", 1) else _also_tile(m)) + '</div>')
-    how = ("Visibility is the share of answers that name you. Citation share is the share of answers that link to your site. "
-           "The plus or minus range is how far a share can move by chance with this many answers, so a move inside it is not a real change.")
+             f'<div class="card tile"><div class="k">{L("Visibility")}</div><div class="v">{pct(me["visibility"])}{band}</div><div class="d">{L("of answers name you")}</div>{_delta(me["visibility"], before.get("visibility"), noise=noise, L=L)}{overlap}</div>'
+             f'<div class="card tile"><div class="k">{L("Citation share")}</div><div class="v">{pct(me["citation"])}</div><div class="d">{L("of answers cite your site")}</div>{_delta(me["citation"], before.get("citation"), L=L)}</div>'
+             + (f'<div class="card tile"><div class="k">{L("Average position")}</div>{position}<div class="d">{L("among tracked brands, when named")}</div>{_delta(me["position"], before.get("position"), True, False, L=L)}</div>'
+                if m.get("rivals_n", 1) else _also_tile(m, L)) + '</div>')
+    how = L("Visibility is the share of answers that name you. Citation share is the share of answers that link to your site. "
+            "The plus or minus range is how far a share can move by chance with this many answers, so a move inside it is not a real change.")
     if (m.get("jev") or {}).get("graded"):
-        how += (f" Jev is a model from TypeSafe that grades every answer naming a tracked brand: which brands it really means, how it describes them, "
-                f"which one it recommends, and whether it gets your facts right.")
-    h.append(f'<p class="note" style="margin-top:12px"><b>How to read this.</b> {e(how)}</p>')
+        how += L.sp + L("Jev is a model from TypeSafe that grades every answer naming a tracked brand: which brands it really means, how it describes them, "
+                       "which one it recommends, and whether it gets your facts right.")
+    h.append(f'<p class="note" style="margin-top:12px"><b>{L("How to read this.")}</b>{L.sp}{e(how)}</p>')
     todo = [a for a in actions if a["status"] not in ("shipped", "worked", "no_change", "skipped", "stale")][:3]
     if todo:
-        h.append('<div class="card first"><b>Do these first</b><ol>' + "".join(
-            f'<li>{e(a["title"])} <span class="chip">{e(research.KIND_LABEL[a["kind"]])}</span>'
-            + (f' <span class="note">{e(a["status"].replace("_", " "))}</span>' if a["status"] != "open" else "") + "</li>" for a in todo)
-            + '</ol><a href="#plan">The whole plan, with instructions for your agent for each action</a></div>')
+        h.append(f'<div class="card first"><b>{L("Do these first")}</b><ol>' + "".join(
+            f'<li>{e(a["title"])} <span class="chip">{e(L(research.KIND_LABEL[a["kind"]]))}</span>'
+            + (f' <span class="note">{e(L(a["status"].replace("_", " ")))}</span>' if a["status"] != "open" else "") + "</li>" for a in todo)
+            + f'</ol><a href="#plan">{L("The whole plan, with instructions for your agent for each action")}</a></div>')
     if m.get("stability"):
-        h.append(f'<p class="note" style="margin-top:10px">Each question was asked more than once per scan. For {m["stability"]["agree"] * 100:.0f}% of the {_n(m["stability"]["groups"], "repeated question")}, every repeat agreed on whether you were named.</p>')
+        h.append(f'<p class="note" style="margin-top:10px">{L("Each question was asked more than once per scan. For {share}% of the {questions}, every repeat agreed on whether you were named.", share=f"{m["stability"]["agree"] * 100:.0f}", questions=L.n(m["stability"]["groups"], "repeated question"))}</p>')
     c = m.get("changes")
     if c:
         engine = lambda x: ENGINES.get(x, {}).get("label", x)
         items = []
         for label, key, tone in (("Gained", "gained", "good"), ("Lost", "lost", "bad")):
             for x in c[key][:6]:
-                items.append(f'<tr><td><span class="chip {tone}">{label}</span></td><td class="wrap">{e(x["prompt"])}</td><td>{e(engine(x["engine"]))}</td></tr>')
+                items.append(f'<tr><td><span class="chip {tone}">{L(label)}</span></td><td class="wrap">{e(x["prompt"])}</td><td>{e(engine(x["engine"]))}</td></tr>')
         for u in c["new_own_pages"][:4]:
-            items.append(f'<tr><td><span class="chip">First citation</span></td><td class="wrap">{e(u)}</td><td>your page</td></tr>')
+            items.append(f'<tr><td><span class="chip">{L("First citation")}</span></td><td class="wrap">{e(u)}</td><td>{L("your page")}</td></tr>')
         for s_ in c["new_sources"][:3]:
-            items.append(f'<tr><td><span class="chip">New source</span></td><td class="wrap">{e(s_["url"])}</td><td>{_n(s_["answers"], "answer")}</td></tr>')
-        h.append(f'<h2>Since the last scan</h2><p class="note">{e(_date(c["day"]))} against {e(_date(c["previous"]))}: {len(c["gained"])} gained, {len(c["lost"])} lost. Gained is a question that an engine now answers with your name and did not in the previous scan. Lost is the reverse.</p>')
+            items.append(f'<tr><td><span class="chip">{L("New source")}</span></td><td class="wrap">{e(s_["url"])}</td><td>{L.n(s_["answers"], "answer")}</td></tr>')
+        h.append(f'<h2>{L("Since the last scan")}</h2><p class="note">{L("{day} against {previous}: {gained} gained, {lost} lost. Gained is a question that an engine now answers with your name and did not in the previous scan. Lost is the reverse.", day=e(_date(c["day"], L)), previous=e(_date(c["previous"], L)), gained=len(c["gained"]), lost=len(c["lost"]))}</p>')
         if items:
-            h.append('<div class="card scroll"><table><tr><th>Change</th><th>Question or page</th><th>Where</th></tr>' + "".join(items) + "</table></div>")
+            h.append(f'<div class="card scroll"><table><tr><th>{L("Change")}</th><th>{L("Question or page")}</th><th>{L("Where")}</th></tr>' + "".join(items) + "</table></div>")
     if len(m["trend"]) >= 2:
-        h.append(f'<h2>Share of answers over time</h2><p class="note">How often each brand is named, per scan day. You and your three most-named competitors.</p><div class="card chart">{_trend(m)}</div>')
+        h.append(f'<h2>{L("Share of answers over time")}</h2><p class="note">{L("How often each brand is named, per scan day. You and your three most-named competitors.")}</p><div class="card chart">{_trend(m, L)}</div>')
     elif m["answers"]:
-        h.append('<p class="note" style="margin-top:12px">The trend over time starts with your next scan.</p>')
+        h.append(f'<p class="note" style="margin-top:12px">{L("The trend over time starts with your next scan.")}</p>')
 
-    h.append('<h2>Leaderboard</h2><p class="note">' + ('Every tracked brand, by share of answers that name it. ' + SOV_NOTE if m.get("rivals_n", 1) else
-             'You track no competitors yet, so this shows only you. The competitor map below lists who else the answers name. '
-             'Track one with <code>marmalade add-competitor "NAME"</code>.')
-             + '</p><div class="card scroll"><table><tr><th>#</th><th>Brand</th><th class="barcell"></th><th class="n">Visibility</th><th class="n">Share of voice</th><th class="n">Citation share</th><th class="n">Avg position</th>')
+    h.append(f'<h2>{L("Leaderboard")}</h2><p class="note">' + (L("Every tracked brand, by share of answers that name it.") + " " + L(SOV_NOTE) if m.get("rivals_n", 1) else
+             L('You track no competitors yet, so this shows only you. The competitor map below lists who else the answers name. Track one with <code>marmalade add-competitor "NAME"</code>.'))
+             + f'</p><div class="card scroll"><table><tr><th>#</th><th>{L("Brand")}</th><th class="barcell"></th><th class="n">{L("Visibility")}</th><th class="n">{L("Share of voice")}</th><th class="n">{L("Citation share")}</th><th class="n">{L("Avg position")}</th>')
     judged = any(s.get("judged") for s in m["board"])
-    h.append(('<th class="n" title="Share of graded answers that recommend it first">Recommended</th><th class="n" title="Share of its graded mentions that are favourable">Favourable</th>' if judged else "") + "</tr>")
+    h.append((f'<th class="n" title="{e(L("Share of graded answers that recommend it first"))}">{L("Recommended")}</th><th class="n" title="{e(L("Share of its graded mentions that are favourable"))}">{L("Favourable")}</th>' if judged else "") + "</tr>")
     for i, s in enumerate(m["board"], 1):
-        you = '<span class="you">you</span>' if s["own"] else ""
+        you = f'<span class="you">{L("you")}</span>' if s["own"] else ""
         pos = "-" if s["position"] is None or not m.get("rivals_n", 1) else f'{s["position"]:.1f}'
         sov = pct(s.get("sov")) if m.get("rivals_n", 1) else "-"      # with you the only tracked brand, it is always 100%
         extra = f'<td class="n">{pct(s.get("recommended"))}</td><td class="n">{pct(s.get("positive"))}</td>' if judged else ""
-        h.append(f'<tr><td class="n">{i}</td><td>{e(s["brand"])}{you}</td><td class="barcell">{_bar(s["visibility"], top, s["own"], f"{s["brand"]}: named in {s["named"]} of {s["answers"]} answers")}</td><td class="n">{pct(s["visibility"])}</td><td class="n">{sov}</td><td class="n">{pct(s["citation"])}</td><td class="n">{pos}</td>{extra}</tr>')
+        tip = L("{brand}: named in {named} of {answers} answers", brand=s["brand"], named=s["named"], answers=s["answers"])
+        h.append(f'<tr><td class="n">{i}</td><td>{e(s["brand"])}{you}</td><td class="barcell">{_bar(s["visibility"], top, s["own"], tip)}</td><td class="n">{pct(s["visibility"])}</td><td class="n">{sov}</td><td class="n">{pct(s["citation"])}</td><td class="n">{pos}</td>{extra}</tr>')
     h.append("</table></div>")
     if judged:
-        h.append(f'<p class="note" style="margin-top:8px">Recommended and Favourable come from {_n(max(s.get("judged") or 0 for s in m["board"]), "answer")} graded by '
-                 f'{_jev((m.get("jev") or {}).get("model"))}.</p>')
+        h.append(f'<p class="note" style="margin-top:8px">{L("Recommended and Favourable come from {answers} graded by {jev}.", answers=L.n(max(s.get("judged") or 0 for s in m["board"]), "answer"), jev=_jev((m.get("jev") or {}).get("model")))}</p>')
     if demand_ and any(v for v in demand_["brands"].values()):
-        h.append(f'<p class="note" style="margin-top:8px">Times a month each name is searched in AI tools: '
-                 + ", ".join(f'{e(s["brand"])} {_num(v)}' for s in sorted(m["board"], key=lambda s: -(demand_["brands"].get(s["brand"].lower()) or 0))
-                             for v in [demand_["brands"].get(s["brand"].lower())] if v is not None)
-                 + f'. A name that is also an ordinary word counts every use of the word. {_demand_note(demand_)}</p>')
+        listed = ", ".join(f'{e(s["brand"])} {_num(v)}' for s in sorted(m["board"], key=lambda s: -(demand_["brands"].get(s["brand"].lower()) or 0))
+                           for v in [demand_["brands"].get(s["brand"].lower())] if v is not None)
+        h.append(f'<p class="note" style="margin-top:8px">{L("Times a month each name is searched in AI tools: {list}. A name that is also an ordinary word counts every use of the word.", list=listed)} {_demand_note(demand_, L)}</p>')
 
     cm = m.get("map") or {}
     if len(cm.get("topics") or []) >= 2:
         shown = {r["brand"] for r in cm["rows"]}
         more = [u["name"] for u in m.get("untracked") or [] if u["name"] not in shown][:8]
-        h.append('<h2>Competitor map</h2><p class="note">Who the answers name in each topic: the share of answers that name each brand. '
-                 + ('Rows marked not tracked are names your answers list that are not in marmalade.toml yet. Track a competitor with '
-                    '<code>marmalade add-competitor "NAME"</code>. Marmalade re-reads the answers it already has, so no new questions go to the engines and nothing is spent.' if not all(r["tracked"] for r in cm["rows"]) else "")
-                 + (f' Also named: {e(", ".join(more))}.' if more else "") + "</p>" + _map(cm))
+        h.append(f'<h2>{L("Competitor map")}</h2><p class="note">{L("Who the answers name in each topic: the share of answers that name each brand.")} '
+                 + (L('Rows marked not tracked are names your answers list that are not in marmalade.toml yet. Track a competitor with <code>marmalade add-competitor "NAME"</code>. Marmalade re-reads the answers it already has, so no new questions go to the engines and nothing is spent.') if not all(r["tracked"] for r in cm["rows"]) else "")
+                 + (" " + L("Also named: {names}.", names=e(", ".join(more))) if more else "") + "</p>" + _map(cm, L))
     elif m.get("untracked"):
-        h.append('<h2>Also named, not tracked yet</h2><p class="note">Names the answers keep listing that you do not track. Some are competitors, '
-                 'some are tools that work alongside you. Track a competitor with <code>marmalade add-competitor "NAME"</code>. Marmalade re-reads the answers it already has, so no new questions go to the engines and nothing is spent.</p>'
-                 '<div class="card scroll"><table><tr><th>Name</th><th class="n">Answers</th><th class="n">Engines</th></tr>')
+        h.append(f'<h2>{L("Also named, not tracked yet")}</h2><p class="note">{L("Names the answers keep listing that you do not track. Some are competitors, some are tools that work alongside you.")} '
+                 + L('Track a competitor with <code>marmalade add-competitor "NAME"</code>. Marmalade re-reads the answers it already has, so no new questions go to the engines and nothing is spent.') + '</p>'
+                 f'<div class="card scroll"><table><tr><th>{L("Name")}</th><th class="n">{L("Answers")}</th><th class="n">{L("Engines")}</th></tr>')
         for u in m["untracked"][:10]:
             h.append(f'<tr><td>{e(u["name"])}</td><td class="n">{u["answers"]}</td><td class="n">{u["engines"]}</td></tr>')
         h.append("</table></div>")
@@ -488,165 +505,164 @@ def render(m, actions, site, demo=False, title=""):
     prof = m.get("profile") or {}
     if prof.get("quotes"):
         tones = sorted((prof.get("tones") or {}).items(), key=lambda kv: -kv[1])
-        mix = ", ".join(f"{k} {v * 100 / prof['toned']:.0f}%" for k, v in tones) if prof.get("toned") else ""
-        h.append(f'<h2>How the engines describe {e(m["brand"])}</h2><p class="note">The newest sentence naming you from each engine that names you. '
-                 f'{_n(prof["named"], "answer")} named you in this period.' + (f" Tone of {_n(prof['toned'], 'graded mention')}: {e(mix)}." if mix else "") + '</p><div class="card">')
+        mix = ", ".join(f"{L(k)} {v * 100 / prof['toned']:.0f}%" for k, v in tones) if prof.get("toned") else ""
+        h.append(f'<h2>{L("How the engines describe {brand}", brand=e(m["brand"]))}</h2><p class="note">{L("The newest sentence naming you from each engine that names you.")}{L.sp}'
+                 + L("{answers} named you in this period.", answers=L.n(prof["named"], "answer")) + (L.sp + L("Tone of {mentions}: {mix}.", mentions=L.n(prof["toned"], "graded mention"), mix=e(mix)) if mix else "") + '</p><div class="card">')
         for q in prof["quotes"]:
-            h.append(f'<blockquote class="quote"><p>{e(q["sentence"])}</p><cite>{e(q["label"])}, which named you in {_n(q["answers"], "answer")}</cite></blockquote>')
+            h.append(f'<blockquote class="quote"><p>{e(q["sentence"])}</p><cite>{L("{engine}, which named you in {answers}", engine=e(q["label"]), answers=L.n(q["answers"], "answer"))}</cite></blockquote>')
         h.append("</div>")
 
     failed = {x["engine"]: x for x in m.get("health") or []}
     label = lambda x: ENGINES.get(x, {}).get("label", x)
     if m["engines"] and not any(s["visibility"] or s["citation"] for s in m["engines"]):     # a table of zeros says less than one line
-        h.append('<h2>By engine</h2><p class="note">No engine named you or cited your site. Answers from each: ' + ", ".join(
-            f'{e(label(s["engine"]))} {s["answers"]}' + (f' ({failed[s["engine"]]["failed"]} of {failed[s["engine"]]["asked"]} failed in the last scan)' if failed.get(s["engine"], {}).get("failed") else "")
-            for s in m["engines"]) + ".</p>")
+        h.append(f'<h2>{L("By engine")}</h2><p class="note">{L("No engine named you or cited your site. Answers from each: {list}.", list=", ".join(
+            f'{e(label(s["engine"]))} {s["answers"]}' + (" (" + L("{failed} of {asked} failed in the last scan", failed=failed[s["engine"]]["failed"], asked=failed[s["engine"]]["asked"]) + ")" if failed.get(s["engine"], {}).get("failed") else "")
+            for s in m["engines"]))}</p>')
     elif m["engines"]:
-        h.append('<h2>By engine</h2><div class="card scroll"><table><tr><th>Engine</th><th class="n">Visibility</th><th class="n">Citation share</th><th class="n">Avg position</th><th class="n">Answers</th><th class="n">Failed in last scan</th></tr>')
+        h.append(f'<h2>{L("By engine")}</h2><div class="card scroll"><table><tr><th>{L("Engine")}</th><th class="n">{L("Visibility")}</th><th class="n">{L("Citation share")}</th><th class="n">{L("Avg position")}</th><th class="n">{L("Answers")}</th><th class="n">{L("Failed in last scan")}</th></tr>')
         for s in sorted(m["engines"], key=lambda s: -s["visibility"]):
             pos = "-" if s["position"] is None else f'{s["position"]:.1f}'
             f_ = failed.get(s["engine"])
-            fail = "-" if not f_ else (f'{f_["failed"]} of {f_["asked"]}' + (" <b>check</b>" if f_["degraded"] else ""))
+            fail = "-" if not f_ else (L("{failed} of {asked}", failed=f_["failed"], asked=f_["asked"]) + (f' <b>{L("check")}</b>' if f_["degraded"] else ""))
             h.append(f'<tr><td>{e(label(s["engine"]))}</td><td class="n">{pct(s["visibility"])}</td><td class="n">{pct(s["citation"])}</td><td class="n">{pos}</td><td class="n">{s["answers"]}</td><td class="n">{fail}</td></tr>')
         h.append("</table></div>")
 
-    for key, title, whoever in (("intent", "By buyer intent", "whatever the buyer intent"), ("audience", "By audience", "whatever the audience"),
-                                ("persona", "By who is asking", "whoever was asking")):
+    for key, title_, column, whoever in (("intent", "By buyer intent", "Buyer intent", "whatever the buyer intent"), ("audience", "By audience", "Audience", "whatever the audience"),
+                                         ("persona", "By who is asking", "Who is asking", "whoever was asking")):
         rows_ = (m.get("segments") or {}).get(key) or []
         if key == "persona" and len(rows_) < 2:         # every question has a persona: one alone would only repeat your totals
             continue
+        seg = lambda s_: L(s_["label"]) if key == "persona" else s_["label"]          # persona labels have a line in every language; audiences and intents are yours
         if rows_ and not any(s_["visibility"] or s_["citation"] for s_ in rows_):
-            h.append(f'<h2>{title}</h2><p class="note">No answer named you, {whoever}. Answers: '
-                     + ", ".join(f'{e(s_["label"] if key == "audience" else s_["label"].lower())} {s_["answers"]}' for s_ in rows_) + ".</p>")
+            h.append(f'<h2>{L(title_)}</h2><p class="note">{L("No answer named you, {whoever}. Answers: {list}.", whoever=L(whoever), list=", ".join(f'{e(seg(s_) if key == "audience" else seg(s_).lower())} {s_["answers"]}' for s_ in rows_))}</p>')
         elif rows_:
-            why = f'<p class="note">{WHO_NOTE}</p>' if key == "persona" else ""
-            h.append(f'<h2>{title}</h2>{why}<div class="card scroll"><table><tr><th>{title[3:].capitalize()}</th><th class="n">Visibility</th><th class="n">Citation share</th><th class="n">Answers</th></tr>')
+            why = f'<p class="note">{L(WHO_NOTE)}</p>' if key == "persona" else ""
+            h.append(f'<h2>{L(title_)}</h2>{why}<div class="card scroll"><table><tr><th>{L(column)}</th><th class="n">{L("Visibility")}</th><th class="n">{L("Citation share")}</th><th class="n">{L("Answers")}</th></tr>')
             for s_ in rows_:
-                h.append(f'<tr><td>{e(s_["label"])}</td><td class="n">{pct(s_["visibility"])}</td><td class="n">{pct(s_["citation"])}</td><td class="n">{s_["answers"]}</td></tr>')
+                h.append(f'<tr><td>{e(seg(s_))}</td><td class="n">{pct(s_["visibility"])}</td><td class="n">{pct(s_["citation"])}</td><td class="n">{s_["answers"]}</td></tr>')
             h.append("</table></div>")
     asked = (lambda t: (demand_ or {}).get("topics", {}).get(t.lower()))
     ranked = bool(m.get("rivals_n", 1))
-    topic_note = (("Your rank is your place among the brands you track in that topic. " if ranked else "")
-                  + (f'"Asked in AI" is how many times a month people search the topic in AI tools. {_demand_note(demand_)}' if demand_ else "")).strip()
-    h.append('<h2>By topic</h2>' + (f'<p class="note">{topic_note}</p>' if topic_note else "")
-             + '<div class="card scroll"><table><tr><th>Topic</th>' + ('<th class="n">Your rank</th>' if ranked else "")
-             + f'<th class="n">Visibility</th><th>{"Most named" if ranked else "Named most, not tracked"}</th><th class="n">Answers</th>'
-             + ('<th class="n">Asked in AI / month</th>' if demand_ else "") + "</tr>")
+    topic_note = ((L("Your rank is your place among the brands you track in that topic.") + " " if ranked else "")
+                  + (L('"Asked in AI" is how many times a month people search the topic in AI tools.') + " " + _demand_note(demand_, L) if demand_ else "")).strip()
+    h.append(f'<h2>{L("By topic")}</h2>' + (f'<p class="note">{topic_note}</p>' if topic_note else "")
+             + f'<div class="card scroll"><table><tr><th>{L("Topic")}</th>' + (f'<th class="n">{L("Your rank")}</th>' if ranked else "")
+             + f'<th class="n">{L("Visibility")}</th><th>{L("Most named") if ranked else L("Named most, not tracked")}</th><th class="n">{L("Answers")}</th>'
+             + (f'<th class="n">{L("Asked in AI / month")}</th>' if demand_ else "") + "</tr>")
     for t in m["topics"]:
         if ranked:
-            lead = f'{e(t["leader"])} <span class="note">{pct(t["leader_visibility"])}</span>' if t["leader_visibility"] else '<span class="note">nobody</span>'
+            lead = f'{e(t["leader"])} <span class="note">{pct(t["leader_visibility"])}</span>' if t["leader_visibility"] else f'<span class="note">{L("nobody")}</span>'
         else:                                   # with you the only tracked brand, "#1, most named: you" would say nothing
             o = t.get("other")
-            lead = f'{e(o["brand"])} <span class="note">{pct(o["visibility"])}</span>' if o else '<span class="note">nobody else</span>'
+            lead = f'{e(o["brand"])} <span class="note">{pct(o["visibility"])}</span>' if o else f'<span class="note">{L("nobody else")}</span>'
         h.append(f'<tr><td>{e(t["topic"])}</td>' + (f'<td class="n">#{t["rank"]}</td>' if ranked else "")
                  + f'<td class="n">{pct(t["visibility"])}</td><td>{lead}</td><td class="n">{t["answers"]}</td>'
                  + (f'<td class="n">{_num(asked(t["topic"]))}</td>' if demand_ else "") + "</tr>")
     h.append("</table></div>")
 
-    h.append(_niche(m))
-    h.append('<h2>Questions</h2><p class="note">Weakest first. "Who AI named" is every brand you track that the answers name, most named first, then names they list that you do not track yet. '
-             'Open a question to read what each engine said.</p>' + _filters(m) + '<div class="card scroll"><table><tr><th>Question</th><th>Topic</th><th class="n">Visibility</th><th class="n">Citation share</th><th>Who AI named</th></tr>')
+    h.append(_niche(m, L))
+    h.append(f'<h2>{L("Questions")}</h2><p class="note">{L(QUESTIONS_NOTE)}</p>'
+             + _filters(m, L) + f'<div class="card scroll"><table><tr><th>{L("Question")}</th><th>{L("Topic")}</th><th class="n">{L("Visibility")}</th><th class="n">{L("Citation share")}</th><th>{L("Who AI named")}</th></tr>')
     latest = (m.get("latest") or {}).get("answers", {})
     for p in m["prompts"]:
         vol = ((demand_ or {}).get("questions") or {}).get(p["prompt"].lower())
-        chip = f' <span class="chip" title="Searches a month in AI tools for this exact question">{vol:,} a month</span>' if vol else ""
-        read = _answers(p["prompt"], m)
+        chip = f' <span class="chip" title="{e(L("Searches a month in AI tools for this exact question"))}">{L("{n} a month", n=f"{vol:,}")}</span>' if vol else ""
+        read = _answers(p["prompt"], m, L)
         tags = f' data-topic="{e(p["topic"])}" data-persona="{e(p.get("persona") or "")}" data-engines="{e(" ".join(sorted({a["engine"] for a in latest.get(p["prompt"]) or []})))}"'
         h.append(f'<tr class="qr{" q" if read else ""}"{tags}><td class="wrap">{e(p["prompt"])}{chip}</td><td class="topic">{e(p["topic"])}</td><td class="n">{pct(p["visibility"])}</td>'
-                 f'<td class="n">{pct(p["citation"])}</td><td class="who">{_who(p)}</td></tr>' + (f'<tr class="arow"><td colspan="5">{read}</td></tr>' if read else ""))
+                 f'<td class="n">{pct(p["citation"])}</td><td class="who">{_who(p, L)}</td></tr>' + (f'<tr class="arow"><td colspan="5">{read}</td></tr>' if read else ""))
     h.append("</table></div>" + (FILTER_JS if len(m["prompts"]) > 1 else ""))
 
     if m.get("searches"):
-        h.append('<h2>What ChatGPT searched for</h2><p class="note">ChatGPT runs its own web searches before it answers. These are the searches it reported for your questions. A page that matches one has a better chance of being read.</p>'
-                 '<div class="card scroll"><table><tr><th>Search</th><th class="n">Answers</th><th>For questions</th></tr>')
+        h.append(f'<h2>{L("What ChatGPT searched for")}</h2><p class="note">{L("ChatGPT runs its own web searches before it answers. These are the searches it reported for your questions. A page that matches one has a better chance of being read.")}</p>'
+                 f'<div class="card scroll"><table><tr><th>{L("Search")}</th><th class="n">{L("Answers")}</th><th>{L("For questions")}</th></tr>')
         for q in m["searches"][:20]:
             h.append(f'<tr><td class="wrap">{e(q["query"])}</td><td class="n">{q["answers"]}</td><td class="wrap note">{e("; ".join(q["prompts"]))}</td></tr>')
         h.append("</table></div>")
 
     src = m["sources"]
     ktop = max((k["share"] for k in src["kinds"]), default=0) or 1
-    h.append('<h2>What the engines cite</h2><p class="note">The kinds of sites the answers list as sources, then the most-cited sites.</p><div class="card scroll"><table><tr><th>Kind of source</th><th class="barcell"></th><th class="n">Share of citations</th></tr>')
+    h.append(f'<h2>{L("What the engines cite")}</h2><p class="note">{L("The kinds of sites the answers list as sources, then the most-cited sites.")}</p><div class="card scroll"><table><tr><th>{L("Kind of source")}</th><th class="barcell"></th><th class="n">{L("Share of citations")}</th></tr>')
     for k in src["kinds"]:
-        h.append(f'<tr><td>{e(k["label"])}</td><td class="barcell">{_bar(k["share"], ktop, k["kind"] == "own", f"{k["label"]}: {_n(k["answers"], "citing answer")}")}</td><td class="n">{pct(k["share"])}</td></tr>')
-    h.append('</table><br><table><tr><th>Site</th><th>Kind</th><th class="n">Answers citing it</th></tr>')
+        h.append(f'<tr><td>{e(L(k["label"]))}</td><td class="barcell">{_bar(k["share"], ktop, k["kind"] == "own", f"{L(k["label"])}: {L.n(k["answers"], "citing answer")}")}</td><td class="n">{pct(k["share"])}</td></tr>')
+    h.append(f'</table><br><table><tr><th>{L("Site")}</th><th>{L("Kind")}</th><th class="n">{L("Answers citing it")}</th></tr>')
     for d in src["domains"][:15]:
-        h.append(f'<tr><td>{e(d["domain"])}</td><td><span class="chip">{e(score.KIND_LABEL[d["kind"]])}</span></td><td class="n">{d["answers"]}</td></tr>')
+        h.append(f'<tr><td>{e(d["domain"])}</td><td><span class="chip">{e(L(score.KIND_LABEL[d["kind"]]))}</span></td><td class="n">{d["answers"]}</td></tr>')
     h.append("</table></div>")
     if src["own_pages"]:
-        h.append('<h2>Your pages the engines cite</h2><div class="card scroll"><table><tr><th>Page</th><th class="n">Answers</th></tr>')
+        h.append(f'<h2>{L("Your pages the engines cite")}</h2><div class="card scroll"><table><tr><th>{L("Page")}</th><th class="n">{L("Answers")}</th></tr>')
         for p in src["own_pages"][:15]:
             h.append(f'<tr><td class="wrap">{e(re.sub(r"^https?://(www[.])?", "", p["url"]))}</td><td class="n">{p["answers"]}</td></tr>')
         h.append("</table></div>")
 
     acc, jv = m["accuracy"], m.get("jev") or {}
-    h.append("<h2>Accuracy</h2>")
+    h.append(f'<h2>{L("Accuracy")}</h2>')
+    jev = _jev((m.get("jev") or {}).get("model"))
     if jv.get("graded"):
         odd = jv.get("namesakes") or {}
-        h.append(f'<p class="note">{_n(jv["graded"], "answer")} {"was" if jv["graded"] == 1 else "were"} graded by {_jev(jv.get("model"))}. '
-                 + (f'It found {_n(sum(odd.values()), "answer")} where a tracked name meant something else, a common word or another company, and those are not counted: '
-                    + ", ".join(f"{e(b)} ({v})" for b, v in sorted(odd.items(), key=lambda kv: -kv[1])) + "." if odd else "Every tracked name it checked meant that brand.") + "</p>")
+        h.append('<p class="note">' + L.one(jv["graded"], "{n} answer was graded by {jev}.", "{n} answers were graded by {jev}.", n=f"{jv['graded']:,}", jev=_jev(jv.get("model"))) + L.sp
+                 + (L("It found {answers} where a tracked name meant something else, a common word or another company, and those are not counted: {list}.",
+                      answers=L.n(sum(odd.values()), "answer"), list=", ".join(f"{e(b)} ({v})" for b, v in sorted(odd.items(), key=lambda kv: -kv[1]))) if odd
+                    else L("Every tracked name it checked meant that brand.")) + "</p>")
     if not acc["graded"]:
-        h.append('<p class="note">No answers graded yet. Scans grade each answer with Jev, a model from TypeSafe, for about $0.0001 an answer, '
-                 'unless marmalade.toml says <code>judge = false</code>. With a facts.md, graded answers that name you are also checked against it.</p>')
+        h.append(f'<p class="note">{L("No answers graded yet. Scans grade each answer with Jev, a model from TypeSafe, for about $0.0001 an answer, unless marmalade.toml says <code>judge = false</code>. With a facts.md, graded answers that name you are also checked against it.")}</p>')
     else:
-        h.append(f'<p class="note">{_n(acc["graded"], "answer")} that {"names" if acc["graded"] == 1 else "name"} you {"was" if acc["graded"] == 1 else "were"} checked against facts.md by {_jev((m.get("jev") or {}).get("model"))}. {len(acc["flags"])} got something wrong.'
-                 + (f' {_n(m["confused"], "answer")} {"was" if m["confused"] == 1 else "were"} about another product with your name and {"was" if m["confused"] == 1 else "were"} not counted.' if m.get("confused") else "") + "</p>")
+        h.append('<p class="note">' + L.one(acc["graded"], "{n} answer that names you was checked against facts.md by {jev}. {wrong} got something wrong.",
+                                            "{n} answers that name you were checked against facts.md by {jev}. {wrong} got something wrong.", n=f"{acc['graded']:,}", jev=jev, wrong=len(acc["flags"]))
+                 + (L.sp + L.one(m["confused"], "{n} answer was about another product with your name and was not counted.", "{n} answers were about another product with your name and were not counted.", n=f"{m['confused']:,}") if m.get("confused") else "") + "</p>")
         if acc["flags"]:
-            h.append('<div class="card scroll"><table><tr><th>Day</th><th>Engine</th><th>Question</th><th>Problem</th></tr>')
+            h.append(f'<div class="card scroll"><table><tr><th>{L("Day")}</th><th>{L("Engine")}</th><th>{L("Question")}</th><th>{L("Problem")}</th></tr>')
             for f in sorted(acc["flags"], key=lambda f: f["day"], reverse=True)[:20]:
-                what = "wrong product" if metrics._yes(f.get("wrong_product")) else "wrong fact"
-                h.append(f'<tr><td class="nw">{e(_day(f["day"]))}</td><td>{e(ENGINES.get(f["engine"], {}).get("label", f["engine"]))}</td><td class="wrap">{e(f["prompt"])}</td><td>{what}</td></tr>')
+                what = L("wrong product") if metrics._yes(f.get("wrong_product")) else L("wrong fact")
+                h.append(f'<tr><td class="nw">{e(_day(f["day"], L))}</td><td>{e(ENGINES.get(f["engine"], {}).get("label", f["engine"]))}</td><td class="wrap">{e(f["prompt"])}</td><td>{what}</td></tr>')
             h.append("</table></div>")
 
     if site:
-        h.append('<h2>Can the engines read your site?</h2><div class="card scroll"><table><tr><th>Check</th><th>Result</th><th></th></tr>')
-        names = {"robots": "robots.txt", "bots": "CDN or firewall", "llms_txt": "llms.txt", "sitemap": "Sitemap", "renders": "Readable without JavaScript",
-                 "schema": "Structured data", "thin": "Pages with text of their own", "pricing": "Prices without JavaScript",
-                 "agent_docs": "Docs for coding agents"}
+        h.append(f'<h2>{L("Can the engines read your site?")}</h2><div class="card scroll"><table><tr><th>{L("Check")}</th><th>{L("Result")}</th><th></th></tr>')
         for r in site:
-            h.append(f'<tr><td>{e(names.get(r["key"], r["key"]))}</td><td>{e(r["detail"])}</td><td>{'<span class="chip good">Fine</span>' if r["ok"] else '<span class="chip bad">Fix</span>'}</td></tr>')
+            h.append(f'<tr><td>{e(L(SITE_CHECKS.get(r["key"], r["key"])))}</td><td>{e(r["detail"])}</td><td>{f'<span class="chip good">{L("Fine")}</span>' if r["ok"] else f'<span class="chip bad">{L("Fix")}</span>'}</td></tr>')
         h.append("</table></div>")
 
     t = m.get("traffic") or {}
     if t.get("bot_hits") or t.get("referrals"):
         from .traffic import PURPOSES
-        h.append(f'<h2>AI on your site</h2><p class="note">From your server logs, {e(_date(t["from"]))} to {e(_date(t["to"]))}: {t["bot_hits"]:,} requests from AI bots, '
-                 f'{t["answer_fetches"]:,} of them fetched live because someone asked an assistant, and {t["referrals"]:,} visits from AI answers.</p>')
+        h.append(f'<h2>{L("AI on your site")}</h2><p class="note">{L("From your server logs, {a} to {b}: {hits} requests from AI bots, {fetches} of them fetched live because someone asked an assistant, and {visits} visits from AI answers.", a=e(_date(t["from"], L)), b=e(_date(t["to"], L)), hits=f"{t["bot_hits"]:,}", fetches=f"{t["answer_fetches"]:,}", visits=f"{t["referrals"]:,}")}</p>')
         if t["bots"]:
-            h.append('<div class="card scroll"><table><tr><th>AI bot</th><th>What it does</th><th class="n">Requests</th><th class="n">Pages</th><th class="n">Errors</th></tr>')
+            h.append(f'<div class="card scroll"><table><tr><th>{L("AI bot")}</th><th>{L("What it does")}</th><th class="n">{L("Requests")}</th><th class="n">{L("Pages")}</th><th class="n">{L("Errors")}</th></tr>')
             for b in t["bots"][:12]:
-                h.append(f'<tr><td>{e(b["name"])} <span class="note">{e(b["owner"])}</span></td><td>{e(PURPOSES.get(b["purpose"], b["purpose"]))}</td>'
+                h.append(f'<tr><td>{e(b["name"])} <span class="note">{e(b["owner"])}</span></td><td>{e(L(PURPOSES.get(b["purpose"], b["purpose"])))}</td>'
                          f'<td class="n">{b["hits"]:,}</td><td class="n">{b["pages"]:,}</td><td class="n">{b["errors"] or "-"}</td></tr>')
             h.append("</table></div>")
         if t["assistants"]:
-            h.append('<br><div class="card scroll"><table><tr><th>Visits from</th><th class="n">Visits</th></tr>'
+            h.append(f'<br><div class="card scroll"><table><tr><th>{L("Visits from")}</th><th class="n">{L("Visits")}</th></tr>'
                      + "".join(f'<tr><td>{e(a["name"])}</td><td class="n">{a["visits"]:,}</td></tr>' for a in t["assistants"][:10]) + "</table>")
             if t["landing"]:
-                h.append('<br><table><tr><th>Where they landed</th><th class="n">Visits</th></tr>'
+                h.append(f'<br><table><tr><th>{L("Where they landed")}</th><th class="n">{L("Visits")}</th></tr>'
                          + "".join(f'<tr><td class="wrap">{e(p["path"])}</td><td class="n">{p["visits"]:,}</td></tr>' for p in t["landing"][:8]) + "</table>")
             h.append("</div>")
         if t["top_pages"]:
-            h.append('<br><div class="card scroll"><table><tr><th>Pages AI bots read most</th><th class="n">Requests</th><th>By</th></tr>'
+            h.append(f'<br><div class="card scroll"><table><tr><th>{L("Pages AI bots read most")}</th><th class="n">{L("Requests")}</th><th>{L("By")}</th></tr>'
                      + "".join(f'<tr><td class="wrap">{e(p["path"])}</td><td class="n">{p["hits"]:,}</td><td class="note">{e(", ".join(p["bots"][:3]))}</td></tr>' for p in t["top_pages"][:8])
                      + "</table></div>")
         if t["broken"]:
-            h.append('<br><div class="card scroll"><table><tr><th>Pages where AI bots got errors</th><th class="n">Errors</th><th>By</th></tr>'
+            h.append(f'<br><div class="card scroll"><table><tr><th>{L("Pages where AI bots got errors")}</th><th class="n">{L("Errors")}</th><th>{L("By")}</th></tr>'
                      + "".join(f'<tr><td class="wrap">{e(p["path"])}</td><td class="n">{p["errors"]:,}</td><td class="note">{e(", ".join(p["bots"][:3]))}</td></tr>' for p in t["broken"][:8])
                      + "</table></div>")
 
     if not actions:
-        h.append(f'<h2 id="plan">The plan</h2><p class="note">Nothing on the plan yet. {e(research.empty_reason(m["prompts"], m["brand"]))}</p>')
+        h.append(f'<h2 id="plan">{L("The plan")}</h2><p class="note">{L("Nothing on the plan yet.")} {e(research.empty_reason(m["prompts"], m["brand"]))}</p>')
     else:
-        h.append(f'<h2 id="plan">The plan</h2><p class="note">{_n(len(actions), "action")}, highest impact first. Open one for the instructions to hand to your agent.</p>'
-                 '<div class="card scroll"><table><tr><th>#</th><th>Action</th><th>Kind</th><th>Status</th></tr>')
+        h.append(f'<h2 id="plan">{L("The plan")}</h2><p class="note">{L("{actions}, highest impact first. Open one for the instructions to hand to your agent.", actions=L.n(len(actions), "action"))}</p>'
+                 f'<div class="card scroll"><table><tr><th>#</th><th>{L("Action")}</th><th>{L("Kind")}</th><th>{L("Status")}</th></tr>')
         for i, a in enumerate(actions[:40], 1):
             h.append(f'<tr><td class="n">{i}</td><td class="wrap"><b>{e(a["title"])}</b><br><span class="note">{e(a["why"])}</span>'
-                     f'<details><summary>Instructions for your agent <span class="note">({e(a["id"])})</span></summary><pre>{e(a["handoff"])}</pre></details></td>'
-                     f'<td><span class="chip">{e(research.KIND_LABEL[a["kind"]])}</span></td><td>{e(a["status"].replace("_", " "))}</td></tr>')
+                     f'<details><summary>{L("Instructions for your agent")} <span class="note">({e(a["id"])})</span></summary><pre>{e(a["handoff"])}</pre></details></td>'
+                     f'<td><span class="chip">{e(L(research.KIND_LABEL[a["kind"]]))}</span></td><td>{e(L(a["status"].replace("_", " ")))}</td></tr>')
         h.append("</table></div>")
-    graded_by = f' Answers are graded by {_jev((m.get("jev") or {}).get("model"))}.' if (m.get("jev") or {}).get("graded") else ""
-    h.append(f'<footer>Every question goes to the engines through <a href="https://treg.to">Treg</a>, one key for every engine.{graded_by} This period cost ${m["cost"]:.2f} in calls. '
-             f'Made with <a href="{REPO}">Marmalade</a>, the open source AI visibility tracker.</footer></main></body></html>')
+    graded_by = L.sp + L("Answers are graded by {jev}.", jev=jev) if (m.get("jev") or {}).get("graded") else ""
+    h.append('<footer>' + L('Every question goes to the engines through <a href="https://treg.to">Treg</a>, one key for every engine.') + graded_by + L.sp
+             + L("This period cost ${cost} in calls.", cost=f"{m['cost']:.2f}") + L.sp
+             + L('Made with <a href="{repo}">Marmalade</a>, the open source AI visibility tracker.', repo=REPO) + '</footer></main></body></html>')
     return "".join(h)
 
 

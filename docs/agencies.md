@@ -56,6 +56,12 @@ for d in clients/*/; do (cd "$d" && marmalade run); done && (cd clients && marma
 `marmalade run` posts each client's report message to the webhook in that folder's `.env`, so a client's
 channel gets only that client's numbers. The overview itself posts nothing.
 
+## A client who reads another language
+
+Set `[report] language` in that client's `marmalade.toml` (`es`, `fr`, `de`, `pt`, `ja` or `zh`) and their report's
+labels and sentences come in that language, whatever language the questions are asked in. The overview page itself
+stays in English.
+
 ## Handing a client the report
 
 `marmalade report --md` writes a short Markdown version, and `marmalade summary` prints six plain lines for

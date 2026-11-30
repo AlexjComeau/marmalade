@@ -25,7 +25,7 @@ marmalade = "marmalade.cli:main"
 marmalade-ai = "marmalade.cli:main"   # the same command under the package name, so `uvx marmalade-ai mcp` works from the MCP Registry
 
 [tool.setuptools]
-packages = ["marmalade"]
+packages = ["marmalade", "marmalade.languages"]
 
 [tool.setuptools.package-data]
 marmalade = ["packs/*.toml"]
