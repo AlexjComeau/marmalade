@@ -55,7 +55,7 @@ Price any setup without a project.
 | Argument | Meaning |
 | - | - |
 | `--questions` `N` | how many questions (default 50) |
-| `--engines` `LIST` | a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude (default: all except claude) |
+| `--engines` `LIST` | a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, claude_code (your own Claude Code, no Treg cost) (default: all except claude) |
 | `--per-month` `SCANS` | scans a month: 4.3 is weekly (the default), 15 every other day, 30 daily |
 | `--json` | print the result as JSON, for scripts and agents |
 
@@ -67,7 +67,7 @@ Ask every question on every engine and store the answers. This costs money throu
 
 | Argument | Meaning |
 | - | - |
-| `--engines` `LIST` | only these engines, as a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude |
+| `--engines` `LIST` | only these engines, as a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, claude_code (your own Claude Code, no Treg cost) |
 | `--sample` `N` | ask only N questions, spread across your topics |
 | `--repeats` `N` | ask each question N times, 1 to 5, to see how much the answers vary |
 | `--no-judge` | skip grading this time. Jev, the model that grades each answer, costs about $0.0001 an answer |
@@ -81,7 +81,7 @@ Scan, then run the site audit and the analysis, write the report and print its s
 
 | Argument | Meaning |
 | - | - |
-| `--engines` `LIST` | only these engines, as a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude |
+| `--engines` `LIST` | only these engines, as a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, claude_code (your own Claude Code, no Treg cost) |
 | `--sample` `N` | ask only N questions, spread across your topics |
 | `--no-judge` | skip grading this time |
 | `--judge` | grade answers even when marmalade.toml says judge = false |

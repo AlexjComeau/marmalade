@@ -13,6 +13,7 @@ account.
 | Google AI Overviews | `overview` | [`litescrape.google.serp.ai_overview`](https://treg.to/catalog/endpoints/litescrape.google.serp.ai_overview) | $0.00015 | $0.0001 |
 | Copilot (Bing) | `copilot` | [`serpapi.x.bing-copilot`](https://treg.to/catalog/endpoints/serpapi.x.bing-copilot) | $0.015 | $0.015 |
 | Claude | `claude` | [`dataforseo.x.ai-optimization-claude-llm-responses-live`](https://treg.to/catalog/endpoints/dataforseo.x.ai-optimization-claude-llm-responses-live) | $0.065 | $0.055 |
+| Claude Code | `claude_code` | none: the `claude` command on your machine | $0 | your Claude plan, not Treg (about $0.18 of API-equivalent per question on 29 November 2026) |
 | AI search volume | `marmalade volume` | [`dataforseo.x.ai-optimization-ai-keyword-data-keywords-search-volume-live`](https://treg.to/catalog/endpoints/dataforseo.x.ai-optimization-ai-keyword-data-keywords-search-volume-live) | $0.012 a call | $0.0114 for 14 phrases |
 | Grading with [Jev](judging.md) (on by default) | every scan | [`openrouter.ai-judge.decide`](https://treg.to/catalog/endpoints/openrouter.ai-judge.decide) | $0.0001 an answer | about $0.00004 to $0.0001 |
 
@@ -47,6 +48,12 @@ questions on ChatGPT, Google AI Overviews and Perplexity, about 5 cents.
   answered, and the same command later that day asks only what is missing.
 - **Claude costs more than the other six engines together:** about 6.5 cents an answer against about
   2.2 cents for all six. It is off by default. Add `"claude"` to `engines` if you want it.
+- **Your own Claude Code can be an engine.** Add `"claude_code"` to `engines` and every question also goes to the
+  `claude` command on your machine (`claude -p`, in an empty folder, so no project's instructions shape the answer).
+  A developer tool can then see whether coding agents recommend it. Nothing is billed through Treg: each answer
+  uses your Claude plan, and takes ten seconds or more. `MARMALADE_CLAUDE_CODE_ARGS` in `.env` adds flags, such as
+  `--model opus` or `--allowedTools WebSearch`. Grading still goes through Treg, so a key is needed unless `judge = false`.
+  Codex is next.
 - **`max_cost`** in `marmalade.toml` caps a scan. No call starts unless its estimate still fits under the cap.
 - **ChatGPT's own searches are experimental and off.** Treg's ChatGPT tool has a field for the web searches
   ChatGPT ran before answering. On 26 November 2026 it came back empty on three questions out of three,

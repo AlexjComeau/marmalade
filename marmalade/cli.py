@@ -93,6 +93,8 @@ def doctor_data(cfg, conn):
         notes.append("Every question has the same topic. Give them topics and the report can show where you are weak.")
     if not cfg.brand.domain:
         notes.append("No domain set for your brand, so citations of your site cannot be counted and `marmalade audit` cannot run.")
+    if engines.local_engines(cfg.engines) and not engines.local_ready():
+        notes.append("claude_code is in your engines, but the `claude` command is not on this machine. Install Claude Code or take it out of engines.")
     if not cfg.judge:
         notes.append(f"{config.CONFIG} says judge = false, so answers are not graded. Grading checks which brand each answer means, how it describes "
                      f"each one, which it recommends and whether it gets your facts right. Set judge = true to turn it on. See {DOCS}judging.md.")
@@ -105,6 +107,7 @@ def doctor_data(cfg, conn):
                      "cap": cfg.max_cost, "over_cap": est > cfg.max_cost, "cap_to_set": math.ceil(est * 4) / 4 if est > cfg.max_cost else None},
             "first_look": {"answers": look_n, "estimate": round(look, 4), "command": "marmalade scan --sample 10 --engines " + ",".join(build.FIRST_LOOK)},
             "treg_token": bool(os.environ.get("TREG_TOKEN")), "treg_org": os.environ.get("TREG_ORG") or None,
+            "claude_cli": engines.local_ready() if engines.local_engines(cfg.engines) else None,
             "facts": bool(cfg.facts_text().strip()), "slack": bool(notify.webhook()),
             "volume_checked": d["checked"] if d else None, "agents_connected": agents, "notes": notes}
 
@@ -114,6 +117,9 @@ def _doctor(cfg, conn):
     s_ = d["scan"]
     print(f"Brand: {d['brand']} ({d['domain'] or 'no domain set'}), {_plural(d['competitors'], 'competitor')}, {_plural(d['questions'], 'question')}.")
     print(f"Engines: {', '.join(engines.ENGINES[e]['label'] for e in d['engines'])}. Asked as {metrics.market(cfg.country, cfg.language)}.")
+    if d["claude_cli"] is not None:
+        print("Claude Code: " + ("the `claude` command is here. Its answers use your Claude plan, not Treg." if d["claude_cli"]
+                                 else "NOT FOUND. Install Claude Code (https://claude.com/claude-code) or take claude_code out of engines."))
     if d["niche"]:
         print(f"Niche: {' or '.join(d['niche'])}" + (" (found in your questions; set niche under [brand] to change it)." if d["niche_found"] else "."))
     print(f"One scan asks {_answers(s_['answers'])}{f' ({cfg.repeats} per question)' if cfg.repeats > 1 else ''}, about ${s_['estimate']:.2f} through Treg.")
@@ -309,11 +315,24 @@ def _raise_cap(est):
     return f" The estimate is over the cap, so the scan stops early. To run all of it set max_cost = {math.ceil(est * 4) / 4:.2f} under [scan]."
 
 
-def _price(cfg, n, est):
+def _price(cfg, n, est, names=None):
     """One line before a paid scan: how many answers, the estimate and the cap."""
     if not n:
         return "Nothing new to ask: every one of these questions already has today's answer."
-    return f"Asking for {_answers(n)}, about {_usd(est)} through Treg (cap ${cfg.max_cost:.2f})." + (_raise_cap(est) if est > cfg.max_cost else "")
+    local = " Claude Code answers run on this machine and use your Claude plan, not Treg." if engines.local_engines(names or []) else ""
+    return f"Asking for {_answers(n)}, about {_usd(est)} through Treg (cap ${cfg.max_cost:.2f})." + (_raise_cap(est) if est > cfg.max_cost else "") + local
+
+
+def _need_local(cfg, only):
+    """Claude Code is asked through the `claude` command on this machine: stop before a scan if it is not here."""
+    if engines.local_engines(only or cfg.engines) and not engines.local_ready():
+        raise SystemExit("claude_code is in your engines, but the `claude` command is not on this machine. Install Claude Code "
+                         "(https://claude.com/claude-code), or take claude_code out of engines.")
+
+
+def _treg_needed(cfg, only, judge):
+    """A key is needed when any engine goes through Treg, or when answers are graded (grading does)."""
+    return bool(judge) or any(not engines.ENGINES[e].get("local") for e in (only or cfg.engines))
 
 
 def _sentence(what):
@@ -806,7 +825,7 @@ def _start_done(cfg, conn, folder, live, args):
 
 F = lambda *flags, **kw: (flags, kw)          # one argument: its flags and its argparse settings
 JSON = F("--json", action="store_true", help="print the result as JSON, for scripts and agents")
-ENGINE_LIST = "a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude"
+ENGINE_LIST = "a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, claude_code (your own Claude Code, no Treg cost)"
 DAYS = F("--days", type=_whole(1, 3650), default=30, metavar="N", help="how many days of answers to read (default 30)")
 
 # (section, [(command, what it does, [arguments])]) in the order a new user meets them
@@ -1222,8 +1241,10 @@ def _main(argv, db):
         judge = _judge(args, cfg)
         n, est = scan.estimate(cfg, only, args.sample, judge=judge, conn=conn)
         if n:
-            _need_key()
-        print(_price(cfg, n, est))
+            _need_local(cfg, only)
+            if _treg_needed(cfg, only, judge):
+                _need_key()
+        print(_price(cfg, n, est, only or cfg.engines))
         try:
             scan.run(cfg, conn, only, judge, n=args.sample, progress=_progress(sys.stdout))
         except engines.TregError as e:
@@ -1300,9 +1321,11 @@ def _main(argv, db):
                  + (("\n" + _asks_text(a, cfg)) if n else ""))
             return 0
         if n:
-            _need_key()
+            _need_local(cfg, only)
+            if _treg_needed(cfg, only, judge):
+                _need_key()
         err = sys.stderr if args.json else sys.stdout    # with --json, only the result goes to stdout
-        print(_price(cfg, n, est), file=err, flush=True)
+        print(_price(cfg, n, est, only or cfg.engines), file=err, flush=True)
         try:
             out = scan.run(cfg, conn, only, judge, n=args.sample, repeats=args.repeats, log=lambda s_: print(s_, file=err, flush=True), progress=_progress(err))
         except engines.TregError as e:

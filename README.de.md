@@ -223,6 +223,8 @@ ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
   deiner Marke in Orange. Kostenlos.
 - **Ein Badge für deine README.** `marmalade badge` schreibt ein Badge, das sagt, in wie vielen KI-Antworten du
   genannt wirst, und der geplante Scan hält es aktuell. Es ist kostenlos.
+- **Dein eigenes Claude Code als Engine.** Füge `claude_code` zu `engines` hinzu, und dieselben Fragen gehen an das Claude
+  Code auf deinem Rechner, damit ein Entwickler-Tool sieht, ob Coding-Agenten es empfehlen. Das nutzt deinen Claude-Plan, nicht Treg.
 - **Deine Daten als Dateien.** `marmalade export` schreibt die Kennzahlen, den Plan und jede gespeicherte
   Antwort als CSV, und `marmalade report --md` schreibt eine kurze Markdown-Fassung für einen Pull Request
   oder ein Wiki.

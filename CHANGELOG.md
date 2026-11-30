@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Your own Claude Code as an engine: add `claude_code` to `engines` and every question also goes to the
+  `claude` command on your machine, at no Treg cost, so a developer tool can see whether coding agents
+  recommend it.
 - `marmalade badge` writes a shields.io badge for your README that says in how many AI answers you are
   named, static or live. The scheduled scan rewrites it after every run and its publish job serves it
   next to the report.
