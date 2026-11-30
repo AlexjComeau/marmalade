@@ -211,6 +211,8 @@ si les réponses ont bougé ou si la nouvelle page a été citée. La boucle com
   rien nulle part ([comment obtenir les logs](docs/traffic.md)).
 - **Une carte à partager.** `marmalade card` dessine une image « qui l'IA nomme » à partir de vos réponses, avec votre marque en
   orange. Gratuit.
+- **Un badge pour votre README.** `marmalade badge` écrit un badge qui indique dans combien de réponses de l'IA
+  vous êtes nommé, et le scan planifié le tient à jour. C'est gratuit.
 - **Vos données en fichiers.** `marmalade export` écrit les chiffres, le plan et chaque réponse stockée en CSV, et
   `marmalade report --md` écrit une version courte en Markdown pour une pull request ou un wiki.
 - **Vos questions existantes.** `marmalade add-prompt --from export.csv` importe une liste depuis un autre outil de suivi

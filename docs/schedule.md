@@ -46,6 +46,8 @@ Optional extras:
 - **A report page.** Set the repository variable `MARMALADE_PAGES` to `true` and choose "GitHub Actions"
   as the Pages source. The report is then served as a web page. On most plans that page is public even
   when the repo is private, so leave this off unless you are happy for anyone with the link to read it.
+  The badge `marmalade badge` writes is served next to it, at `.../marmalade-badge.json`, so the live
+  badge in your README follows every scan.
 - **Fail the run on an alert.** Change the run line to `marmalade run --fail-on-alert` and GitHub
   emails you when something needs a look. The day's answers are still committed: the step that keeps
   the history runs even when an earlier step fails.

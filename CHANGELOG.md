@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `marmalade badge` writes a shields.io badge for your README that says in how many AI answers you are
+  named, static or live. The scheduled scan rewrites it after every run and its publish job serves it
+  next to the report.
+- The plan judges review and reference pages on the scored answers only. A page cited more often
+  without you than with you is a page to get onto, not a page to check.
+- README: the launch film, the how-to video, and links to the MCP Registry entry and the Glama listing.
+
 ## 0.1.0
 
 The first public release.

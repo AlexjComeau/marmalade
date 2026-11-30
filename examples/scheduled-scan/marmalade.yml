@@ -47,13 +47,14 @@ jobs:
           marmalade doctor
           marmalade run             # stops at max_cost from marmalade.toml
           marmalade report --md
+          marmalade badge
           cat marmalade-report.md >> "$GITHUB_STEP_SUMMARY"
       - name: Keep the history
         if: always()              # paid answers are saved even when a step above fails
         run: |
           git config user.name "marmalade"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in marmalade.db marmalade-report.html marmalade-report.md; do
+          for f in marmalade.db marmalade-report.html marmalade-report.md marmalade-badge.json; do
             if [ -f "$f" ]; then git add -f "$f"; fi
           done
           git commit -m "marmalade scan $(date -u +%F)" || echo "nothing new to commit"
@@ -62,7 +63,9 @@ jobs:
         if: always()
         with:
           name: marmalade-report
-          path: marmalade-report.html
+          path: |
+            marmalade-report.html
+            marmalade-badge.json
           if-no-files-found: ignore
 
   # Off by default. A Pages site is public on most plans, even when the repo is private:

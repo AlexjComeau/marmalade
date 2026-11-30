@@ -211,6 +211,8 @@ se as respostas mudaram ou se a nova página foi citada. O ciclo completo, passo
   nada a lugar nenhum ([como obter os logs](docs/traffic.md)).
 - **Um card para compartilhar.** `marmalade card` desenha uma imagem de "quem a IA cita" a partir das suas respostas, com a sua marca em
   laranja. É grátis.
+- **Um selo para o seu README.** `marmalade badge` escreve um selo que diz em quantas respostas da IA você é
+  citado, e a varredura agendada o mantém atualizado. É grátis.
 - **Seus dados em arquivos.** `marmalade export` grava os números, o plano e todas as respostas guardadas em CSV, e
   `marmalade report --md` grava uma versão curta em Markdown para um pull request ou uma wiki.
 - **Suas perguntas atuais.** `marmalade add-prompt --from export.csv` importa uma lista de outro rastreador

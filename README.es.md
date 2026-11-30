@@ -211,6 +211,8 @@ dice si las respuestas cambiaron o si la página nueva fue citada. El ciclo comp
   envía nada a ninguna parte ([cómo obtener los registros](docs/traffic.md)).
 - **Una tarjeta para compartir.** `marmalade card` dibuja una imagen de "a quién nombra la IA" con tus respuestas,
   con tu marca en naranja. Es gratis.
+- **Una insignia para tu README.** `marmalade badge` escribe una insignia que dice en cuántas respuestas de la IA
+  apareces, y el escaneo programado la mantiene al día. Es gratis.
 - **Tus datos como archivos.** `marmalade export` escribe las cifras, el plan y cada respuesta guardada como CSV, y
   `marmalade report --md` escribe una versión corta en Markdown para un pull request o una wiki.
 - **Tus preguntas actuales.** `marmalade add-prompt --from export.csv` importa una lista de otro rastreador o de

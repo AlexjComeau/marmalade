@@ -210,6 +210,8 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
   nothing anywhere ([how to get the logs](docs/traffic.md)).
 - **A card to share.** `marmalade card` draws a "who AI names" image from your answers, with your brand in
   orange. It is free.
+- **A badge for your README.** `marmalade badge` writes a badge that says in how many AI answers you are named,
+  and the scheduled scan keeps it current. It is free.
 - **Your data as files.** `marmalade export` writes the numbers, the plan and every stored answer as CSV, and
   `marmalade report --md` writes a short Markdown version for a pull request or a wiki.
 - **Your existing questions.** `marmalade add-prompt --from export.csv` imports a list from another tracker

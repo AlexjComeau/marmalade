@@ -221,6 +221,8 @@ ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
   ist kostenlos und sendet nichts irgendwohin ([so kommst du an die Logs](docs/traffic.md)).
 - **Eine Karte zum Teilen.** `marmalade card` zeichnet aus deinen Antworten ein Bild „Wen die KI nennt“, mit
   deiner Marke in Orange. Kostenlos.
+- **Ein Badge für deine README.** `marmalade badge` schreibt ein Badge, das sagt, in wie vielen KI-Antworten du
+  genannt wirst, und der geplante Scan hält es aktuell. Es ist kostenlos.
 - **Deine Daten als Dateien.** `marmalade export` schreibt die Kennzahlen, den Plan und jede gespeicherte
   Antwort als CSV, und `marmalade report --md` schreibt eine kurze Markdown-Fassung für einen Pull Request
   oder ein Wiki.

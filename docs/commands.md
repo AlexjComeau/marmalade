@@ -144,6 +144,17 @@ Write a shareable image of who AI names, from your stored answers.
 | `--out` `NAME` | file name without the extension (default marmalade-card) |
 | `--open` | open the page in your browser |
 
+### `marmalade badge [--days N] [--label TEXT] [--link URL] [--out FILE]`
+
+Write a badge for your README that says how often AI names you.
+
+| Argument | Meaning |
+| - | - |
+| `--days` `N` | how many days of answers to read (default 30) |
+| `--label` `TEXT` | the badge's left side (default: named by AI) |
+| `--link` `URL` | where a click on the badge goes (default: the Marmalade repo) |
+| `--out` `FILE` | the JSON file to write (default: marmalade-badge.json) |
+
 ### `marmalade report [--days {7,30,90}] [--open] [--md]`
 
 Write marmalade-report.html.

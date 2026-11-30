@@ -12,7 +12,7 @@ import urllib.parse
 import webbrowser
 from pathlib import Path
 
-from . import __version__, build, card, config, connect, demand, demo, draft, engines, mcp, metrics, notify, packs, report, research, scan, schedule
+from . import __version__, badge, build, card, config, connect, demand, demo, draft, engines, mcp, metrics, notify, packs, report, research, scan, schedule
 
 REPORT = "marmalade-report.html"
 DOCS = "https://github.com/AlexjComeau/marmalade/blob/main/docs/"      # the guides are not installed with the package
@@ -870,6 +870,11 @@ COMMANDS = [
             F("--no-highlight", action="store_true", help="draw every bar in orange instead of marking your brand"),
             F("--out", default="marmalade-card", metavar="NAME", help="file name without the extension (default marmalade-card)"),
             F("--open", action="store_true", help="open the page in your browser")]),
+        ("badge", "write a badge for your README that says how often AI names you", [
+            DAYS,
+            F("--label", default=badge.LABEL, metavar="TEXT", help=f"the badge's left side (default: {badge.LABEL})"),
+            F("--link", default=badge.LINK, metavar="URL", help="where a click on the badge goes (default: the Marmalade repo)"),
+            F("--out", default=badge.FILE, metavar="FILE", help=f"the JSON file to write (default: {badge.FILE})")]),
         ("report", "write marmalade-report.html", [
             F("--days", type=int, default=30, choices=(7, 30, 90), help="the period to report on (default 30)"),
             F("--open", action="store_true", help="open the report in your browser"),
@@ -1431,6 +1436,22 @@ def _main(argv, db):
         print(f"Open {page_path.name} and press Download PNG to post it.")
         if args.open:
             webbrowser.open(page_path.resolve().as_uri())
+        return 0
+    if args.cmd == "badge":
+        m = metrics.compute(conn, cfg, args.days)
+        if not m["answers"]:
+            raise SystemExit("There are no answers to count yet. Run `marmalade scan` first.")
+        out = Path(cfg.root) / (args.out or badge.FILE)
+        if out.suffix.lower() != ".json" or out.name in ("", ".json"):
+            raise SystemExit("--out needs a .json file name, such as `--out marmalade-badge.json`.")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(badge.endpoint(m, args.label), indent=2) + "\n", encoding="utf-8")
+        print(f"{out}: {args.label} | {badge.message(m)} ({_plural(m['answers'], 'answer')} in the last {_plural(args.days, 'day')})")
+        for what, md in badge.snippets(m, args.label, args.link, cfg.report_url):
+            print(f"\n{what}:\n  {md}")
+        if not cfg.report_url:
+            print(f"\nFor the live badge, put {out.name} at a public address (the scheduled scan's publish job serves it next to the report "
+                  "on GitHub Pages) and replace the placeholder in the address above. Set `url` under [report] in marmalade.toml to have it filled in.")
         return 0
     if args.cmd == "report":
         path, m = _write_report(cfg, conn, args.days)
