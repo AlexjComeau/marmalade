@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
 - Your own Claude Code as an engine: add `claude_code` to `engines` and every question also goes to the
   `claude` command on your machine, at no Treg cost, so a developer tool can see whether coding agents
