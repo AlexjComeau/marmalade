@@ -842,7 +842,7 @@ def find(conn, cfg, days=30, today=None):
                            f"covers the same thing and redirect {url} to it (301). Show me the change before you make it. "
                            "When it is live, run `marmalade audit` again to check the page."))
     about = defaultdict(list)                   # review and reference pages that answers naming you cite
-    for a in cited_now:
+    for a in answers:                           # the scored answers, the same set `missing` counts over
         if me.name in a["brands"]:
             for u in dict.fromkeys(a["urls"] or []):
                 if score.kind_of(u, cfg) in ("review", "reference"):
