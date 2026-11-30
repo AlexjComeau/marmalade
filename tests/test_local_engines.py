@@ -44,7 +44,7 @@ class LocalEngines(unittest.TestCase):
             self.calls.append((cmd, kw))
             if raises:
                 raise raises
-            if "-o" in cmd and file_text is not None:
+            if cmd[0] == "codex" and file_text is not None:                 # Codex writes its last message to the file after -o
                 Path(cmd[cmd.index("-o") + 1]).write_text(file_text, encoding="utf-8")
             return subprocess.CompletedProcess(cmd, returncode, stdout=stdout or "", stderr=stderr)
         patch = mock.patch.object(engines, "_RUNNER", fake)
