@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - `marmalade overview`: one page across several project folders, for agencies. Each client's visibility
   with its noise band, the move since the last scan, citation share, the competitor named most often and

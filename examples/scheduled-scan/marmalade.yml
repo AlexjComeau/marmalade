@@ -37,7 +37,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Marmalade
-        run: pip install marmalade-ai==0.2.0      # pinned: change the version here to upgrade
+        run: pip install marmalade-ai==0.3.0      # pinned: change the version here to upgrade
       - name: Scan, analyse, report, Slack
         env:
           TREG_TOKEN: ${{ secrets.TREG_TOKEN }}

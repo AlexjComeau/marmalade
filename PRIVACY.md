@@ -3,7 +3,7 @@
 Marmalade is a command-line program that runs on your machine. There is no Marmalade server, no account
 with the authors and no telemetry: it sends nothing about you or your use of it to anyone. What it does
 send, and when, is listed here. Keys and security reports are covered in [SECURITY.md](SECURITY.md).
-Last reviewed 30 November 2026, for version 0.2.0.
+Last reviewed 30 November 2026, for version 0.3.0.
 
 ## What leaves your machine, and when
 
@@ -42,6 +42,8 @@ Everything is in the project folder on your machine, in files you can open:
   your user alone on Mac and Linux, and `init` adds it to the project's `.gitignore`.
 - `marmalade.db`: every answer in full, scores, the plan and its history.
 - `briefs/`, `drafts/`, `marmalade-report.html` and, under a timer, `marmalade.log`.
+- `marmalade-overview.html`, in the folder where you ran `marmalade overview`: it reads the project folders on your
+  machine and sends nothing.
 
 `marmalade traffic` reads your own server logs on your machine and keeps only daily counts: the day, the
 bot or source, the path, hits and errors. It stores no IP addresses and nothing about individual visitors.
