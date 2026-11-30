@@ -5,6 +5,10 @@
 - `PRIVACY.md`: what leaves your machine and when, what is stored and where, and your choices, with a Privacy
   link in every README. The Claude Code plugin manifests point at it, at the issues page for support and at
   the quick start for documentation, which the Claude plugin directory asks for.
+- The directory copy's four commands now work through the `marmalade` command line (`status`, `summary`,
+  `changes`, `plan --json`, `next --json`, `action`, `why`, `brief`, `check`) and its setup runs `init
+  --no-agents`, so nothing in `plugin-directory/` adds or mentions an MCP server, which the directory's
+  policy refuses. `scripts/plugin_directory.py --check` guards that.
 
 ## 0.2.0
 

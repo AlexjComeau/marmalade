@@ -1,66 +1,75 @@
-"""Build plugin-directory/ from plugin/: the same Claude Code plugin without the bundled MCP server.
+"""Keep plugin-directory/ in step with plugin/: the Claude Code plugin as the Claude plugin directory takes it.
 
-The Claude plugin directory accepts a bundled local MCP server only from verified organizations, so the copy it
-lists leaves .mcp.json out and says so. `marmalade connect` (and `marmalade start`) writes the server into each
-project's own MCP settings, which is where the four commands find it. Edit plugin/, then run this script; a test
-fails when the copy is out of step.
+The directory accepts a bundled local MCP server only from verified organizations, and refuses plugin text that
+tells Claude or the user to add one. So the copy has no .mcp.json and its four commands drive the `marmalade`
+command line instead of MCP tools; they live in plugin-directory/commands/ and are written by hand. Everything
+else is derived from plugin/ by this script: the manifest (with its own description and no "mcp" keyword), the
+four skills, the logo and a README. A test fails when the derived files are out of step, when the commands do not
+match plugin/commands/ by name, or when any file in the copy mentions a server.
 
-    python3 scripts/plugin_directory.py            # writes plugin-directory/
-    python3 scripts/plugin_directory.py --check    # exit 1 if plugin-directory/ is not what plugin/ gives
+    python3 scripts/plugin_directory.py            # refresh the derived files
+    python3 scripts/plugin_directory.py --check    # exit 1 when something is out of step
 """
 import json
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "plugin"
 TARGET = ROOT / "plugin-directory"
-NOTE = (" This copy, for the Claude plugin directory, ships without the bundled MCP server: `marmalade connect` writes it into "
-        "each project's MCP settings.")
-MCP_LINE = "Use the Marmalade MCP tools in this project."
-MCP_LINE_HERE = (MCP_LINE + " This copy of the plugin has no server of its own: `marmalade connect` (or `marmalade start`) writes the "
-                 "project's MCP settings, so if the tools are missing, run it and let Claude Code load the server.")
-SETUP_LINE = "If the Marmalade MCP tools fail because this folder is not a project, step 2 or 3 has not run yet. Run it\nfirst."
-SETUP_LINE_HERE = (SETUP_LINE + " This copy of the plugin has no bundled server: step 2 writes the project's MCP settings\n"
-                   "(`marmalade connect` does the same on its own), and Claude Code asks once before loading them.")
+OWN = "commands/"                                     # written by hand in plugin-directory/, not derived
+NOTE = " This copy, for the Claude plugin directory, works through the marmalade command line alone."
+# "server logs" and "server-side rendering" in the skills are fine; a server to add, or MCP in any form, is not
+FORBIDDEN = re.compile(r"(?i)\bmcp\b|\.mcp\.json|\bmcpServers\b|marmalade connect|\blocal server\b|\badds? (?:a|an|the) [a-z ]*server\b")
 README = """# Marmalade for the Claude plugin directory
 
-The same plugin as [`../plugin/`](../plugin/), without the bundled MCP server (`.mcp.json`): the directory
-accepts a bundled local server only from verified organizations. The four commands still use Marmalade's MCP
-tools; `marmalade connect` writes the server into each project's own MCP settings, and `marmalade start` does
-it while setting a project up.
-
-To install the full plugin, with the server, from this repository's marketplace in one step:
+The same four skills as [`../plugin/`](../plugin/), and four commands that work through the `marmalade`
+command line alone: they run it in the project folder and read its `--json` output. Install the command with
+`pipx install marmalade-ai`. `../plugin/` is the fuller plugin for this repository's own marketplace:
 
 ```
 /plugin install marmalade --marketplace AlexjComeau/marmalade
 ```
 
-This folder is generated. Edit `plugin/`, then run `python3 scripts/plugin_directory.py`.
+The commands in `commands/` are written by hand. Everything else here is derived from `plugin/` by
+`scripts/plugin_directory.py`: edit `plugin/`, then run the script.
 """
 
 
 def build():
-    """-> {relative path: text} for every file the copy holds."""
+    """-> {relative path: text} for every derived file of the copy."""
     out = {}
     manifest = json.loads((SOURCE / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
     manifest["description"] = manifest["description"].rstrip() + NOTE
+    manifest["keywords"] = [k for k in manifest.get("keywords", []) if k.lower() != "mcp"]
     out[".claude-plugin/plugin.json"] = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
     for path in sorted(SOURCE.rglob("*")):
         rel = path.relative_to(SOURCE).as_posix()
-        if path.is_dir() or rel.startswith((".claude-plugin/", ".codex-plugin/", ".cursor-plugin/")) or rel == ".mcp.json":
-            continue
-        text = path.read_text(encoding="utf-8")
-        if rel.startswith("commands/"):
-            text = text.replace(MCP_LINE, MCP_LINE_HERE).replace(SETUP_LINE, SETUP_LINE_HERE)
-        out[rel] = text
+        if path.is_file() and (rel.startswith("skills/") or rel.startswith("assets/")):
+            out[rel] = path.read_text(encoding="utf-8")
     out["README.md"] = README
     return out
 
 
 def current():
-    """-> {relative path: text} for what plugin-directory/ holds now."""
+    """-> {relative path: text} for every file plugin-directory/ holds now."""
     return {p.relative_to(TARGET).as_posix(): p.read_text(encoding="utf-8") for p in sorted(TARGET.rglob("*")) if p.is_file()} if TARGET.exists() else {}
+
+
+def problems():
+    """What is out of step -> [message, ...]; empty when the copy is right."""
+    want, have = build(), current()
+    out = [f"{rel} is not what plugin/ gives" for rel in sorted(set(want) ^ {k for k in have if not k.startswith(OWN)})]
+    out += [f"{rel} differs from what plugin/ gives" for rel in sorted(want) if rel in have and have[rel] != want[rel]]
+    mine = sorted(k[len(OWN):] for k in have if k.startswith(OWN))
+    theirs = sorted(p.name for p in (SOURCE / "commands").iterdir() if p.is_file())
+    if mine != theirs:
+        out.append(f"commands/ holds {mine}, plugin/commands/ holds {theirs}")
+    for rel, text in sorted(have.items()):
+        if (m := FORBIDDEN.search(text)):
+            out.append(f"{rel} mentions {m.group(0)!r}: the directory refuses plugin text that adds a server")
+    return out
 
 
 def write(files):
@@ -69,20 +78,20 @@ def write(files):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8", newline="\n")
     for rel in set(current()) - set(files):
-        (TARGET / rel).unlink()
+        if not rel.startswith(OWN):
+            (TARGET / rel).unlink()
 
 
 def main(argv):
-    want = build()
-    if "--check" in argv:
-        stale = sorted(set(want) ^ set(current())) + sorted(k for k in want if k in current() and current()[k] != want[k])
-        if stale:
-            print("plugin-directory/ is out of step with plugin/: " + ", ".join(stale) + ". Run python3 scripts/plugin_directory.py")
-            return 1
-        print("plugin-directory/ is in step with plugin/.")
-        return 0
-    write(want)
-    print(f"Wrote {len(want)} files to {TARGET.relative_to(ROOT)}/.")
+    if "--check" not in argv:
+        write(build())
+    bad = problems()
+    for line in bad:
+        print(line)
+    if bad:
+        print("Fix the above; derived files are refreshed by running this script without --check.")
+        return 1
+    print("plugin-directory/ is in step with plugin/." if "--check" in argv else f"Refreshed {TARGET.relative_to(ROOT)}/; it is in step with plugin/.")
     return 0
 
 

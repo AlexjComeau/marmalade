@@ -70,11 +70,12 @@ Marmalade from `/plugins`. The skills live in [plugin/skills/](../plugin/skills/
 In Cursor the same folder is a Cursor plugin, with the skills, the four commands and the MCP server:
 copy [plugin/](../plugin/) to `~/.cursor/plugins/local/marmalade`, then run Developer: Reload Window.
 
-[plugin-directory/](../plugin-directory/) is the same plugin without the bundled MCP server, for the Claude
-plugin directory, which accepts a bundled local server only from verified organizations. Its four commands
-still use the MCP tools: `marmalade connect` writes the server into each project's own MCP settings, and
-`marmalade start` does it during setup. The folder is generated from `plugin/` by
-`scripts/plugin_directory.py`, so edit `plugin/` and run the script.
+[plugin-directory/](../plugin-directory/) is the plugin as the Claude plugin directory takes it: the same
+four skills, and four commands that run the `marmalade` command line and read its `--json` output instead
+of calling the MCP tools, because the directory accepts a bundled local server only from verified
+organizations and refuses plugin text that adds one. Those commands are written by hand in
+`plugin-directory/commands/`; the manifest, skills and logo are derived from `plugin/` by
+`scripts/plugin_directory.py`, which also fails when any file in the copy mentions a server.
 
 ## Cursor, VS Code and other clients
 
