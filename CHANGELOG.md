@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `marmalade overview`: one page across several project folders, for agencies. Each client's visibility
+  with its noise band, the move since the last scan, citation share, the competitor named most often and
+  the gap, alerts, last scan and next open action, with the clients that need attention first. `--json`
+  gives one row per client. [docs/agencies.md](docs/agencies.md).
+- `[report] title`: a line under the report's heading, such as "Acme Co, prepared by Bright Agency". The
+  overview labels the client with it.
+- The report's Questions table filters itself: toggles for each topic, persona and engine, and a search box
+  that matches the questions and the answers under them, with a count of what is shown. Plain buttons and an
+  input, inline script, nothing from the network; without scripts the table is simply whole.
 - `PRIVACY.md`: what leaves your machine and when, what is stored and where, and your choices, with a Privacy
   link in every README. The Claude Code plugin manifests point at it, at the issues page for support and at
   the quick start for documentation, which the Claude plugin directory asks for.

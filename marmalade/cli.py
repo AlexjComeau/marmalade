@@ -13,6 +13,7 @@ import webbrowser
 from pathlib import Path
 
 from . import __version__, badge, build, card, config, connect, demand, demo, draft, engines, mcp, metrics, notify, packs, report, research, scan, schedule
+from . import overview as rollup       # `overview` is the help text below
 
 REPORT = "marmalade-report.html"
 DOCS = "https://github.com/AlexjComeau/marmalade/blob/main/docs/"      # the guides are not installed with the package
@@ -22,7 +23,7 @@ def _write_report(cfg, conn, days, is_demo=False):
     m = metrics.compute(conn, cfg, days)
     site = config.rows(conn, "select * from site order by ok, key")
     path = Path(cfg.root) / REPORT
-    path.write_text(report.render(m, research.plan(conn), site, demo=is_demo), encoding="utf-8")
+    path.write_text(report.render(m, research.plan(conn), site, demo=is_demo, title=cfg.report_title), encoding="utf-8")
     return path, m
 
 
@@ -849,6 +850,11 @@ COMMANDS = [
             F("--no-input", action="store_true", help="ask nothing and spend nothing. It does the free steps and prints the next command and its price. "
               "For agents and scripts. It is on by itself when there is no terminal")]),
         ("demo", "build a made-up project and its report, with no key and no network", [F("--open", action="store_true", help="open the report in your browser")]),
+        ("overview", "one page across several project folders: each client's visibility, its move since the last scan, who leads it, alerts and the next step", [
+            F("folders", nargs="*", metavar="FOLDER", help="project folders; by default every subfolder here that holds marmalade.toml"),
+            F("--days", type=int, default=30, choices=(7, 30, 90), help="the period to report on (default 30)"),
+            F("--out", default=rollup.FILE, help=f"where to write the page (default {rollup.FILE} here)"),
+            F("--open", action="store_true", help="open the page in your browser"), JSON]),
         ("init", "start a project here: writes marmalade.toml and facts.md", [
             F("--site", metavar="DOMAIN", help="read your home page for the name and description. With a Treg key it also drafts competitors and questions, in one paid call. "
               "In a project set up with --no-draft, it drafts only what is still missing"),
@@ -1148,6 +1154,25 @@ def _main(argv, db):
         return 0
     if args.cmd == "mcp":
         mcp.serve(root)
+        return 0
+    if args.cmd == "overview":
+        folders = [Path(f) if Path(f).is_absolute() else Path(root) / f for f in args.folders] or rollup.projects(root)
+        missing = [name for name, f in zip(args.folders, folders) if not (f / config.CONFIG).exists()]
+        if missing:
+            raise SystemExit(f"Not a Marmalade project (no {config.CONFIG}): {', '.join(missing)}")
+        if not folders:
+            raise SystemExit(f"No project folders here. Run `marmalade overview` in the folder that holds your clients' project folders, or name them: marmalade overview clients/acme clients/bravo")
+        rows = rollup.collect(folders, args.days)
+        if args.json:
+            print(rollup.as_json(rows))
+            return 0
+        out = rollup.write(rows, Path(root) / args.out if not Path(args.out).is_absolute() else args.out, args.days)
+        print(f"{_green(out)}: {rollup.headline(rows, args.days)}")
+        bad = [r for r in rows if r.get("error")]
+        for r in bad:
+            print(f"Could not read {r['folder']}/: {r['error']}", file=sys.stderr)
+        if args.open:
+            webbrowser.open(Path(out).resolve().as_uri())
         return 0
     if args.cmd == "cost":
         names = _engines(args.engines) or []

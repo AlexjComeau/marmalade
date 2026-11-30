@@ -231,6 +231,11 @@ si les réponses ont bougé ou si la nouvelle page a été citée. La boucle com
   vont à cet agent sur votre machine, pour qu'un outil de développement voie si les agents de code le recommandent. Chacun utilise votre propre forfait, pas Treg.
 - **Vos données en fichiers.** `marmalade export` écrit les chiffres, le plan et chaque réponse stockée en CSV, et
   `marmalade report --md` écrit une version courte en Markdown pour une pull request ou un wiki.
+- **Plusieurs clients.** `marmalade overview` lit le dossier de projet de chaque client et écrit une seule page : la
+  visibilité de chaque client, son mouvement depuis le dernier scan, qui le devance, les alertes et la prochaine étape.
+  `[report] title` met le nom du client sur chaque rapport ([pour les agences](docs/agencies.md)).
+- **Un rapport que vous pouvez resserrer.** Le tableau des questions se filtre lui-même par thème, persona et moteur,
+  et un champ de recherche trouve un mot dans les questions et dans les réponses en dessous.
 - **Vos questions existantes.** `marmalade add-prompt --from export.csv` importe une liste depuis un autre outil de suivi
   ou un tableur. `marmalade suggest --from calls.txt` confie vos notes d'appels commerciaux ou vos tickets de support à
   votre agent, qui en tire les questions de vos acheteurs, dans leurs propres mots.

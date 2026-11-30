@@ -28,6 +28,7 @@ plan are defined in [glossary.md](glossary.md).
 | `research.py` | The site check, the five finders that write the plan, `verify`, and `why` |
 | `build.py` | `next`, `brief`, `draft` and `check` |
 | `report.py` | The HTML report, the shorter Markdown cut, CSV export |
+| `overview.py` | One page across several project folders |
 | `notify.py` | The Slack, Discord and Teams messages |
 | `schedule.py` | The GitHub workflow, the launchd job, the cron line and the Windows task |
 | `draft.py` | Setup from a website |

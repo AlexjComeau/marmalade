@@ -57,6 +57,7 @@ After you add a competitor or an alias, `marmalade rescore` re-reads every store
 | Key | Default | Meaning |
 | - | - | - |
 | `url` | `""` | Where you publish the report, if anywhere. The Slack message links to it |
+| `title` | `""` | A line under the report's heading, such as the client's name. `marmalade overview` labels the client with it |
 
 ### `[treg]`
 

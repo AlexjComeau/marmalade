@@ -231,6 +231,11 @@ se as respostas mudaram ou se a nova página foi citada. O ciclo completo, passo
   perguntas vão para esse agente na sua máquina, para que uma ferramenta de desenvolvimento veja se os agentes de código a recomendam. Cada um usa o seu próprio plano, não o Treg.
 - **Seus dados em arquivos.** `marmalade export` grava os números, o plano e todas as respostas guardadas em CSV, e
   `marmalade report --md` grava uma versão curta em Markdown para um pull request ou uma wiki.
+- **Vários clientes.** `marmalade overview` lê a pasta de projeto de cada cliente e grava uma única página: a
+  visibilidade de cada cliente, o movimento desde o último scan, quem lidera, os alertas e o próximo passo.
+  `[report] title` põe o nome do cliente em cada relatório ([para agências](docs/agencies.md)).
+- **Um relatório que você pode afunilar.** A tabela de perguntas se filtra sozinha por tema, persona e mecanismo, e
+  uma caixa de busca encontra uma palavra nas perguntas e nas respostas logo abaixo.
 - **Suas perguntas atuais.** `marmalade add-prompt --from export.csv` importa uma lista de outro rastreador
   ou de uma planilha. `marmalade suggest --from calls.txt` entrega notas de ligações de vendas ou tickets de
   suporte ao seu agente, que extrai as perguntas que seus compradores fazem com as próprias palavras.

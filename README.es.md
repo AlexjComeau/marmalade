@@ -231,6 +231,11 @@ dice si las respuestas cambiaron o si la página nueva fue citada. El ciclo comp
   van a ese agente en tu máquina, para que una herramienta de desarrollo vea si los agentes de código la recomiendan. Cada uno usa tu propio plan, no Treg.
 - **Tus datos como archivos.** `marmalade export` escribe las cifras, el plan y cada respuesta guardada como CSV, y
   `marmalade report --md` escribe una versión corta en Markdown para un pull request o una wiki.
+- **Varios clientes.** `marmalade overview` lee la carpeta de proyecto de cada cliente y escribe una sola página: la
+  visibilidad de cada cliente, su movimiento desde el último escaneo, quién lo lidera, las alertas y el siguiente paso.
+  `[report] title` pone el nombre del cliente en cada informe ([para agencias](docs/agencies.md)).
+- **Un informe que puedes acotar.** La tabla de preguntas se filtra sola por tema, persona y motor, y un cuadro de
+  búsqueda encuentra una palabra en las preguntas y en las respuestas que hay debajo.
 - **Tus preguntas actuales.** `marmalade add-prompt --from export.csv` importa una lista de otro rastreador o de
   una hoja de cálculo. `marmalade suggest --from calls.txt` le pasa a tu agente las notas de llamadas de venta o
   los tickets de soporte, y él saca las preguntas que hacen tus compradores con sus propias palabras.

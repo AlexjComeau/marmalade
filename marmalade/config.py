@@ -39,6 +39,7 @@ judge = true                 # grade each answer with Jev, a model that checks w
 
 [report]
 url = ""                     # where you publish the report, if anywhere: the Slack message links to it
+title = ""                   # a line under the report's heading, such as "Prepared for Acme by Bright Agency"; `marmalade overview` shows it too
 
 # Treg (treg.to) is the service that asks the AI engines for you. Your key goes in .env, not here.
 [treg]
@@ -100,6 +101,7 @@ class Config:
     search_queries: bool = False     # ask for the web searches ChatGPT ran (about $0.0008 more an answer; often empty)
     judge: bool = True               # every scan grades its answers with Jev (`--no-judge` skips it once)
     report_url: str = ""             # where the report is published, for the link in the Slack message
+    report_title: str = ""           # a line under the report's heading, such as the client's name; the overview shows it too
     niche: list = field(default_factory=list)   # what buyers in your niche write ("Shopify"): the report splits the numbers by it
 
     @property
@@ -248,6 +250,7 @@ def load(root="."):
                     "terms": _strings(n.get("terms"), "namesake terms")} for n in _tables(d, "namesake")],
                   max(1, min(5, _number(scan, "repeats", "[scan] repeats", 1, int))), _bool(scan, "search_queries", "[scan] search_queries", False),
                   judge=_bool(scan, "judge", "[scan] judge", True), report_url=_str(_table(d, "report"), "url", "[report] url"),
+                  report_title=_str(_table(d, "report"), "title", "[report] title")[:120],
                   niche=[b["niche"].strip()] if isinstance(b.get("niche"), str) and b["niche"].strip() else _strings(b.get("niche") or None, "[brand] niche"))
 
 

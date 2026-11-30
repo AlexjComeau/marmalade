@@ -97,7 +97,7 @@ class Look(unittest.TestCase):
     def test_answers_read_full_width_under_their_question(self):
         m, page = self.page()
         self.assertIn('<tr class="arow"><td colspan="5"><details><summary>Read the', page)
-        self.assertRegex(page, r'<div class="ans"><div class="ah"><b>[^<]+</b><span class="chip')
+        self.assertRegex(page, r'<div class="ans" data-engine="[a-z_]+"><div class="ah"><b>[^<]+</b><span class="chip')
         self.assertIn('<div class="ab"><p>', page)
         self.assertNotIn("white-space:pre-wrap;font-size:13.5px", page)        # the old wall of text
 

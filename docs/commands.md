@@ -23,6 +23,18 @@ Build a made-up project and its report, with no key and no network.
 | - | - |
 | `--open` | open the report in your browser |
 
+### `marmalade overview [--days {7,30,90}] [--out OUT] [--open] [--json] [FOLDER ...]`
+
+One page across several project folders: each client's visibility, its move since the last scan, who leads it, alerts and the next step.
+
+| Argument | Meaning |
+| - | - |
+| `folders` | project folders; by default every subfolder here that holds marmalade.toml |
+| `--days` | the period to report on (default 30) |
+| `--out` | where to write the page (default marmalade-overview.html here) |
+| `--open` | open the page in your browser |
+| `--json` | print the result as JSON, for scripts and agents |
+
 ### `marmalade init [--site DOMAIN] [--no-draft] [--example PACK] [--category CATEGORY] [--city CITY] [--no-agents]`
 
 Start a project here: writes marmalade.toml and facts.md.

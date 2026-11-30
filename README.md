@@ -230,6 +230,11 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
   that agent on your machine, so a developer tool can see whether coding agents recommend it. Each uses your own plan, not Treg.
 - **Your data as files.** `marmalade export` writes the numbers, the plan and every stored answer as CSV, and
   `marmalade report --md` writes a short Markdown version for a pull request or a wiki.
+- **Several clients.** `marmalade overview` reads every client's project folder and writes one page: each
+  client's visibility, its move since the last scan, who leads it, alerts and the next step. `[report] title`
+  puts the client's name on each report ([for agencies](docs/agencies.md)).
+- **A report you can narrow.** The Questions table filters itself by topic, persona and engine, and a search
+  box finds a word in the questions and in the answers under them.
 - **Your existing questions.** `marmalade add-prompt --from export.csv` imports a list from another tracker
   or a spreadsheet. `marmalade suggest --from calls.txt` hands sales call notes or support tickets to your
   agent, which pulls out the questions your buyers ask in their own words.

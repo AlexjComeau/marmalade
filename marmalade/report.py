@@ -73,7 +73,7 @@ mark{background:var(--chip);color:inherit;border-radius:3px;padding:0 3px;font-w
 .headline{font-size:20px;font-weight:500;line-height:1.45;margin:0 0 20px;max-width:760px;letter-spacing:-.2px}.tile .v.quiet{font-size:22px;letter-spacing:0;padding:8px 0 4px}
 .first{margin-top:12px}.first ol{margin:8px 0 6px;padding-left:22px}.first li{margin:4px 0;overflow-wrap:anywhere}.first a{color:var(--accent-text);font-size:13px}
 a{color:inherit}footer{margin-top:48px;color:var(--muted);font-size:13px}.wrap{word-break:break-word}
-.quote{margin:0 0 14px;padding:0 0 0 14px;border-left:3px solid var(--s1)}.quote:last-child{margin-bottom:0}.quote p{margin:0 0 3px}.quote cite{font-style:normal;font-size:12.5px;color:var(--muted)}
+.client{font-size:15px;color:var(--ink2);margin:-8px 0 12px}.filters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:0 0 8px}.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.lbl{font-size:12px;color:var(--muted)}.tog{font:inherit;font-size:11.5px;background:var(--chip);color:var(--ink2);border:1px solid var(--grid);border-radius:999px;padding:1px 9px;cursor:pointer}.tog[aria-pressed="false"]{opacity:.45;text-decoration:line-through}.tog:focus-visible,.find:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.find{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--grid);border-radius:8px;background:var(--surface);color:var(--ink);min-width:230px}.hide{display:none}#count{font-size:12.5px;color:var(--muted);margin:0 0 8px;min-height:1.2em}.quote{margin:0 0 14px;padding:0 0 0 14px;border-left:3px solid var(--s1)}.quote:last-child{margin-bottom:0}.quote p{margin:0 0 3px}.quote cite{font-style:normal;font-size:12.5px;color:var(--muted)}
 """ % (*LIGHT, *DARK)
 
 e = html.escape
@@ -269,9 +269,54 @@ def _answers(prompt, m):
         searched = f'<div class="src">Searched for: {e("; ".join(a["queries"][:6]))}</div>' if a.get("queries") else ""
         cited = f'<div class="src">Cites: {" &middot; ".join(_link(u) for u in a["urls"])}</div>' if a["urls"] else ""
         cut = '<p class="cut">Shortened here. <code>marmalade export</code> writes every answer in full.</p>' if a.get("cut") else ""
-        parts.append(f'<div class="ans"><div class="ah"><b>{e(label(a["engine"]))}</b>{chips}</div>'
+        parts.append(f'<div class="ans" data-engine="{e(a["engine"])}"><div class="ah"><b>{e(label(a["engine"]))}</b>{chips}</div>'
                      f'<div class="ab">{layout.answer_html(a["text"], known)}{cut}</div>{searched}{cited}</div>')
     return f'<details><summary>Read {"the answer" if len(rows) == 1 else f"the {len(rows)} answers"} from {e(_date(m["latest"]["day"]))}</summary>{"".join(parts)}</details>'
+
+
+def _filters(m):
+    """The bar above the Questions table: toggles for each topic, persona and engine with two or more values, a search
+    box over the questions and their answers, and a count. Plain buttons and an input, so it works with a keyboard and
+    a screen reader; FILTER_JS does the showing and hiding, and without scripts the table is simply whole."""
+    if len(m["prompts"]) < 2:
+        return ""
+    label = lambda x: ENGINES.get(x, {}).get("label", x)
+    groups = [("topic", "Topic", list(dict.fromkeys(p["topic"] for p in m["prompts"]))),
+              ("persona", "Asked as", list(dict.fromkeys(p.get("persona") or "" for p in m["prompts"] if p.get("persona")))),
+              ("engine", "Engine", [x["engine"] for x in m.get("engines") or []])]
+    out = []
+    for kind, name, values in groups:
+        if len(values) < 2:
+            continue
+        shown = (lambda v: label(v)) if kind == "engine" else (lambda v: v.replace("_", " ").capitalize() if kind == "persona" else v)
+        out.append(f'<div class="grp"><span class="lbl">{name}</span>' + "".join(
+            f'<button type="button" class="tog" aria-pressed="true" data-k="{kind}" data-v="{e(v)}">{e(shown(v))}</button>' for v in values) + "</div>")
+    out.append('<div class="grp"><input class="find" type="search" id="find" placeholder="Search questions and answers" aria-label="Search questions and answers">'
+               '<button type="button" class="tog" id="reset">Show all</button></div>')
+    return '<div class="filters" id="filters">' + "".join(out) + '</div><p id="count" aria-live="polite"></p>'
+
+
+# Vanilla, inline, no network: toggles narrow the Questions table by topic, persona and engine, and the search box matches
+# the question row and the answers under it. An answer card from an engine that is switched off is hidden with its row's
+# other cards; a row stays when any of its engines is on.
+FILTER_JS = """<script>(function(){var bar=document.getElementById('filters');if(!bar)return;var find=document.getElementById('find'),count=document.getElementById('count'),
+rows=[].slice.call(document.querySelectorAll('tr.qr')),togs=[].slice.call(bar.querySelectorAll('.tog[data-k]'));
+function on(kind){var s={},all=true;togs.forEach(function(b){if(b.getAttribute('data-k')===kind){var v=b.getAttribute('aria-pressed')!=='false';s[b.getAttribute('data-v')]=v;if(!v)all=false}});return {set:s,all:all}}
+function apply(){var t=on('topic'),p=on('persona'),g=on('engine'),q=find.value.trim().toLowerCase(),shown=0;
+rows.forEach(function(r){var a=r.nextElementSibling,arow=a&&a.classList.contains('arow')?a:null,ok=true;
+if(!t.all&&t.set[r.getAttribute('data-topic')]===false)ok=false;
+if(ok&&!p.all&&p.set[r.getAttribute('data-persona')]===false)ok=false;
+var eng=(r.getAttribute('data-engines')||'').split(' ').filter(Boolean);
+if(ok&&!g.all&&eng.length&&!eng.some(function(x){return g.set[x]!==false}))ok=false;
+var text=r.textContent.toLowerCase();
+if(arow){[].slice.call(arow.querySelectorAll('.ans')).forEach(function(c){var off=!g.all&&g.set[c.getAttribute('data-engine')]===false;c.classList.toggle('hide',off);if(!off)text+=' '+c.textContent.toLowerCase()})}
+if(ok&&q&&text.indexOf(q)<0)ok=false;
+r.classList.toggle('hide',!ok);if(arow)arow.classList.toggle('hide',!ok);if(ok)shown++});
+count.textContent=shown===rows.length&&!q?'':'Showing '+shown+' of '+rows.length+' questions'}
+togs.forEach(function(b){b.addEventListener('click',function(){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='false'?'true':'false');apply()})});
+find.addEventListener('input',apply);
+document.getElementById('reset').addEventListener('click',function(){togs.forEach(function(b){b.setAttribute('aria-pressed','true')});find.value='';apply();find.focus()});
+})();</script>"""
 
 
 def _who(p):
@@ -341,15 +386,16 @@ def _also_tile(m):
             f'<div class="d">in {pct(top["all"])} of answers, not tracked yet</div></div>')
 
 
-def render(m, actions, site, demo=False):
+def render(m, actions, site, demo=False, title=""):
     """The whole report as one HTML page -> str. `m` is metrics.compute, `actions` is the plan, `site` is the site
-    check (or None to leave that section out), and `demo` adds a "Demo data" label."""
+    check (or None to leave that section out), `demo` adds a "Demo data" label and `title` is the line under the
+    heading from `[report] title`, such as a client's name."""
     me, before = m["me"], m["before"] or {}
     demand_ = m.get("demand")
     top = max((s["visibility"] for s in m["board"]), default=0) or 1
     h = [f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(m["brand"])} on the AI shortlist</title><style>{CSS}</style></head><body><main><div id="tip"></div>']
     h.append(f'<a class="brand" href="{REPO}">{LOGO}</a>')
-    h.append(f'<h1>{e(m["brand"])} on the AI shortlist</h1><p class="sub">{_n(m["answers"], "answer")} to {_n(m["prompts_n"], "question")} '
+    h.append(f'<h1>{e(m["brand"])} on the AI shortlist</h1>' + (f'<p class="client">{e(title)}</p>' if title else "") + '<p class="sub">{_n(m["answers"], "answer")} to {_n(m["prompts_n"], "question")} '
              f'across {_n(m["engines_n"], "engine")}, {e(_when(m))}.' + (' <span class="chip">Demo data, not real brands</span>' if demo else "") + "</p>")
     h.append(f'<p class="headline">{e(headline(m))}</p>')
     if covers(m):
@@ -499,14 +545,16 @@ def render(m, actions, site, demo=False):
 
     h.append(_niche(m))
     h.append('<h2>Questions</h2><p class="note">Weakest first. "Who AI named" is every brand you track that the answers name, most named first, then names they list that you do not track yet. '
-             'Open a question to read what each engine said.</p><div class="card scroll"><table><tr><th>Question</th><th>Topic</th><th class="n">Visibility</th><th class="n">Citation share</th><th>Who AI named</th></tr>')
+             'Open a question to read what each engine said.</p>' + _filters(m) + '<div class="card scroll"><table><tr><th>Question</th><th>Topic</th><th class="n">Visibility</th><th class="n">Citation share</th><th>Who AI named</th></tr>')
+    latest = (m.get("latest") or {}).get("answers", {})
     for p in m["prompts"]:
         vol = ((demand_ or {}).get("questions") or {}).get(p["prompt"].lower())
         chip = f' <span class="chip" title="Searches a month in AI tools for this exact question">{vol:,} a month</span>' if vol else ""
         read = _answers(p["prompt"], m)
-        h.append(f'<tr{" class=\"q\"" if read else ""}><td class="wrap">{e(p["prompt"])}{chip}</td><td class="topic">{e(p["topic"])}</td><td class="n">{pct(p["visibility"])}</td>'
+        tags = f' data-topic="{e(p["topic"])}" data-persona="{e(p.get("persona") or "")}" data-engines="{e(" ".join(sorted({a["engine"] for a in latest.get(p["prompt"]) or []})))}"'
+        h.append(f'<tr class="qr{" q" if read else ""}"{tags}><td class="wrap">{e(p["prompt"])}{chip}</td><td class="topic">{e(p["topic"])}</td><td class="n">{pct(p["visibility"])}</td>'
                  f'<td class="n">{pct(p["citation"])}</td><td class="who">{_who(p)}</td></tr>' + (f'<tr class="arow"><td colspan="5">{read}</td></tr>' if read else ""))
-    h.append("</table></div>")
+    h.append("</table></div>" + (FILTER_JS if len(m["prompts"]) > 1 else ""))
 
     if m.get("searches"):
         h.append('<h2>What ChatGPT searched for</h2><p class="note">ChatGPT runs its own web searches before it answers. These are the searches it reported for your questions. A page that matches one has a better chance of being read.</p>'

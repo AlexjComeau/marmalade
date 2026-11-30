@@ -242,6 +242,11 @@ ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
 - **Deine Daten als Dateien.** `marmalade export` schreibt die Kennzahlen, den Plan und jede gespeicherte
   Antwort als CSV, und `marmalade report --md` schreibt eine kurze Markdown-Fassung für einen Pull Request
   oder ein Wiki.
+- **Mehrere Kunden.** `marmalade overview` liest den Projektordner jedes Kunden und schreibt eine einzige Seite:
+  die Sichtbarkeit jedes Kunden, seine Bewegung seit dem letzten Scan, wer vorn liegt, Warnungen und den nächsten
+  Schritt. `[report] title` setzt den Namen des Kunden auf jeden Report ([für Agenturen](docs/agencies.md)).
+- **Ein Report, den du eingrenzen kannst.** Die Fragen-Tabelle filtert sich selbst nach Thema, Persona und Engine,
+  und ein Suchfeld findet ein Wort in den Fragen und in den Antworten darunter.
 - **Deine vorhandenen Fragen.** `marmalade add-prompt --from export.csv` importiert eine Liste aus einem
   anderen Tracker oder einer Tabelle. `marmalade suggest --from calls.txt` gibt Notizen aus Sales-Calls
   oder Support-Tickets an deinen Agenten, der daraus die Fragen deiner Käufer in ihren eigenen Worten zieht.
