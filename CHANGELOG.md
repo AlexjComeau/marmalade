@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - Several countries in one project. A question can carry its own `country` and `language` in marmalade.toml
   (`marmalade add-prompt "..." --country DE --language de`, or a `country` column in an imported CSV), and it goes

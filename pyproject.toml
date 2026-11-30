@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "marmalade-ai"
-version = "0.4.0"
+version = "0.5.0"
 description = "Open source alternative to Profound, Peec AI and Jam: find out which brands AI recommends to your buyers."
 readme = "docs/pypi.md"            # PyPI cannot show the README's relative images, so it gets a short page of its own
 requires-python = ">=3.12"
