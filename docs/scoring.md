@@ -49,6 +49,13 @@ shows a band, such as plus or minus 9 points. It is the 95% interval for a share
 answers. When two periods or two scans are compared, a change smaller than their combined band is
 labelled "within noise". Read it as no change.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="noise-dark.svg">
+    <img src="noise-light.svg" width="1100" alt="Visibility of 43% over 118 answers has a band of plus or minus 9 points, 34% to 52%. Against the next scan, a move to 47% is within noise and a move to 58% is real. The band narrows with more answers: plus or minus 19 at 25, 9 at 118 and 6 at 300.">
+  </picture>
+</p>
+
 To read a number, take the live report: visibility of 43% (plus or minus 9) over 118 counted answers.
 That means 43 of every 100 counted answers named PostHog, give or take the 9-point band. Ask the same
 questions again and the figure would probably land between 34% and 52%. A move from 43% to 47% sits
@@ -106,6 +113,13 @@ repeats, a pair counts as naming you when at least half of its answers did.
 
 The plan is what `marmalade analyse` stores: every piece of work the answers point to, in order. Each item
 is an action, such as `wr_0e7dbfd7`.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="plan-dark.svg">
+    <img src="plan-light.svg" width="1100" alt="Five things the answers can show each lead to a kind of action (write a page, fix a page, site setup, get listed, join a thread). The plan ranks them by the share of answers they touch, with AI bots that are turned away first.">
+  </picture>
+</p>
 
 | Kind | Rule |
 | - | - |

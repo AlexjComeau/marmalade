@@ -64,6 +64,13 @@ Vercel, Cloudflare or Netlify: [traffic.md](traffic.md).
 `marmalade start yoursite.com` (or `init --site`) makes one call, under a cent, that reads your site and
 drafts five topics with five wordings each. The five wordings are:
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="questions-dark.svg">
+    <img src="questions-light.svg" width="1100" alt="marmalade start reads your site in one call, under a cent, and drafts 5 topics with 5 wordings each. One topic, agency crm, opened: a wording that names your niche, a specific case, a 'best' wording, a chat-style wording and a how-to. No question names you or a rival.">
+  </picture>
+</p>
+
 1. One that names your niche (the platform, ecosystem, place or kind of customer you serve) and asks which
    product to use. A smaller brand gets named here, because a bare category question such as "best crm" is
    won by the biggest brands.

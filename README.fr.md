@@ -121,6 +121,13 @@ des scores au plan, se déduit de ces réponses stockées. Chaque réponse est �
 avec la même clé Treg, et la version du modèle est stockée avec l'évaluation
 ([ce qu'on demande à Jev, mot pour mot](docs/judging.md)).
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/questions-dark.svg">
+    <img src="docs/questions-light.svg" width="1100" alt="marmalade start lit votre site en un seul appel, pour moins d'un centime, et rédige 5 thèmes de 5 formulations chacun. Un thème, agency crm, ouvert : une formulation qui nomme votre niche, un cas précis, une formulation « best », une formulation façon chat et une question pratique. Aucune question ne vous nomme, ni un concurrent.">
+  </picture>
+</p>
+
 ## Ce que vous obtenez
 
 <p align="center">
@@ -151,6 +158,13 @@ viennent de questions où n'importe quelle marque pouvait gagner. Chaque chiffre
   </picture>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/noise-dark.svg">
+    <img src="docs/noise-light.svg" width="1100" alt="Une visibilité de 43 % sur 118 réponses a une marge de plus ou moins 9 points, de 34 % à 52 %. Face au scan suivant, 47 % reste dans le bruit et 58 % est un vrai changement. Avec plus de réponses, la marge se resserre : plus ou moins 19 à 25 réponses, 9 à 118 et 6 à 300.">
+  </picture>
+</p>
+
 ### Qui est nommé, et comment
 
 - **Un classement** face aux concurrents que vous choisissez, avec la part de voix de chaque marque, une courbe de tendance
@@ -171,13 +185,12 @@ viennent de questions où n'importe quelle marque pouvait gagner. Chaque chiffre
 
 `marmalade analyse` transforme les réponses en plan : des actions classées de cinq types.
 
-| Type | Détecté quand |
-| - | - |
-| Écrire une page | Une question avec trois réponses ou plus vous nomme dans 34% d'entre elles ou moins, que des concurrents la gagnent ou qu'aucun ne soit encore nommé |
-| Corriger une page | Votre page est citée mais la réponse ne vous nomme pas ; une réponse se trompe sur un fait ; une de vos pages que les moteurs citent renvoie une erreur 404, est en noindex ou désigne une autre page comme canonique ; ou une page d'avis ou GitHub citée dans les réponses sur vous doit être vérifiée avec vos faits |
-| Configuration du site | robots.txt ou votre CDN refuse les robots d'IA ; ou il n'y a pas de llms.txt, pas de sitemap, pas de données structurées, pas de texte ni de prix sans JavaScript, pas de documentation en Markdown pour les agents de code, ou il y a des pages avec presque aucun texte qui leur soit propre |
-| Se faire référencer | Une page tierce porte vos concurrents dans des réponses d'où vous êtes absent |
-| Rejoindre une discussion | Un fil que les moteurs citent nomme vos concurrents et pas vous |
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/plan-dark.svg">
+    <img src="docs/plan-light.svg" width="1100" alt="Cinq choses que les réponses peuvent montrer mènent chacune à un type d'action (Écrire une page, Corriger une page, Configuration du site, Se faire référencer, Rejoindre une discussion). Le plan les classe selon la part des réponses concernées, les bots d'IA refusés en premier.">
+  </picture>
+</p>
 
 Chaque action indique combien de réponses la justifient et vient avec des instructions que vous pouvez donner à votre propre
 agent d'IA. `marmalade next` dit ce qui vaut la peine d'être fait maintenant. `marmalade brief ID` écrit un brief de page à partir
@@ -311,6 +324,13 @@ option seule :
 
 Voici ce que Jam, Peec AI, OtterlyAI et Profound affichent sur leurs propres sites, lu le 26 November 2026, face à
 Marmalade. Chaque forfait et chaque fonction, avec chaque produit nommé, sont dans [docs/compare.md](docs/compare.md).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/same-tracking-dark.svg">
+    <img src="docs/same-tracking-light.svg" width="1100" alt="Le même suivi, par mois : Jam Starting out $144 contre environ $4.80 avec Marmalade ; Peec AI Starter $95 contre environ $7.40 ; OtterlyAI Standard 189 € contre environ $26. Prix relevés le 26 novembre 2026.">
+  </picture>
+</p>
 
 | | Marmalade | Les outils hébergés |
 | - | - | - |

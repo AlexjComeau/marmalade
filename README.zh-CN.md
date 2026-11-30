@@ -93,6 +93,13 @@ pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 
 Marmalade 通过 Treg 发出每个问题，并把完整回答存储在你的机器上。从得分到计划，其余一切都由这些已存的回答得出。每条回答只由 Jev 评分一次，通过同一个 Treg 密钥，模型的版本会和评分一起存储（[它被问了什么，逐字列出](docs/judging.md)）。
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/questions-dark.svg">
+    <img src="docs/questions-light.svg" width="1100" alt="marmalade start 用一次调用（不到一美分）读取你的网站，起草 5 个主题，每个主题 5 种问法。展开一个主题 agency crm：点出你所在细分领域的问法、一个具体场景、“best”式问法、聊天式问法和一个怎么做的问题。没有任何问题提到你或竞争对手。">
+  </picture>
+</p>
+
 ## 你能得到什么
 
 <p align="center">
@@ -119,6 +126,13 @@ Marmalade 通过 Treg 发出每个问题，并把完整回答存储在你的机�
   </picture>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/noise-dark.svg">
+    <img src="docs/noise-light.svg" width="1100" alt="在 118 条回答上可见度为 43%，误差带为正负 9 个百分点，即 34% 到 52%。与下一次扫描相比，47% 在噪声范围内，58% 是真实变化。回答越多，误差带越窄：25 条时正负 19，118 条时正负 9，300 条时正负 6。">
+  </picture>
+</p>
+
 ### 谁被点名，以及怎么被点名
 
 - **排行榜。** 与你选定的竞争对手对比，附带每个品牌的声量份额、趋势线，以及按引擎、主题、问题、买家阶段、提问者和受众的细分。
@@ -131,13 +145,12 @@ Marmalade 通过 Treg 发出每个问题，并把完整回答存储在你的机�
 
 `marmalade analyse` 把回答变成计划：按优先级排序的行动，共五类。
 
-| 类型 | 触发条件 |
-| - | - |
-| 写一个页面 | 一个问题有三条或更多回答，点名你的回答只占 34% 或更少，无论是竞争对手赢下了它，还是还没有任何竞争对手被点名 |
-| 修一个页面 | 你的页面被引用了，但回答没有点名你；某条回答说错了事实；引擎引用的你的某个页面现在返回 404、标了 noindex，或把另一个页面设为 canonical；或者提到你的回答所引用的评测网站或 GitHub 页面，需要对照你的事实核对一遍 |
-| 网站设置 | robots.txt 或你的 CDN 拒绝了 AI 爬虫；或者没有 llms.txt、没有 sitemap、没有结构化数据、不启用 JavaScript 就看不到文字或价格、没有给编程智能体读的 Markdown 文档，或者有些页面自身几乎没有文字 |
-| 获得收录 | 某个第三方页面把你的竞争对手带进了你缺席的回答 |
-| 加入讨论串 | 引擎引用的某个讨论串点名了你的竞争对手，没有点名你 |
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/plan-dark.svg">
+    <img src="docs/plan-light.svg" width="1100" alt="回答可能显示的五种情况各对应一类行动（写一个页面、修一个页面、网站设置、获得收录、加入讨论串）。计划按涉及回答的比例排序，被拒之门外的 AI 爬虫排在最前。">
+  </picture>
+</p>
 
 每项行动都会说明背后有多少条回答，并附带可以交给你自己的智能体的说明。`marmalade next` 会告诉你现在值得做什么。`marmalade brief ID` 会根据回答和引擎引用的页面写出一份页面简报：谁取代你被点名、那些页面有哪些你的页面缺少的内容、一份大纲，以及你可以使用的事实。你的智能体或撰稿人来起草页面，或者由 `marmalade draft ID` 根据简报和你的事实写出第一稿，通过 Treg 或你电脑上的编码智能体。草稿检查 `marmalade check draft.md --for ID` 会把任何草稿与简报对照，并列出任何不在你的事实文件中的数字。
 
@@ -231,6 +244,13 @@ Claude 是付费追踪工具收费最高的引擎。Jam 把它作为附加项出
 ## 与托管型追踪工具对比
 
 下面是 Jam、Peec AI、OtterlyAI 和 Profound 在各自网站上列出的内容（2026 年 11 月 26 日读取），与 Marmalade 的做法对比。每个套餐和功能，并点明每个产品，见 [docs/compare.md](docs/compare.md)。
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/same-tracking-dark.svg">
+    <img src="docs/same-tracking-light.svg" width="1100" alt="同样的追踪，每月：Jam Starting out $144，Marmalade 约 $4.80；Peec AI Starter $95，约 $7.40；OtterlyAI Standard 189 欧元，约 $26。价格读取于 2026 年 11 月 26 日。">
+  </picture>
+</p>
 
 | | Marmalade | 托管型追踪工具 |
 | - | - | - |

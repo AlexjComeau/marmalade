@@ -90,6 +90,13 @@ pipxは初めてですか。[先にインストールしてください](https:/
 
 Marmaladeは各質問をTreg経由で投げ、完全な回答をお使いのマシンに保存します。スコアからプランまで、それ以外の結果はすべて、保存した回答から導き出します。各回答は、同じTregキーを通じて、Jevが1回だけ採点します。モデルのバージョンは採点結果と一緒に保存されます([Jevに何を尋ねているか(原文のまま)](docs/judging.md))。
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/questions-dark.svg">
+    <img src="docs/questions-light.svg" width="1100" alt="marmalade start は1回の呼び出し（1セント未満）でサイトを読み、5つのトピックをそれぞれ5通りの言い方で下書きします。トピック agency crm を開いた例：ニッチを含む言い方、具体的なケース、best を使う言い方、チャット風の言い方、やり方を尋ねる質問。どの質問にも自社や競合の名前は入りません。">
+  </picture>
+</p>
+
 ## できること
 
 <p align="center">
@@ -116,6 +123,13 @@ Marmaladeは各質問をTreg経由で投げ、完全な回答をお使いのマ�
   </picture>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/noise-dark.svg">
+    <img src="docs/noise-light.svg" width="1100" alt="118件の回答での可視性43%には±9ポイントの幅があり、34%から52%です。次のスキャンと比べると、47%はノイズの範囲内、58%は本当の変化です。回答が増えると幅は狭まります：25件で±19、118件で±9、300件で±6。">
+  </picture>
+</p>
+
 ### 誰が、どのように挙げられるか
 
 - **リーダーボード。** 選んだ競合との比較に、ブランドごとのシェア・オブ・ボイス、推移グラフ、そしてエンジン別、トピック別、質問別、購入者の段階別、質問者別、オーディエンス別の内訳が付きます。
@@ -128,13 +142,12 @@ Marmaladeは各質問をTreg経由で投げ、完全な回答をお使いのマ�
 
 `marmalade analyse` は、回答を5種類の優先順位付きアクションからなるプランに変えます。
 
-| 種類 | 該当する条件 |
-| - | - |
-| ページを書く | 3件以上の回答がある質問で、あなたが挙がるのがそのうち34%以下。競合が勝っている場合も、まだどの競合も挙がっていない場合も含みます |
-| ページを直す | あなたのページが引用されているのに回答があなたの名前を挙げていない、回答が事実を間違えている、エンジンが引用するあなたのページが404を返す・noindexになっている・別のページをcanonicalにしている、またはあなたについての回答が引用するレビューサイトやGitHubのページを事実と照らし合わせる必要がある |
-| サイト設定 | robots.txtやCDNがAIボットを拒否している、llms.txtがない、サイトマップがない、構造化データがない、JavaScriptなしで読めるテキストや価格がない、コーディングエージェント向けのMarkdownドキュメントがない、固有のテキストがほとんどないページがある |
-| 掲載を獲得する | 第三者のページが、あなたが挙がっていない回答に競合を運んでいる |
-| スレッドに参加する | エンジンが引用するスレッドが、あなたではなく競合の名前を挙げている |
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/plan-dark.svg">
+    <img src="docs/plan-light.svg" width="1100" alt="回答が示す5つのことが、それぞれ1種類のアクション（ページを書く、ページを直す、サイト設定、掲載を獲得する、スレッドに参加する）につながります。プランは関係する回答の割合で順位を付け、拒否されているAIボットが最初に来ます。">
+  </picture>
+</p>
 
 各アクションには、裏付けとなる回答の数が示され、お使いのAIエージェントに渡せる指示が付いています。`marmalade next` は、今やる価値があることを教えます。`marmalade brief ID` は、回答とエンジンが引用するページから、ページのブリーフを書きます。あなたの代わりに名前が挙がっているのは誰か、引用されているページにあってあなたのページにないものは何か、構成案、使ってよい事実が含まれます。ページは、お使いのエージェントかライターが下書きします。あるいは `marmalade draft ID` が、ブリーフと事実から最初の下書きを書きます。Treg経由か、お使いのマシンのコーディングエージェントのどちらかです。下書きチェックの `marmalade check draft.md --for ID` は、どの下書きもブリーフと照らし合わせ、事実ファイルにない数値を一覧にします。
 
@@ -228,6 +241,13 @@ Claudeは、有料トラッカーが最も高く課金するエンジンです�
 ## ホスト型トラッカーとの比較
 
 Jam、Peec AI、OtterlyAI、Profoundが各社のサイトに掲載している内容(26 November 2026に確認)と、Marmaladeの内容を比べます。全プランと機能を、製品名を挙げて比較した内容: [docs/compare.md](docs/compare.md)。
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/same-tracking-dark.svg">
+    <img src="docs/same-tracking-light.svg" width="1100" alt="同じトラッキングの月額：Jam Starting out は$144、Marmaladeなら約$4.80。Peec AI Starter は$95、約$7.40。OtterlyAI Standard は189ユーロ、約$26。価格は2026年11月26日時点。">
+  </picture>
+</p>
 
 | | Marmalade | ホスト型トラッカー |
 | - | - | - |

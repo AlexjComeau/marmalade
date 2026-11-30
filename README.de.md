@@ -126,6 +126,13 @@ andere, von den Scores bis zum Plan, wird aus diesen gespeicherten Antworten abg
 bewertet Jev einmal, über denselben Treg-Key, und die Version des Modells wird zusammen mit der Bewertung
 gespeichert ([was Jev fragt, Wort für Wort](docs/judging.md)).
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/questions-dark.svg">
+    <img src="docs/questions-light.svg" width="1100" alt="marmalade start liest deine Website in einem Aufruf für unter einen Cent und entwirft 5 Themen mit je 5 Formulierungen. Ein Thema, agency crm, aufgeklappt: eine Formulierung mit deiner Nische, ein konkreter Fall, eine „best“-Formulierung, eine im Chat-Stil und eine Anleitungsfrage. Keine Frage nennt dich oder einen Konkurrenten.">
+  </picture>
+</p>
+
 ## Was du bekommst
 
 <p align="center">
@@ -157,6 +164,13 @@ jede Marke gewinnen könnte. Jede Kennzahl wird aus Antworten wie dieser berechn
   </picture>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/noise-dark.svg">
+    <img src="docs/noise-light.svg" width="1100" alt="Eine Sichtbarkeit von 43 % über 118 Antworten hat ein Band von plus/minus 9 Punkten, also 34 % bis 52 %. Im Vergleich mit dem nächsten Scan liegt ein Wert von 47 % im Rauschen, einer von 58 % ist eine echte Bewegung. Mit mehr Antworten wird das Band schmaler: plus/minus 19 bei 25, 9 bei 118 und 6 bei 300.">
+  </picture>
+</p>
+
 ### Wer genannt wird, und wie
 
 - **Ein Leaderboard** gegen die Wettbewerber, die du auswählst, mit dem Share of Voice jeder Marke, einer
@@ -179,13 +193,12 @@ jede Marke gewinnen könnte. Jede Kennzahl wird aus Antworten wie dieser berechn
 
 `marmalade analyse` macht aus den Antworten den Plan: nach Priorität geordnete Aktionen in fünf Arten.
 
-| Art | Wann sie erscheint |
-| - | - |
-| Seite schreiben | Eine Frage mit drei oder mehr Antworten nennt dich in 34% davon oder weniger, ob nun Wettbewerber sie gewinnen oder noch gar keiner genannt wird |
-| Seite korrigieren | Deine Seite wird zitiert, aber die Antwort nennt dich nicht; eine Antwort liegt bei einem Fakt falsch; eine deiner Seiten, die die Engines zitieren, liefert 404, steht auf noindex oder nennt eine andere Seite als Canonical; oder eine Bewertungs- oder GitHub-Seite, die Antworten über dich zitieren, sollte mit deinen Fakten abgeglichen werden |
-| Website-Setup | robots.txt oder dein CDN weist KI-Bots ab, oder es gibt keine llms.txt, keine Sitemap, keine strukturierten Daten, keinen Text und keine Preise ohne JavaScript, keine Markdown-Doku für Coding-Agenten, oder Seiten mit kaum eigenem Text |
-| Eintragen lassen | Eine Seite eines Dritten bringt deine Wettbewerber in Antworten, in denen du fehlst |
-| In eine Diskussion einsteigen | Ein Thread, den die Engines zitieren, nennt deine Wettbewerber und nicht dich |
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/plan-dark.svg">
+    <img src="docs/plan-light.svg" width="1100" alt="Fünf Dinge, die die Antworten zeigen können, führen je zu einer Art von Aktion (Seite schreiben, Seite korrigieren, Website-Setup, Eintragen lassen, In eine Diskussion einsteigen). Der Plan ordnet sie nach dem Anteil der Antworten, die sie betreffen; abgewiesene KI-Bots kommen zuerst.">
+  </picture>
+</p>
 
 Jede Aktion nennt, wie viele Antworten dahinterstehen, und kommt mit Anweisungen, die du an deinen eigenen
 KI-Agenten übergeben kannst. `marmalade next` sagt, was sich jetzt lohnt. `marmalade brief ID` schreibt ein
@@ -324,6 +337,13 @@ Engines unter dieser Zusatzoption allein:
 Das ist, was Jam, Peec AI, OtterlyAI und Profound auf ihren eigenen Websites auflisten, gelesen am
 26 November 2026, im Vergleich zu Marmalade. Jeder Plan und jede Funktion, mit Nennung jedes Produkts, steht
 in [docs/compare.md](docs/compare.md).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/same-tracking-dark.svg">
+    <img src="docs/same-tracking-light.svg" width="1100" alt="Gleiches Tracking, pro Monat: Jam Starting out $144 gegenüber etwa $4.80 mit Marmalade; Peec AI Starter $95 gegenüber etwa $7.40; OtterlyAI Standard 189 € gegenüber etwa $26. Preise vom 26. November 2026.">
+  </picture>
+</p>
 
 | | Marmalade | Die gehosteten Tracker |
 | - | - | - |

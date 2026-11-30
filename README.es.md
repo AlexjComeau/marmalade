@@ -121,6 +121,13 @@ desde las puntuaciones hasta el plan, se calcula a partir de esas respuestas gua
 respuesta una sola vez, con la misma clave de Treg, y la versión del modelo se guarda junto con la calificación
 ([qué se le pregunta a Jev, palabra por palabra](docs/judging.md)).
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/questions-dark.svg">
+    <img src="docs/questions-light.svg" width="1100" alt="marmalade start lee tu sitio en una sola llamada, por menos de un centavo, y redacta 5 temas con 5 formulaciones cada uno. Un tema, agency crm, abierto: una formulación que nombra tu nicho, un caso concreto, una formulación «best», una al estilo chat y una pregunta de cómo hacerlo. Ninguna pregunta te nombra a ti ni a un competidor.">
+  </picture>
+</p>
+
 ## Qué obtienes
 
 <p align="center">
@@ -151,6 +158,13 @@ Cada cifra se calcula a partir de respuestas como esta ([cómo, en detalle](docs
   </picture>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/noise-dark.svg">
+    <img src="docs/noise-light.svg" width="1100" alt="Una visibilidad del 43 % sobre 118 respuestas tiene una banda de más o menos 9 puntos, del 34 % al 52 %. Frente al siguiente escaneo, un 47 % queda dentro del ruido y un 58 % es un cambio real. Con más respuestas la banda se estrecha: más o menos 19 con 25, 9 con 118 y 6 con 300.">
+  </picture>
+</p>
+
 ### A quién nombran y cómo
 
 - **Una clasificación** frente a los competidores que elijas, con la cuota de voz de cada marca, una línea de
@@ -171,13 +185,12 @@ Cada cifra se calcula a partir de respuestas como esta ([cómo, en detalle](docs
 
 `marmalade analyse` convierte las respuestas en el plan: acciones ordenadas de cinco tipos.
 
-| Tipo | Cuándo aparece |
-| - | - |
-| Escribir una página | Una pregunta con tres o más respuestas te nombra en el 34% de ellas o menos, ya sea porque la ganan tus competidores o porque todavía no se nombra a ninguno |
-| Corregir una página | Tu página se cita pero la respuesta no te nombra; una respuesta se equivoca en un dato; una página tuya que citan los motores devuelve 404, dice noindex o señala otra página como canónica; o una página de reseñas o de GitHub que citan las respuestas sobre ti debe revisarse con tus datos |
-| Configuración del sitio | robots.txt o tu CDN rechaza a los bots de IA; o no hay llms.txt, ni sitemap, ni datos estructurados, ni texto o precios sin JavaScript, ni documentación en Markdown para agentes de programación, o hay páginas con casi nada de texto propio |
-| Conseguir que te listen | Una página de terceros lleva a tus competidores a respuestas donde tú no apareces |
-| Unirte a un hilo | Un hilo que citan los motores nombra a tus competidores y no a ti |
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/plan-dark.svg">
+    <img src="docs/plan-light.svg" width="1100" alt="Cinco cosas que pueden mostrar las respuestas llevan cada una a un tipo de acción (Escribir una página, Corregir una página, Configuración del sitio, Conseguir que te listen, Unirte a un hilo). El plan las ordena por la parte de las respuestas que tocan, con los bots de IA bloqueados primero.">
+  </picture>
+</p>
 
 Cada acción indica cuántas respuestas la respaldan y viene con instrucciones que puedes dar a tu propio agente de IA.
 `marmalade next` dice qué conviene hacer ahora. `marmalade brief ID` escribe un brief de página a partir de las
@@ -311,6 +324,13 @@ complemento por sí solo:
 
 Esto es lo que Jam, Peec AI, OtterlyAI y Profound indican en sus propios sitios, leído el 26 de noviembre de 2026,
 frente a Marmalade. Todos los planes y funciones, con cada producto nombrado, están en [docs/compare.md](docs/compare.md).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/same-tracking-dark.svg">
+    <img src="docs/same-tracking-light.svg" width="1100" alt="El mismo seguimiento, al mes: Jam Starting out $144 frente a unos $4.80 con Marmalade; Peec AI Starter $95 frente a unos $7.40; OtterlyAI Standard 189 € frente a unos $26. Precios del 26 de noviembre de 2026.">
+  </picture>
+</p>
 
 | | Marmalade | Los rastreadores alojados |
 | - | - | - |

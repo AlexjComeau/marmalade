@@ -9,6 +9,13 @@ estimates in [engines.md](engines.md). Re-run `marmalade cost` before you quote 
 The Marmalade column leaves out grading. Grading with [Jev](judging.md) is on by default and adds up to
 $0.0001 an answer: about $0.13 a month on the first row and $18 on the biggest row (Jam, At scale).
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="same-tracking-dark.svg">
+    <img src="same-tracking-light.svg" width="1100" alt="The same tracking, a month: Jam Starting out $144 against about $4.80 on Marmalade; Peec AI Starter $95 against about $7.40; OtterlyAI Standard 189 euros against about $26. Prices read 26 November 2026.">
+  </picture>
+</p>
+
 | Product and plan | Listed price | What the plan tracks | Marmalade, same tracking |
 | - | - | - | - |
 | [Jam](https://www.spreadjam.com/pricing), Starting out | $144 a month | 50 questions, weekly, 6 engines (about 1,300 answers a month) | about $4.80 a month |

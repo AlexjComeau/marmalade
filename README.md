@@ -120,6 +120,13 @@ from the scores to the plan, is worked out from those stored answers. Each answe
 through the same Treg key, and the model's version is stored with the grade
 ([what Jev is asked, word for word](docs/judging.md)).
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/questions-dark.svg">
+    <img src="docs/questions-light.svg" width="1100" alt="marmalade start reads your site in one call, under a cent, and drafts 5 topics with 5 wordings each. One topic, agency crm, opened: a wording that names your niche, a specific case, a 'best' wording, a chat-style wording and a how-to. No question names you or a rival.">
+  </picture>
+</p>
+
 ## What you get
 
 <p align="center">
@@ -150,6 +157,13 @@ from questions any brand could win. Each number is worked out from answers like 
   </picture>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/noise-dark.svg">
+    <img src="docs/noise-light.svg" width="1100" alt="Visibility of 43% over 118 answers has a band of plus or minus 9 points, 34% to 52%. Against the next scan, a move to 47% is within noise and a move to 58% is real. The band narrows with more answers: plus or minus 19 at 25, 9 at 118 and 6 at 300.">
+  </picture>
+</p>
+
 ### Who gets named, and how
 
 - **A leaderboard** against the competitors you pick, with each brand's share of voice, a trend line and
@@ -170,13 +184,12 @@ from questions any brand could win. Each number is worked out from answers like 
 
 `marmalade analyse` turns the answers into the plan: ranked actions of five kinds.
 
-| Kind | When it appears |
-| - | - |
-| Write a page | A question with three or more answers names you in 34% of them or fewer, whether competitors win it or none is named yet |
-| Fix a page | Your page is cited but the answer does not name you; an answer gets a fact wrong; a page of yours the engines cite returns 404, says noindex or names another page as its canonical; or a review or GitHub page cited in answers about you should be checked against your facts |
-| Site setup | robots.txt or your CDN turns AI bots away; or there is no llms.txt, no sitemap, no structured data, no text or prices without JavaScript, no Markdown docs for coding agents, or there are pages with almost no text of their own |
-| Get listed | A third-party page carries your competitors into answers you are missing from |
-| Join a thread | A thread the engines quote names your competitors and not you |
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/plan-dark.svg">
+    <img src="docs/plan-light.svg" width="1100" alt="Five things the answers can show each lead to a kind of action (write a page, fix a page, site setup, get listed, join a thread). The plan ranks them by the share of answers they touch, with AI bots that are turned away first.">
+  </picture>
+</p>
 
 Each action says how many answers are behind it and comes with instructions you can hand to your own AI
 agent. `marmalade next` says what is worth doing now. `marmalade brief ID` writes a page brief from the
@@ -310,6 +323,13 @@ add-on alone:
 
 This is what Jam, Peec AI, OtterlyAI and Profound list on their own sites, read on 26 November 2026, set
 against Marmalade. Every plan and feature, with each product named, is in [docs/compare.md](docs/compare.md).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/same-tracking-dark.svg">
+    <img src="docs/same-tracking-light.svg" width="1100" alt="The same tracking, a month: Jam Starting out $144 against about $4.80 on Marmalade; Peec AI Starter $95 against about $7.40; OtterlyAI Standard 189 euros against about $26. Prices read 26 November 2026.">
+  </picture>
+</p>
 
 | | Marmalade | The hosted trackers |
 | - | - | - |
