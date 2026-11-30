@@ -615,6 +615,42 @@ def _csv(v):
     return "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
 
 
+def summary_lines(m, actions):
+    """Six plain lines for someone who does not read the report: where you stand, what moved, your strongest and weakest
+    topics, who leads, the one thing to do next, and what the period cost."""
+    me, board = m["me"], m["board"]
+    pct = lambda v: f"{round((v or 0) * 100)}%"
+    out = [headline(m)]
+    c = m.get("changes")
+    if c and c.get("previous"):
+        move = (c["visibility"] or 0) - (c["visibility_before"] or 0)
+        word = "up" if move > 0 else "down" if move < 0 else "unchanged"
+        noise = " That is within the noise of a scan, so treat it as flat." if c.get("noise") and abs(move) <= c["noise"] and move else ""
+        out.append(f"Since the scan on {_date(c['previous'])}: {word}{'' if move == 0 else f' {abs(round(move * 100))} points'}, "
+                   f"from {pct(c['visibility_before'])} to {pct(c['visibility'])}; {len(c['gained'])} questions gained and {len(c['lost'])} lost.{noise}")
+    else:
+        out.append("First scan: nothing to compare with yet. The next scan shows what moved.")
+    topics = [t for t in m.get("topics") or [] if t.get("answers")]
+    if len(topics) >= 2:
+        best, worst = max(topics, key=lambda t: t["visibility"]), min(topics, key=lambda t: t["visibility"])
+        lead = f" ({worst['leader']} leads it)" if worst.get("leader") and worst["leader"] != m["brand"] else ""
+        out.append(f"Strongest topic: {best['topic']} ({pct(best['visibility'])} of answers name you). Weakest: {worst['topic']} ({pct(worst['visibility'])}){lead}.")
+    else:
+        out.append("Give your questions topics and this line can say where you are strong and where you are weak.")
+    rivals = [b for b in board if not b["own"]]
+    if rivals:
+        top = max(rivals, key=lambda b: b["visibility"])
+        gap = round((top["visibility"] - (me.get("visibility") or 0)) * 100)
+        out.append(f"{top['brand']} is the competitor named most, in {pct(top['visibility'])} of answers, "
+                   + (f"{gap} points ahead of you." if gap > 0 else "and you are ahead of it." if gap < 0 else "level with you."))
+    else:
+        out.append("No competitor is tracked yet, so there is no one to compare with. `marmalade discover --add` tracks the names the answers keep listing.")
+    todo = [a for a in actions if a["status"] not in ("skipped", "stale", "shipped")]
+    out.append(f"Do next: {todo[0]['title']}. {todo[0]['why']}" if todo else "Nothing is on the plan right now.")
+    out.append(f"This period: {_n(m['answers'], 'answer')} to {_n(m['prompts_n'], 'question')} on {_n(m['engines_n'], 'engine')}, ${m['cost']:.2f} in calls.")
+    return out
+
+
 def markdown(m, actions):
     """The same report as plain Markdown: for a pull-request comment, a GitHub run summary or a wiki page."""
     me = m["me"]

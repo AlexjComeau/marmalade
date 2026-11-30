@@ -76,9 +76,16 @@ def meant(brands, grade, urls, cfg):
 
 
 def rescore(conn, cfg):
-    """Re-read every stored answer with today's roster. Run it after adding a competitor or an alias:
-    the history updates, and nothing is asked again."""
+    """Re-read every stored answer with today's marmalade.toml: the brands named, with the roster as it is now, and each
+    answer's topic and persona, as its question has them now. Run it after adding a competitor or an alias, or after
+    changing a question's topic: the history updates, and nothing is asked again."""
     changed = 0
+    meta = {p["text"]: p for p in cfg.prompts}
+    for r in config.rows(conn, "select id, prompt, topic, persona from answers"):     # a question's topic or persona was edited
+        p = meta.get(r["prompt"])
+        if p and (p["topic"], p["persona"]) != (r["topic"], r["persona"]):
+            conn.execute("update answers set topic = ?, persona = ? where id = ?", (p["topic"], p["persona"], r["id"]))
+            changed += 1
     for r in config.rows(conn, "select id, text, urls, brands, grade from answers where answered = 1"):
         brands = meant(score.brands_in(r["text"] or "", cfg.brands), r["grade"], r["urls"], cfg)
         grade = dict(r["grade"] or {})

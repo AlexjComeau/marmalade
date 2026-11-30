@@ -31,12 +31,22 @@ ENGINES = {
     "overview":   dict(label="Google AI Overviews", tool="litescrape.google.serp.ai_overview", method="GET",  est=0.00015),
     "copilot":    dict(label="Copilot (Bing)",      tool="serpapi.x.bing-copilot",             method="GET",  est=0.015),
     "claude":     dict(label="Claude",              tool="dataforseo.x.ai-optimization-claude-llm-responses-live", method="POST", est=0.065),
-    # Not a Treg tool: the Claude Code on this machine, asked through `claude -p`. It costs nothing through Treg and
-    # uses your own Claude plan, so a developer tool can see whether coding agents recommend it.
-    "claude_code": dict(label="Claude Code",        tool=None,                                 method="local", est=0.0, local=True),
+    # Not Treg tools: the coding agents on this machine, asked through their own commands. They cost nothing through
+    # Treg and use your own plan with each one, so a developer tool can see whether coding agents recommend it.
+    "claude_code": dict(label="Claude Code",        tool=None, method="local", est=0.0, local=True),
+    "codex":       dict(label="Codex",              tool=None, method="local", est=0.0, local=True),
+    "gemini_cli":  dict(label="Gemini CLI",         tool=None, method="local", est=0.0, local=True),
 }
-LOCAL_TIMEOUT = 300       # seconds one Claude Code answer may take
-LOCAL_ARGS = "MARMALADE_CLAUDE_CODE_ARGS"      # extra flags for `claude -p`, such as --model opus or --allowedTools WebSearch
+# How each local engine is asked: its executable, the flags around the question, and the .env variable that adds flags
+# (such as a model). Claude Code and Gemini CLI print JSON; Codex writes its last message to a file.
+LOCAL = {
+    "claude_code": dict(exe="claude", before=["-p"], after=["--output-format", "json"], env="MARMALADE_CLAUDE_CODE_ARGS"),
+    "codex":       dict(exe="codex", before=["exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "--color", "never", "-o", "{out}"],
+                        after=[], env="MARMALADE_CODEX_ARGS"),
+    "gemini_cli":  dict(exe="gemini", before=["-p"], after=["-o", "json"], env="MARMALADE_GEMINI_ARGS"),
+}
+LOCAL_TIMEOUT = 300       # seconds one local answer may take
+LOCAL_ARGS = LOCAL["claude_code"]["env"]
 _RUNNER = subprocess.run  # replaced in tests
 JUDGE_EST = 0.0001        # per graded answer: Jev bills $0.042 per million input tokens, and an answer is a few thousand
 JUDGE_CHARS = 6000        # how much of an answer Jev reads; names that first appear later are not graded
@@ -151,37 +161,59 @@ def local_engines(names):
     return [e for e in names if ENGINES.get(e, {}).get("local")]
 
 
-def local_ready():
-    """Is the `claude` command here? `marmalade doctor` and a scan check before anything is asked."""
-    return shutil.which("claude") is not None
+def local_ready(engine="claude_code"):
+    """Is the engine's command on this machine? `marmalade doctor` and a scan check before anything is asked."""
+    return shutil.which(LOCAL[engine]["exe"]) is not None
 
 
-def local_command(prompt):
-    return ["claude", "-p", prompt, "--output-format", "json"] + shlex.split(os.environ.get(LOCAL_ARGS, ""))
+def local_missing(names):
+    """The local engines in `names` whose command is not on this machine."""
+    return [e for e in local_engines(names) if not local_ready(e)]
 
 
-def ask_local(prompt, run=None):
-    """Ask the Claude Code on this machine one question, in an empty folder so no project's instructions shape the
-    answer -> (its JSON reply, 0.0). Nothing is billed through Treg: the call uses your own Claude plan."""
-    run = run or _RUNNER
+def local_command(prompt, engine="claude_code", out=""):
+    """The command that asks a local engine one question. `{out}` in its flags is the file Codex writes its answer to."""
+    e = LOCAL[engine]
+    return [e["exe"]] + [a.replace("{out}", out) for a in e["before"]] + [prompt] + e["after"] + shlex.split(os.environ.get(e["env"], ""))
+
+
+def ask_local(prompt, engine="claude_code", run=None):
+    """Ask a coding agent on this machine one question, in an empty folder so no project's instructions shape the
+    answer -> (a JSON reply, 0.0). Nothing is billed through Treg: the call uses your own plan with that agent.
+    Claude Code and Gemini CLI answer in JSON of their own; Codex's last message is read from the file it writes.
+    Whatever the agent printed, the reply stored is JSON with the answer under "result"."""
+    run, exe = run or _RUNNER, LOCAL[engine]["exe"]
     with tempfile.TemporaryDirectory() as d:
+        out_file = os.path.join(d, "answer.md")
         try:
-            r = run(local_command(prompt), cwd=d, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=LOCAL_TIMEOUT)
+            r = run(local_command(prompt, engine, out_file), cwd=d, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=LOCAL_TIMEOUT)
         except FileNotFoundError:
-            return json.dumps({"error": "the claude command is not installed on this machine"}), 0.0
+            return json.dumps({"error": f"the {exe} command is not installed on this machine"}), 0.0
         except subprocess.TimeoutExpired:
-            return json.dumps({"error": f"Claude Code gave no answer within {LOCAL_TIMEOUT} seconds"}), 0.0
+            return json.dumps({"error": f"{ENGINES[engine]['label']} gave no answer within {LOCAL_TIMEOUT} seconds"}), 0.0
+        written = open(out_file, encoding="utf-8", errors="replace").read().strip() if os.path.exists(out_file) else ""
     out = (r.stdout or "").strip()
-    if r.returncode or not out.startswith("{"):
-        return json.dumps({"error": f"claude exited with {r.returncode}: {(r.stderr or out).strip()[-300:]}"}), 0.0
-    return out, 0.0
+    if r.returncode:
+        return json.dumps({"error": f"{exe} exited with {r.returncode}: {(r.stderr or out).strip()[-300:]}"}), 0.0
+    if engine == "codex":
+        return json.dumps({"engine": engine, "result": written or out}), 0.0
+    if out.startswith("{"):
+        try:
+            d_ = json.loads(out)
+            if isinstance(d_, dict):
+                if "result" not in d_ and "response" in d_:          # Gemini CLI's JSON puts the answer under "response"
+                    d_["result"] = d_.get("response")
+                return json.dumps(d_), 0.0
+        except ValueError:
+            pass
+    return json.dumps({"engine": engine, "result": out}), 0.0
 
 
 def ask(engine, prompt, country="US", tag="marmalade", retry_wait=20, language="en", search_queries=False, **kw):
     """Ask one engine one question -> (raw reply, dollars billed). An empty reply or a provider blip is tried once more
     after `retry_wait` seconds, because failed calls are not billed."""
     if ENGINES[engine].get("local"):
-        return ask_local(prompt)
+        return ask_local(prompt, engine)
     tool, method, payload = request(engine, prompt, country, language, search_queries)
     raw, cost = call(tool, payload, method, tag, **kw)
     if not raw.strip() or "service_unavailable" in raw[:300]:      # a provider blip: failed calls are not billed
@@ -236,7 +268,7 @@ def _read(engine, d):
         a = (d.get("ai_overview") or d) if engine == "overview" else d
         text = ((d.get("header") or "") + " " + _blocks(a.get("text_blocks"))).strip()
         urls = [x.get("link") for x in a.get("references") or []]
-    elif engine == "claude_code":
+    elif ENGINES.get(engine, {}).get("local"):
         text = "" if d.get("is_error") else str(d.get("result") or "")     # links in the text are picked up by `extract`
     elif engine == "claude":
         try:

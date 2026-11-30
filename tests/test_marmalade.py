@@ -45,6 +45,8 @@ class Engines(unittest.TestCase):
             "copilot": {"header": "Answer", "text_blocks": [{"snippet": self.long}], "references": [{"link": "https://a.example/1"}]},
             "claude": {"tasks": [{"result": [{"items": [{"sections": [{"text": self.long, "annotations": [{"url": "https://a.example/1"}]}]}]}]}]},
             "claude_code": {"type": "result", "is_error": False, "result": self.long + " See https://a.example/1 for details."},
+            "codex": {"engine": "codex", "result": self.long + " See https://a.example/1 for details."},
+            "gemini_cli": {"response": self.long + " See https://a.example/1 for details.", "result": self.long + " See https://a.example/1 for details."},
         }
         self.assertEqual(set(shapes), set(engines.ENGINES))
         for name, body in shapes.items():

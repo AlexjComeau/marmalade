@@ -28,7 +28,7 @@ domain = "competitor-one.example"
 aliases = []
 
 [scan]
-engines = ["chatgpt", "gemini", "perplexity", "aimode", "overview", "copilot"]   # add "claude" if you want it, or "claude_code" to ask your own Claude Code
+engines = ["chatgpt", "gemini", "perplexity", "aimode", "overview", "copilot"]   # add "claude" if you want it, or "claude_code", "codex" or "gemini_cli" to ask your own coding agents
 country = "US"
 language = "en"
 max_cost = 2.00              # dollars: the cap on one scan. No call starts unless its estimate still fits

@@ -213,8 +213,8 @@ dice si las respuestas cambiaron o si la página nueva fue citada. El ciclo comp
   con tu marca en naranja. Es gratis.
 - **Una insignia para tu README.** `marmalade badge` escribe una insignia que dice en cuántas respuestas de la IA
   apareces, y el escaneo programado la mantiene al día. Es gratis.
-- **Tu propio Claude Code como motor.** Añade `claude_code` a `engines` y las mismas preguntas van al Claude Code de tu
-  máquina, para que una herramienta de desarrollo vea si los agentes de código la recomiendan. Usa tu plan de Claude, no Treg.
+- **Tus propios agentes de código como motores.** Añade `claude_code`, `codex` o `gemini_cli` a `engines` y las mismas preguntas
+  van a ese agente en tu máquina, para que una herramienta de desarrollo vea si los agentes de código la recomiendan. Cada uno usa tu propio plan, no Treg.
 - **Tus datos como archivos.** `marmalade export` escribe las cifras, el plan y cada respuesta guardada como CSV, y
   `marmalade report --md` escribe una versión corta en Markdown para un pull request o una wiki.
 - **Tus preguntas actuales.** `marmalade add-prompt --from export.csv` importa una lista de otro rastreador o de

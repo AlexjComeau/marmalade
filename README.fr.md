@@ -213,8 +213,8 @@ si les réponses ont bougé ou si la nouvelle page a été citée. La boucle com
   orange. Gratuit.
 - **Un badge pour votre README.** `marmalade badge` écrit un badge qui indique dans combien de réponses de l'IA
   vous êtes nommé, et le scan planifié le tient à jour. C'est gratuit.
-- **Votre propre Claude Code comme moteur.** Ajoutez `claude_code` à `engines` et les mêmes questions vont au Claude Code de
-  votre machine, pour qu'un outil de développement voie si les agents de code le recommandent. Cela utilise votre forfait Claude, pas Treg.
+- **Vos propres agents de code comme moteurs.** Ajoutez `claude_code`, `codex` ou `gemini_cli` à `engines` et les mêmes questions
+  vont à cet agent sur votre machine, pour qu'un outil de développement voie si les agents de code le recommandent. Chacun utilise votre propre forfait, pas Treg.
 - **Vos données en fichiers.** `marmalade export` écrit les chiffres, le plan et chaque réponse stockée en CSV, et
   `marmalade report --md` écrit une version courte en Markdown pour une pull request ou un wiki.
 - **Vos questions existantes.** `marmalade add-prompt --from export.csv` importe une liste depuis un autre outil de suivi

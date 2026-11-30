@@ -370,12 +370,23 @@ def check_cited(conn, cfg, get=None, days=30, cap=20, today=None):
     return dead
 
 
-_NUM = r"\d(?:[\d,]{0,12}\d)?(?:\.\d{1,4})?"
+_NUM = r"\d(?:[\d,.]{0,12}\d)?"      # digits with separators either way round: 12.50, 1,200, 1.200,00, 29,00
 _PRICE = (re.compile(rf"([$\u20ac\u00a3])\s?({_NUM})"),                                   # $12, € 29
           re.compile(rf"(?<![\w.,$\u20ac\u00a3])({_NUM})\s?([\u20ac\u00a3$])"),            # 29 €, 29,99€
           re.compile(rf"(?<![\w.,])({_NUM})\s?(USD|EUR|GBP|CAD|AUD)\b"),                     # 49 USD
           re.compile(rf"\b(USD|EUR|GBP|CAD|AUD)\s?({_NUM})"))                                  # USD 49
 _SIGN = {"USD": "$", "EUR": "\u20ac", "GBP": "\u00a3"}
+
+
+def _plain_number(num):
+    """A written amount as digits and a point: 1,200.00 and 1.200,00 are both 1200.00, and 29,00 is 29.00."""
+    if re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d{1,2})?", num):          # 1.200 or 1.200,00: thousands with a point
+        return num.replace(".", "").replace(",", ".")
+    if re.fullmatch(r"\d{1,3}(,\d{3})+(\.\d{1,4})?", num):          # 1,200 or 1,200.00
+        return num.replace(",", "")
+    if re.fullmatch(r"\d+,\d{1,2}", num):                            # 29,00
+        return num.replace(",", ".")
+    return num.replace(",", "") if re.fullmatch(r"[\d,]+(\.\d{1,4})?", num) else num
 
 
 def _prices(text):
@@ -387,7 +398,7 @@ def _prices(text):
             sign, num = ((m[1], m[2]), (m[2], m[1]), (_SIGN.get(m[2], m[2]), m[1]), (_SIGN.get(m[1], m[1]), m[2]))[i]
             found.append((m.start(), sign, num, m[0]))
     for _, sign, num, written in sorted(found):
-        num = re.sub(r",(\d\d)$", r".\1", num).replace(",", "")       # 29,00 is 29.00, and 1,200 is 1200
+        num = _plain_number(num)
         num = num.rstrip("0").rstrip(".") if "." in num else num
         if num.strip("0"):
             out.setdefault((sign, num), " ".join(written.split()))

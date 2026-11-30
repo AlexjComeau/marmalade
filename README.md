@@ -212,8 +212,8 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
   orange. It is free.
 - **A badge for your README.** `marmalade badge` writes a badge that says in how many AI answers you are named,
   and the scheduled scan keeps it current. It is free.
-- **Your own Claude Code as an engine.** Add `claude_code` to `engines` and the same questions go to the Claude Code on
-  your machine, so a developer tool can see whether coding agents recommend it. It uses your Claude plan, not Treg.
+- **Your own coding agents as engines.** Add `claude_code`, `codex` or `gemini_cli` to `engines` and the same questions go to
+  that agent on your machine, so a developer tool can see whether coding agents recommend it. Each uses your own plan, not Treg.
 - **Your data as files.** `marmalade export` writes the numbers, the plan and every stored answer as CSV, and
   `marmalade report --md` writes a short Markdown version for a pull request or a wiki.
 - **Your existing questions.** `marmalade add-prompt --from export.csv` imports a list from another tracker

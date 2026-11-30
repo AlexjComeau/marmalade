@@ -93,8 +93,8 @@ def doctor_data(cfg, conn):
         notes.append("Every question has the same topic. Give them topics and the report can show where you are weak.")
     if not cfg.brand.domain:
         notes.append("No domain set for your brand, so citations of your site cannot be counted and `marmalade audit` cannot run.")
-    if engines.local_engines(cfg.engines) and not engines.local_ready():
-        notes.append("claude_code is in your engines, but the `claude` command is not on this machine. Install Claude Code or take it out of engines.")
+    for e in engines.local_missing(cfg.engines):
+        notes.append(f"{e} is in your engines, but the `{engines.LOCAL[e]['exe']}` command is not on this machine. Install it or take {e} out of engines.")
     if not cfg.judge:
         notes.append(f"{config.CONFIG} says judge = false, so answers are not graded. Grading checks which brand each answer means, how it describes "
                      f"each one, which it recommends and whether it gets your facts right. Set judge = true to turn it on. See {DOCS}judging.md.")
@@ -107,7 +107,7 @@ def doctor_data(cfg, conn):
                      "cap": cfg.max_cost, "over_cap": est > cfg.max_cost, "cap_to_set": math.ceil(est * 4) / 4 if est > cfg.max_cost else None},
             "first_look": {"answers": look_n, "estimate": round(look, 4), "command": "marmalade scan --sample 10 --engines " + ",".join(build.FIRST_LOOK)},
             "treg_token": bool(os.environ.get("TREG_TOKEN")), "treg_org": os.environ.get("TREG_ORG") or None,
-            "claude_cli": engines.local_ready() if engines.local_engines(cfg.engines) else None,
+            "local_engines": {e: engines.local_ready(e) for e in engines.local_engines(cfg.engines)},
             "facts": bool(cfg.facts_text().strip()), "slack": bool(notify.webhook()),
             "volume_checked": d["checked"] if d else None, "agents_connected": agents, "notes": notes}
 
@@ -117,9 +117,9 @@ def _doctor(cfg, conn):
     s_ = d["scan"]
     print(f"Brand: {d['brand']} ({d['domain'] or 'no domain set'}), {_plural(d['competitors'], 'competitor')}, {_plural(d['questions'], 'question')}.")
     print(f"Engines: {', '.join(engines.ENGINES[e]['label'] for e in d['engines'])}. Asked as {metrics.market(cfg.country, cfg.language)}.")
-    if d["claude_cli"] is not None:
-        print("Claude Code: " + ("the `claude` command is here. Its answers use your Claude plan, not Treg." if d["claude_cli"]
-                                 else "NOT FOUND. Install Claude Code (https://claude.com/claude-code) or take claude_code out of engines."))
+    for e, here in d["local_engines"].items():
+        print(f"{engines.ENGINES[e]['label']}: " + (f"the `{engines.LOCAL[e]['exe']}` command is here. Its answers use your own plan, not Treg." if here
+                                                     else f"NOT FOUND. Install it or take {e} out of engines."))
     if d["niche"]:
         print(f"Niche: {' or '.join(d['niche'])}" + (" (found in your questions; set niche under [brand] to change it)." if d["niche_found"] else "."))
     print(f"One scan asks {_answers(s_['answers'])}{f' ({cfg.repeats} per question)' if cfg.repeats > 1 else ''}, about ${s_['estimate']:.2f} through Treg.")
@@ -319,15 +319,25 @@ def _price(cfg, n, est, names=None):
     """One line before a paid scan: how many answers, the estimate and the cap."""
     if not n:
         return "Nothing new to ask: every one of these questions already has today's answer."
-    local = " Claude Code answers run on this machine and use your Claude plan, not Treg." if engines.local_engines(names or []) else ""
+    local = _local_note(names or [])
     return f"Asking for {_answers(n)}, about {_usd(est)} through Treg (cap ${cfg.max_cost:.2f})." + (_raise_cap(est) if est > cfg.max_cost else "") + local
 
 
+def _local_note(names):
+    """One sentence when a scan asks coding agents on this machine: they use your own plans, not Treg."""
+    local = engines.local_engines(names)
+    if not local:
+        return ""
+    labels = [engines.ENGINES[e]["label"] for e in local]
+    return f" {' and '.join(labels)} answers run on this machine and use your own plan{'s' if len(labels) > 1 else ''}, not Treg."
+
+
 def _need_local(cfg, only):
-    """Claude Code is asked through the `claude` command on this machine: stop before a scan if it is not here."""
-    if engines.local_engines(only or cfg.engines) and not engines.local_ready():
-        raise SystemExit("claude_code is in your engines, but the `claude` command is not on this machine. Install Claude Code "
-                         "(https://claude.com/claude-code), or take claude_code out of engines.")
+    """A coding agent is asked through its command on this machine: stop before a scan if one is not here."""
+    missing = engines.local_missing(only or cfg.engines)
+    if missing:
+        what = ", ".join(f"{e} ({engines.LOCAL[e]['exe']})" for e in missing)
+        raise SystemExit(f"These engines need a command that is not on this machine: {what}. Install it, or take the engine out of engines.")
 
 
 def _treg_needed(cfg, only, judge):
@@ -825,7 +835,7 @@ def _start_done(cfg, conn, folder, live, args):
 
 F = lambda *flags, **kw: (flags, kw)          # one argument: its flags and its argparse settings
 JSON = F("--json", action="store_true", help="print the result as JSON, for scripts and agents")
-ENGINE_LIST = "a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, claude_code (your own Claude Code, no Treg cost)"
+ENGINE_LIST = "a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, and your own coding agents at no Treg cost: claude_code, codex, gemini_cli"
 DAYS = F("--days", type=_whole(1, 3650), default=30, metavar="N", help="how many days of answers to read (default 30)")
 
 # (section, [(command, what it does, [arguments])]) in the order a new user meets them
@@ -889,6 +899,7 @@ COMMANDS = [
             F("--no-highlight", action="store_true", help="draw every bar in orange instead of marking your brand"),
             F("--out", default="marmalade-card", metavar="NAME", help="file name without the extension (default marmalade-card)"),
             F("--open", action="store_true", help="open the page in your browser")]),
+        ("summary", "six plain lines for someone who does not read the report: where you stand, what moved, what to do", [DAYS, JSON]),
         ("badge", "write a badge for your README that says how often AI names you", [
             DAYS,
             F("--label", default=badge.LABEL, metavar="TEXT", help=f"the badge's left side (default: {badge.LABEL})"),
@@ -901,7 +912,8 @@ COMMANDS = [
         ("changes", "what moved since the last scan, as a few lines of text", [
             F("--slack-webhook", metavar="URL", help="also post the message to this Slack webhook. Without this flag nothing is posted. `marmalade slack` posts to the webhook in .env"),
             F("--fail-on-alert", action="store_true", help="exit with status 2 when there is an alert, for CI")]),
-        ("discover", "brands the answers keep naming that you do not track yet, each with the command to track it", [DAYS]),
+        ("discover", "brands the answers keep naming that you do not track yet, each with the command to track it", [
+            DAYS, F("--add", action="store_true", help="track every brand listed, with its site, and re-read the stored answers. Free")]),
         ("export", "write the numbers, the plan and every stored answer as CSV files", [DAYS, F("--out", default="export", metavar="DIR", help="folder to write into (default: export)")]),
     ]),
     ("Act", [
@@ -1318,6 +1330,7 @@ def _main(argv, db):
             a = scan.asks(cfg, only, args.sample, args.repeats, conn=conn)
             _say(args, dict(a, answers=n, estimate=round(est, 4), cap=cfg.max_cost, over_cap=est > cfg.max_cost, asked=False),
                  f"Would ask for {_answers(n)}, about {_usd(est)} through Treg (cap ${cfg.max_cost:.2f}). Nothing was asked."
+                 + _local_note(only or cfg.engines)
                  + (("\n" + _asks_text(a, cfg)) if n else ""))
             return 0
         if n:
@@ -1422,8 +1435,14 @@ def _main(argv, db):
             return 0
         for u in found:
             print(f"{u['name']:<28} named in {_plural(u['answers'], 'answer'):<12} on {_plural(u['engines'], 'engine'):<10} {u['site']}")
+        if args.add:
+            added = [u["name"] for u in found if config.add_competitor(root, u["name"], u["site"] or "")]
+            changed = scan.rescore(conn, config.load(root))
+            print(f"\nNow tracking {', '.join(added) if added else 'nothing new'}. Re-read every stored answer: {changed} changed. Nothing was asked. "
+                  f"Cut any that is not a real competitor from {config.CONFIG}.")
+            return 0
         print("\nEach count is every answer that names the brand, counted the way tracking will count it. Tracking one is free: "
-              "it re-reads your stored answers and asks nothing. To track one:")
+              "it re-reads your stored answers and asks nothing. To track one, or all of them with `marmalade discover --add`:")
         for u in found[:3]:
             print(f"  marmalade add-competitor {shlex.quote(u['name'])}" + (f" --domain {shlex.quote(u['site'])}" if u["site"] else ""))
         return 0
@@ -1459,6 +1478,13 @@ def _main(argv, db):
         print(f"Open {page_path.name} and press Download PNG to post it.")
         if args.open:
             webbrowser.open(page_path.resolve().as_uri())
+        return 0
+    if args.cmd == "summary":
+        m = metrics.compute(conn, cfg, args.days)
+        if not m["answers"]:
+            raise SystemExit("There are no answers to sum up yet. Run `marmalade scan` first.")
+        lines = report.summary_lines(m, research.plan(conn))
+        _say(args, {"brand": m["brand"], "days": args.days, "lines": lines}, "\n".join(lines))
         return 0
     if args.cmd == "badge":
         m = metrics.compute(conn, cfg, args.days)

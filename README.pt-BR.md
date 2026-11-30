@@ -213,8 +213,8 @@ se as respostas mudaram ou se a nova página foi citada. O ciclo completo, passo
   laranja. É grátis.
 - **Um selo para o seu README.** `marmalade badge` escreve um selo que diz em quantas respostas da IA você é
   citado, e a varredura agendada o mantém atualizado. É grátis.
-- **O seu próprio Claude Code como mecanismo.** Adicione `claude_code` a `engines` e as mesmas perguntas vão para o Claude
-  Code da sua máquina, para que uma ferramenta de desenvolvimento veja se os agentes de código a recomendam. Usa o seu plano do Claude, não o Treg.
+- **Os seus próprios agentes de código como mecanismos.** Adicione `claude_code`, `codex` ou `gemini_cli` a `engines` e as mesmas
+  perguntas vão para esse agente na sua máquina, para que uma ferramenta de desenvolvimento veja se os agentes de código a recomendam. Cada um usa o seu próprio plano, não o Treg.
 - **Seus dados em arquivos.** `marmalade export` grava os números, o plano e todas as respostas guardadas em CSV, e
   `marmalade report --md` grava uma versão curta em Markdown para um pull request ou uma wiki.
 - **Suas perguntas atuais.** `marmalade add-prompt --from export.csv` importa uma lista de outro rastreador

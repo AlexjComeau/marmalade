@@ -287,6 +287,9 @@ class CommandLine(unittest.TestCase):
         self.dir = tempfile.mkdtemp()
         self.cfg, self.conn = demo.build(self.dir)
         self.addCleanup(self.conn.close)
+        self.key = os.environ.get("TREG_TOKEN")                 # a fake key, so a paid command gets past the key check here
+        os.environ["TREG_TOKEN"] = "test-key"
+        self.addCleanup(lambda: os.environ.update({"TREG_TOKEN": self.key}) if self.key else os.environ.pop("TREG_TOKEN", None))
         os.environ.pop(notify.ENV, None)
         self.sent, self.real_post = [], notify.post
         notify.post = lambda url, body, opener=None: self.sent.append(url) or 200

@@ -157,7 +157,7 @@ Marmalade 通过 Treg 发出每个问题，并把完整回答存储在你的机�
 - **你网站上的 AI 机器人。** `marmalade traffic access.log` 读取你自己的服务器日志：哪些 AI 机器人读了哪些页面，它们在哪里遇到错误，以及有多少人从 AI 回答来到你的网站。免费，也不会向任何地方发送任何内容（[如何获取日志](docs/traffic.md)）。
 - **可分享的卡片。** `marmalade card` 根据你的回答画出一张“AI 点名了谁”的图片，你的品牌用橙色标出。免费。
 - **README 徽章。** `marmalade badge` 生成一枚徽章，显示有多少 AI 回答提到了你，定时扫描会让它保持最新。免费。
-- **把你自己的 Claude Code 当作引擎。** 在 `engines` 里加上 `claude_code`，同样的问题就会发给你机器上的 Claude Code，开发者工具由此能看到编程智能体是否推荐它。用的是你的 Claude 套餐，不走 Treg。
+- **把你自己的编程智能体当作引擎。** 在 `engines` 里加上 `claude_code`、`codex` 或 `gemini_cli`，同样的问题就会发给你机器上的那个智能体，开发者工具由此能看到编程智能体是否推荐它。各自用你自己的套餐，不走 Treg。
 - **你的数据就是文件。** `marmalade export` 会把数字、计划和每条已存的回答写成 CSV，`marmalade report --md` 会写出一份简短的 Markdown 版本，可用于拉取请求或 wiki。
 - **你已有的问题。** `marmalade add-prompt --from export.csv` 会导入从其他追踪工具或电子表格导出的清单。`marmalade suggest --from calls.txt` 会把销售通话记录或客服工单交给你的智能体，让它用买家自己的话整理出他们会问的问题。
 

@@ -55,7 +55,7 @@ Price any setup without a project.
 | Argument | Meaning |
 | - | - |
 | `--questions` `N` | how many questions (default 50) |
-| `--engines` `LIST` | a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, claude_code (your own Claude Code, no Treg cost) (default: all except claude) |
+| `--engines` `LIST` | a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, and your own coding agents at no Treg cost: claude_code, codex, gemini_cli (default: all except claude) |
 | `--per-month` `SCANS` | scans a month: 4.3 is weekly (the default), 15 every other day, 30 daily |
 | `--json` | print the result as JSON, for scripts and agents |
 
@@ -67,7 +67,7 @@ Ask every question on every engine and store the answers. This costs money throu
 
 | Argument | Meaning |
 | - | - |
-| `--engines` `LIST` | only these engines, as a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, claude_code (your own Claude Code, no Treg cost) |
+| `--engines` `LIST` | only these engines, as a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, and your own coding agents at no Treg cost: claude_code, codex, gemini_cli |
 | `--sample` `N` | ask only N questions, spread across your topics |
 | `--repeats` `N` | ask each question N times, 1 to 5, to see how much the answers vary |
 | `--no-judge` | skip grading this time. Jev, the model that grades each answer, costs about $0.0001 an answer |
@@ -81,7 +81,7 @@ Scan, then run the site audit and the analysis, write the report and print its s
 
 | Argument | Meaning |
 | - | - |
-| `--engines` `LIST` | only these engines, as a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, claude_code (your own Claude Code, no Treg cost) |
+| `--engines` `LIST` | only these engines, as a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, and your own coding agents at no Treg cost: claude_code, codex, gemini_cli |
 | `--sample` `N` | ask only N questions, spread across your topics |
 | `--no-judge` | skip grading this time |
 | `--judge` | grade answers even when marmalade.toml says judge = false |
@@ -144,6 +144,15 @@ Write a shareable image of who AI names, from your stored answers.
 | `--out` `NAME` | file name without the extension (default marmalade-card) |
 | `--open` | open the page in your browser |
 
+### `marmalade summary [--days N] [--json]`
+
+Six plain lines for someone who does not read the report: where you stand, what moved, what to do.
+
+| Argument | Meaning |
+| - | - |
+| `--days` `N` | how many days of answers to read (default 30) |
+| `--json` | print the result as JSON, for scripts and agents |
+
 ### `marmalade badge [--days N] [--label TEXT] [--link URL] [--out FILE]`
 
 Write a badge for your README that says how often AI names you.
@@ -174,13 +183,14 @@ What moved since the last scan, as a few lines of text.
 | `--slack-webhook` `URL` | also post the message to this Slack webhook. Without this flag nothing is posted. `marmalade slack` posts to the webhook in .env |
 | `--fail-on-alert` | exit with status 2 when there is an alert, for CI |
 
-### `marmalade discover [--days N]`
+### `marmalade discover [--days N] [--add]`
 
 Brands the answers keep naming that you do not track yet, each with the command to track it.
 
 | Argument | Meaning |
 | - | - |
 | `--days` `N` | how many days of answers to read (default 30) |
+| `--add` | track every brand listed, with its site, and re-read the stored answers. Free |
 
 ### `marmalade export [--days N] [--out DIR]`
 

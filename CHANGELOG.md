@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Codex and Gemini CLI join Claude Code as engines you run on your own machine: `codex` and `gemini_cli`
+  in `engines`, at no Treg cost.
+- `marmalade summary`: six plain lines for someone who does not read the report.
+- `marmalade discover --add` tracks every brand the answers keep naming, in one step.
+- `marmalade add-competitor` and `discover --add` re-read stored answers with each question's current topic
+  and persona too, so an edited topic shows in the report.
+- Prices written the European way (1.200,00) are read as 1200 by the price check.
+- The price line before a scan says when coding agents on this machine are asked.
+
 ## 0.1.1
 
 - Your own Claude Code as an engine: add `claude_code` to `engines` and every question also goes to the
