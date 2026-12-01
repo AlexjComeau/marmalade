@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 - `marmalade report --json` and the MCP tool `get_report`: the report as one self-contained page plus its card (the
   headline, the numbers with their noise band, the leaderboard, alerts, the next steps with prices, where the file
