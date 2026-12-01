@@ -17,6 +17,7 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 - [Using it from your agent](agent.md): let your AI coding agent call Marmalade, with the Claude Code plugin and JSON output.
 - [From Muse](muse.md): Meta's agent sets Marmalade up on its own computer from one message, with your key in its credential store; Muse Code runs the MCP server.
 - [AI on your site](traffic.md): AI bots and visits from AI answers, read from your server logs.
+- [Did it work?](impact.md): the scans, your server logs and your analytics side by side, with an "AI assistants" channel for GA4.
 - [For agencies](agencies.md): one folder per client, one overview page across all of them, the client's name on each report.
 
 **Reference**

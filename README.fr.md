@@ -218,6 +218,15 @@ si les réponses ont bougé ou si la nouvelle page a été citée. La boucle com
 
 - **Alertes.** Une question perdue sur trois moteurs, un fait erroné ou un moteur en panne ouvrent le rapport, le
   résumé et le message Slack, Discord ou Teams. `marmalade changes` affiche ce qui a bougé depuis le dernier scan.
+- **Ce que les réponses stockées disent déjà.** Le rapport montre aussi à quel point les mentions de chaque marque
+  sont favorables au fil du temps, les questions que vous avez presque (votre site cité sans vous nommer, ou un
+  concurrent cité à peine plus souvent que vous), d'où chaque moteur tire ses réponses par type de site, les pages
+  tierces sur lesquelles les moteurs s'appuient et à côté de qui elles vous nomment, et, depuis le dernier scan, vos
+  pages que moins de réponses citent et les pages de concurrents citées pour la première fois. Tout cela à partir des
+  réponses que vous avez déjà, sans rien redemander.
+- **Un brouillon de llms.txt.** `marmalade llms-txt votresite.com` écrit l'index simple de vos pages clés que les
+  agents d'IA lisent en premier, à partir de votre sitemap et du titre et de la description de chaque page. C'est
+  gratuit, sans projet, et c'est un brouillon à relire avant de le publier.
 - **Demande.** `marmalade volume` estime la fréquence à laquelle les gens interrogent les outils d'IA sur chaque thème et chaque
   marque que vous suivez, pour environ un cent. Les thèmes les plus demandés font monter leurs actions dans le plan.
 - **Robots d'IA sur votre site.** `marmalade traffic access.log` lit vos propres logs serveur : quels robots d'IA lisent
@@ -453,7 +462,7 @@ Plus de questions, y compris sur Windows : [docs/faq.md](docs/faq.md). Quand que
 | [D'une réponse à une page](docs/next-steps.md) | [Le lancer sur un calendrier](docs/schedule.md) | [Toutes les clés de configuration](docs/configuration.md) |
 | [FAQ](docs/faq.md) et le [glossaire](docs/glossary.md) | [L'utiliser depuis votre agent](docs/agent.md), [depuis Muse](docs/muse.md) | [Comment les chiffres sont calculés](docs/scoring.md) |
 | [Dépannage](docs/troubleshooting.md) | [Ce que coûtent les outils payants](docs/compare.md), [autres outils open source](docs/alternatives.md) | [Moteurs et coûts](docs/engines.md), [comment il est construit](docs/architecture.md) |
-| [Un vrai exemple de rapport](examples/live-report/), [qui l'IA nomme](examples/who-gets-named/) | [L'IA sur votre site](docs/traffic.md) | [Notes pour les agents d'IA](AGENTS.md) |
+| [Un vrai exemple de rapport](examples/live-report/), [qui l'IA nomme](examples/who-gets-named/) | [L'IA sur votre site](docs/traffic.md), [est-ce que ça a marché ?](docs/impact.md) | [Notes pour les agents d'IA](AGENTS.md) |
 
 ## Là où Marmalade s'arrête
 

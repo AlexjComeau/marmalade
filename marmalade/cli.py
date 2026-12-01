@@ -323,22 +323,23 @@ def _need_key():
 
 
 def _site_arg(raw, cmd):
-    """A site as typed (https://www.Site.com/page?x) -> its host with www. kept, or stop. Public sites only. For `audit`,
-    a folder typed after the host with a slash at its end is kept (pages.example/tracker/), so the check reads the site
-    where it lives; a pasted page address (site.com/pricing?ref=1) still means the site."""
+    """A site as typed (https://www.Site.com/page?x) -> its host with www. kept, or stop. Public sites only. For `audit`
+    and `llms-txt`, a folder typed after the host with a slash at its end is kept (pages.example/tracker/), so the check
+    reads the site where it lives; a pasted page address (site.com/pricing?ref=1) still means the site."""
     raw = (raw or "").strip()
+    free = cmd in ("audit", "llms-txt")         # the commands that need no project
     try:                                        # the host exactly as typed (www. kept), without a query, port or login
         parts = urllib.parse.urlsplit(raw if "//" in raw else "//" + raw)
-        folder = cmd == "audit" and parts.path.endswith("/") and bool(parts.path.strip("/"))
+        folder = free and parts.path.endswith("/") and bool(parts.path.strip("/"))
         site, section = parts.hostname or "", config._section(parts.path) if folder else ""
     except ValueError:
         site, section = "", ""
     if not site or "." not in site:
         raise SystemExit(f"Name the site{' to check' if cmd == 'audit' else ''}, such as `marmalade {cmd} yoursite.com`"
-                         + (", or run it in a project." if cmd == "audit" else "."))
+                         + (", or run it in a project." if free else "."))
     if not research._public(f"https://{site}/"):
         raise SystemExit(f"{site} is a private or local address, or does not resolve from this machine. "
-                         + ("The check reads public sites only." if cmd == "audit" else "Marmalade tracks public sites only."))
+                         + ("The check reads public sites only." if cmd == "audit" else "Marmalade reads public sites only." if free else "Marmalade tracks public sites only."))
     return site + section
 
 
@@ -928,6 +929,11 @@ COMMANDS = [
                   "structured data and, for a site with docs, Markdown that coding agents can read. In a project, it also checks that the pages of yours that AI answers "
                   "cite are still there and indexable, and that the prices in facts.md show without JavaScript. It is free, and with a site name it needs no project and no key", [
             F("site", nargs="?", metavar="SITE", help="a site to check without a project, such as yoursite.com"), JSON]),
+        ("llms-txt", "write a draft llms.txt for your site: the plain index of your key pages that AI agents read first, built from your sitemap and each "
+                     "page's title and description. It is free, needs no key and, with a site name, no project. It is a draft: read every line before you publish it", [
+            F("site", nargs="?", metavar="SITE", help="the site to draft for, such as yoursite.com; leave it out inside a project"),
+            F("--pages", type=_whole(5, 200), default=40, metavar="N", help="how many pages to read for their titles and descriptions (default 40)"),
+            F("--out", metavar="FILE", help="write the draft to this file instead of printing it"), JSON]),
         ("rescore", "re-read every stored answer after you add a competitor or an alias; asks nothing", []),
     ]),
     ("Read", [
@@ -1227,6 +1233,26 @@ def _main(argv, db):
         res = research.audit_site(site)
         in_project = (Path(root) / config.CONFIG).exists()
         _say(args, {"site": site, "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()}}, _audit_text(site, res, project=in_project))
+        return 0
+
+    if args.cmd == "llms-txt":
+        in_project = (Path(root) / config.CONFIG).exists()
+        site = _site_arg(args.site, "llms-txt") if args.site or not in_project else config.load(root).brand.domain
+        if not site:
+            raise SystemExit("marmalade.toml names no site under [brand]. Pass one: `marmalade llms-txt yoursite.com`")
+        text, info = research.llms_txt_draft(site, pages=args.pages)
+        note = (f"A draft from {_plural(info['pages'], 'page')} read from the {info['source']}" + (f", {_plural(len(info['sections']), 'section')}" if info["sections"] else "")
+                + f". Read every line, fix what is wrong or missing, then publish it as plain text at https://{site}/llms.txt. "
+                "The site audit (`marmalade audit`) will see it.")
+        if args.out:
+            Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+        if args.json:
+            print(json.dumps({"site": site, **info, "out": args.out, "text": text}, indent=1))
+        elif args.out:
+            print(f"Wrote {args.out}. {note}")
+        else:
+            print(text)
+            print("\n" + note, file=sys.stderr)
         return 0
 
     cfg, conn = config.load(root), db(root)

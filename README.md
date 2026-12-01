@@ -217,6 +217,14 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
 
 - **Alerts.** A question lost on three engines, a wrong fact or an engine that is down leads the report, the
   digest and the message in Slack, Discord or Teams. `marmalade changes` prints what moved since the last scan.
+- **What the stored answers already tell you.** The report also shows how favourable the mentions of each brand are
+  over time, the questions you nearly have (your site cited but not named, or a competitor named only a little more
+  often than you), where each engine gets its answers by kind of site, the third-party pages the engines lean on and
+  who those pages get named beside, and, since the last scan, your pages that fewer answers cite and competitor pages
+  cited for the first time. All of it from the answers you already have, with nothing asked again.
+- **A draft llms.txt.** `marmalade llms-txt yoursite.com` writes the plain index of your key pages that AI agents
+  read first, from your sitemap and each page's title and description. It is free, needs no project, and it is a
+  draft to read before you publish it.
 - **Demand.** `marmalade volume` estimates how often people ask AI tools about each topic and brand you
   track, for about a cent. Busier topics move their actions up the plan.
 - **AI bots on your site.** `marmalade traffic access.log` reads your own server logs: which AI bots read
@@ -449,7 +457,7 @@ More questions, including Windows: [docs/faq.md](docs/faq.md). When something go
 | [From an answer to a page](docs/next-steps.md) | [Run it on a schedule](docs/schedule.md) | [Every config key](docs/configuration.md) |
 | [FAQ](docs/faq.md) and the [glossary](docs/glossary.md) | [Use it from your agent](docs/agent.md), [from Muse](docs/muse.md) | [How the numbers are computed](docs/scoring.md) |
 | [Troubleshooting](docs/troubleshooting.md) | [What the paid trackers cost](docs/compare.md), [other open source tools](docs/alternatives.md) | [Engines and costs](docs/engines.md), [how it is built](docs/architecture.md) |
-| [A real example report](examples/live-report/), [who AI names](examples/who-gets-named/) | [AI on your site](docs/traffic.md) | [Notes for AI agents](AGENTS.md) |
+| [A real example report](examples/live-report/), [who AI names](examples/who-gets-named/) | [AI on your site](docs/traffic.md), [did it work?](docs/impact.md) | [Notes for AI agents](AGENTS.md) |
 
 ## Where Marmalade stops
 

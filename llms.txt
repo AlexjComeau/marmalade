@@ -11,6 +11,7 @@ Install with `pipx install marmalade-ai`. Try it with `marmalade demo`. Check wh
 - [Glossary](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/glossary.md): what Treg, Jev, a first look, the plan and the other product words mean
 - [From an answer to a page](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/next-steps.md): next steps, page briefs and checking a draft
 - [AI on your site](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/traffic.md): AI bots and visits from AI answers, from your server logs
+- [Did it work?](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/impact.md): measuring the effect of a change across the scans, server logs and analytics; an AI assistants channel for GA4
 - [Command reference](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/commands.md): every command and argument
 - [Configuration](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/configuration.md): every key in marmalade.toml, every file
 - [How the numbers are computed](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/scoring.md)

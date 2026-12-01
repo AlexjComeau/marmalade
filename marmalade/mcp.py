@@ -14,7 +14,7 @@ import sys
 from . import __version__, build, config, metrics, research, scan
 
 TOOLS = {
-    "get_overview": ("Visibility, citation share, average position, the leaderboard, engines and topics for the last N days.",
+    "get_overview": ("Visibility, citation share, average position, the leaderboard, engines (each with where its citations come from, by kind of site), topics and the closest misses (questions nearly won) for the last N days.",
                      {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
     "get_report": ("The report: one self-contained HTML page in html, with its card beside it (the headline, the numbers with their noise band, the leaderboard, alerts, the next steps with prices, and where the file is). It also writes marmalade-report.html in the project. If your interface can show an interactive page (an artifact, a canvas, a preview pane), show the html there; otherwise tell the user where the file is. The page loads nothing from the network. Free.",
                    {"days": {"type": "integer", "description": "the period to report on, 7, 30 or 90 days", "default": 30},
@@ -31,7 +31,7 @@ TOOLS = {
     "set_action_status": ("Set an action's status. The values are open, doing, pitched, shipped, worked, no_change, skipped and stale. Use shipped when the work is live and pass its url: that records the baseline verify_actions compares against.",
                           {"id": {"type": "string"}, "status": {"type": "string"}, "url": {"type": "string", "description": "where the finished work lives"}}, ["id", "status"]),
     "run_analysis": ("Re-read the stored answers and rewrite the plan. Free: it makes no engine calls.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
-    "get_changes": ("What moved between the last two scans: answers gained and lost, first-time citations, and a plain-text digest.", {}, []),
+    "get_changes": ("What moved between the last two scans: answers gained and lost, first-time citations (your pages, new sources, competitors' pages), your pages that fewer answers cite, and a plain-text digest.", {}, []),
     "read_untracked_brands": ("Names the engines keep listing that are not tracked yet.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
     "read_search_queries": ("The web searches ChatGPT ran before answering your questions, most frequent first: the phrases to have a page for.",
                             {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
@@ -56,6 +56,10 @@ TOOLS = {
                       "language": {"type": "string", "description": "two letters, such as de, when it is asked in another language than the project's"}}, ["text"]),
     "add_competitor": ("Track one more competitor and re-read every stored answer with it included. Free.",
                   {"name": {"type": "string"}, "domain": {"type": "string"}, "aliases": {"type": "array", "items": {"type": "string"}}}, ["name"]),
+    "draft_llms_txt": ("A draft llms.txt for the brand's site, or any public site: the plain index of key pages that AI agents read first, from the sitemap and each page's title and description. "
+                       "Free, no key; it reads up to `pages` public pages. It is a draft: show it to the user to read and fix before it goes live at /llms.txt.",
+                       {"site": {"type": "string", "description": "a site, such as example.com (default: the brand's domain)"},
+                        "pages": {"type": "integer", "description": "how many pages to read, 5 to 200", "default": 40}}, []),
     "run_site_check": ("Check whether AI bots can read the brand's site: robots.txt, the CDN or firewall, llms.txt, sitemap, text without JavaScript, structured data and, "
                        "for a site with docs, Markdown that coding agents can read. pricing says whether the prices in facts.md show on the pricing page without JavaScript. "
                        "In a project with answers, dead_pages, noindex_pages and canonical_pages list the pages of the brand's site that AI answers cite and that now "
@@ -106,7 +110,7 @@ def _call(name, args, cfg, conn):
     days = _int(args, "days", 30, 1, 3650)
     if name == "get_overview":
         m = metrics.compute(conn, cfg, days)
-        return {k: m[k] for k in ("brand", "days", "from", "to", "answers", "me", "before", "board", "engines", "topics", "accuracy", "alerts", "stability", "cost")}
+        return {k: m[k] for k in ("brand", "days", "from", "to", "answers", "me", "before", "board", "engines", "topics", "misses", "accuracy", "alerts", "stability", "cost")}
     if name == "get_report":
         from . import cli
         path, m = cli._write_report(cfg, conn, days)
@@ -200,6 +204,17 @@ def _call(name, args, cfg, conn):
         added = config.add_competitor(cfg.root, _text(args, "name", required=True), _text(args, "domain") or "", aliases)
         fresh = config.load(cfg.root)
         return {"added": added, "competitors": len(fresh.competitors), "rescored": scan.rescore(conn, fresh) if added else 0}
+    if name == "draft_llms_txt":
+        from . import cli
+        site = (args.get("site") or "").strip()
+        if not site and not cfg.brand.domain:
+            raise ValueError("set [brand] domain in marmalade.toml first, or pass site")
+        try:
+            site = cli._site_arg(site, "llms-txt") if site else cfg.brand.domain
+        except SystemExit as e:
+            raise ValueError(str(e)) from None
+        text, info = research.llms_txt_draft(site, pages=_int(args, "pages", 40, 5, 200))
+        return {"site": site, **info, "text": text}
     if name == "run_site_check":
         if not cfg.brand.domain:
             raise ValueError("set [brand] domain in marmalade.toml first")

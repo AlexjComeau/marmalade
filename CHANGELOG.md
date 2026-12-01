@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- More from the answers you already have, with nothing asked again. The report gains a second line chart,
+  "Favourable mentions over time": the share of each brand's graded mentions that Jev called favourable, per scan
+  day, for you and your three most-named competitors; an alert fires when yours falls by more than ten points against
+  the period before. "Closest misses" lists the questions you nearly have: your site cited but not named, or a
+  competitor named only a little more often than you. "What the engines cite" shows where each engine gets its
+  answers, by kind of site. "Pages the engines lean on, and who they name" is the grid of the most-cited third-party
+  pages against the brands the answers citing each one name. "Since the last scan" adds "Fading", a page of yours
+  that half as many answers cite as last time, or fewer, and "Rival page", a competitor's page cited for the first
+  time; the digest, `marmalade changes` and `get_changes` carry both, and `get_overview` carries the misses and each
+  engine's source mix.
+- `marmalade why` and the page brief say how the engines lay out the answer (a table, a list or prose) and how fresh
+  the cited pages are. When half or more of the answers are tables, the brief asks the page for one.
+- `marmalade llms-txt SITE` writes a draft llms.txt from the sitemap and each page's title and description: the
+  plain index of your key pages that AI agents read first. Free, no key, no project needed, and a draft to read
+  before it goes live. `--out llms.txt` writes the file; agents have the `draft_llms_txt` tool.
+- A new guide, [Did it work?](docs/impact.md): reading the scans, the server logs and your analytics together,
+  with an "AI assistants" channel group for GA4 and the one question to put on your forms.
 - `[brand]` takes a `path`, as competitors do: a GitHub Pages project, a repo on github.com or one product on a
   bigger site counts its citations and its own pages under that path alone. The site audit reads the home page,
   llms.txt and the sitemap there, and robots.txt at the host's root; `marmalade audit SITE/FOLDER/` does the same

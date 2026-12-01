@@ -106,16 +106,18 @@ def _day(iso, L=EN):
     return L.day(iso)
 
 
-def _trend(m, L=EN):
-    rows, names = m["trend"], m["trend_names"]
+def _trend(m, L=EN, key="trend", id_="trend", label="Share of answers naming each brand, by scan day"):
+    """One line per brand across the scan days -> svg and the script for its tooltip. `key` picks the rows in `m`,
+    each {"day", brand: share}; a brand missing from a row has no point that day, so its line breaks there."""
+    rows, names = m[key], m["trend_names"]
     if len(rows) < 2:
         return f'<p class="note">{L("The trend appears after two scans.")}</p>'
     W, H, L_, R, T, B = 960, 260, 40, 120, 12, 28
-    top = max(0.2, max(r.get(n, 0) for r in rows for n in names))
+    top = max(0.2, max(r.get(n) or 0 for r in rows for n in names))
     top = min(1.0, (int(top * 10) + 1) / 10)
     x = lambda i: L_ + (W - L_ - R) * i / (len(rows) - 1)
     y = lambda v: T + (H - T - B) * (1 - v / top)
-    out = [f'<svg id="trend" viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{e(L("Share of answers naming each brand, by scan day"))}">']
+    out = [f'<svg id="{id_}" viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{e(L(label))}">']
     for k in range(0, int(top * 10) + 1, max(1, int(top * 10) // 4)):
         v = k / 10
         out.append(f'<line x1="{L_}" x2="{W - R}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="var(--grid)"/><text x="{L_ - 8}" y="{y(v) + 4:.1f}" text-anchor="end">{k * 10}%</text>')
@@ -123,26 +125,37 @@ def _trend(m, L=EN):
         out.append(f'<text x="{x(i):.1f}" y="{H - 8}" text-anchor="middle">{e(_day(rows[i]["day"], L))}</text>')
     ends = []
     for s, name in enumerate(names):
-        pts = " ".join(f"{x(i):.1f},{y(r.get(name, 0)):.1f}" for i, r in enumerate(rows))
+        pts = [(i, r[name]) for i, r in enumerate(rows) if r.get(name) is not None]
+        if not pts:
+            continue
+        runs = [[pts[0]]]                              # consecutive days join into one line; a gap starts a new one
+        for p in pts[1:]:
+            if p[0] != runs[-1][-1][0] + 1:
+                runs.append([])
+            runs[-1].append(p)
         dash = ' stroke-dasharray="7 5"' if s == 3 else ""
-        out.append(f'<polyline points="{pts}" fill="none" stroke="var(--s{s + 1})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"{dash}/>')
-        ly = y(rows[-1].get(name, 0))
-        out.append(f'<circle cx="{x(len(rows) - 1):.1f}" cy="{ly:.1f}" r="4" fill="var(--s{s + 1})" stroke="var(--surface)" stroke-width="2"/>' if s != 3 else
-                   f'<circle cx="{x(len(rows) - 1):.1f}" cy="{ly:.1f}" r="3.5" fill="var(--surface)" stroke="var(--s4)" stroke-width="2"/>')
+        for run in runs:
+            if len(run) == 1:
+                out.append(f'<circle cx="{x(run[0][0]):.1f}" cy="{y(run[0][1]):.1f}" r="2.5" fill="var(--s{s + 1})"/>')
+            else:
+                out.append(f'<polyline points="{" ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in run)}" fill="none" stroke="var(--s{s + 1})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"{dash}/>')
+        li, ly = pts[-1][0], y(pts[-1][1])
+        out.append(f'<circle cx="{x(li):.1f}" cy="{ly:.1f}" r="4" fill="var(--s{s + 1})" stroke="var(--surface)" stroke-width="2"/>' if s != 3 else
+                   f'<circle cx="{x(li):.1f}" cy="{ly:.1f}" r="3.5" fill="var(--surface)" stroke="var(--s4)" stroke-width="2"/>')
         ends.append([ly, name])
     ends.sort()
     for i in range(1, len(ends)):                      # keep end labels from sitting on each other
         ends[i][0] = max(ends[i][0], ends[i - 1][0] + 14)
     for ly, name in ends:
         out.append(f'<text class="lab" x="{W - R + 10}" y="{ly + 4:.1f}">{e(name[:16])}</text>')
-    out.append(f'<line id="cross" x1="0" x2="0" y1="{T}" y2="{H - B}" stroke="var(--axis)" style="display:none"/></svg>')
+    out.append(f'<line id="{id_}-cross" x1="0" x2="0" y1="{T}" y2="{H - B}" stroke="var(--axis)" style="display:none"/></svg>')
     legend = "".join(f'<span><i{" class=\"ring\"" if s == 3 else ""} style="background:var(--s{s + 1})"></i>{e(n)}</span>' for s, n in enumerate(names))
-    data = json.dumps({"rows": rows, "names": names, "L": L_, "R": R, "W": W}).replace("<", "\\u003c")     # a name with </script> in it stays inside the script
-    js = """<script>(function(){var d=%s,svg=document.getElementById('trend'),tip=document.getElementById('tip'),cross=document.getElementById('cross');
+    data = json.dumps({"rows": rows, "names": names, "L": L_, "R": R, "W": W, "id": id_}).replace("<", "\\u003c")     # a name with </script> in it stays inside the script
+    js = """<script>(function(){var d=%s,svg=document.getElementById(d.id),tip=document.getElementById('tip'),cross=document.getElementById(d.id+'-cross');
 svg.addEventListener('mousemove',function(ev){var b=svg.getBoundingClientRect(),px=(ev.clientX-b.left)/b.width*d.W,n=d.rows.length-1,
 i=Math.max(0,Math.min(n,Math.round((px-d.L)/(d.W-d.L-d.R)*n))),r=d.rows[i],cx=d.L+(d.W-d.L-d.R)*i/n;
 cross.setAttribute('x1',cx);cross.setAttribute('x2',cx);cross.style.display='';
-tip.innerHTML='<b>'+r.day+'</b>'+d.names.map(function(n,s){return '<div><i'+(s===3?' class="ring"':'')+' style="background:var(--s'+(s+1)+')"></i>'+n.replace(/</g,'&lt;')+': '+Math.round((r[n]||0)*100)+'%%</div>'}).join('');
+tip.innerHTML='<b>'+r.day+'</b>'+d.names.map(function(n,s){return '<div><i'+(s===3?' class="ring"':'')+' style="background:var(--s'+(s+1)+')"></i>'+n.replace(/</g,'&lt;')+': '+(r[n]==null?'-':Math.round(r[n]*100)+'%%')+'</div>'}).join('');
 tip.style.display='block';tip.style.left=(ev.pageX+14)+'px';tip.style.top=(ev.pageY-10)+'px'});
 svg.addEventListener('mouseleave',function(){tip.style.display='none';cross.style.display='none'})})();</script>""" % data
     return f'<div class="legend">{legend}</div>' + "".join(out) + js
@@ -437,7 +450,7 @@ def render(m, actions, site, demo=False, title="", lang="en"):
         h.append(f'<p class="note">{e(covers(m, L))}</p>')
     if m.get("alerts"):
         h.append(f'<div class="card alert"><b>{L("Needs a look")}</b>' + "".join(f"<div>{e(a)}</div>" for a in m["alerts"])
-                 + f'<div class="note" style="margin-top:8px">{L("This list appears when a question is lost on 3 or more engines, visibility falls by more than 5 points and more than the normal swing between scans, answers contradict facts.md, or an engine fails on half or more of its questions.")}</div></div>')
+                 + f'<div class="note" style="margin-top:8px">{L("This list appears when a question is lost on 3 or more engines, visibility falls by more than 5 points and more than the normal swing between scans, favourable mentions fall by more than 10 points against the period before, answers contradict facts.md, or an engine fails on half or more of its questions.")}</div></div>')
     noise = None
     if me.get("margin") is not None and before.get("margin") is not None:
         noise = (me["margin"] ** 2 + before["margin"] ** 2) ** 0.5
@@ -476,13 +489,21 @@ def render(m, actions, site, demo=False, title="", lang="en"):
             items.append(f'<tr><td><span class="chip">{L("First citation")}</span></td><td class="wrap">{e(u)}</td><td>{L("your page")}</td></tr>')
         for s_ in c["new_sources"][:3]:
             items.append(f'<tr><td><span class="chip">{L("New source")}</span></td><td class="wrap">{e(s_["url"])}</td><td>{L.n(s_["answers"], "answer")}</td></tr>')
-        h.append(f'<h2>{L("Since the last scan")}</h2><p class="note">{L("{day} against {previous}: {gained} gained, {lost} lost. Gained is a question that an engine now answers with your name and did not in the previous scan. Lost is the reverse.", day=e(_date(c["day"], L)), previous=e(_date(c["previous"], L)), gained=len(c["gained"]), lost=len(c["lost"]))}</p>')
+        for f_ in c.get("fading_pages") or []:
+            items.append(f'<tr><td><span class="chip bad">{L("Fading")}</span></td><td class="wrap">{e(f_["url"])}</td><td>{L("cited by {now}, was {before}", now=L.n(f_["now"], "answer"), before=f_["before"])}</td></tr>')
+        for r_ in c.get("new_rival_pages") or []:
+            items.append(f'<tr><td><span class="chip">{L("Rival page")}</span></td><td class="wrap">{e(r_["url"])}</td><td>{(e(r_["brand"]) + ", ") if r_.get("brand") else ""}{L.n(r_["answers"], "answer")}</td></tr>')
+        more = L.sp + L("Fading is a page of yours cited by half as many answers as in the previous scan, or fewer. Rival page is a competitor page cited for the first time.") if c.get("fading_pages") or c.get("new_rival_pages") else ""
+        h.append(f'<h2>{L("Since the last scan")}</h2><p class="note">{L("{day} against {previous}: {gained} gained, {lost} lost. Gained is a question that an engine now answers with your name and did not in the previous scan. Lost is the reverse.", day=e(_date(c["day"], L)), previous=e(_date(c["previous"], L)), gained=len(c["gained"]), lost=len(c["lost"]))}{more}</p>')
         if items:
             h.append(f'<div class="card scroll"><table><tr><th>{L("Change")}</th><th>{L("Question or page")}</th><th>{L("Where")}</th></tr>' + "".join(items) + "</table></div>")
     if len(m["trend"]) >= 2:
         h.append(f'<h2>{L("Share of answers over time")}</h2><p class="note">{L("How often each brand is named, per scan day. You and your three most-named competitors.")}</p><div class="card chart">{_trend(m, L)}</div>')
     elif m["answers"]:
         h.append(f'<p class="note" style="margin-top:12px">{L("The trend over time starts with your next scan.")}</p>')
+    if len(m.get("tone_trend") or []) >= 2:
+        h.append(f'<h2>{L("Favourable mentions over time")}</h2><p class="note">{L("The share of graded mentions that are favourable, per scan day, for you and your three most-named competitors. A brand with no graded mention on a day has no point.")}</p>'
+                 f'<div class="card chart">{_trend(m, L, key="tone_trend", id_="mood", label="Share of favourable mentions of each brand, by scan day")}</div>')
 
     h.append(f'<h2>{L("Leaderboard")}</h2><p class="note">' + (L("Every tracked brand, by share of answers that name it.") + " " + L(SOV_NOTE) if m.get("rivals_n", 1) else
              L('You track no competitors yet, so this shows only you. The competitor map below lists who else the answers name. Track one with <code>marmalade add-competitor "NAME"</code>.'))
@@ -587,6 +608,14 @@ def render(m, actions, site, demo=False, title="", lang="en"):
     h.append("</table></div>")
 
     h.append(_niche(m, L))
+    if m.get("misses"):
+        h.append(f'<h2>{L("Closest misses")}</h2><p class="note">{L("Questions you nearly have: the engines cite your site but do not name you, or a competitor is named only a little more often than you. The cheapest ground to win.")}</p>'
+                 f'<div class="card scroll"><table><tr><th>{L("Question")}</th><th>{L("Why it is close")}</th><th class="n">{L("Visibility")}</th></tr>')
+        for r in m["misses"][:10]:
+            why = (L("Your site is cited in {share} of the answers, and none names you.", share=pct(r["citation"])) if r["reason"] == "cited"
+                   else L("{winner} is named in {theirs} of the answers, you in {yours}.", winner=e(r["winner"]), theirs=pct(r["winner_visibility"]), yours=pct(r["visibility"])))
+            h.append(f'<tr><td class="wrap">{e(r["prompt"])}{flag(r.get("country"))}</td><td class="wrap">{why}</td><td class="n">{pct(r["visibility"])}</td></tr>')
+        h.append("</table></div>")
     h.append(f'<h2>{L("Questions")}</h2><p class="note">{L(QUESTIONS_NOTE)}</p>'
              + _filters(m, L) + f'<div class="card scroll"><table><tr><th>{L("Question")}</th><th>{L("Topic")}</th><th class="n">{L("Visibility")}</th><th class="n">{L("Citation share")}</th><th>{L("Who AI named")}</th></tr>')
     latest = (m.get("latest") or {}).get("answers", {})
@@ -613,7 +642,17 @@ def render(m, actions, site, demo=False, title="", lang="en"):
     h.append(f'<h2>{L("What the engines cite")}</h2><p class="note">{L("The kinds of sites the answers list as sources, then the most-cited sites.")}</p><div class="card scroll"><table><tr><th>{L("Kind of source")}</th><th class="barcell"></th><th class="n">{L("Share of citations")}</th></tr>')
     for k in src["kinds"]:
         h.append(f'<tr><td>{e(L(k["label"]))}</td><td class="barcell">{_bar(k["share"], ktop, k["kind"] == "own", f"{L(k["label"])}: {L.n(k["answers"], "citing answer")}")}</td><td class="n">{pct(k["share"])}</td></tr>')
-    h.append(f'</table><br><table><tr><th>{L("Site")}</th><th>{L("Kind")}</th><th class="n">{L("Answers citing it")}</th></tr>')
+    h.append("</table>")
+    with_src = [s for s in m["engines"] if s.get("sources")]
+    if len(with_src) >= 2:
+        cols = [k["kind"] for k in src["kinds"]]
+        h.append(f'<p class="note" style="margin-top:12px">{L("Where each engine gets its answers: the share of its citations by kind of site.")}</p><table><tr><th>{L("Engine")}</th>'
+                 + "".join(f'<th class="n">{e(L(score.KIND_LABEL[k]))}</th>' for k in cols) + "</tr>")
+        for s in with_src:
+            share = {x["kind"]: x["share"] for x in s["sources"]}
+            h.append(f'<tr><td>{e(label(s["engine"]))}</td>' + "".join(f'<td class="n">{pct(share[k]) if k in share else "-"}</td>' for k in cols) + "</tr>")
+        h.append("</table>")
+    h.append(f'<br><table><tr><th>{L("Site")}</th><th>{L("Kind")}</th><th class="n">{L("Answers citing it")}</th></tr>')
     for d in src["domains"][:15]:
         h.append(f'<tr><td>{e(d["domain"])}</td><td><span class="chip">{e(L(score.KIND_LABEL[d["kind"]]))}</span></td><td class="n">{d["answers"]}</td></tr>')
     h.append("</table></div>")
@@ -621,6 +660,17 @@ def render(m, actions, site, demo=False, title="", lang="en"):
         h.append(f'<h2>{L("Your pages the engines cite")}</h2><div class="card scroll"><table><tr><th>{L("Page")}</th><th class="n">{L("Answers")}</th></tr>')
         for p in src["own_pages"][:15]:
             h.append(f'<tr><td class="wrap">{e(re.sub(r"^https?://(www[.])?", "", p["url"]))}</td><td class="n">{p["answers"]}</td></tr>')
+        h.append("</table></div>")
+    grid = [p for p in src["pages"] if p["kind"] != "own" and p.get("names")][:12]
+    if grid:
+        cols = [m["brand"]] + [s["brand"] for s in m["board"] if not s["own"]][:4]
+        you = f' <span class="you">{L("you")}</span>'
+        h.append(f'<h2>{L("Pages the engines lean on, and who they name")}</h2><p class="note">{L("The most-cited pages that are not yours, and how many of the answers citing each one name each brand. A page whose answers name your competitors and not you is a page to get listed on.")}</p>'
+                 f'<div class="card scroll"><table><tr><th>{L("Page")}</th><th>{L("Kind")}</th><th class="n">{L("Answers")}</th>'
+                 + "".join(f'<th class="n">{e(b[:16])}{you if b == m["brand"] else ""}</th>' for b in cols) + "</tr>")
+        for p in grid:
+            h.append(f'<tr><td class="wrap">{e(re.sub(r"^https?://(www[.])?", "", p["url"]))}</td><td><span class="chip">{e(L(score.KIND_LABEL[p["kind"]]))}</span></td><td class="n">{p["answers"]}</td>'
+                     + "".join(f'<td class="n">{p["names"].get(b) or "-"}</td>' for b in cols) + "</tr>")
         h.append("</table></div>")
 
     acc, jv = m["accuracy"], m.get("jev") or {}

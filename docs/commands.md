@@ -129,6 +129,17 @@ The site audit: check whether AI bots can read your site. It looks at robots.txt
 | `site` | a site to check without a project, such as yoursite.com |
 | `--json` | print the result as JSON, for scripts and agents |
 
+### `marmalade llms-txt [--pages N] [--out FILE] [--json] [SITE]`
+
+Write a draft llms.txt for your site: the plain index of your key pages that AI agents read first, built from your sitemap and each page's title and description. It is free, needs no key and, with a site name, no project. It is a draft: read every line before you publish it.
+
+| Argument | Meaning |
+| - | - |
+| `site` | the site to draft for, such as yoursite.com; leave it out inside a project |
+| `--pages` `N` | how many pages to read for their titles and descriptions (default 40) |
+| `--out` `FILE` | write the draft to this file instead of printing it |
+| `--json` | print the result as JSON, for scripts and agents |
+
 ### `marmalade rescore`
 
 Re-read every stored answer after you add a competitor or an alias; asks nothing.

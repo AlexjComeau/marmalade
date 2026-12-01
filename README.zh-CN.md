@@ -166,6 +166,8 @@ Marmalade 通过 Treg 发出每个问题，并把完整回答存储在你的机�
 ### 警报、数据和其他功能
 
 - **警报。** 一个问题在三个引擎上丢失、事实说错或某个引擎宕机，这些内容会排在报告、摘要以及 Slack、Discord 或 Teams 消息的最前面。`marmalade changes` 会打印自上次扫描以来的变化。
+- **已存回答里还能读出什么。** 报告还会显示各品牌的提及随时间有多正面、你差一点拿下的问题（引用了你的网站却没提到你，或某个竞争对手只比你多被提到一点）、每个引擎按网站类型从哪里获得回答、引擎依赖的第三方页面以及这些页面把你和谁并列提及，还有自上次扫描以来引用变少的你的页面和首次被引用的竞争对手页面。全部来自你已有的回答，不再多问一次。
+- **llms.txt 草稿。** `marmalade llms-txt yoursite.com` 根据你的站点地图和每个页面的标题与描述，写出 AI 智能体最先阅读的关键页面索引。免费，无需项目，是一份发布前需要通读的草稿。
 - **需求。** `marmalade volume` 估算人们就你追踪的每个主题和每个品牌询问 AI 工具的频率，约一美分。更热门的主题会把相应的行动在计划中排得更靠前。
 - **你网站上的 AI 机器人。** `marmalade traffic access.log` 读取你自己的服务器日志：哪些 AI 机器人读了哪些页面，它们在哪里遇到错误，以及有多少人从 AI 回答来到你的网站。免费，也不会向任何地方发送任何内容（[如何获取日志](docs/traffic.md)）。
 - **可分享的卡片。** `marmalade card` 根据你的回答画出一张“AI 点名了谁”的图片，你的品牌用橙色标出。免费。
@@ -336,7 +338,7 @@ Marmalade 没有自己的服务器，没有账户，也没有遥测。它发起�
 | [从回答到页面](docs/next-steps.md) | [按计划运行](docs/schedule.md) | [所有配置项](docs/configuration.md) |
 | [FAQ](docs/faq.md) 和[术语表](docs/glossary.md) | [在你的智能体中使用](docs/agent.md)、[在 Muse 中使用](docs/muse.md) | [数字如何计算](docs/scoring.md) |
 | [故障排查](docs/troubleshooting.md) | [付费追踪工具的费用](docs/compare.md)、[其他开源工具](docs/alternatives.md) | [引擎和费用](docs/engines.md)、[它是如何构建的](docs/architecture.md) |
-| [一份真实的示例报告](examples/live-report/)、[AI 点名了谁](examples/who-gets-named/) | [你网站上的 AI](docs/traffic.md) | [给 AI 智能体的说明](AGENTS.md) |
+| [一份真实的示例报告](examples/live-report/)、[AI 点名了谁](examples/who-gets-named/) | [你网站上的 AI](docs/traffic.md)、[有效果吗](docs/impact.md) | [给 AI 智能体的说明](AGENTS.md) |
 
 ## Marmalade 止步于哪里
 

@@ -163,6 +163,8 @@ Marmaladeは各質問をTreg経由で投げ、完全な回答をお使いのマ�
 ### アラート、データ、その他の機能
 
 - **アラート。** 3つのエンジンで質問を失った、誤った事実がある、エンジンが停止している、といった情報は、レポート、ダイジェスト、Slack・Discord・Teamsのメッセージの先頭に表示されます。`marmalade changes` は、前回のスキャン以降に動いたものを出力します。
+- **保存済みの回答からさらに読み取れること。** レポートには、各ブランドへの言及がどれだけ好意的かの推移、あと一歩の質問(あなたのサイトが引用されているのに名前が挙がらない、または競合の名前が少しだけ多く挙がる質問)、各エンジンがサイトの種類別にどこから回答を得ているか、エンジンが頼る第三者のページとそこで誰と並んで名前が挙がるか、そして前回のスキャン以降に引用が減ったあなたのページと初めて引用された競合のページも表示されます。すべて手元の回答から読み取り、何も問い直しません。
+- **llms.txtの下書き。** `marmalade llms-txt yoursite.com` は、AIエージェントが最初に読む主要ページの簡潔な索引を、サイトマップと各ページのタイトルと説明から書き出します。無料でプロジェクト不要、公開前に読んで直すための下書きです。
 - **需要。** `marmalade volume`(約1セント)は、トラッキング中の各トピックと各ブランドについて、人々がAIツールにどのくらいの頻度で尋ねているかを推定します。需要の大きいトピックは、アクションがプランの上位に上がります。
 - **サイトに来るAIボット。** `marmalade traffic access.log` は、お使いのサーバーログを読みます。どのAIボットがどのページを読んだか、どのページでエラーが出たか、AIの回答から何人が訪れたかがわかります。無料で、どこにも何も送りません([ログの取得方法](docs/traffic.md))。
 - **共有用カード。** `marmalade card` は回答から「AIが挙げる名前」の画像を描き、あなたのブランドをオレンジで示します。無料です。
@@ -333,7 +335,7 @@ Windowsを含む、そのほかの質問: [docs/faq.md](docs/faq.md)。問題が
 | [回答からページへ](docs/next-steps.md) | [スケジュール実行](docs/schedule.md) | [すべての設定キー](docs/configuration.md) |
 | [FAQ](docs/faq.md)と[用語集](docs/glossary.md) | [エージェントから使う](docs/agent.md)、[Museから使う](docs/muse.md) | [数値の算出方法](docs/scoring.md) |
 | [トラブルシューティング](docs/troubleshooting.md) | [有料トラッカーの費用](docs/compare.md)、[ほかのオープンソースのツール](docs/alternatives.md) | [エンジンと費用](docs/engines.md)、[内部構成](docs/architecture.md) |
-| [実際のレポート例](examples/live-report/)、[AIが挙げる名前](examples/who-gets-named/) | [サイトに来るAI](docs/traffic.md) | [AIエージェント向けの注意事項](AGENTS.md) |
+| [実際のレポート例](examples/live-report/)、[AIが挙げる名前](examples/who-gets-named/) | [サイトに来るAI](docs/traffic.md)、[効果はあったか](docs/impact.md) | [AIエージェント向けの注意事項](AGENTS.md) |
 
 ## Marmaladeが担う範囲
 

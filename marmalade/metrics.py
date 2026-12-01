@@ -244,17 +244,25 @@ def compute(conn, cfg, days=30, today=None):
                         "named": [{"brand": r["brand"], "visibility": r["visibility"], "own": r["own"]} for r in ranks if r["named"]],
                         "also": [n for n, _ in sorted(also[(p, country)].items(), key=lambda kv: (-kv[1], kv[0]))[:3]]})
     prompts.sort(key=lambda r: (r["visibility"], -r["answers"], r["prompt"], r["country"]))
+    misses = closest_misses(prompts, cfg.brand.name)
 
     top = [s["brand"] for s in board if not s["own"]][:3]
-    trend = []
+    trend, mood = [], []
     for day in sorted(by_day):
         v = by_day[day]
-        row = {"day": day, cfg.brand.name: _brand_stats(v, cfg.brand)["visibility"]}
-        for name in top:
-            row[name] = _brand_stats(v, next(b for b in cfg.brands if b.name == name))["visibility"]
+        row, tone_row = {"day": day}, {"day": day}
+        for name in [cfg.brand.name] + top:
+            s = _brand_stats(v, next(b for b in cfg.brands if b.name == name))
+            row[name] = s["visibility"]
+            if s["positive"] is not None:        # a brand with no graded mention that day has no point on the mood line
+                tone_row[name] = s["positive"]
         trend.append(row)
+        mood.append(tone_row)
+    mood = [r for r in mood if len(r) > 1]
 
     doms, kinds, pages, own_pages = Counter(), Counter(), Counter(), Counter()
+    engine_kinds = defaultdict(Counter)              # where each engine gets its answers: its citations by kind of site
+    beside = defaultdict(Counter)                    # per cited page, the tracked brands named by the answers that cite it
     for a in scored_:
         seen = set()
         for u in a["urls"]:
@@ -267,11 +275,17 @@ def compute(conn, cfg, days=30, today=None):
                 seen.add(d)
                 doms[d] += 1
                 kinds[k] += 1
+                engine_kinds[a["engine"]][k] += 1
+        for u in set(a["urls"]):
+            beside[u].update(a["brands"])
     total_kinds = sum(kinds.values()) or 1
     sources = {"kinds": [{"kind": k, "label": score.KIND_LABEL[k], "share": n / total_kinds, "answers": n} for k, n in kinds.most_common()],
                "domains": [{"domain": d, "answers": n, "kind": score.kind_of(d, cfg)} for d, n in doms.most_common(25)],
-               "pages": [{"url": u, "answers": n, "kind": score.kind_of(u, cfg)} for u, n in pages.most_common(25)],
+               "pages": [{"url": u, "answers": n, "kind": score.kind_of(u, cfg), "names": dict(beside[u].most_common())} for u, n in pages.most_common(25)],
                "own_pages": [{"url": u, "answers": n} for u, n in own_pages.most_common(25)]}
+    for s in engines:
+        total = sum(engine_kinds[s["engine"]].values())
+        s["sources"] = [{"kind": k, "label": score.KIND_LABEL[k], "share": n / total, "answers": n} for k, n in engine_kinds[s["engine"]].most_common()]
 
     graded = [a for a in everything if a.get("grade") and cfg.brand.name in (a.get("brands") or [])
               and ("tone" in a["grade"] or "wrong_fact" in a["grade"] or "wrong_product" in a["grade"])]
@@ -297,7 +311,7 @@ def compute(conn, cfg, days=30, today=None):
          "health": health(conn), "changes": changes(conn, cfg), "untracked": others,
          "confused": sum(1 for a in everything if (a.get("grade") or {}).get("confused_with")),
          "me": me, "before": before, "board": board, "engines": engines, "countries": countries, "segments": segments, "topics": topics, "prompts": prompts,
-         "trend": trend, "trend_names": [cfg.brand.name] + top, "sources": sources, "searches": searches(scored_),
+         "trend": trend, "trend_names": [cfg.brand.name] + top, "tone_trend": mood, "misses": misses, "sources": sources, "searches": searches(scored_),
          "stability": {"groups": len(twice), "agree": sum(1 for v in twice if len(set(v)) == 1) / len(twice)} if twice else None,
          "latest": {"day": last_day, "answers": dict(latest)},
          "last_scan": last_scan(conn),
@@ -311,6 +325,21 @@ def compute(conn, cfg, days=30, today=None):
     m["traffic"] = traffic.summary(conn, days, today)
     m["alerts"] = alerts(m)
     return m
+
+
+def closest_misses(prompts, me, gap=0.25, limit=20):
+    """The questions nearly won, from the per-question rows: the engines cite your site but none names you, or a
+    rival is named only a little more often than you (within `gap`). Cited-not-named first, then the smallest gap.
+    -> [{"prompt", "country", "topic", "answers", "visibility", "citation", "winner", "winner_visibility", "reason"}]"""
+    out = []
+    for r in prompts:
+        if r["citation"] > 0 and r["visibility"] == 0:
+            out.append(dict(r, reason="cited"))
+        elif r["winner"] and r["winner"] != me and r["visibility"] > 0 and r["winner_visibility"] - r["visibility"] <= gap:
+            out.append(dict(r, reason="close"))
+    out.sort(key=lambda r: (r["reason"] != "cited", -r["citation"] if r["reason"] == "cited" else r["winner_visibility"] - r["visibility"], r["prompt"], r["country"]))
+    keep = ("prompt", "country", "topic", "answers", "visibility", "citation", "winner", "winner_visibility", "reason")
+    return [{k: r[k] for k in keep} for r in out[:limit]]
 
 
 def coverage(cfg, by_prompt, by_engine, tongue=None):
@@ -381,7 +410,9 @@ def _by_question(rows, me):
 
 
 def changes(conn, cfg):
-    """What moved between the last two scans: answers gained and lost, and pages cited for the first time."""
+    """What moved between the last two scans: answers gained and lost, pages cited for the first time (yours, third
+    parties cited twice or more, and competitors' pages), and your pages that half or more of the answers citing
+    them last time no longer cite ("fading_pages")."""
     days = [r[0] for r in conn.execute("select distinct day from answers where answered = 1 order by day desc limit 2")]
     if len(days) < 2:
         return None
@@ -398,13 +429,21 @@ def changes(conn, cfg):
         for u in set(a["urls"]):
             if u not in seen:
                 fresh[u] = fresh.get(u, 0) + 1
-    own = sorted((u for u in fresh if score.kind_of(u, cfg) == "own"), key=lambda u: (-fresh[u], u))
-    other = sorted((u for u in fresh if score.kind_of(u, cfg) != "own" and fresh[u] >= 2), key=lambda u: (-fresh[u], u))[:5]
+    kind = {u: score.kind_of(u, cfg) for u in fresh}
+    own = sorted((u for u in fresh if kind[u] == "own"), key=lambda u: (-fresh[u], u))
+    other = sorted((u for u in fresh if kind[u] not in ("own", "competitor") and fresh[u] >= 2), key=lambda u: (-fresh[u], u))[:5]
+    rival = sorted((u for u in fresh if kind[u] == "competitor"), key=lambda u: (-fresh[u], u))[:5]
+    owner = lambda u: next((b.name for b in cfg.competitors if b.domain and score.on_site(u, b.domain)), None)
+    cited = lambda byq: Counter(u for k in both for u in byq[k]["urls"] if score.kind_of(u, cfg) == "own")    # answers citing each of your pages, over what both scans asked
+    now_own, was_own = cited(new), cited(old)
+    fading = sorted(({"url": u, "before": n, "now": now_own.get(u, 0)} for u, n in was_own.items() if n >= 2 and now_own.get(u, 0) * 2 <= n),
+                    key=lambda r: (r["now"] - r["before"], r["url"]))[:5]
     v1, v0 = vis(new), vis(old)
     noise = math.hypot(margin(v1, len(both)) or 0, margin(v0, len(both)) or 0) if both else None
     return {"day": now, "previous": was, "visibility": v1, "visibility_before": v0, "noise": noise,
             "gained": [{"prompt": p, "country": c, "engine": e} for p, c, e in gained], "lost": [{"prompt": p, "country": c, "engine": e} for p, c, e in lost],
-            "new_own_pages": own[:10], "new_sources": [{"url": u, "answers": fresh[u]} for u in other]}
+            "new_own_pages": own[:10], "new_sources": [{"url": u, "answers": fresh[u]} for u in other],
+            "new_rival_pages": [{"url": u, "brand": owner(u), "answers": fresh[u]} for u in rival], "fading_pages": fading}
 
 
 def competitor_map(by_topic, scored_, cfg, others, rivals=8, extra=5):
@@ -484,10 +523,11 @@ def untracked(answers, cfg, min_answers=None):
 
 
 def alerts(m):
-    """The few things worth interrupting someone for after a scan, as the "Needs a look" list. Four things raise one:
+    """The few things worth interrupting someone for after a scan, as the "Needs a look" list. Five things raise one:
     a question lost on 3 or more engines since the previous scan, visibility down by more than 5 points and more
-    than the normal swing between scans, answers that contradict facts.md, and an engine that failed on half or more
-    of its questions."""
+    than the normal swing between scans, favourable mentions down by more than 10 points against the period before
+    (and more than the swing, with 5 or more graded mentions on each side), answers that contradict facts.md, and
+    an engine that failed on half or more of its questions."""
     out, c = [], m["changes"]
     if c:
         for prompt, n in sorted(Counter(x["prompt"] for x in c["lost"]).items(), key=lambda kv: (-kv[1], kv[0])):
@@ -495,6 +535,11 @@ def alerts(m):
                 out.append(f'Lost "{prompt}" on {n} engines since {date_text(c["previous"])}.')
         if c["visibility"] is not None and c["visibility_before"] is not None and c["visibility_before"] - c["visibility"] > max(0.05, c["noise"] or 0):
             out.append(f"Visibility fell from {c['visibility_before'] * 100:.0f}% to {c['visibility'] * 100:.0f}% between the last two scans, more than the normal swing between scans.")
+    me, before = m["me"], m.get("before")
+    if before and me.get("positive") is not None and before.get("positive") is not None and min(me["toned"], before["toned"]) >= 5:
+        swing = math.hypot(margin(me["positive"], me["toned"]) or 0, margin(before["positive"], before["toned"]) or 0)
+        if before["positive"] - me["positive"] > max(0.1, swing):
+            out.append(f"Favourable mentions fell from {before['positive'] * 100:.0f}% to {me['positive'] * 100:.0f}% of graded mentions against the period before, more than the normal swing.")
     last = c["day"] if c else m["to"]
     wrong = [f for f in m["accuracy"]["flags"] if f["day"] == last]
     if wrong:
@@ -519,6 +564,10 @@ def digest(m):
                 lines.append(f"{label} ({len(c[key])}): " + "; ".join(f"{x['prompt']} ({x['engine']})" for x in c[key][:5]) + (" ..." if len(c[key]) > 5 else ""))
         if c["new_own_pages"]:
             lines.append("First-time citations of your pages: " + ", ".join(c["new_own_pages"][:5]))
+        if c.get("fading_pages"):
+            lines.append("Your pages cited by fewer answers than in the previous scan: " + ", ".join(f"{f['url']} (was {f['before']}, now {f['now']})" for f in c["fading_pages"][:3]))
+        if c.get("new_rival_pages"):
+            lines.append("Competitor pages cited for the first time: " + ", ".join(f"{r['url']} ({r['brand']})" if r.get("brand") else r["url"] for r in c["new_rival_pages"][:3]))
     bad = [h for h in m["health"] if h["degraded"]]
     if bad:
         lines.append("Engines that mostly failed in the latest scan: " + ", ".join(h["engine"] for h in bad))

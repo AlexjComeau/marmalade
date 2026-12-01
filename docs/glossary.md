@@ -16,6 +16,10 @@ Each entry is one or two sentences. The guides link here the first time they use
 
 **Namesake.** A different company or product with the same name as yours. Listing it under `[[namesake]]` lets Marmalade leave out answers that are really about it.
 
+**Closest miss.** A question you nearly have: the engines cite your site in its answers but none names you, or a competitor is named only a little more often than you, within 25 points. The report lists them above the Questions table.
+
+**Fading page.** A page of yours that half as many answers cite as in the previous scan, or fewer. It shows under "Since the last scan", with the two counts.
+
 **The plan.** What `marmalade analyse` builds from the stored answers: the pages worth writing or fixing, the sites worth getting listed on and the site setup worth changing, with the work that touches the most answers first. Each item is an action. `marmalade plan` prints the whole list and `marmalade next` picks the few worth doing now.
 
 **Action.** One item on the plan, with an id such as `wr_0e7dbfd7`. Its kind is one of: write a page, fix a page, site setup, get listed, or join a thread. Its status is one of these:

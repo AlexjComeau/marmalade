@@ -142,7 +142,9 @@ def brief(conn, cfg, action_id, days=30, get=None, fetch=True):
     searched = [q for q, _ in Counter(q.lower() for x in answers for q in (x.get("queries") or [])).most_common(5)]
     words = int(min(1800, max(500, statistics.median(p["words"] for p in read))) // 100 * 100) if read else 800
     have = lambda key: sum(1 for p in read if p.get(key))
-    want_table = bool(leader) and (not read or have("table") * 2 >= len(read))
+    tables = (w.get("shape") or {}).get("table", 0)
+    shaped = tables * 2 >= max(1, w.get("answers") or 0)          # the engines themselves answer with a table half the time or more
+    want_table = (bool(leader) and (not read or have("table") * 2 >= len(read))) or shaped
     want_faq = bool(related) or have("faq") * 2 >= max(1, len(read))
     want_prices = have("pricing") * 2 >= max(1, len(read)) and bool(re.search(r"[$€£]\s?\d", out["facts"]))
 
@@ -150,7 +152,9 @@ def brief(conn, cfg, action_id, days=30, get=None, fetch=True):
     outline += [f"Title and first heading: {_title(question)}",
                 f"Opening paragraph: answer the question in two or three sentences. Name {me.name} and say who it is for."]
     if want_table:
-        outline.append(f"A comparison table: {me.name} against {', '.join(n for n, _ in named.most_common(3))}. Rows a buyer cares about; every cell from a source.")
+        against = ", ".join(n for n, _ in named.most_common(3))
+        outline.append(f"A comparison table: {me.name} against {against}. Rows a buyer cares about; every cell from a source." if against
+                       else f"A comparison table of {me.name}'s plans or options: the rows a buyer cares about, every cell from a source.")
     elif leader:
         outline.append(f"A short section on how {me.name} compares with {leader} for this job, and when each is the better pick.")
     if want_prices:
@@ -170,7 +174,8 @@ def brief(conn, cfg, action_id, days=30, get=None, fetch=True):
              {"id": "title", "label": "The title or first heading uses the question's own words", "required": True},
              {"id": "length", "label": f"About {words:,} words{span}. The count is a guide", "required": False, "words": words}]
     if want_table:
-        needs.append({"id": "table", "label": "Has a comparison table" + of("table"), "required": False})
+        needs.append({"id": "table", "label": "Has a comparison table" + of("table")
+                      + (f". The engines lay out {tables} of the {w['answers']} answers as a table" if shaped else ""), "required": False})
     if leader:
         needs.append({"id": "competitor", "label": f"Says how {me.name} compares with {leader}, if {leader} is a real alternative for your buyers. "
                       f"{leader}{' is not tracked yet and' if not tracked else ''} is named in {named[leader]} of {len(answers)} answers", "required": False, "name": leader})
@@ -183,7 +188,8 @@ def brief(conn, cfg, action_id, days=30, get=None, fetch=True):
     out.update({"question": question, "topic": meta.get("topic"), "intent": meta.get("intent"), "audience": meta.get("audience"),
                 "answers": len(answers), "visibility": sum(me.name in x["brands"] for x in answers) / len(answers) if answers else None,
                 "named": dict(named.most_common(5)), "tracked": tracked, "leader": leader, "absent_on": absent, "says": says, "searched": searched,
-                "cited": w["pages"], "own_page": w["own"], "fits": fits, "gaps": w["gaps"], "related": related, "outline": outline, "needs": needs, "words": words})
+                "cited": w["pages"], "own_page": w["own"], "fits": fits, "gaps": w["gaps"], "shape": w.get("shape"), "age": w.get("age"),
+                "related": related, "outline": outline, "needs": needs, "words": words})
     return out
 
 
@@ -217,6 +223,9 @@ def brief_markdown(b):
                      + (f"; dated {p['updated']}" if p["updated"] else "") + ")")
             if p["headings"]:
                 L.append("  - Headings: " + " | ".join(p["headings"][:6]))
+    if b.get("shape"):
+        L += ["", "## How the engines lay out the answer", "", research.shape_text(b["shape"]) + (" " + research.age_text(b["age"]) if b.get("age") else ""),
+              "An answer built as a table lifts rows from pages that have one; a list lifts bullet points. Give the page the same shape."]
     if b.get("fits"):
         L += ["", "## Your pages that fit this question", ""] + [
             f"- {f['url']} ({f['own']:,} words of its own{', thin' if f['thin'] else ''}; shares {', '.join(f['shared'])} with the question)" for f in b["fits"]]

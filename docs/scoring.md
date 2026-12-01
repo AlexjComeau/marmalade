@@ -102,10 +102,34 @@ sites, community (Reddit, Hacker News, forums), video, reference and code, docs,
 figures are counted over the pairs both scans asked, so a partial scan cannot look like a fall. With
 repeats, a pair counts as naming you when at least half of its answers did.
 
+"Fading" is a page of yours that half as many answers cite as in the previous scan, or fewer, over the pairs both
+scans asked; it needs two citing answers in the previous scan to count. "Rival page" is a competitor's page cited for
+the first time. "New source" is any other third-party page cited for the first time, by two or more answers.
+
+## Favourable mentions over time
+
+For each scan day, the share of a brand's graded mentions that Jev called favourable, for you and your three
+most-named competitors. A day with no graded mention of a brand has no point, so its line breaks there instead of
+dropping to zero.
+
+## Closest misses
+
+A question is a closest miss when the engines cite your site in some of its answers but none names you, or when a
+competitor wins it by at most 25 points of visibility over you. Cited-but-not-named questions come first, then the
+smallest gap. The report lists ten and `get_overview` carries twenty.
+
+## Where each engine gets its answers, and the pages they lean on
+
+An engine's citations are counted by kind of site the same way as the "What the engines cite" table: one count
+per site per answer. For the most-cited third-party pages, the answers citing each one are counted by the tracked
+brands they name, which is the grid under "Pages the engines lean on, and who they name".
+
 ## Alerts
 
 - A question lost on three or more engines since the last scan.
 - Visibility down between the last two scans by more than five points and by more than their combined noise.
+- Favourable mentions down by more than ten points against the period before, and by more than the combined noise
+  of the two shares, with at least five graded mentions on each side.
 - An answer in the latest scan that contradicts `facts.md` (from grading, on by default).
 - An engine that failed on half or more of its questions. Google showing no AI answer does not count.
 

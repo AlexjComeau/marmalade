@@ -51,8 +51,9 @@ Each line is `ok`, `FIX` or `SKIP`. For each `FIX`, explain it in plain words an
   own logs settle it. When the line is `ok` but adds that a request naming no client got 403, AI
   crawlers get in. Scripts that fetch pages with a plain library may not. Mention it, since it rarely
   needs a fix.
-- **No llms.txt.** Offer to draft `/llms.txt`: the site's name, one plain paragraph, and links to its key
-  pages with one line each.
+- **No llms.txt.** `marmalade llms-txt THEIR-SITE.com` writes a draft from the sitemap and each page's title and
+  description, for free (`--out llms.txt` writes the file). Read it with the user and fix the lines before it goes
+  live: the site's name, one plain paragraph, and links to its key pages with one line each.
 - **No sitemap.** Offer to publish `/sitemap.xml` and add a `Sitemap:` line to robots.txt.
 - **Little text without JavaScript.** Crawlers that do not run JavaScript see an empty page. Suggest
   server-side rendering or prerendering for the key pages.

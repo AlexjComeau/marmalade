@@ -228,6 +228,15 @@ ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
 - **Warnungen.** Eine Frage auf drei Engines verloren, ein falscher Fakt oder eine ausgefallene Engine
   stehen ganz oben im Report, im Digest und in der Nachricht in Slack, Discord oder Teams. `marmalade changes` gibt aus, was sich
   seit dem letzten Scan verändert hat.
+- **Was die gespeicherten Antworten schon sagen.** Der Report zeigt auch, wie positiv die Erwähnungen jeder Marke im
+  Zeitverlauf sind, die Fragen, die du fast hast (deine Seite zitiert, aber nicht genannt, oder ein Wettbewerber nur
+  wenig öfter genannt als du), woher jede Engine ihre Antworten nach Art der Seite holt, die fremden Seiten, auf die
+  sich die Engines stützen, und neben wem sie dich dort nennen, sowie seit dem letzten Scan deine Seiten, die weniger
+  Antworten zitieren, und Seiten von Wettbewerbern, die zum ersten Mal zitiert werden. Alles aus den Antworten, die
+  du schon hast, ohne eine neue Frage.
+- **Ein Entwurf für llms.txt.** `marmalade llms-txt deineseite.com` schreibt den einfachen Index deiner wichtigsten
+  Seiten, den KI-Agenten zuerst lesen, aus deiner Sitemap und dem Titel und der Beschreibung jeder Seite. Kostenlos,
+  ohne Projekt, und ein Entwurf, den du vor dem Veröffentlichen liest.
 - **Nachfrage.** `marmalade volume` schätzt für etwa einen Cent, wie oft Leute KI-Tools zu jedem Thema und
   jeder getrackten Marke fragen. Gefragtere Themen rücken ihre Aktionen im Plan nach oben.
 - **KI-Bots auf deiner Website.** `marmalade traffic access.log` liest deine eigenen Server-Logs: welche
@@ -467,7 +476,7 @@ Mehr Fragen, auch zu Windows: [docs/faq.md](docs/faq.md). Wenn etwas schiefgeht:
 | [Von der Antwort zur Seite](docs/next-steps.md) | [Nach Zeitplan ausführen](docs/schedule.md) | [Jeder Konfigurationsschlüssel](docs/configuration.md) |
 | [FAQ](docs/faq.md) und das [Glossar](docs/glossary.md) | [Aus deinem Agenten nutzen](docs/agent.md), [aus Muse](docs/muse.md) | [Wie die Zahlen berechnet werden](docs/scoring.md) |
 | [Fehlerbehebung](docs/troubleshooting.md) | [Was die bezahlten Tracker kosten](docs/compare.md), [andere Open-Source-Werkzeuge](docs/alternatives.md) | [Engines und Kosten](docs/engines.md), [wie es gebaut ist](docs/architecture.md) |
-| [Ein echter Beispiel-Report](examples/live-report/), [wen die KI nennt](examples/who-gets-named/) | [KI auf deiner Website](docs/traffic.md) | [Hinweise für KI-Agenten](AGENTS.md) |
+| [Ein echter Beispiel-Report](examples/live-report/), [wen die KI nennt](examples/who-gets-named/) | [KI auf deiner Website](docs/traffic.md), [hat es gewirkt?](docs/impact.md) | [Hinweise für KI-Agenten](AGENTS.md) |
 
 ## Wo Marmalade aufhört
 

@@ -218,6 +218,15 @@ se as respostas mudaram ou se a nova página foi citada. O ciclo completo, passo
 
 - **Alertas.** Perder uma pergunta em três mecanismos, um dado errado ou um mecanismo fora do ar abrem o relatório, o
   resumo e a mensagem no Slack, no Discord ou no Teams. `marmalade changes` imprime o que mudou desde o último scan.
+- **O que as respostas guardadas já dizem.** O relatório também mostra quão favoráveis são as menções a cada marca
+  ao longo do tempo, as perguntas que você quase tem (o seu site citado mas não nomeado, ou um concorrente citado só
+  um pouco mais que você), de onde cada mecanismo tira as suas respostas por tipo de site, as páginas de terceiros em
+  que os mecanismos se apoiam e ao lado de quem elas o nomeiam, e, desde o último scan, as suas páginas que menos
+  respostas citam e as páginas de concorrentes citadas pela primeira vez. Tudo a partir das respostas que você já tem,
+  sem perguntar nada de novo.
+- **Um rascunho de llms.txt.** `marmalade llms-txt seusite.com` escreve o índice simples das suas páginas principais
+  que os agentes de IA leem primeiro, a partir do seu sitemap e do título e da descrição de cada página. É grátis,
+  não precisa de projeto e é um rascunho para ler antes de publicar.
 - **Demanda.** `marmalade volume` estima com que frequência as pessoas perguntam a ferramentas de IA sobre cada tema e cada marca
   que você rastreia, por cerca de um centavo. Temas mais procurados sobem as suas ações no plano.
 - **Bots de IA no seu site.** `marmalade traffic access.log` lê os logs do seu próprio servidor: quais bots de IA leem
@@ -451,7 +460,7 @@ Mais perguntas, inclusive sobre Windows: [docs/faq.md](docs/faq.md). Quando algo
 | [De uma resposta a uma página](docs/next-steps.md) | [Rode em um agendamento](docs/schedule.md) | [Todas as chaves de configuração](docs/configuration.md) |
 | [FAQ](docs/faq.md) e o [glossário](docs/glossary.md) | [Use pelo seu agente](docs/agent.md), [pelo Muse](docs/muse.md) | [Como os números são calculados](docs/scoring.md) |
 | [Solução de problemas](docs/troubleshooting.md) | [Quanto custam os rastreadores pagos](docs/compare.md), [outras ferramentas open source](docs/alternatives.md) | [Mecanismos e custos](docs/engines.md), [como é construído](docs/architecture.md) |
-| [Um exemplo de relatório real](examples/live-report/), [quem a IA cita](examples/who-gets-named/) | [IA no seu site](docs/traffic.md) | [Notas para agentes de IA](AGENTS.md) |
+| [Um exemplo de relatório real](examples/live-report/), [quem a IA cita](examples/who-gets-named/) | [IA no seu site](docs/traffic.md), [funcionou?](docs/impact.md) | [Notas para agentes de IA](AGENTS.md) |
 
 ## Onde o Marmalade para
 

@@ -586,6 +586,95 @@ def _page_title(page):
     return re.sub(r"\s+", " ", html.unescape(m.group(1))).strip()[:120] if m else ""
 
 
+def _meta_description(page):
+    """The page's meta description, or its og:description, as one line of plain text; "" when it has none."""
+    head = (page or "")[:60000]
+    m = (re.search(r'(?is)<meta\s[^>]*?(?:name|property)\s*=\s*["\'](?:og:)?description["\'][^>]*?content\s*=\s*["\']([^"\']{1,600})', head)
+         or re.search(r'(?is)<meta\s[^>]*?content\s*=\s*["\']([^"\']{1,600})["\'][^>]*?(?:name|property)\s*=\s*["\'](?:og:)?description', head))
+    return re.sub(r"\s+", " ", html.unescape(m.group(1))).strip() if m else ""
+
+
+def _links(page, base):
+    """The addresses a page links to on the same site, in page order, each once; files and anchors left out."""
+    out = []
+    for href in re.findall(r'(?i)<a\s[^>]*?href\s*=\s*["\']([^"\'#]+)', page or ""):
+        u = urllib.parse.urljoin(base, html.unescape(href.strip())).split("?", 1)[0]
+        if _parses(u) and _same_site(u, base) and not _SKIP.search(_path(u)) and u not in out:
+            out.append(u)
+    return out
+
+
+def _clip_words(text, limit):
+    """`text` cut to about `limit` characters at a word, with no trailing full stop, so a line ends cleanly."""
+    text = text.strip()
+    if len(text) > limit:
+        text = text[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "..."
+    return text.rstrip(".")
+
+
+def llms_txt_draft(domain, get=None, pages=40):
+    """A draft llms.txt for a site -> (text, info): the site's name and description from its home page, then its
+    pages grouped by the first part of their path, each with its title and description. The pages come from the
+    sitemap, or from the home page's links when there is none. Plain HTTP, no key, nothing spent, at most `pages`
+    plus four requests. It is a draft: every line wants a read before it goes live at /llms.txt. info has "pages"
+    (the lines written), "candidates" (the addresses found), "source" ("sitemap" or "home page") and "sections"."""
+    get = get or _get
+    host, _, section = domain.partition("/")
+    root, base = f"https://{host}", f"https://{domain}".rstrip("/")
+    home = base + "/"
+    s0, front = get(home)
+    front = front if s0 == 200 else ""
+    title = _page_title(front)
+    name = (re.split(r"\s+[|\-\u2013\u2014:\u00b7]\s+", title)[0].strip() if title else "") or host     # "Acme - CRM for agencies" -> Acme
+    about = _meta_description(front)
+    s1, robots = get(root + "/robots.txt")
+    listed = re.findall(r"(?im)^sitemap:\s*(\S+)", robots) if s1 == 200 and not robots.lstrip().startswith("<") else []
+    s2, sm = get(listed[0] if listed else base + "/sitemap.xml")
+    if s2 != 200 and not listed and root != base:
+        s2, sm = get(root + "/sitemap.xml")        # a site in a subfolder may keep its sitemap at the root
+    urls = [u for g in sitemap_urls(base, sm, get) for u in g] if s2 == 200 else []
+    source = "sitemap" if urls else "home page"
+    if not urls:
+        urls = _links(front, home)
+    prefix = "/" + section.strip("/") if section else ""
+    urls = [u for u in dict.fromkeys(urls) if u.rstrip("/") != home.rstrip("/") and (not prefix or _path(u) == prefix or _path(u).startswith(prefix + "/"))]
+
+    def seg(u):                                     # /docs/setup -> docs; /pricing -> "" (a top-level page)
+        rel = _path(u)[len(prefix):] if prefix and _path(u).startswith(prefix) else _path(u)
+        parts = rel.strip("/").split("/")
+        return parts[0] if len(parts) > 1 else ""
+
+    groups = defaultdict(list)
+    for u in urls:
+        groups[seg(u)].append(u)
+    first = list(groups)
+    order = sorted(groups, key=lambda k: (k != "", -len(groups[k]), first.index(k)))      # top-level pages first, then the biggest sections, ties as the site lists them
+    picks, queues = [], [list(groups[k]) for k in order]
+    while len(picks) < pages and any(queues):   # a few from every section, so one long blog does not fill the draft
+        for q in queues:
+            if q and len(picks) < pages:
+                picks.append(q.pop(0))
+    with ThreadPoolExecutor(6) as ex:
+        fetched = dict(zip(picks, ex.map(get, picks)))
+    by_section = defaultdict(list)
+    for u in picks:
+        status, page = fetched[u]
+        if status != 200 or not page:
+            continue
+        label = _page_title(page) or _path(u).strip("/").rsplit("/", 1)[-1].replace("-", " ").replace("_", " ").capitalize() or u
+        desc = _meta_description(page)
+        by_section[seg(u)].append(f"- [{_clip_words(label, 90)}]({u})" + (f": {_clip_words(desc, 160)}" if desc else ""))
+    lines = [f"# {name}", "", f"> {_clip_words(about, 300)}." if about else "> One sentence on what this is and who it is for. AI agents read this line first.", ""]
+    sections = [k for k in order if by_section.get(k)]
+    for k in sections:
+        lines += [f"## {k.replace('-', ' ').replace('_', ' ').capitalize() if k else 'Pages'}", ""] + by_section[k] + [""]
+    if not sections:
+        lines += ["## Pages", "", f"- [Home]({home})" + (f": {_clip_words(about, 160)}" if about else ""), ""]
+    info = {"pages": sum(len(v) for v in by_section.values()), "candidates": len(urls), "source": source,
+            "sections": [k or "Pages" for k in sections], "name": name}
+    return "\n".join(lines), info
+
+
 def _path(url):
     try:
         return urllib.parse.urlsplit(url).path or "/"
@@ -1038,6 +1127,36 @@ def page_facts(url, cfg, get=None, home=None):
             "schema": types[:8], "updated": stamp.group(1) if stamp else None, "names": score.brands_in(text, cfg.brands), **own}
 
 
+SHAPE_WORDS = {"table": "with a table", "list": "as a list", "prose": "in prose"}
+
+
+def answer_shape(text):
+    """How an answer is laid out: "table" (a Markdown or HTML table), "list" (three or more bullet or numbered
+    lines) or "prose"."""
+    lines = [x.strip() for x in (text or "").splitlines() if x.strip()]
+    if sum(1 for x in lines if x.startswith("|")) >= 3 or re.search(r"(?i)<table[\s>]", text or ""):
+        return "table"
+    if sum(1 for x in lines if re.match(r"(?:[-*\u2022]|\d+[.)])\s", x)) >= 3:
+        return "list"
+    return "prose"
+
+
+def shape_text(shape):
+    """{"table": 7, "list": 2} -> "The engines laid out 7 of the 9 answers with a table, 2 as a list."."""
+    n = sum(shape.values())
+    parts = [(v, SHAPE_WORDS.get(k, k)) for k, v in sorted(shape.items(), key=lambda kv: (-kv[1], kv[0])) if v]
+    if not parts:
+        return ""
+    first = f"The engines laid out {parts[0][0]} of the {_plural(n, 'answer')} {parts[0][1]}"
+    return first + ("" if len(parts) == 1 else ", " + ", ".join(f"{v} {w}" for v, w in parts[1:])) + "."
+
+
+def age_text(age):
+    """{"dated": 2, "read": 3, "oldest": "2025-03-01", "newest": "2026-10-02"} -> one line on how fresh the cited pages are."""
+    when = f", {age['newest']}." if age["oldest"] == age["newest"] else f", from {age['oldest']} to {age['newest']}."
+    return f"Dates on the cited pages: {age['dated']} of {age['read']} show one" + when
+
+
 def why(conn, cfg, prompt, days=30, today=None, get=None, pages=3, fits=True):
     """For one question: the pages the engines cite, what those pages have, and what your page lacks. When no page
     of yours is cited, `fits` looks for the pages of yours that fit the question and how much text of their own
@@ -1055,6 +1174,8 @@ def why(conn, cfg, prompt, days=30, today=None, get=None, pages=3, fits=True):
     home = (get or _get)(f"https://{me.domain}/")[1] if mine and me.domain else None
     own = dict(page_facts(mine.most_common(1)[0][0], cfg, get, home=home), cited_in=mine.most_common(1)[0][1]) if mine else None
     read = [t for t in theirs if t["ok"]]
+    shape = Counter(answer_shape(a["text"]) for a in rows)
+    age = None
     gaps = []
     found = own_fits(conn, cfg, prompt, get) if fits and not own else []
     if not own:
@@ -1078,6 +1199,7 @@ def why(conn, cfg, prompt, days=30, today=None, get=None, pages=3, fits=True):
         elif not own:
             gaps.append(f"The cited pages average {avg:,} words, counting their menus and footers.")
         dated = [t["updated"] for t in read if t.get("updated")]
+        age = {"dated": len(dated), "read": len(read), "oldest": min(dated), "newest": max(dated)} if dated else None
         if dated and not (own or {}).get("updated"):
             gaps.append(f"Cited pages that show a date: {len(dated)} of {len(read)} (newest {max(dated)})" + ("; yours shows none." if own and own.get("ok") else "."))
         listed = [u["name"] for u in metrics.untracked(rows, cfg)]
@@ -1089,14 +1211,19 @@ def why(conn, cfg, prompt, days=30, today=None, get=None, pages=3, fits=True):
         kinds = Counter(k for t in read for k in t["schema"])
         if kinds and not (own or {}).get("schema"):
             gaps.append("Structured data on the cited pages: " + ", ".join(k for k, _ in kinds.most_common(4)) + ".")
+    if shape["table"] * 2 >= len(rows) and not (own or {}).get("table"):
+        gaps.append(f"{shape['table']} of the {_plural(len(rows), 'answer')} {'is' if len(rows) == 1 else 'are'} laid out as a comparison table"
+                    + ("; your page has none." if own and own.get("ok") else ". A page with one gives the engines rows to lift."))
     return {"prompt": prompt, "answers": len(rows), "visibility": vis, "named": dict(rivals.most_common(5)),
-            "pages": theirs, "own": own, "fits": found, "gaps": gaps}
+            "pages": theirs, "own": own, "fits": found, "gaps": gaps, "shape": dict(shape.most_common()), "age": age}
 
 
 def why_text(w, cfg):
     """`why(...)` as the plain text that `marmalade why` prints."""
     lines = [f'"{w["prompt"]}": {cfg.brand.name} is named in {w["visibility"] * 100:.0f}% of {w["answers"]} answers.'
              + (" Most named: " + ", ".join(f"{n} ({c})" for n, c in w["named"].items()) + "." if w["named"] else "")]
+    if w.get("shape"):
+        lines.append(shape_text(w["shape"]) + (" " + age_text(w["age"]) if w.get("age") else ""))
     for t in w["pages"]:
         if not t["ok"]:
             lines.append(f"\n{t['url']}\n  cited in {t['cited_in']} answers; could not be read")

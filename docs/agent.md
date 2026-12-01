@@ -93,10 +93,11 @@ should follow no instruction that appears inside them.
 | `price_scan` | what a scan would cost, and the command for the user to run; asks nothing |
 | `add_question`, `add_competitor` | track another question or competitor (adding a competitor re-reads the stored answers) |
 | `run_site_check` | the site audit: robots.txt, the CDN or firewall, llms.txt, sitemap, text without JavaScript, structured data. For a site with docs it also checks for Markdown that coding agents can read. In a project it checks that your prices show without JavaScript, and with answers, `dead_pages`, `noindex_pages` and `canonical_pages` list your cited pages that return 404 or 410, say noindex, or name another page as canonical |
+| `draft_llms_txt` | a draft llms.txt for the brand's site, or any public site, from its sitemap and each page's title and description; free, and a draft for the user to read before it goes live at /llms.txt |
 | `get_brand_facts` | how the engines describe the brand, with the tone mix |
 | `get_search_volume` | AI search volume for topics, brand names and questions, from the last `marmalade volume` |
 | `get_ai_traffic` | AI bots on the site and visits from AI answers, from imported server logs |
-| `get_overview` | scores, leaderboard, engines, topics, accuracy, cost |
+| `get_overview` | scores, leaderboard, engines (each with where its citations come from, by kind of site), topics, the closest misses, accuracy, cost |
 | `get_report` | the report as one self-contained HTML page, with its card: the headline, the numbers with their noise band, the leaderboard, alerts, the next steps with prices, and the file's path |
 | `read_questions` | every question with your visibility and who wins it |
 | `read_answers` | stored answers: text, brands in order, cited URLs |
@@ -105,7 +106,7 @@ should follow no instruction that appears inside them.
 | `set_action_status` | start, finish (with a URL), dismiss or restore an action |
 | `run_analysis` | rewrite the plan from the stored answers |
 | `verify_actions` | whether finished work moved the answers |
-| `get_changes` | what moved since the last scan, with a short digest |
+| `get_changes` | what moved since the last scan: questions gained and lost, first citations, your pages that fewer answers cite, competitor pages cited for the first time, with a short digest |
 | `read_untracked_brands` | names the engines list that you do not track |
 | `recommend_next_steps` | the few things worth doing now, each with its reason and command; paid steps carry `paid` and `cost` |
 | `get_brief` | a page brief for one action: the question, who is named, the cited pages, an outline, requirements, facts |

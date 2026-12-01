@@ -9,7 +9,8 @@ Jev, first look, the plan, brief) are defined in [docs/glossary.md](docs/glossar
 1. Install it: `pipx install marmalade-ai`, or `uv tool install marmalade-ai` where there is no pipx (Python 3.12 or newer, no other
    dependencies). Check with `marmalade --version`.
 2. Show them what it does with no key: `marmalade demo`, then `marmalade -C marmalade-demo next`. Check
-   their site for free with the site audit: `marmalade audit THEIR-DOMAIN`.
+   their site for free with the site audit: `marmalade audit THEIR-DOMAIN`. When it finds no llms.txt,
+   `marmalade llms-txt THEIR-DOMAIN` drafts one from the sitemap, also free.
 3. The quickest setup is `marmalade start THEIR-DOMAIN`, and it is theirs to run, in their own terminal.
    - It asks for their Treg key with the typing hidden and saves it in the project's `.env`. Treg
      (treg.to) is the service that asks each AI engine; one key covers them all, paid per answer.
