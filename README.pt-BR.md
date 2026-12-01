@@ -354,6 +354,30 @@ o Marmalade. Todos os planos e recursos, com cada produto nomeado, estão em [do
 | Logins de equipe, compras por IA | Não construído | Logins nos quatro; compras no Peec AI e no Profound |
 | Código | Open source, MIT | Fechado |
 
+## Outras ferramentas open source
+
+O Marmalade não é o único jeito gratuito de ver o que a IA diz sobre você.
+
+**Para uma primeira auditoria sem chave de API, comece pelo [OpenAEO](https://github.com/wespreadjam/openaeo) do Jam (MIT).**
+É uma skill do Claude Code: ela obtém as respostas do Claude sozinha, e você cola as respostas do ChatGPT, Copilot,
+Gemini, AI Mode do Google e Perplexity. Depois ela pontua as respostas, verifica o seu site e lista o que corrigir. Vem
+também com as notas do Jam e exemplos trabalhados das auditorias de clientes deles.
+
+O Marmalade continua dali: as mesmas perguntas toda semana em sete mecanismos, coletadas para você, com cada resposta
+guardada.
+
+Outros três rastreadores que você pode hospedar por conta própria:
+
+- **[Elmo](https://github.com/elmohq/elmo)** (MIT): um app web que faz cada pergunta várias vezes por dia e guarda cada
+  resposta no PostgreSQL. Um serviço de scraping lê os apps do ChatGPT, do Gemini e do Google.
+- **[Limelit Open](https://github.com/limelit-co/open)** (Apache-2.0): um único programa com painel, servidor MCP e um
+  arquivo SQLite. Começa com uma chave de API, e scrapers acrescentam o Copilot e as respostas de IA do Google.
+- **[GEO/AEO Tracker](https://github.com/danishashko/geo-aeo-tracker)** (MIT): um painel, uma linha de comando e um
+  servidor MCP para ChatGPT, Gemini, Google AI Mode e Perplexity, coletados pelo Bright Data. Os resultados ficam no
+  seu navegador por padrão.
+
+Mais rastreadores, e ferramentas gratuitas para o lado do site, estão em [docs/alternatives.md](docs/alternatives.md).
+
 ## Por que eu construí
 
 Sou engenheiro de go-to-market. Há meses, toda semana, faço a todos os principais mecanismos de IA (ChatGPT,
@@ -405,7 +429,8 @@ Mais sobre o Treg:
 ## FAQ
 
 **Existe uma alternativa gratuita e open source aos rastreadores de visibilidade em IA pagos?** Sim. O Marmalade tem
-licença MIT e roda na sua máquina, sem assinatura. Você paga só pelas chamadas de API.
+licença MIT e roda na sua máquina, sem assinatura. Você paga só pelas chamadas de API. Para uma única auditoria
+sem chave de API, experimente o OpenAEO do Jam. Mais ferramentas open source estão em [docs/alternatives.md](docs/alternatives.md).
 
 **Como fica o custo em uma escala maior?** A diferença diminui conforme o volume cresce. Com 1,000 perguntas por dia,
 a conta de API é dinheiro de verdade. Todos os planos, o método e o que os preços dos rastreadores pagos compram e o Marmalade
@@ -424,7 +449,7 @@ Mais perguntas, inclusive sobre Windows: [docs/faq.md](docs/faq.md). Quando algo
 | [Seus primeiros dez minutos](docs/quickstart.md) | [Um relatório no Slack, no Discord ou no Teams todo dia](docs/slack.md) | [Todos os comandos](docs/commands.md) |
 | [De uma resposta a uma página](docs/next-steps.md) | [Rode em um agendamento](docs/schedule.md) | [Todas as chaves de configuração](docs/configuration.md) |
 | [FAQ](docs/faq.md) e o [glossário](docs/glossary.md) | [Use pelo seu agente](docs/agent.md) | [Como os números são calculados](docs/scoring.md) |
-| [Solução de problemas](docs/troubleshooting.md) | [Quanto custam os rastreadores pagos](docs/compare.md) | [Mecanismos e custos](docs/engines.md), [como é construído](docs/architecture.md) |
+| [Solução de problemas](docs/troubleshooting.md) | [Quanto custam os rastreadores pagos](docs/compare.md), [outras ferramentas open source](docs/alternatives.md) | [Mecanismos e custos](docs/engines.md), [como é construído](docs/architecture.md) |
 | [Um exemplo de relatório real](examples/live-report/), [quem a IA cita](examples/who-gets-named/) | [IA no seu site](docs/traffic.md) | [Notas para agentes de IA](AGENTS.md) |
 
 ## Onde o Marmalade para

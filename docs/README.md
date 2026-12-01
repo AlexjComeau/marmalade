@@ -25,4 +25,5 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 - [How the numbers are computed](scoring.md)
 - [Engines and what each costs](engines.md)
 - [What the paid trackers cost](compare.md)
+- [Other open source tools](alternatives.md): OpenAEO by Jam, and the trackers you can host yourself.
 - [How it is built](architecture.md): modules, the database, and the rules the code keeps.

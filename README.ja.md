@@ -265,6 +265,23 @@ Jam、Peec AI、OtterlyAI、Profoundが各社のサイトに掲載している�
 | チームログイン、AIショッピング | 未対応 | ログインは4社すべて、ショッピングはPeec AIとProfound |
 | ソース | オープンソース、MIT | クローズド |
 
+## ほかのオープンソースのツール
+
+AIがあなたについて何と言っているかを無料で確かめる方法は、Marmaladeだけではありません。
+
+**APIキーなしで最初の監査をするなら、Jamの[OpenAEO](https://github.com/wespreadjam/openaeo)（MIT）から始めてください。**
+Claude Codeのスキルで、Claudeの回答は自分で取得し、ChatGPT、Copilot、Gemini、GoogleのAI Mode、Perplexityの回答はあなたが貼り付けます。そのうえで回答を採点し、サイトを点検して、直すべき点を一覧にします。Jamのメモと、顧客監査から起こした実例も付属しています。
+
+Marmaladeはそこから先を担います。同じ質問を毎週7つのエンジンに投げ、回答を代わりに集めて、すべて保存します。
+
+自分でホストできるトラッカーが、ほかに3つあります。
+
+- **[Elmo](https://github.com/elmohq/elmo)**（MIT）: 各質問を1日に何度も投げ、回答をPostgreSQLに保存するウェブアプリ。スクレイピングサービスがChatGPT、Gemini、Googleの各アプリを読みます。
+- **[Limelit Open](https://github.com/limelit-co/open)**（Apache-2.0）: ダッシュボード、MCPサーバー、SQLiteファイルを備えた単一のプログラム。APIキー1つで始められ、スクレイパーがCopilotとGoogleのAI回答を加えます。
+- **[GEO/AEO Tracker](https://github.com/danishashko/geo-aeo-tracker)**（MIT）: ChatGPT、Gemini、Google AI Mode、Perplexityに対応したダッシュボード、コマンドライン、MCPサーバー。回答はBright Data経由で集め、結果は既定でブラウザ内に残ります。
+
+そのほかのトラッカーと、サイト側の無料ツールは[docs/alternatives.md](docs/alternatives.md)にあります。
+
 ## 作った理由
 
 私はゴートゥーマーケット担当のエンジニアです。何か月も前から毎週、主要なAIエンジンすべて（ChatGPT、Claude、Gemini、Perplexity、Copilot、GoogleのAI）に購入者が尋ねそうな質問を投げかけ、どのブランドが挙げられるか、どのページが引用されるか、AI検索からの流入がどこから来ているかを確かめてきました。毎回何かしらの学びがあり、方法を改善し続けてきました。より良い質問、何を言及として数えるかのより厳しい判定、そして何から直すべきかのより明確な順序です。
@@ -300,7 +317,7 @@ Tregについて詳しくは、次を参照してください。
 
 ## FAQ
 
-**有料のAI可視性トラッカーに、無料のオープンソース代替はありますか。** はい。MarmaladeはMITライセンスで、サブスクリプションなしでお使いのマシンで動作します。支払うのはAPI呼び出しの料金だけです。
+**有料のAI可視性トラッカーに、無料のオープンソース代替はありますか。** はい。MarmaladeはMITライセンスで、サブスクリプションなしでお使いのマシンで動作します。支払うのはAPI呼び出しの料金だけです。APIキーなしで一度だけ監査するなら、JamのOpenAEOを試してください。ほかのオープンソースのツールは[docs/alternatives.md](docs/alternatives.md)にあります。
 
 **大規模になると、費用はどう比較できますか。** 規模が大きくなると差は縮まります。1日1,000個の質問を実行すると、API料金は決して小さくありません。全プラン、算出方法、そして有料トラッカーの価格で得られてMarmaladeにできないことは、[docs/compare.md](docs/compare.md)にあります。
 
@@ -315,7 +332,7 @@ Windowsを含む、そのほかの質問: [docs/faq.md](docs/faq.md)。問題が
 | [最初の10分](docs/quickstart.md) | [毎日のレポートをSlack、Discord、Teamsで](docs/slack.md) | [すべてのコマンド](docs/commands.md) |
 | [回答からページへ](docs/next-steps.md) | [スケジュール実行](docs/schedule.md) | [すべての設定キー](docs/configuration.md) |
 | [FAQ](docs/faq.md)と[用語集](docs/glossary.md) | [エージェントから使う](docs/agent.md) | [数値の算出方法](docs/scoring.md) |
-| [トラブルシューティング](docs/troubleshooting.md) | [有料トラッカーの費用](docs/compare.md) | [エンジンと費用](docs/engines.md)、[内部構成](docs/architecture.md) |
+| [トラブルシューティング](docs/troubleshooting.md) | [有料トラッカーの費用](docs/compare.md)、[ほかのオープンソースのツール](docs/alternatives.md) | [エンジンと費用](docs/engines.md)、[内部構成](docs/architecture.md) |
 | [実際のレポート例](examples/live-report/)、[AIが挙げる名前](examples/who-gets-named/) | [サイトに来るAI](docs/traffic.md) | [AIエージェント向けの注意事項](AGENTS.md) |
 
 ## Marmaladeが担う範囲

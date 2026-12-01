@@ -354,6 +354,31 @@ Marmalade. Chaque forfait et chaque fonction, avec chaque produit nommé, sont d
 | Comptes d'équipe, achats par IA | Non développé | Comptes chez les quatre ; achats chez Peec AI et Profound |
 | Code source | Open source, MIT | Fermé |
 
+## Autres outils open source
+
+Marmalade n'est pas le seul moyen gratuit de voir ce que l'IA dit de vous.
+
+**Pour un premier audit sans clé d'API, commencez par [OpenAEO](https://github.com/wespreadjam/openaeo) de Jam (MIT).**
+C'est un skill Claude Code : il obtient lui-même les réponses de Claude, et vous copiez vous-même celles de ChatGPT,
+Copilot, Gemini, l'AI Mode de Google et Perplexity. Ensuite il les note, vérifie votre site et liste ce qu'il faut
+corriger. Il contient aussi les notes de Jam et des exemples détaillés tirés de leurs audits clients.
+
+Marmalade prend le relais : les mêmes questions chaque semaine sur sept moteurs, collectées pour vous, chaque réponse
+conservée.
+
+Trois autres outils de suivi que vous pouvez héberger vous-même :
+
+- **[Elmo](https://github.com/elmohq/elmo)** (MIT) : une application web qui pose chaque question plusieurs fois par
+  jour et stocke chaque réponse dans PostgreSQL. Un service de scraping lit les applications ChatGPT, Gemini et Google.
+- **[Limelit Open](https://github.com/limelit-co/open)** (Apache-2.0) : un seul programme avec un tableau de bord, un
+  serveur MCP et un fichier SQLite. Il démarre avec une clé d'API, et des scrapers ajoutent Copilot et les réponses IA de
+  Google.
+- **[GEO/AEO Tracker](https://github.com/danishashko/geo-aeo-tracker)** (MIT) : un tableau de bord, une ligne de
+  commande et un serveur MCP pour ChatGPT, Gemini, Google AI Mode et Perplexity, collectés via Bright Data. Les résultats
+  restent dans votre navigateur par défaut.
+
+D'autres outils de suivi, et des outils gratuits côté site, sont dans [docs/alternatives.md](docs/alternatives.md).
+
 ## Pourquoi je l'ai créé
 
 Je suis ingénieur go-to-market. Depuis des mois, chaque semaine, je pose à tous les grands moteurs d'IA
@@ -406,7 +431,8 @@ Plus d'informations sur Treg :
 ## FAQ
 
 **Existe-t-il une alternative gratuite et open source aux outils payants de suivi de la visibilité dans l'IA ?** Oui. Marmalade est sous
-licence MIT et tourne sur votre machine sans abonnement. Vous ne payez que les appels d'API.
+licence MIT et tourne sur votre machine sans abonnement. Vous ne payez que les appels d'API. Pour un audit unique
+sans clé d'API, essayez OpenAEO de Jam. D'autres outils open source sont dans [docs/alternatives.md](docs/alternatives.md).
 
 **Comment le coût se compare-t-il à plus grande échelle ?** L'écart se réduit quand le volume grandit. À 1,000 questions par jour,
 la facture d'API représente de l'argent réel. Tous les forfaits, la méthode, et ce que les prix des outils payants offrent
@@ -425,7 +451,7 @@ Plus de questions, y compris sur Windows : [docs/faq.md](docs/faq.md). Quand que
 | [Vos dix premières minutes](docs/quickstart.md) | [Un rapport dans Slack, Discord ou Teams chaque jour](docs/slack.md) | [Toutes les commandes](docs/commands.md) |
 | [D'une réponse à une page](docs/next-steps.md) | [Le lancer sur un calendrier](docs/schedule.md) | [Toutes les clés de configuration](docs/configuration.md) |
 | [FAQ](docs/faq.md) et le [glossaire](docs/glossary.md) | [L'utiliser depuis votre agent](docs/agent.md) | [Comment les chiffres sont calculés](docs/scoring.md) |
-| [Dépannage](docs/troubleshooting.md) | [Ce que coûtent les outils payants](docs/compare.md) | [Moteurs et coûts](docs/engines.md), [comment il est construit](docs/architecture.md) |
+| [Dépannage](docs/troubleshooting.md) | [Ce que coûtent les outils payants](docs/compare.md), [autres outils open source](docs/alternatives.md) | [Moteurs et coûts](docs/engines.md), [comment il est construit](docs/architecture.md) |
 | [Un vrai exemple de rapport](examples/live-report/), [qui l'IA nomme](examples/who-gets-named/) | [L'IA sur votre site](docs/traffic.md) | [Notes pour les agents d'IA](AGENTS.md) |
 
 ## Là où Marmalade s'arrête

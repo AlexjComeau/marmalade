@@ -268,6 +268,23 @@ Claude 是付费追踪工具收费最高的引擎。Jam 把它作为附加项出
 | 团队登录、AI 购物 | 未开发 | 四家都有登录；购物功能在 Peec AI 和 Profound |
 | 源代码 | 开源，MIT | 闭源 |
 
+## 其他开源工具
+
+要免费看看 AI 怎么说你，Marmalade 不是唯一的办法。
+
+**想不用 API 密钥先做一次审计，从 Jam 的 [OpenAEO](https://github.com/wespreadjam/openaeo)（MIT）开始。**
+它是一个 Claude Code 技能：Claude 的回答它自己获取，ChatGPT、Copilot、Gemini、Google 的 AI Mode 和 Perplexity 的回答由你自己粘贴进去。然后它给回答打分、检查你的网站，并列出要修的地方。仓库里还附有 Jam 的笔记和来自他们客户审计的完整示例。
+
+Marmalade 从这里接手：同样的问题每周在七个引擎上问一遍，替你收集，每条回答都保存下来。
+
+另外三个可以自己托管的追踪工具：
+
+- **[Elmo](https://github.com/elmohq/elmo)**（MIT）：一个 Web 应用，每天多次提问，把每条回答存进 PostgreSQL。由一个抓取服务读取 ChatGPT、Gemini 和 Google 的应用。
+- **[Limelit Open](https://github.com/limelit-co/open)**（Apache-2.0）：一个单独的程序，带仪表盘、MCP 服务器和一个 SQLite 文件。用一个 API 密钥就能开始，抓取器再补上 Copilot 和 Google 的 AI 回答。
+- **[GEO/AEO Tracker](https://github.com/danishashko/geo-aeo-tracker)**（MIT）：面向 ChatGPT、Gemini、Google AI Mode 和 Perplexity 的仪表盘、命令行和 MCP 服务器，回答通过 Bright Data 收集。结果默认留在你的浏览器里。
+
+更多追踪工具，以及网站侧的免费工具，见 [docs/alternatives.md](docs/alternatives.md)。
+
 ## 我为什么做它
 
 我是一名 GTM 工程师。几个月来，我每周都向所有主流 AI 引擎（ChatGPT、Claude、Gemini、Perplexity、Copilot 和 Google 的 AI）提出买家会问的问题，看它们点名了谁、引用了哪些页面，以及 AI 搜索流量从哪里来。每一轮都让我学到一些东西，我也一直在改进方法：更好的问题，更严格地判断什么才算一次提及，以及更清楚地排出先修什么。
@@ -303,7 +320,7 @@ Marmalade 没有自己的服务器，没有账户，也没有遥测。它发起�
 
 ## FAQ
 
-**有没有免费、开源的付费 AI 可见度追踪工具替代品？** 有。Marmalade 采用 MIT 许可证，在你的机器上运行，无需订阅。你只需为 API 调用付费。
+**有没有免费、开源的付费 AI 可见度追踪工具替代品？** 有。Marmalade 采用 MIT 许可证，在你的机器上运行，无需订阅。你只需为 API 调用付费。只做一次审计、不想用 API 密钥的话，试试 Jam 的 OpenAEO。更多开源工具见 [docs/alternatives.md](docs/alternatives.md)。
 
 **规模更大时，费用对比如何？** 随着规模增长，差距会缩小。每天问 1,000 个问题时，API 费用就是一笔实实在在的钱。所有套餐、对比方法，以及付费追踪工具的价格买到而 Marmalade 做不到的东西，见 [docs/compare.md](docs/compare.md)。
 
@@ -318,7 +335,7 @@ Marmalade 没有自己的服务器，没有账户，也没有遥测。它发起�
 | [你的头十分钟](docs/quickstart.md) | [每天在 Slack、Discord 或 Teams 收到报告](docs/slack.md) | [所有命令](docs/commands.md) |
 | [从回答到页面](docs/next-steps.md) | [按计划运行](docs/schedule.md) | [所有配置项](docs/configuration.md) |
 | [FAQ](docs/faq.md) 和[术语表](docs/glossary.md) | [在你的智能体中使用](docs/agent.md) | [数字如何计算](docs/scoring.md) |
-| [故障排查](docs/troubleshooting.md) | [付费追踪工具的费用](docs/compare.md) | [引擎和费用](docs/engines.md)、[它是如何构建的](docs/architecture.md) |
+| [故障排查](docs/troubleshooting.md) | [付费追踪工具的费用](docs/compare.md)、[其他开源工具](docs/alternatives.md) | [引擎和费用](docs/engines.md)、[它是如何构建的](docs/architecture.md) |
 | [一份真实的示例报告](examples/live-report/)、[AI 点名了谁](examples/who-gets-named/) | [你网站上的 AI](docs/traffic.md) | [给 AI 智能体的说明](AGENTS.md) |
 
 ## Marmalade 止步于哪里

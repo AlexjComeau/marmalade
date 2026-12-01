@@ -353,6 +353,30 @@ against Marmalade. Every plan and feature, with each product named, is in [docs/
 | Team logins, AI shopping | Not built | Logins at all four; shopping at Peec AI and Profound |
 | Source | Open source, MIT | Closed |
 
+## Other open source tools
+
+Marmalade isn't the only free way to see what AI says about you.
+
+**For a first audit with no API key, start with [OpenAEO](https://github.com/wespreadjam/openaeo) by Jam (MIT).**
+It's a Claude Code skill: it gets Claude's answers on its own, and you copy in the answers from ChatGPT,
+Copilot, Gemini, Google's AI Mode and Perplexity yourself. Then it scores them, checks your site and lists what
+to fix. It also comes with Jam's notes and worked examples from their client audits.
+
+Marmalade picks up from there: the same questions every week on seven engines, collected for you, with every
+answer kept.
+
+Three other trackers you can host yourself:
+
+- **[Elmo](https://github.com/elmohq/elmo)** (MIT): a web app that asks every question several times a day and
+  stores each answer in PostgreSQL. A scraping service reads the ChatGPT, Gemini and Google apps.
+- **[Limelit Open](https://github.com/limelit-co/open)** (Apache-2.0): a single program with a dashboard, an MCP
+  server and a SQLite file. It starts with one API key, and scrapers add Copilot and Google's AI answers.
+- **[GEO/AEO Tracker](https://github.com/danishashko/geo-aeo-tracker)** (MIT): a dashboard, a command line and an
+  MCP server for ChatGPT, Gemini, Google AI Mode and Perplexity, collected through Bright Data. Results stay in
+  your browser by default.
+
+More trackers, and free tools for the site side, are in [docs/alternatives.md](docs/alternatives.md).
+
 ## Why I built it
 
 I'm a go-to-market engineer. Every week for months, I've asked all the major AI engines (ChatGPT, Claude,
@@ -403,7 +427,8 @@ More about Treg:
 ## FAQ
 
 **Is there a free, open source alternative to the paid AI visibility trackers?** Yes. Marmalade is MIT
-licensed and runs on your machine with no subscription. You pay only for the API calls.
+licensed and runs on your machine with no subscription. You pay only for the API calls. For a single audit
+with no API key, try OpenAEO by Jam. More open source tools are in [docs/alternatives.md](docs/alternatives.md).
 
 **How does the cost compare at a larger scale?** The gap narrows as volume grows. At 1,000 questions a day,
 the API bill is real money. Every plan, the method, and what the paid trackers' prices buy that Marmalade
@@ -422,7 +447,7 @@ More questions, including Windows: [docs/faq.md](docs/faq.md). When something go
 | [Your first ten minutes](docs/quickstart.md) | [A report in Slack, Discord or Teams every day](docs/slack.md) | [Every command](docs/commands.md) |
 | [From an answer to a page](docs/next-steps.md) | [Run it on a schedule](docs/schedule.md) | [Every config key](docs/configuration.md) |
 | [FAQ](docs/faq.md) and the [glossary](docs/glossary.md) | [Use it from your agent](docs/agent.md) | [How the numbers are computed](docs/scoring.md) |
-| [Troubleshooting](docs/troubleshooting.md) | [What the paid trackers cost](docs/compare.md) | [Engines and costs](docs/engines.md), [how it is built](docs/architecture.md) |
+| [Troubleshooting](docs/troubleshooting.md) | [What the paid trackers cost](docs/compare.md), [other open source tools](docs/alternatives.md) | [Engines and costs](docs/engines.md), [how it is built](docs/architecture.md) |
 | [A real example report](examples/live-report/), [who AI names](examples/who-gets-named/) | [AI on your site](docs/traffic.md) | [Notes for AI agents](AGENTS.md) |
 
 ## Where Marmalade stops

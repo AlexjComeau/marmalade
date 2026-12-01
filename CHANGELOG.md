@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Docs: a new README section, in every language, points to OpenAEO by Jam for a first audit with no
+  API key and to three trackers you can host yourself; docs/alternatives.md lists the rest.
+
 ## 0.5.0
 
 - Several countries in one project. A question can carry its own `country` and `language` in marmalade.toml

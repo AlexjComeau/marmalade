@@ -367,6 +367,31 @@ in [docs/compare.md](docs/compare.md).
 | Team-Logins, KI-Shopping | Nicht gebaut | Logins bei allen vier; Shopping bei Peec AI und Profound |
 | Quellcode | Open Source, MIT | Geschlossen |
 
+## Andere Open-Source-Werkzeuge
+
+Marmalade ist nicht der einzige kostenlose Weg, um zu sehen, was KI über dich sagt.
+
+**Für ein erstes Audit ohne API-Schlüssel fang mit [OpenAEO](https://github.com/wespreadjam/openaeo) von Jam (MIT) an.**
+Es ist ein Claude-Code-Skill: Die Antworten von Claude holt es selbst, die Antworten von ChatGPT, Copilot, Gemini,
+Googles AI Mode und Perplexity kopierst du selbst hinein. Dann bewertet es sie, prüft deine Website und listet auf,
+was zu tun ist. Dazu kommen Jams Notizen und ausgearbeitete Beispiele aus ihren Kunden-Audits.
+
+Marmalade macht dort weiter: dieselben Fragen jede Woche auf sieben Engines, für dich eingesammelt, mit jeder
+Antwort aufbewahrt.
+
+Drei weitere Tracker, die du selbst hosten kannst:
+
+- **[Elmo](https://github.com/elmohq/elmo)** (MIT): eine Web-App, die jede Frage mehrmals am Tag stellt und jede
+  Antwort in PostgreSQL speichert. Ein Scraping-Dienst liest die Apps von ChatGPT, Gemini und Google.
+- **[Limelit Open](https://github.com/limelit-co/open)** (Apache-2.0): ein einzelnes Programm mit Dashboard,
+  MCP-Server und einer SQLite-Datei. Es startet mit einem API-Schlüssel, Scraper ergänzen Copilot und Googles
+  KI-Antworten.
+- **[GEO/AEO Tracker](https://github.com/danishashko/geo-aeo-tracker)** (MIT): ein Dashboard, eine Kommandozeile und
+  ein MCP-Server für ChatGPT, Gemini, Google AI Mode und Perplexity, eingesammelt über Bright Data. Die Ergebnisse
+  bleiben standardmäßig in deinem Browser.
+
+Weitere Tracker und kostenlose Werkzeuge für die Website-Seite stehen in [docs/alternatives.md](docs/alternatives.md).
+
 ## Warum ich es gebaut habe
 
 Ich bin Go-to-Market-Engineer. Seit Monaten stelle ich jede Woche allen großen KI-Engines (ChatGPT, Claude,
@@ -420,7 +445,8 @@ Mehr zu Treg:
 
 **Gibt es eine kostenlose Open-Source-Alternative zu den bezahlten Trackern für KI-Sichtbarkeit?** Ja.
 Marmalade steht unter der MIT-Lizenz und läuft auf deinem Rechner ohne Abo. Du bezahlst nur die
-API-Aufrufe.
+API-Aufrufe. Für ein einzelnes Audit ohne API-Schlüssel probier OpenAEO von Jam. Weitere Open-Source-Werkzeuge
+stehen in [docs/alternatives.md](docs/alternatives.md).
 
 **Wie schneidet der Preis bei größeren Mengen ab?** Der Abstand schrumpft, je größer die Menge wird. Bei
 1,000 Fragen am Tag ist die API-Rechnung echtes Geld. Jeder Plan, die Methode und was die Preise der
@@ -439,7 +465,7 @@ Mehr Fragen, auch zu Windows: [docs/faq.md](docs/faq.md). Wenn etwas schiefgeht:
 | [Deine ersten zehn Minuten](docs/quickstart.md) | [Jeden Tag ein Report in Slack, Discord oder Teams](docs/slack.md) | [Jeder Befehl](docs/commands.md) |
 | [Von der Antwort zur Seite](docs/next-steps.md) | [Nach Zeitplan ausführen](docs/schedule.md) | [Jeder Konfigurationsschlüssel](docs/configuration.md) |
 | [FAQ](docs/faq.md) und das [Glossar](docs/glossary.md) | [Aus deinem Agenten nutzen](docs/agent.md) | [Wie die Zahlen berechnet werden](docs/scoring.md) |
-| [Fehlerbehebung](docs/troubleshooting.md) | [Was die bezahlten Tracker kosten](docs/compare.md) | [Engines und Kosten](docs/engines.md), [wie es gebaut ist](docs/architecture.md) |
+| [Fehlerbehebung](docs/troubleshooting.md) | [Was die bezahlten Tracker kosten](docs/compare.md), [andere Open-Source-Werkzeuge](docs/alternatives.md) | [Engines und Kosten](docs/engines.md), [wie es gebaut ist](docs/architecture.md) |
 | [Ein echter Beispiel-Report](examples/live-report/), [wen die KI nennt](examples/who-gets-named/) | [KI auf deiner Website](docs/traffic.md) | [Hinweise für KI-Agenten](AGENTS.md) |
 
 ## Wo Marmalade aufhört
