@@ -41,15 +41,31 @@ def on_site(url, site):
     return here == "/" + path or here.startswith("/" + path + "/")
 
 
+def _parts(term):
+    """A name's parts, split at spaces, dots, hyphens and CamelCase joins: "OtterlyAI" -> ["Otterly", "AI"],
+    "Peec AI" -> ["Peec", "AI"], "Otterly.AI" -> ["Otterly", "AI"]. A one-word name is one part."""
+    return re.findall(r"[A-Za-z0-9]+", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", term))
+
+
+def squeeze(name):
+    """A name with everything but letters and digits dropped, lower case: the form two spellings share."""
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
 def _pattern(term, loose=False):
     """How a name is matched. Short or all-caps names (HP, Box) must match exactly. A one-word name
     (Linear, Notion, Jira) matches as written, Capitalised or IN CAPITALS, but never all lower case,
-    so the brand Linear is not confused with a "linear" workflow. Longer names are case-blind."""
+    so the brand Linear is not confused with a "linear" workflow. Longer names are case-blind, and a name
+    in parts matches however an answer joins them: OtterlyAI is also Otterly.AI, Otterly AI and otterly-ai."""
     edge = lambda body, flags=0: re.compile(r"(?<![A-Za-z0-9])(?:" + body + r")(?![A-Za-z0-9])", flags)
+    parts = _parts(term)
+    body = r"[\s.\-_/]?".join(map(re.escape, parts)) if len(parts) >= 2 and sum(map(len, parts)) >= 5 else re.escape(term)
     if loose and len(term) > 3:              # a buyer's typed question: all lower case is normal there
-        return edge(re.escape(term), re.I)
+        return edge(body, re.I)
     if len(term) <= 3 or term.isupper():
         return edge(re.escape(term))
+    if len(parts) >= 2 and sum(map(len, parts)) >= 5:
+        return edge(body, re.I)
     if " " not in term and term.isalpha() and not term.islower():
         return edge("|".join(re.escape(v) for v in dict.fromkeys([term, term.capitalize(), term.upper()])))
     return edge(re.escape(term), re.I)
@@ -109,7 +125,7 @@ def site_of(name, urls):
 def kind_of(url, cfg):
     """What kind of site a cited page is on: own, competitor, community, review, video, reference, docs or other."""
     d = domain(url)
-    if cfg.brand.domain and _is(d, [cfg.brand.domain]):
+    if on_site(url, cfg.brand.domain):
         return "own"
     if any(on_site(url, c.domain) for c in cfg.competitors if c.domain):
         return "competitor"
@@ -220,22 +236,63 @@ _NOT_NAMES = {"overall", "however", "additionally", "alternatively", "meanwhile"
               "june", "july", "august", "september", "october", "november", "december"}
 
 
+# The assistants a buyer asks, their makers and the models behind them. Answers name them all the time ("ChatGPT
+# and Perplexity both suggest..."), and none of them is a product the buyer is choosing between. One that is, for
+# you, goes on the roster as a competitor, and then it counts like any other.
+_ASSISTANTS = {"chatgpt", "chat gpt", "chatgpt search", "searchgpt", "openai", "open ai", "gpt", "gpt-4", "gpt-4o", "gpt-4.1", "gpt-5", "o1", "o3",
+               "claude", "anthropic", "gemini", "google gemini", "google", "google ai", "google ai mode", "ai mode", "google ai overviews", "ai overviews",
+               "ai overview", "bard", "google search", "perplexity", "perplexity ai", "copilot", "microsoft copilot", "bing copilot", "bing chat", "bing",
+               "bing search", "microsoft", "grok", "xai", "x.ai", "meta ai", "meta", "llama", "deepseek", "mistral", "le chat", "you.com", "duckduckgo",
+               "duck.ai", "siri", "alexa", "apple intelligence", "ai assistants", "ai assistant", "llms", "llm", "large language models",
+               "claude code", "codex", "openai codex", "gemini cli", "cursor", "github copilot", "coding agents", "ai agents"}
+
+# A list item that opens with a verb is a feature line ("Tracks ChatGPT, Perplexity and Gemini"), not a product.
+_VERBS = {"tracks", "track", "monitors", "monitor", "supports", "support", "covers", "cover", "includes", "include", "offers", "offer",
+          "provides", "provide", "uses", "use", "works", "work", "runs", "run", "integrates", "helps", "help", "gives", "shows", "lets",
+          "allows", "measures", "analyzes", "analyses", "checks", "finds", "sees", "reads", "compares", "watches", "handles", "pulls",
+          "sends", "builds", "generates", "detects", "identifies", "surfaces", "delivers", "combines", "connects", "exports", "imports"}
+
+# Words a category is named with. A name made only of these ("AI Visibility Tracker", "Open Source Analytics Platform")
+# is the category itself, in capitals, not a product in it.
+_CATEGORY = {"tool", "tools", "tracker", "trackers", "tracking", "platform", "platforms", "software", "service", "services", "solution", "solutions",
+             "app", "apps", "suite", "suites", "system", "systems", "analytics", "monitor", "monitors", "monitoring", "visibility", "search", "engine",
+             "engines", "optimization", "optimisation", "optimizer", "agent", "agents", "assistant", "assistants", "model", "models", "dashboard",
+             "dashboards", "generator", "generators", "checker", "checkers", "audit", "audits", "auditor", "alternative", "alternatives", "open",
+             "source", "open-source", "generative", "powered", "ai-powered", "brand", "brands", "content", "marketing", "seo", "geo", "aeo", "answer",
+             "answers", "citation", "citations", "mention", "mentions", "share", "voice", "rank", "ranking", "rankings", "insights", "intelligence",
+             "management", "manager", "automation", "workflow", "workflows", "crm", "cms", "erp", "plugin", "plugins", "extension", "extensions",
+             "framework", "frameworks", "library", "libraries", "database", "databases", "cloud", "hosting", "builder", "builders", "editor", "editors",
+             "website", "websites", "site", "sites", "page", "pages", "online", "digital", "enterprise", "business", "paid", "pro", "premium", "plus"}
+
+
+def _category(low):
+    """True for a name of two or more words that are all category words: "AI Visibility Tracker"."""
+    words = low.replace("/", " ").split()
+    return len(words) >= 2 and all(w in _CATEGORY or w in _GENERIC or w in _PLATFORMS for w in words)
+
+
 def names_in_lists(text):
-    """Product-looking names an answer puts in bold, at the start of a list item, or in a comma series."""
+    """Product-looking names an answer puts in bold, at the start of a list item, or in a comma series. The
+    assistants and their makers are left out, and so is a category written in capitals."""
     found = set()
     for name in [m.group(1) for m in list(_LEAD.finditer(text)) + list(_BOLD.finditer(text))] + list(_series(text)):
         name = name.strip(" .:-*")
         low = name.lower()
-        if len(name) >= 2 and low not in _GENERIC and low.split()[0] not in _GENERIC and low not in _PLATFORMS and low not in _NOT_NAMES:
+        words = low.split()
+        if (len(name) >= 2 and low not in _GENERIC and words[0] not in _GENERIC and low not in _PLATFORMS and low not in _NOT_NAMES
+                and low not in _ASSISTANTS and squeeze(low) not in _ASSISTANTS and not _category(low) and not (len(words) > 1 and words[0] in _VERBS)):
             found.add(name)
     return found
 
 
 def untracked_in(text, brands):
     """The names an answer lists that are not on the roster, in the order the answer gives them. A name that
-    contains a tracked name, or sits inside one, counts as tracked ("Lumen CRM", "Lumen")."""
+    contains a tracked name, or sits inside one, counts as tracked ("Lumen CRM", "Lumen"), and so does another
+    spelling of one ("Otterly.AI" for OtterlyAI)."""
     known = {t.lower() for b in brands for t in [b.name] + list(b.aliases)}
-    names = [n for n in names_in_lists(text or "") if n.lower() not in known and not any(k in n.lower().split() or n.lower() in k for k in known)]
+    same = {squeeze(k) for k in known}
+    names = [n for n in names_in_lists(text or "")
+             if n.lower() not in known and squeeze(n) not in same and not any(k in n.lower().split() or n.lower() in k for k in known)]
     return sorted(names, key=lambda n: ((text or "").find(n), n))
 
 

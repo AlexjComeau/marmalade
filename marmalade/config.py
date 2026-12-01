@@ -19,6 +19,7 @@ TEMPLATE = '''# Marmalade project. Run `marmalade doctor` after editing.
 [brand]
 name = "Your Product"
 domain = "example.com"
+# path = "/your-product"     # when only part of the site is yours (a GitHub Pages project, a repo, one product on a bigger site): citations count under it alone
 aliases = []                 # other spellings an answer might use
 niche = []                   # the platform, place or kind of customer you serve, as buyers write it, such as ["Shopify"]
 
@@ -229,7 +230,8 @@ def load(root="."):
     b = _table(d, "brand")
     if not isinstance(b.get("name"), str) or not b["name"].strip():
         raise SystemExit(f"{CONFIG}: [brand] needs a name.")
-    brand = Brand(b["name"].strip(), _dom(_str(b, "domain", "[brand] domain")), _strings(b.get("aliases"), "[brand] aliases"), own=True)
+    host = _dom(_str(b, "domain", "[brand] domain"))        # a path narrows the site to the part that is yours: a Pages project, a repo
+    brand = Brand(b["name"].strip(), host + (_section(_str(b, "path", "[brand] path")) if host else ""), _strings(b.get("aliases"), "[brand] aliases"), own=True)
     comps = []
     for c in _tables(d, "competitor"):
         if not isinstance(c.get("name"), str) or not c["name"].strip():

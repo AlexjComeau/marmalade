@@ -107,6 +107,14 @@ know, or show a challenge page. A robots.txt, llms.txt or sitemap that answers w
 too. Nothing skipped is judged and no action is written for it. Run the site audit (`marmalade audit`)
 again later; some sites refuse every automated request.
 
+## The site audit says the home page answered 404
+
+The site lives in a subfolder: a GitHub Pages project at `you.github.io/tracker`, or one product on a bigger site.
+Set `path` under `[brand]` in marmalade.toml (`path = "/tracker"`) and the audit reads the home page, `llms.txt`
+and the sitemap there; robots.txt is still read at the host's root, where crawlers look for it. Citations and
+your own cited pages then count under that path alone. Without a project, `marmalade audit you.github.io/tracker/`
+(with the slash at the end) does the same for the free check.
+
 ## "is a private or local address, or does not resolve from this machine"
 
 Marmalade reads public sites only, and it checks where a name points before it reads anything. On a machine

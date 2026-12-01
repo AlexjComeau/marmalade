@@ -451,9 +451,14 @@ def untracked(answers, cfg, min_answers=None):
     small = len(rows) < 100
     min_answers, min_engines = min_answers or (2 if small else 3), 1 if small else 2
     kinds = lambda a: (a.get("grade") or {}).get("others") or {}
+    # the category's own words, as the buyer's questions put them ("ai visibility tracker"): a phrase of two words or more
+    # that a question contains is the category, not a brand. Questions written to name a brand are left out of this.
+    asked = [p["text"].lower() for p in cfg.prompts if p.get("text") and p.get("persona") not in config.UNSCORED]
     listed, where = Counter(), defaultdict(set)
     for a in rows:
         for name in score.untracked_in(a["text"], cfg.brands):
+            if " " in name.strip() and any(name.lower() in q for q in asked):
+                continue
             if kinds(a).get(name, "rival") == "rival":              # Jev said it is a tool used alongside, or not a product: skip it
                 listed[name] += 1
                 where[name].add(a["engine"])

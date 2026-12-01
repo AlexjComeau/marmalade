@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- `[brand]` takes a `path`, as competitors do: a GitHub Pages project, a repo on github.com or one product on a
+  bigger site counts its citations and its own pages under that path alone. The site audit reads the home page,
+  llms.txt and the sitemap there, and robots.txt at the host's root; `marmalade audit SITE/FOLDER/` does the same
+  without a project. A home page that answers 404 now says to set the path instead of judging nothing.
+- The assistants a buyer asks (ChatGPT, Claude, Gemini, Perplexity, Copilot and the rest), their makers and a
+  category written in capitals ("AI Visibility Tracker"), or in the words of your own questions, no longer count
+  as untracked brands, so the plan's "named most" lines and `marmalade discover` show real rivals. Track one of
+  them as a competitor when it is one.
+- "Get listed" offers list pages only: a brand's own repo or package page, an app-store page for one product and
+  a story about one company's news are left out, and a page the answers cite beside several names ranks first.
+- A name in parts matches however an answer joins them: a tracked NorthpeakAI is also Northpeak.AI, Northpeak AI
+  and northpeak-ai, with no alias needed, and such a spelling no longer shows up beside the tracked name as an untracked brand.
+  Short and all-capital names still match exactly.
+
 ## 0.5.1
 
 - `marmalade report --json` and the MCP tool `get_report`: the report as one self-contained page plus its card (the

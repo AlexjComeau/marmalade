@@ -198,6 +198,10 @@ class FreeAudit(unittest.TestCase):
         self.assertIn("`marmalade start www.example.com`", out)             # the host as typed: it may answer only on www.
         self.assertFalse((Path(self.dir) / "marmalade.toml").exists())
         self.assertEqual(json.loads(run("-C", self.dir, "audit", "example.com", "--json")[1])["checks"]["robots"]["ok"], False)
+        seen = self.fake({"robots": (True, "AI bots are allowed")})
+        code, out = run("-C", self.dir, "audit", "pages.example/tracker/")  # a folder with a slash at its end: the site lives there
+        self.assertEqual((code, seen), (0, ["pages.example/tracker"]))
+        self.assertIn("Can AI bots read pages.example/tracker?", out)
 
     def test_a_site_that_turns_the_check_away_is_not_judged(self):
         self.fake({k: (None, "could not check: https://example.com/ answered 403") for k in ("robots", "sitemap")})

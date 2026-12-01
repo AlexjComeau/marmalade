@@ -25,6 +25,7 @@ plan and a brief are defined in [glossary.md](glossary.md).
 | - | - | - |
 | `name` | required | Your product's name, as answers write it |
 | `domain` | none | Your site's host, such as `acme.com`. A scheme, path or port is dropped. Needed to count citations and to run `marmalade audit` |
+| `path` | none | When only part of the site is yours, such as `"/tracker"` for a GitHub Pages project at `you.github.io/tracker`, or `"/acme/tracker"` for a repo on `github.com`. Citations and own pages then count under that path alone, and the site audit reads the home page, `llms.txt` and the sitemap there (robots.txt stays the host's). Without a project, `marmalade audit you.github.io/tracker/` checks the same |
 | `aliases` | `[]` | Other spellings an answer might use, such as `["Acme CRM", "AcmeCRM"]` |
 | `niche` | `[]` | The platform, place or kind of customer you serve, as buyers write it, such as `["Shopify"]` or `"Palantir Foundry"`. The report splits your numbers between the questions that name it and the rest. `marmalade init --site` drafts it. When it is empty, see [the niche split](scoring.md#the-niche-split) |
 

@@ -225,13 +225,19 @@ class Audit(dict):
 
 def audit_site(domain, get=_get, as_bot=None):
     """What stops an AI bot from reading the site -> {key: (ok, detail)}. `as_bot(url, ua)` fetches a
-    page as an AI bot would ask for it; with a stand-in `get` and no `as_bot`, that check is left out."""
-    base = f"https://{domain}"
+    page as an AI bot would ask for it; with a stand-in `get` and no `as_bot`, that check is left out.
+    `domain` may carry a path ("pages.example/tracker"): the home page, llms.txt and the sitemap are then
+    looked for under it first, while robots.txt is always the host's."""
+    host, _, section = domain.partition("/")
+    root = f"https://{host}"
+    base = root + (f"/{section}" if section else "")
     out = Audit()
     keys = [k for k in TECH if k != "pricing"]  # the price check is a project's, run after this one (see check_pricing)
     s4, home = (lambda u: _get(u, limit=HOME_LIMIT))(base + "/") if get is _get else get(base + "/")
     if s4 != 200:                               # down, or it turns this check away: say so and judge nothing
-        return Audit({k: (None, f"could not check: {base}/ answered {s4 or 'nothing'}") for k in keys})
+        hint = (" If the site lives in a subfolder (a GitHub Pages project, one product on a bigger site), set `path` under [brand] "
+                "in marmalade.toml, or run `marmalade audit SITE/FOLDER/`.") if s4 in (404, 410) and not section else ""
+        return Audit({k: (None, f"could not check: {base}/ answered {s4 or 'nothing'}{hint}") for k in keys})
     if _turned_away(s4, home):                  # a challenge page instead of the site: there is nothing to judge
         return Audit({k: (None, f"could not check: {base}/ answered with a challenge page") for k in keys})
     as_bot = as_bot or ((lambda url, ua: _get(url, ua=ua)) if get is _get else None)
@@ -250,7 +256,7 @@ def audit_site(domain, get=_get, as_bot=None):
     is_text = lambda status, body: status == 200 and body.strip() and not body.lstrip().startswith("<")    # an app that answers every path with its HTML shell has no such file
     absent = lambda status: status in (200, 404, 410)                  # anything else is a refusal or an outage, not a missing file
     refused = lambda what, status: (None, f"could not check: {what} answered {status or 'nothing'}")
-    status, robots = get(base + "/robots.txt")
+    status, robots = get(root + "/robots.txt")   # robots.txt lives at the host's root, whatever part of the site is yours
     if not absent(status):                      # crawlers treat an unreachable robots.txt as "keep out", so never call it a pass
         out["robots"] = refused("robots.txt", status)
     elif not is_text(status, robots):
@@ -268,10 +274,14 @@ def audit_site(domain, get=_get, as_bot=None):
         else:
             out["robots"] = (True, "AI bots are allowed")
     s2, llms = get(base + "/llms.txt")
+    if section and absent(s2) and not is_text(s2, llms):
+        s2, llms = get(root + "/llms.txt")      # a site in a subfolder may keep it at the root
     has_llms = bool(is_text(s2, llms)) and len(llms.strip()) > 20
     out["llms_txt"] = (has_llms, "found" if has_llms else "not found") if has_llms or absent(s2) else refused("/llms.txt", s2)
     listed = re.findall(r"(?im)^sitemap:\s*(\S+)", robots) if is_text(status, robots) else []
     s3, sm = get(listed[0] if listed else base + "/sitemap.xml")
+    if section and not listed and absent(s3) and not re.search(r"<loc>", sm or ""):
+        s3, sm = get(root + "/sitemap.xml")     # likewise the sitemap
     n = len(re.findall(r"<loc>", sm))
     index = "<sitemapindex" in sm[:2000].lower()
     listed_ = f"a sitemap index of {n} sitemap{'s' if n != 1 else ''}" if index else f"{n} URL{'s' if n != 1 else ''} listed"
@@ -667,9 +677,12 @@ def site_urls(conn, cfg, get=None, days=7, today=None):
     if not cfg.brand.domain or (seen.get("checked") or "") >= (today - datetime.timedelta(days=days)).isoformat():
         return seen.get("urls") or []
     get, base = get or _get, f"https://{cfg.brand.domain}"
-    status, robots = get(base + "/robots.txt")
+    root = f"https://{cfg.brand.domain.partition('/')[0]}"            # robots.txt is the host's, whatever part of the site is yours
+    status, robots = get(root + "/robots.txt")
     listed = re.findall(r"(?im)^sitemap:\s*(\S+)", robots) if status == 200 and not robots.lstrip().startswith("<") else []
     s2, sm = get(listed[0] if listed else base + "/sitemap.xml")
+    if s2 != 200 and not listed and root != base:
+        s2, sm = get(root + "/sitemap.xml")     # a site in a subfolder may keep its sitemap at the root
     urls = [u for g in sitemap_urls(base, sm, get) for u in g] if s2 == 200 else []
     config.set_meta(conn, "sitemap", {"checked": today.isoformat(), "urls": urls})
     conn.commit()
@@ -763,6 +776,22 @@ def _author(url):
     if host in ("x.com", "twitter.com") and path and path[0]:
         return path[0]
     return next((p[1:] for p in path if p.startswith("@")), "")
+
+
+_NEWS = re.compile(r"(?i)\b(?:raises|raised|funding|series [abcd]|acquires|acquired|acquisition|launches|announces|unveils|valuation|ipo)\b")
+_LISTY = re.compile(r"(?i)awesome|list|director|catalog|compar|alternative|vs|best|top|roundup|tools|resources|review|rank|collection")
+
+
+def _one_product(url, names, path):
+    """A page that belongs to one product, or tells one company's news, is not a list anyone gets onto: a brand's
+    own repo or package page, an app-store page for it, a story about its funding round."""
+    slug = re.sub(r"[^a-z0-9]", "", path.lower())
+    squash = lambda n: re.sub(r"[^a-z0-9]", "", n.lower())
+    if any(len(squash(n)) >= 4 and squash(n) in slug for n in names):
+        return True
+    if score._is(score.domain(url), score.REFERENCE) and not _LISTY.search(path):
+        return True                             # github.com/owner/repo, a package page: one product's own home
+    return bool(_NEWS.search(path.replace("-", " ").replace("_", " ")))
 
 
 def _by(url, names):
@@ -948,6 +977,9 @@ def find(conn, cfg, days=30, today=None):
             if score.kind_of(u, cfg) in ("review", "other", "video", "reference", "docs", "community"):
                 third[u].append(a)
     rival_names = [c.name for c in cfg.competitors]
+    untracked = metrics.untracked(answers, cfg)
+    others = rival_names + [u["name"] for u in untracked]
+    their_sites = [u["site"] for u in untracked if u.get("site")]      # an untracked brand's own site: no list to be added to there either
     for url, rows in third.items():
         if url in profiled:
             continue                            # already on the plan as a page to check
@@ -959,10 +991,13 @@ def find(conn, cfg, days=30, today=None):
             continue                            # a home page: there is no list on it to be added to
         if kind == "community" and _by(url, rival_names):
             continue                            # a competitor's own post: not a thread to join
+        if kind != "community" and (_one_product(url, others, path) or score._is(score.domain(url), their_sites)):
+            continue                            # one product's own page or site, or one company's news: no list to be added to
         pdf = path.lower().endswith(".pdf")
         prompts = sorted({a["prompt"] for a in rows})
         rivals = Counter(n for a in rows for n in a["brands"]).most_common(3)
         names = ", ".join(n for n, _ in rivals)
+        several = len({n for a in rows for n in a["brands"]}) >= 2      # a page the answers cite beside several names reads like a list
         if kind == "community":
             out.append(_action("thread", url, f"Join the thread at {_short(url)}", f"{_cite(len(rows), 'quote')} this thread and {'names' if len(rows) == 1 else 'name'} {names}, not {me.name}.",
                                1.2 * share(rows), prompts, url, {"answers": [a["id"] for a in rows][:12]},
@@ -972,7 +1007,7 @@ def find(conn, cfg, days=30, today=None):
         else:
             out.append(_action("listing", url, f"Get onto {_short(url)}", f"{_cite(len(rows), 'cite')} this page and {'names' if len(rows) == 1 else 'name'} {names}, not {me.name}."
                                + (" It is a PDF, which its owner rarely updates." if pdf else ""),
-                               1.5 * share(rows) * (0.5 if pdf else 1), prompts, url, {"answers": [a["id"] for a in rows][:12]},
+                               1.5 * share(rows) * (0.5 if pdf else 1) * (1 if several else 0.6), prompts, url, {"answers": [a["id"] for a in rows][:12]},
                                f"Read {url} and find who maintains it. Draft a short pitch asking to include {me.name}: what it is, who it is for, and one fact from facts.md the page's readers would care about. Do not send it; give me the draft."))
     out.sort(key=lambda a: -a["score"])
     return out

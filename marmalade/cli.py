@@ -323,19 +323,23 @@ def _need_key():
 
 
 def _site_arg(raw, cmd):
-    """A site as typed (https://www.Site.com/page?x) -> its host with www. kept, or stop. Public sites only."""
+    """A site as typed (https://www.Site.com/page?x) -> its host with www. kept, or stop. Public sites only. For `audit`,
+    a folder typed after the host with a slash at its end is kept (pages.example/tracker/), so the check reads the site
+    where it lives; a pasted page address (site.com/pricing?ref=1) still means the site."""
     raw = (raw or "").strip()
-    try:                                        # the host exactly as typed (www. kept), without a path, query, port or login
-        site = urllib.parse.urlsplit(raw if "//" in raw else "//" + raw).hostname or ""
+    try:                                        # the host exactly as typed (www. kept), without a query, port or login
+        parts = urllib.parse.urlsplit(raw if "//" in raw else "//" + raw)
+        folder = cmd == "audit" and parts.path.endswith("/") and bool(parts.path.strip("/"))
+        site, section = parts.hostname or "", config._section(parts.path) if folder else ""
     except ValueError:
-        site = ""
+        site, section = "", ""
     if not site or "." not in site:
         raise SystemExit(f"Name the site{' to check' if cmd == 'audit' else ''}, such as `marmalade {cmd} yoursite.com`"
                          + (", or run it in a project." if cmd == "audit" else "."))
     if not research._public(f"https://{site}/"):
         raise SystemExit(f"{site} is a private or local address, or does not resolve from this machine. "
                          + ("The check reads public sites only." if cmd == "audit" else "Marmalade tracks public sites only."))
-    return site
+    return site + section
 
 
 def _raise_cap(est):
