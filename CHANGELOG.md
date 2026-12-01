@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - More from the answers you already have, with nothing asked again. The report gains a second line chart,
   "Favourable mentions over time": the share of each brand's graded mentions that Jev called favourable, per scan

@@ -3,7 +3,7 @@ name: ai-crawler-check
 description: "When the user asks whether AI crawlers such as GPTBot, OAI-SearchBot, ClaudeBot or PerplexityBot can read their site, why ChatGPT or Perplexity never cite their pages, whether robots.txt, a CDN or a firewall blocks AI bots, or whether they need an llms.txt, a sitemap or structured data. Runs Marmalade's free site audit: no account, no key, no project. Not for reading server logs (use ai-bot-traffic) or for which brands AI names (use ai-visibility-tracking)."
 license: MIT
 metadata:
-  version: 0.5.1
+  version: 0.6.0
   homepage: https://github.com/AlexjComeau/marmalade
 ---
 
