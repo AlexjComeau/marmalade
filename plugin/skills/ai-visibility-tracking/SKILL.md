@@ -96,7 +96,11 @@ Never ask the user to paste a key into the chat. The key goes in a `.env` file i
    The `--dry-run` price includes it; `--no-judge` leaves it out. Every scan saves its answers in the project's `marmalade.db`, writes
    the plan and `marmalade-report.html`, and prints the full paths: tell the user where they are.
 8. **Read the results.** `marmalade audit` runs the free site check, and `marmalade report --open` rewrites
-   the report with it and opens it (`marmalade start`, run again after a scan, does both).
+   the report with it and opens it (`marmalade start`, run again after a scan, does both). `marmalade report --json`
+   writes the page and prints its card: the headline, the numbers, the next steps and the file's path. If your
+   interface can show an interactive page (an artifact, a canvas, a preview pane), show the report file there: it is
+   one self-contained file that loads nothing from the network. Otherwise open it with `--open`, or tell the user the
+   path.
    `marmalade status --json` and `marmalade next --json` give the numbers and the next step, and
    `marmalade discover` lists brands the answers keep naming that are not tracked yet, with the command to
    track each. While a scan runs, `status --json` says `"partial": true`: wait for it to end before you

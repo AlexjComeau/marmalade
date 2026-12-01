@@ -285,7 +285,8 @@ example `.claude/skills/` in your project for Claude Code.
 The tools set up a project, read the stored answers, work the plan, write briefs and check drafts.
 `/marmalade:build-page` writes the page, and puts it up as a pull request only when you say so. No MCP tool
 spends money. A paid command reaches your agent marked as paid, and the agent runs it only after it tells
-you the price and you say yes. Setup for other clients and the full list of tools:
+you the price and you say yes. `get_report` hands your agent the report page and its numbers, so an agent with
+an artifact, canvas or preview pane shows the report there. Setup for other clients and the full list of tools:
 [docs/agent.md](docs/agent.md).
 
 ## What it costs
@@ -446,7 +447,7 @@ More questions, including Windows: [docs/faq.md](docs/faq.md). When something go
 | - | - | - |
 | [Your first ten minutes](docs/quickstart.md) | [A report in Slack, Discord or Teams every day](docs/slack.md) | [Every command](docs/commands.md) |
 | [From an answer to a page](docs/next-steps.md) | [Run it on a schedule](docs/schedule.md) | [Every config key](docs/configuration.md) |
-| [FAQ](docs/faq.md) and the [glossary](docs/glossary.md) | [Use it from your agent](docs/agent.md) | [How the numbers are computed](docs/scoring.md) |
+| [FAQ](docs/faq.md) and the [glossary](docs/glossary.md) | [Use it from your agent](docs/agent.md), [from Muse](docs/muse.md) | [How the numbers are computed](docs/scoring.md) |
 | [Troubleshooting](docs/troubleshooting.md) | [What the paid trackers cost](docs/compare.md), [other open source tools](docs/alternatives.md) | [Engines and costs](docs/engines.md), [how it is built](docs/architecture.md) |
 | [A real example report](examples/live-report/), [who AI names](examples/who-gets-named/) | [AI on your site](docs/traffic.md) | [Notes for AI agents](AGENTS.md) |
 

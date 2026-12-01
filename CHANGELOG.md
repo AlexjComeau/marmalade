@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `marmalade report --json` and the MCP tool `get_report`: the report as one self-contained page plus its card (the
+  headline, the numbers with their noise band, the leaderboard, alerts, the next steps with prices, where the file
+  is), so an agent with an artifact, canvas or preview pane shows the report there instead of attaching a file. The
+  agent notes, the tracking skill and the plugin's report command say when to do which.
+- Page reads on a machine with restricted DNS, such as an agent's sandbox: a plain name is allowed when the
+  resolver treats every name that way, and the page is read through the machine's proxy. Before, the site audit
+  refused the site as "does not resolve".
+- Docs: docs/muse.md, running Marmalade from Meta's Muse, from one message to the first look, with the key in
+  Muse's credential store, and Muse Code's MCP settings.
 - Docs: a new README section, in every language, points to OpenAEO by Jam for a first audit with no
   API key and to three trackers you can host yourself; docs/alternatives.md lists the rest.
 

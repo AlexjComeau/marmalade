@@ -207,7 +207,7 @@ claude mcp add marmalade -- marmalade -C /path/to/project mcp
 
 Node.js 22がありませんか。[plugin/skills](plugin/skills/)のフォルダを、エージェントのスキルフォルダにコピーしてください。たとえばClaude Codeなら、プロジェクトの `.claude/skills/` です。
 
-これらのツールは、プロジェクトの設定、保存済みの回答の読み取り、プランの実行、ブリーフの作成、下書きのチェックを行います。`/marmalade:build-page` はページを書き、指示があったときだけプルリクエストとして公開します。お金を使うMCPツールはありません。費用がかかるコマンドは、有料と明示されてエージェントに届きます。エージェントは、費用をあなたに伝え、あなたが承諾したあとにだけ実行します。ほかのクライアントの設定方法と、ツールの全一覧: [docs/agent.md](docs/agent.md)。
+これらのツールは、プロジェクトの設定、保存済みの回答の読み取り、プランの実行、ブリーフの作成、下書きのチェックを行います。`/marmalade:build-page` はページを書き、指示があったときだけプルリクエストとして公開します。お金を使うMCPツールはありません。費用がかかるコマンドは、有料と明示されてエージェントに届きます。エージェントは、費用をあなたに伝え、あなたが承諾したあとにだけ実行します。`get_report` はレポートのページと数値をエージェントに渡すので、アーティファクトやキャンバス、プレビュー画面を持つエージェントはそこにレポートを表示します。ほかのクライアントの設定方法と、ツールの全一覧: [docs/agent.md](docs/agent.md)。
 
 ## 費用
 
@@ -331,7 +331,7 @@ Windowsを含む、そのほかの質問: [docs/faq.md](docs/faq.md)。問題が
 | - | - | - |
 | [最初の10分](docs/quickstart.md) | [毎日のレポートをSlack、Discord、Teamsで](docs/slack.md) | [すべてのコマンド](docs/commands.md) |
 | [回答からページへ](docs/next-steps.md) | [スケジュール実行](docs/schedule.md) | [すべての設定キー](docs/configuration.md) |
-| [FAQ](docs/faq.md)と[用語集](docs/glossary.md) | [エージェントから使う](docs/agent.md) | [数値の算出方法](docs/scoring.md) |
+| [FAQ](docs/faq.md)と[用語集](docs/glossary.md) | [エージェントから使う](docs/agent.md)、[Museから使う](docs/muse.md) | [数値の算出方法](docs/scoring.md) |
 | [トラブルシューティング](docs/troubleshooting.md) | [有料トラッカーの費用](docs/compare.md)、[ほかのオープンソースのツール](docs/alternatives.md) | [エンジンと費用](docs/engines.md)、[内部構成](docs/architecture.md) |
 | [実際のレポート例](examples/live-report/)、[AIが挙げる名前](examples/who-gets-named/) | [サイトに来るAI](docs/traffic.md) | [AIエージェント向けの注意事項](AGENTS.md) |
 

@@ -45,12 +45,45 @@ UA = "marmalade/0.1 site check"
 
 # ------------------------------------------------------------------ site check
 _resolve = socket.getaddrinfo                   # a stand-in replaces it in tests, so they need no network
+_SENTINEL = "example.com"                       # reserved for documentation: it always exists, and never at a private address
+_resolver = None                                # (the resolver in use, what it said about the sentinel): asked once per resolver
+_NAME = re.compile(r"[\w-]+(?:\.[\w-]+)+")      # a host name: labels of letters, digits and hyphens, with at least one dot
+
+
+def _addresses(host, port):
+    """Every address the host resolves to, or an empty set when it does not resolve."""
+    try:
+        return {info[4][0].split("%")[0] for info in _resolve(host, port, proto=socket.IPPROTO_TCP)}
+    except (OSError, UnicodeError, ValueError):
+        return set()
+
+
+def _global(addrs):
+    return bool(addrs) and all(ipaddress.ip_address(a).is_global for a in addrs)
+
+
+def _literal(host):
+    """True when the host is an address written out rather than a name: 10.0.0.5, [::1], 127.1, 0x7f.0.0.1 or 2130706433."""
+    return ":" in host or all(re.fullmatch(r"0x[0-9a-f]+|\d+", label) for label in host.split("."))
+
+
+def _sentinel():
+    """What this machine's resolver says about a name that always exists on the open web: "ok" when it answers with
+    public addresses, "none" when it cannot resolve it at all (a sandbox with no DNS, where pages can still be read
+    through a proxy), or the private addresses it gave (a sandbox that points every name at its own proxy)."""
+    global _resolver
+    if _resolver is None or _resolver[0] is not _resolve:
+        addrs = _addresses(_SENTINEL, 443)
+        _resolver = (_resolve, "ok" if _global(addrs) else "none" if not addrs else frozenset(addrs))
+    return _resolver[1]
 
 
 def _public(url):
     """True for an http(s) address on the open web: every address the host resolves to must be public, so
     no localhost, private or link-local network, however the address is written (127.1, 0x7f.0.0.1, or a
-    name that resolves to one of them)."""
+    name that resolves to one of them). On a machine whose DNS is restricted, such as an agent's sandbox, a
+    plain name is still allowed when the resolver treats every name that way, so the page can be read through
+    the machine's proxy; an address written out is judged as it is."""
     try:
         parts = urllib.parse.urlsplit(url)
         host = (parts.hostname or "").lower()
@@ -59,11 +92,17 @@ def _public(url):
         return False
     if parts.scheme not in ("http", "https") or not host or host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
         return False
-    try:
-        addrs = {info[4][0].split("%")[0] for info in _resolve(host, port, proto=socket.IPPROTO_TCP)}
-        return bool(addrs) and all(ipaddress.ip_address(a).is_global for a in addrs)
-    except (OSError, UnicodeError, ValueError):
-        return False                            # does not resolve: there is nothing to read
+    addrs = _addresses(host, port)
+    if _global(addrs):
+        return True
+    if _literal(host) or not _NAME.fullmatch(host):
+        return False
+    state = _sentinel()
+    if state == "ok":                           # DNS works here: this name is private, or there is nothing to read
+        return False
+    if state == "none":                         # no DNS at all: a name may still be read through the proxy; a private answer may not
+        return not addrs
+    return addrs == state                       # every name goes to the sandbox's own proxy: this one too
 
 
 class _PublicRedirects(urllib.request.HTTPRedirectHandler):

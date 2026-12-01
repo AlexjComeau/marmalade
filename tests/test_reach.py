@@ -411,7 +411,8 @@ class Agents(unittest.TestCase):
         finally:
             research.audit_site = real
         names = [t["name"] for t in mcp.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, self.dir)["result"]["tools"]]
-        self.assertEqual(len(names), 24)
+        self.assertEqual(len(names), 25)
+        self.assertIn("get_report", names)
 
 
 class Files(unittest.TestCase):

@@ -11,6 +11,7 @@ import io
 import json
 import os
 import tempfile
+import socket
 import time
 import unittest
 from pathlib import Path
@@ -240,6 +241,28 @@ class HostileInput(unittest.TestCase):
         self.assertEqual(mcp.handle([1, 2], self.dir)["error"]["code"], -32600)
         self.assertEqual(mcp.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": "x"}, self.dir)["error"]["code"], -32602)
 
+    def test_page_reads_work_where_dns_is_restricted(self):
+        """An agent's sandbox often has no DNS, or points every name at its own proxy. A plain name is then allowed, so
+        the page can be read through that proxy. An address written out, a name the sandbox resolves differently, and
+        every name on a machine whose DNS works stay judged as before."""
+        real = research._resolve
+        try:
+            def no_dns(host, port, **kw):
+                raise socket.gaierror("no DNS here")
+            research._resolve = no_dns
+            self.assertTrue(research._public("https://example.org/page"))
+            for url in ("http://127.1/", "http://10.0.0.5/", "http://0x7f.0.0.1/", "http://[::1]/", "http://localhost/", "http://exa mple.com/", "http://nodots/"):
+                self.assertFalse(research._public(url), url)
+            research._resolve = lambda host, port, **kw: [(2, 1, 6, "", ("10.1.1.1", port))]            # every name goes to the proxy
+            self.assertTrue(research._public("https://example.org/"))
+            self.assertFalse(research._public("http://10.1.1.1/"))
+            research._resolve = lambda host, port, **kw: [(2, 1, 6, "", ("10.1.1.1" if host == research._SENTINEL else "10.2.2.2", port))]
+            self.assertFalse(research._public("https://intranet.corp/"))        # resolved differently: a private host
+            research._resolve = lambda host, port, **kw: [(2, 1, 6, "", ("93.184.215.14" if host == research._SENTINEL else "10.2.2.2", port))]
+            self.assertFalse(research._public("https://intranet.corp/"))        # DNS works here, and this name is private
+        finally:
+            research._resolve = real
+
     def test_page_reads_stay_on_the_open_web_and_stay_fast(self):
         for url in ("file:///etc/passwd", "http://localhost/x", "http://127.0.0.1:8080/", "http://169.254.169.254/latest", "http://10.0.0.5/", "ftp://example.com/x", "http://exa mple.com/"):
             self.assertEqual(research._get(url), (0, ""), url)
@@ -247,8 +270,8 @@ class HostileInput(unittest.TestCase):
         try:
             research._resolve = lambda host, port, **kw: [(2, 1, 6, "", ("93.184.215.14", port))]
             self.assertTrue(research._public("https://example.com/page"))
-            research._resolve = lambda host, port, **kw: [(2, 1, 6, "", ("127.0.0.1", port))]
-            self.assertFalse(research._public("https://localtest.me/"))          # a name that points home
+            research._resolve = lambda host, port, **kw: [(2, 1, 6, "", ("93.184.215.14" if host == research._SENTINEL else "127.0.0.1", port))]
+            self.assertFalse(research._public("https://localtest.me/"))          # a name that points home, where DNS works
         finally:
             research._resolve = real
         for url in ("http://127.1/", "http://0x7f.0.0.1/", "http://2130706433/"):  # home, written another way

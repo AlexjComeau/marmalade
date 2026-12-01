@@ -15,6 +15,7 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 - [A report in Slack, Discord or Teams every day](slack.md)
 - [Run it on a schedule, with no server](schedule.md)
 - [Using it from your agent](agent.md): let your AI coding agent call Marmalade, with the Claude Code plugin and JSON output.
+- [From Muse](muse.md): Meta's agent sets Marmalade up on its own computer from one message, with your key in its credential store; Muse Code runs the MCP server.
 - [AI on your site](traffic.md): AI bots and visits from AI answers, read from your server logs.
 - [For agencies](agencies.md): one folder per client, one overview page across all of them, the client's name on each report.
 

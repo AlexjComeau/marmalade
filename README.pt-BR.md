@@ -286,8 +286,9 @@ exemplo `.claude/skills/` no seu projeto para o Claude Code.
 As ferramentas configuram um projeto, leem as respostas guardadas, trabalham o plano, escrevem briefings e conferem rascunhos.
 `/marmalade:build-page` escreve a página e a publica como pull request só quando você mandar. Nenhuma ferramenta MCP
 gasta dinheiro. Um comando pago chega ao seu agente marcado como pago, e o agente só o roda depois de dizer a
-você o preço e de você dizer sim. Configuração para outros clientes e a lista completa de ferramentas:
-[docs/agent.md](docs/agent.md).
+você o preço e de você dizer sim. `get_report` entrega ao seu agente a página do relatório e seus números, então um
+agente com artifacts, canvas ou painel de pré-visualização mostra o relatório ali. Configuração para outros clientes
+e a lista completa de ferramentas: [docs/agent.md](docs/agent.md).
 
 ## Quanto custa
 
@@ -448,7 +449,7 @@ Mais perguntas, inclusive sobre Windows: [docs/faq.md](docs/faq.md). Quando algo
 | - | - | - |
 | [Seus primeiros dez minutos](docs/quickstart.md) | [Um relatório no Slack, no Discord ou no Teams todo dia](docs/slack.md) | [Todos os comandos](docs/commands.md) |
 | [De uma resposta a uma página](docs/next-steps.md) | [Rode em um agendamento](docs/schedule.md) | [Todas as chaves de configuração](docs/configuration.md) |
-| [FAQ](docs/faq.md) e o [glossário](docs/glossary.md) | [Use pelo seu agente](docs/agent.md) | [Como os números são calculados](docs/scoring.md) |
+| [FAQ](docs/faq.md) e o [glossário](docs/glossary.md) | [Use pelo seu agente](docs/agent.md), [pelo Muse](docs/muse.md) | [Como os números são calculados](docs/scoring.md) |
 | [Solução de problemas](docs/troubleshooting.md) | [Quanto custam os rastreadores pagos](docs/compare.md), [outras ferramentas open source](docs/alternatives.md) | [Mecanismos e custos](docs/engines.md), [como é construído](docs/architecture.md) |
 | [Um exemplo de relatório real](examples/live-report/), [quem a IA cita](examples/who-gets-named/) | [IA no seu site](docs/traffic.md) | [Notas para agentes de IA](AGENTS.md) |
 

@@ -17,6 +17,7 @@ Install with `pipx install marmalade-ai`. Try it with `marmalade demo`. Check wh
 - [How answers are graded](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/judging.md): Jev, a decision model made by TypeSafe, checks every answer for mentions, tone, recommendations, competitors and your facts, for about $0.0001 an answer
 - [Engines and costs](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/engines.md)
 - [Using it from your agent](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/agent.md): the MCP server, the Claude Code, Codex and Cursor plugins, JSON output
+- [From Muse](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/muse.md): set up and run from Meta's Muse, with the key in its credential store; Muse Code's MCP settings
 - [What the paid trackers cost](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/compare.md): Jam, Peec AI, OtterlyAI and Profound side by side
 - [Other open source tools](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/alternatives.md): OpenAEO by Jam, and the trackers you can host yourself
 - [FAQ](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/faq.md)

@@ -3,7 +3,7 @@
     claude mcp add marmalade -- marmalade mcp
 
 It speaks JSON-RPC 2.0, one message per line. The tools set up a project (status, prices, questions,
-competitors, the site check), read the stored answers, work the plan, write briefs and check drafts. No
+competitors, the site check), read the stored answers and the report, work the plan, write briefs and check drafts. No
 tool here spends money. Every paid command stays on the command line, which prints the price before it
 asks anything.
 """
@@ -16,6 +16,9 @@ from . import __version__, build, config, metrics, research, scan
 TOOLS = {
     "get_overview": ("Visibility, citation share, average position, the leaderboard, engines and topics for the last N days.",
                      {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
+    "get_report": ("The report: one self-contained HTML page in html, with its card beside it (the headline, the numbers with their noise band, the leaderboard, alerts, the next steps with prices, and where the file is). It also writes marmalade-report.html in the project. If your interface can show an interactive page (an artifact, a canvas, a preview pane), show the html there; otherwise tell the user where the file is. The page loads nothing from the network. Free.",
+                   {"days": {"type": "integer", "description": "the period to report on, 7, 30 or 90 days", "default": 30},
+                    "html": {"type": "boolean", "description": "include the page itself (default true; false returns the card alone, a few KB)", "default": True}}, []),
     "read_questions": ("Every tracked question with your visibility on it and who wins it, weakest first.",
                      {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
     "read_answers": ("Stored AI answers, newest first: full text, brands named in order, and cited URLs.",
@@ -104,6 +107,13 @@ def _call(name, args, cfg, conn):
     if name == "get_overview":
         m = metrics.compute(conn, cfg, days)
         return {k: m[k] for k in ("brand", "days", "from", "to", "answers", "me", "before", "board", "engines", "topics", "accuracy", "alerts", "stability", "cost")}
+    if name == "get_report":
+        from . import cli
+        path, m = cli._write_report(cfg, conn, days)
+        card = cli.report_card(cfg, conn, days, path, m)
+        if args.get("html") is not False:
+            card["html"] = path.read_text(encoding="utf-8")
+        return card
     if name == "read_questions":
         return metrics.compute(conn, cfg, days)["prompts"]
     if name == "read_answers":

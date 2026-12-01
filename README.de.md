@@ -298,8 +298,9 @@ Die Tools richten ein Projekt ein, lesen die gespeicherten Antworten, arbeiten d
 Briefings und prüfen Entwürfe. `/marmalade:build-page` schreibt die Seite und stellt sie nur dann als Pull
 Request bereit, wenn du es sagst. Kein MCP-Tool gibt Geld aus. Ein kostenpflichtiger Befehl erreicht deinen
 Agenten als kostenpflichtig markiert, und der Agent führt ihn erst aus, nachdem er dir den Preis genannt hat
-und du zugestimmt hast. Die Einrichtung für andere Clients und die vollständige Tool-Liste:
-[docs/agent.md](docs/agent.md).
+und du zugestimmt hast. `get_report` übergibt deinem Agenten die Report-Seite samt Zahlen, sodass ein Agent mit
+Artefakten, Canvas oder Vorschaufenster den Report dort zeigt. Die Einrichtung für andere Clients und die
+vollständige Tool-Liste: [docs/agent.md](docs/agent.md).
 
 ## Was es kostet
 
@@ -464,7 +465,7 @@ Mehr Fragen, auch zu Windows: [docs/faq.md](docs/faq.md). Wenn etwas schiefgeht:
 | - | - | - |
 | [Deine ersten zehn Minuten](docs/quickstart.md) | [Jeden Tag ein Report in Slack, Discord oder Teams](docs/slack.md) | [Jeder Befehl](docs/commands.md) |
 | [Von der Antwort zur Seite](docs/next-steps.md) | [Nach Zeitplan ausführen](docs/schedule.md) | [Jeder Konfigurationsschlüssel](docs/configuration.md) |
-| [FAQ](docs/faq.md) und das [Glossar](docs/glossary.md) | [Aus deinem Agenten nutzen](docs/agent.md) | [Wie die Zahlen berechnet werden](docs/scoring.md) |
+| [FAQ](docs/faq.md) und das [Glossar](docs/glossary.md) | [Aus deinem Agenten nutzen](docs/agent.md), [aus Muse](docs/muse.md) | [Wie die Zahlen berechnet werden](docs/scoring.md) |
 | [Fehlerbehebung](docs/troubleshooting.md) | [Was die bezahlten Tracker kosten](docs/compare.md), [andere Open-Source-Werkzeuge](docs/alternatives.md) | [Engines und Kosten](docs/engines.md), [wie es gebaut ist](docs/architecture.md) |
 | [Ein echter Beispiel-Report](examples/live-report/), [wen die KI nennt](examples/who-gets-named/) | [KI auf deiner Website](docs/traffic.md) | [Hinweise für KI-Agenten](AGENTS.md) |
 

@@ -107,6 +107,13 @@ know, or show a challenge page. A robots.txt, llms.txt or sitemap that answers w
 too. Nothing skipped is judged and no action is written for it. Run the site audit (`marmalade audit`)
 again later; some sites refuse every automated request.
 
+## "is a private or local address, or does not resolve from this machine"
+
+Marmalade reads public sites only, and it checks where a name points before it reads anything. On a machine
+whose DNS is restricted, such as an agent's sandbox, a plain name is still allowed when the resolver treats
+every name that way, and the page is read through the machine's proxy. If the message stays, check the
+spelling: the name does not exist, or it points at a private address.
+
 ## Nothing arrives in Slack, Discord or Teams
 
 Run `marmalade notify --test`. If it says no webhook is set, add `MARMALADE_SLACK_WEBHOOK=...`,

@@ -177,7 +177,7 @@ Write a badge for your README that says how often AI names you.
 | `--link` `URL` | where a click on the badge goes (default: the Marmalade repo) |
 | `--out` `FILE` | the JSON file to write (default: marmalade-badge.json) |
 
-### `marmalade report [--days {7,30,90}] [--open] [--md]`
+### `marmalade report [--days {7,30,90}] [--open] [--md] [--json]`
 
 Write marmalade-report.html.
 
@@ -186,6 +186,7 @@ Write marmalade-report.html.
 | `--days` | the period to report on (default 30) |
 | `--open` | open the report in your browser |
 | `--md` | also write marmalade-report.md |
+| `--json` | also print the report's card as JSON, for agents: the headline, the numbers, the next steps and the file's path |
 
 ### `marmalade changes [--slack-webhook URL] [--fail-on-alert]`
 

@@ -286,8 +286,9 @@ por ejemplo `.claude/skills/` en tu proyecto para Claude Code.
 Las herramientas configuran un proyecto, leen las respuestas guardadas, trabajan el plan, escriben briefs y revisan
 borradores. `/marmalade:build-page` escribe la página y la publica como pull request solo cuando tú lo indicas.
 Ninguna herramienta MCP gasta dinero. Un comando de pago llega a tu agente marcado como de pago, y el agente lo
-ejecuta solo después de decirte el precio y de que tú digas que sí. Configuración para otros clientes y lista
-completa de herramientas: [docs/agent.md](docs/agent.md).
+ejecuta solo después de decirte el precio y de que tú digas que sí. `get_report` entrega a tu agente la página del
+informe y sus cifras, así que un agente con artifacts, canvas o un panel de vista previa muestra el informe ahí.
+Configuración para otros clientes y lista completa de herramientas: [docs/agent.md](docs/agent.md).
 
 ## Cuánto cuesta
 
@@ -448,7 +449,7 @@ Más preguntas, incluido Windows: [docs/faq.md](docs/faq.md). Cuando algo sale m
 | - | - | - |
 | [Tus primeros diez minutos](docs/quickstart.md) | [Un informe en Slack, Discord o Teams cada día](docs/slack.md) | [Todos los comandos](docs/commands.md) |
 | [De una respuesta a una página](docs/next-steps.md) | [Ejecútalo con un horario](docs/schedule.md) | [Todas las claves de configuración](docs/configuration.md) |
-| [FAQ](docs/faq.md) y el [glosario](docs/glossary.md) | [Úsalo desde tu agente](docs/agent.md) | [Cómo se calculan las cifras](docs/scoring.md) |
+| [FAQ](docs/faq.md) y el [glosario](docs/glossary.md) | [Úsalo desde tu agente](docs/agent.md), [desde Muse](docs/muse.md) | [Cómo se calculan las cifras](docs/scoring.md) |
 | [Solución de problemas](docs/troubleshooting.md) | [Cuánto cuestan los rastreadores de pago](docs/compare.md), [otras herramientas de código abierto](docs/alternatives.md) | [Motores y costos](docs/engines.md), [cómo está construido](docs/architecture.md) |
 | [Un informe de ejemplo real](examples/live-report/), [a quién nombra la IA](examples/who-gets-named/) | [IA en tu sitio](docs/traffic.md) | [Notas para agentes de IA](AGENTS.md) |
 

@@ -286,8 +286,9 @@ exemple `.claude/skills/` dans votre projet pour Claude Code.
 Les outils configurent un projet, lisent les réponses stockées, travaillent le plan, écrivent des briefs et vérifient des brouillons.
 `/marmalade:build-page` écrit la page, et ne la propose en pull request que lorsque vous le dites. Aucun outil MCP ne dépense
 d'argent. Une commande payante arrive à votre agent marquée comme payante, et l'agent ne la lance qu'après vous avoir
-indiqué le prix et que vous avez dit oui. Configuration pour les autres clients et liste complète des outils :
-[docs/agent.md](docs/agent.md).
+indiqué le prix et que vous avez dit oui. `get_report` remet à votre agent la page du rapport et ses chiffres : un agent
+doté d'artefacts, d'un canvas ou d'un volet d'aperçu y affiche le rapport. Configuration pour les autres clients et
+liste complète des outils : [docs/agent.md](docs/agent.md).
 
 ## Combien ça coûte
 
@@ -450,7 +451,7 @@ Plus de questions, y compris sur Windows : [docs/faq.md](docs/faq.md). Quand que
 | - | - | - |
 | [Vos dix premières minutes](docs/quickstart.md) | [Un rapport dans Slack, Discord ou Teams chaque jour](docs/slack.md) | [Toutes les commandes](docs/commands.md) |
 | [D'une réponse à une page](docs/next-steps.md) | [Le lancer sur un calendrier](docs/schedule.md) | [Toutes les clés de configuration](docs/configuration.md) |
-| [FAQ](docs/faq.md) et le [glossaire](docs/glossary.md) | [L'utiliser depuis votre agent](docs/agent.md) | [Comment les chiffres sont calculés](docs/scoring.md) |
+| [FAQ](docs/faq.md) et le [glossaire](docs/glossary.md) | [L'utiliser depuis votre agent](docs/agent.md), [depuis Muse](docs/muse.md) | [Comment les chiffres sont calculés](docs/scoring.md) |
 | [Dépannage](docs/troubleshooting.md) | [Ce que coûtent les outils payants](docs/compare.md), [autres outils open source](docs/alternatives.md) | [Moteurs et coûts](docs/engines.md), [comment il est construit](docs/architecture.md) |
 | [Un vrai exemple de rapport](examples/live-report/), [qui l'IA nomme](examples/who-gets-named/) | [L'IA sur votre site](docs/traffic.md) | [Notes pour les agents d'IA](AGENTS.md) |
 

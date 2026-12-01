@@ -27,6 +27,21 @@ def _write_report(cfg, conn, days, is_demo=False):
     return path, m
 
 
+HOW_TO_SHOW = ("One self-contained HTML page that loads nothing from the network. If your interface can show an interactive page "
+               "(an artifact, a canvas, a preview pane), show it there. Otherwise attach the file, or open it in the browser, and say where it is.")
+
+
+def report_card(cfg, conn, days, path, m):
+    """The report as a dict an agent can show beside the page: the headline, the numbers with their noise band, the
+    leaderboard, alerts, the next steps with their prices, and where the page is (shared by `report --json` and the MCP server)."""
+    actions = research.plan(conn)
+    return {"brand": m["brand"], "days": days, "from": m["from"], "to": m["to"], "answers": m["answers"],
+            "report": path.resolve().as_posix(), "bytes": path.stat().st_size, "how_to_show": HOW_TO_SHOW,
+            "headline": report.headline(m), "covers": report.covers(m), "lines": report.summary_lines(m, actions) if m["answers"] else [],
+            "me": m["me"], "stability": m["stability"], "board": m["board"], "engines": m["engines"], "alerts": m["alerts"],
+            "untracked": m["untracked"][:5], "next": build.next_steps(conn, cfg, 3), "cost": m["cost"]}
+
+
 def status_data(cfg, conn):
     """Where the project stands, and the one command to run next -> dict (shared by `status --json` and MCP)."""
     last = metrics.last_scan(conn)
@@ -318,7 +333,7 @@ def _site_arg(raw, cmd):
         raise SystemExit(f"Name the site{' to check' if cmd == 'audit' else ''}, such as `marmalade {cmd} yoursite.com`"
                          + (", or run it in a project." if cmd == "audit" else "."))
     if not research._public(f"https://{site}/"):
-        raise SystemExit(f"{site} is a private or local address, or does not resolve. "
+        raise SystemExit(f"{site} is a private or local address, or does not resolve from this machine. "
                          + ("The check reads public sites only." if cmd == "audit" else "Marmalade tracks public sites only."))
     return site
 
@@ -930,7 +945,8 @@ COMMANDS = [
         ("report", "write marmalade-report.html", [
             F("--days", type=int, default=30, choices=(7, 30, 90), help="the period to report on (default 30)"),
             F("--open", action="store_true", help="open the report in your browser"),
-            F("--md", action="store_true", help="also write marmalade-report.md")]),
+            F("--md", action="store_true", help="also write marmalade-report.md"),
+            F("--json", action="store_true", help="also print the report's card as JSON, for agents: the headline, the numbers, the next steps and the file's path")]),
         ("changes", "what moved since the last scan, as a few lines of text", [
             F("--slack-webhook", metavar="URL", help="also post the message to this Slack webhook. Without this flag nothing is posted. `marmalade slack` posts to the webhook in .env"),
             F("--fail-on-alert", action="store_true", help="exit with status 2 when there is an alert, for CI")]),
@@ -1600,11 +1616,14 @@ def _main(argv, db):
         return 0
     if args.cmd == "report":
         path, m = _write_report(cfg, conn, args.days)
-        print(f"{_green(path.resolve().as_posix())}: {_answers(m['answers'])}, visibility {m['me']['visibility'] * 100:.0f}%.")
+        err = sys.stderr if args.json else sys.stdout    # with --json, only the card goes to stdout
+        print(f"{_green(path.resolve().as_posix())}: {_answers(m['answers'])}, visibility {m['me']['visibility'] * 100:.0f}%.", file=err)
         if args.md:
             md = Path(cfg.root) / "marmalade-report.md"
             md.write_text(report.markdown(m, research.plan(conn)), encoding="utf-8")
-            print(f"{md}: the headline numbers, the leaderboard and the plan as Markdown.")
+            print(f"{md}: the headline numbers, the leaderboard and the plan as Markdown.", file=err)
+        if args.json:
+            print(json.dumps(report_card(cfg, conn, args.days, path, m), indent=1, default=str))
         if args.open:
             webbrowser.open(path.resolve().as_uri())
         return 0
