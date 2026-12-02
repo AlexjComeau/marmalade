@@ -311,6 +311,10 @@ create table if not exists scans (id integer primary key, day text, started text
 
 
 ANSWER_COLUMNS = ("id", "day", "prompt", "topic", "persona", "engine", "rep", "answered", "text", "brands", "urls", "queries", "cost", "grade")
+ACTION_COLUMNS = ("id", "kind", "title", "why", "evidence", "prompts", "target", "score", "status", "handoff", "created", "updated", "baseline")
+SCHEMA_VERSION = 3               # pragma user_version: 1 one answer per question and day, 2 repeats and queries, 3 countries and handoffs
+LOCKED = (f"{DB} is in use by another Marmalade (a scan, the MCP server or a report). Wait for it to finish, or close it, "
+          "and run the command again.")
 NEEDED = {"day", "prompt", "engine", "answered", "text"}         # a table without these is not an answers history
 
 
@@ -344,15 +348,48 @@ def _migrate(c, root="."):
         raise SystemExit(f"{DB} is in an older layout that could not be updated ({e}). The file was left as it was.")
 
 
-def db(root="."):
-    """Open marmalade.db in `root`, creating or upgrading its tables. Rows come back as sqlite3.Row."""
-    c = sqlite3.connect(os.path.join(root, DB))
+def locked(err):
+    """Is this SQLite error the file being held by another process?"""
+    return "locked" in str(err).lower() or "busy" in str(err).lower()
+
+
+def _migrate_actions(c):
+    """An actions table from before handoffs is rebuilt with its rows: an action's status is the user's work and stays."""
+    cols = {r[1] for r in c.execute("pragma table_info(actions)")}
+    if "handoff" in cols:
+        return
+    keep = ", ".join(k for k in ACTION_COLUMNS if k in cols)
+    try:
+        c.executescript(f"begin; alter table actions rename to actions_old;{SCHEMA}"
+                        f"insert into actions ({keep}) select {keep} from actions_old; drop table actions_old; commit;")
+    except sqlite3.Error as e:
+        c.rollback()
+        raise SystemExit(f"{DB} is in an older layout that could not be updated ({e}). The file was left as it was.")
+
+
+def db(root=".", timeout=10):
+    """Open marmalade.db in `root`, creating or upgrading its tables. Rows come back as sqlite3.Row. The file is kept in
+    write-ahead mode, so a report or the MCP server can read while a scan writes, and a second writer waits up to ten
+    seconds before it is told the file is in use. `pragma user_version` holds SCHEMA_VERSION once the layout is current."""
+    c = sqlite3.connect(os.path.join(root, DB), timeout=timeout)
     c.row_factory = sqlite3.Row
     try:
-        c.executescript(SCHEMA)
-        _migrate(c, root)
-        if "handoff" not in {r[1] for r in c.execute("pragma table_info(actions)")}:
-            c.executescript("drop table actions;" + SCHEMA)     # actions from an older layout: `analyse` works them out again
+        try:
+            c.execute("pragma journal_mode=wal").fetchone()      # a read-only folder keeps the default journal: still fine
+        except sqlite3.OperationalError:
+            pass
+        c.execute(f"pragma busy_timeout={int(timeout * 1000)}")
+        if c.execute("pragma user_version").fetchone()[0] != SCHEMA_VERSION:
+            c.executescript(SCHEMA)
+            _migrate(c, root)
+            _migrate_actions(c)
+            c.execute(f"pragma user_version={SCHEMA_VERSION}")
+            c.commit()
+    except sqlite3.OperationalError as e:
+        c.close()
+        if locked(e):
+            raise SystemExit(LOCKED) from None
+        raise
     except BaseException:
         c.close()
         raise

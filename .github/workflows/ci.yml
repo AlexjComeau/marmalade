@@ -17,13 +17,37 @@ jobs:
         # tests on Linux only and a manual run tests all three systems. A public repo runs free, so once it is
         # public every push tests on all three again.
         os: ${{ fromJSON(github.event.repository.private && github.event_name != 'workflow_dispatch' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
-        python: ["3.12", "3.13", "3.14"]
+        python: ["3.12", "3.13", "3.14", "3.15"]
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.os == 'windows-latest' }}      # reported, not yet required: Windows is new here
+    # Reported, not yet required: Windows is new here. Whether it becomes required is a policy decision still pending.
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m unittest discover -s tests
+      - run: python scripts/verify.py --only tests
+      - run: python scripts/verify.py --only drift
       - run: pip install . && marmalade demo && marmalade -C marmalade-demo plan
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e  # v10.4.1
+      - run: python scripts/verify.py --only lint      # ruff and pyright at the versions pinned in scripts/verify.py
+
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install build twine
+      # builds the wheel, checks it with twine, installs it into a clean environment outside the repo and runs the
+      # command line and the MCP server from there
+      - run: python scripts/verify.py --only wheel

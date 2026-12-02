@@ -6,6 +6,7 @@ import math
 import os
 import re
 import shlex
+import sqlite3
 import sys
 import urllib.request
 import urllib.parse
@@ -1090,6 +1091,10 @@ def main(argv=None):
         return opened[-1]
     try:
         return _main(argv, db)
+    except sqlite3.OperationalError as e:       # a write while another Marmalade holds the file: one plain sentence, not a traceback
+        if config.locked(e):
+            raise SystemExit(config.LOCKED) from None
+        raise
     finally:
         for conn in opened:
             conn.close()

@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+- The price quoted before a scan now counts only what is left to ask today. A second run the same day used to be
+  priced as a whole scan (the filter compared a key without the country, so nothing matched); `marmalade scan`,
+  the first look, `doctor` and the `price_scan` tool now agree with what the scan will really ask. Spend was never
+  affected. The answer key is one `AnswerKey` type built in one place.
+- The cap reserves every cost it quotes: ChatGPT's search queries and grading are in the hold, so a scan with
+  `search_queries` on cannot start more calls than the quote allowed. The configuration reference and the FAQ now
+  say exactly what `max_cost` guarantees: no call starts unless its estimate fits, no single call over the smaller of
+  25 cents and the cap, and a scan can end over the cap by at most the calls under way times the gap between a
+  call's price and its estimate.
+- Failed calls are retried with manners. A rate-limited reply (HTTP 429) is waited out for as long as the engine
+  asked, an outage (502, 503, 504), a timeout, a dropped connection or an empty reply is tried again twice with a
+  wait that doubles and a little jitter, a billed reply is never retried, and the dollars of every call are added up.
+  Each kind of failure has a name (`engines.fault`), and a Google engine's empty answer is a result, not a blip.
+- The database opens in write-ahead mode with a ten-second wait for a second writer, so a report or the agent
+  server can read while a scan writes, and a file another Marmalade holds ends in one plain sentence instead of a
+  traceback. `pragma user_version` holds the schema version, and an actions table from before handoffs is rebuilt
+  with its rows, so the statuses you set are kept.
+- One command checks everything: `python3 scripts/verify.py` runs the tests, the three drift checks, Ruff and
+  Pyright (through `uvx`, dev-only, nothing added to the runtime) and a built-wheel smoke test that installs the
+  wheel in a clean folder and runs `demo`, `plan`, `status --json` and an MCP initialize. CI runs the same steps as
+  separate lint and wheel jobs, tests Python 3.15 too, checks the package with `twine`, and publishes with
+  attestations. A test keeps `pyproject.toml` and `__version__` in step.
+
 ## 0.6.0
 
 - More from the answers you already have, with nothing asked again. The report gains a second line chart,

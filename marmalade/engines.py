@@ -6,6 +6,7 @@ header, so the amounts stored per answer are the billed ones, not estimates.
 """
 import http.client
 import json
+import random
 import os
 import re
 import shlex
@@ -64,7 +65,52 @@ def claude_model():
 
 
 class TregError(RuntimeError):
-    pass
+    """The key was refused (401 or 403): nothing more works until TREG_TOKEN is fixed, so a scan stops at once."""
+
+
+# How one call can fail, as `fault()` names it. Only a refused key raises; the rest come back as an error body with
+# no charge, and `ask` tries again for the kinds that pass.
+REFUSED, RATE_LIMITED, UNAVAILABLE, TIMEOUT, NETWORK, EMPTY, MALFORMED = "refused", "rate_limited", "unavailable", "timeout", "network", "empty", "malformed"
+RETRIES = (RATE_LIMITED, UNAVAILABLE, TIMEOUT, NETWORK, EMPTY)      # worth a second try: nothing was billed and the fault was not ours
+MAX_WAIT = 60                                                        # seconds: the longest a Retry-After or a backoff is honoured for
+
+
+def fault(raw, cost=0.0):
+    """Why a reply is not an answer -> one of the kinds above, or None for a reply worth keeping. A billed reply is
+    never a failure here: it is the engine's answer, however short."""
+    if cost:
+        return None
+    head = (raw or "").strip()[:400]
+    if not head:
+        return EMPTY
+    low = head.lower()
+    if '"rate_limited"' in low or "rate limit" in low or "too many requests" in low or '"status": 429' in low:
+        return RATE_LIMITED
+    if "service_unavailable" in low or '"status": 503' in low or '"status": 502' in low or "bad gateway" in low:
+        return UNAVAILABLE
+    if "timed out" in low or "timeout" in low:
+        return TIMEOUT
+    if "connection" in low or "name or service not known" in low or "nodename nor servname" in low or "network is unreachable" in low:
+        return NETWORK
+    return None
+
+
+def retry_after(raw):
+    """The seconds a rate-limited reply asked us to wait, when it said; None otherwise."""
+    try:
+        v = json.loads(raw).get("retry_after")
+        return min(MAX_WAIT, float(v)) if v is not None else None
+    except (ValueError, AttributeError, TypeError):
+        return None
+
+
+def backoff(attempt, base, said=None):
+    """How long to wait before try number `attempt` (1 = the first retry): what the engine asked for, else the base
+    wait doubled each time, with up to a quarter added at random so retries from several workers do not land together."""
+    if said is not None:
+        return min(MAX_WAIT, said + random.uniform(0, said * 0.25))
+    wait = min(MAX_WAIT, base * (2 ** (attempt - 1)))
+    return wait + random.uniform(0, wait * 0.25)
 
 
 def token():
@@ -106,9 +152,16 @@ def call(tool, payload, method="POST", tag="marmalade", max_cost=0.25, timeout=2
         body = e.read().decode("utf-8", "replace")[:300]
         if e.code in (401, 403):
             raise TregError(f"Treg refused the key ({e.code}). Check TREG_TOKEN. {body}")
+        if e.code == 429:                        # asked to slow down: say so in a form `fault` and `retry_after` read
+            after = (e.headers.get("Retry-After") or "").strip()
+            return json.dumps({"error": RATE_LIMITED, "status": 429, "retry_after": float(after) if after.replace(".", "", 1).isdigit() else None, "body": body}), 0.0
+        if e.code in (502, 503, 504):
+            return json.dumps({"error": UNAVAILABLE, "status": e.code, "body": body}), 0.0
         return body, 0.0
     except (urllib.error.URLError, http.client.HTTPException, OSError) as e:     # no network, a dropped connection, a timeout
-        return json.dumps({"error": str(e) or type(e).__name__}), 0.0
+        text = str(e) or type(e).__name__
+        kind = TIMEOUT if "timed out" in text.lower() or isinstance(e, TimeoutError) else NETWORK
+        return json.dumps({"error": kind, "detail": text}), 0.0
 
 
 _TRACKING = ("utm_", "gclid", "fbclid", "msclkid", "srsltid", "mc_cid", "mc_eid", "igshid", "ref_src", "_hsenc", "_hsmi", "trk")
@@ -209,17 +262,26 @@ def ask_local(prompt, engine="claude_code", run=None):
     return json.dumps({"engine": engine, "result": out}), 0.0
 
 
-def ask(engine, prompt, country="US", tag="marmalade", retry_wait=20, language="en", search_queries=False, **kw):
-    """Ask one engine one question -> (raw reply, dollars billed). An empty reply or a provider blip is tried once more
-    after `retry_wait` seconds, because failed calls are not billed."""
+def ask(engine, prompt, country="US", tag="marmalade", retry_wait=20, language="en", search_queries=False, retries=2, sleep=time.sleep, **kw):
+    """Ask one engine one question -> (raw reply, dollars billed). A reply that was not billed and failed for a reason
+    worth a retry (rate limited, unavailable, timed out, no network, empty) is asked again up to `retries` times, after
+    the wait the engine asked for or `retry_wait` seconds doubled each time with a little jitter. A billed reply is
+    never retried, so nothing is paid for twice; the dollars of every call made are added up."""
     if ENGINES[engine].get("local"):
         return ask_local(prompt, engine)
     tool, method, payload = request(engine, prompt, country, language, search_queries)
     raw, cost = call(tool, payload, method, tag, **kw)
-    if not raw.strip() or "service_unavailable" in raw[:300]:      # a provider blip: failed calls are not billed
-        time.sleep(retry_wait)
-        raw, cost = call(tool, payload, method, tag, **kw)
+    for attempt in range(1, retries + 1):
+        kind = fault(raw, cost)
+        if kind not in RETRIES or (kind == EMPTY and engine in NO_ANSWER_OK):
+            break
+        sleep(backoff(attempt, retry_wait, retry_after(raw) if kind == RATE_LIMITED else None))
+        again, more = call(tool, payload, method, tag, **kw)
+        raw, cost = again, cost + more
     return raw, cost
+
+
+NO_ANSWER_OK = ("overview", "aimode")      # Google often shows no AI answer for a query: an empty reply is a result, not a blip
 
 
 def _blocks(blocks):

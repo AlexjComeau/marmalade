@@ -174,7 +174,7 @@ def _map(cm, L=EN):
            + f'<th class="n tcol">{L("All topics")}</th></tr>']
     for r in cm["rows"]:
         tint = "var(--s1)" if r["own"] else "var(--bar)"
-        cell = lambda v: f'<td class="n" style="background:color-mix(in srgb,{tint} {round(min(v, 1) * 55)}%,transparent)">{pct(v)}</td>'
+        cell = lambda v, tint=tint: f'<td class="n" style="background:color-mix(in srgb,{tint} {round(min(v, 1) * 55)}%,transparent)">{pct(v)}</td>'
         name = e(r["brand"]) + (f'<span class="you">{L("you")}</span>' if r["own"] else "") + ("" if r["tracked"] else f' <span class="chip x">{L("not tracked")}</span>')
         out.append(f'<tr{"" if r["tracked"] else " class=" + chr(34) + "untracked" + chr(34)}><td>{name}</td>' + "".join(cell(r["share"][t]) for t in cols) + cell(r["all"]) + "</tr>")
     return "".join(out) + "</table></div>"
@@ -310,7 +310,7 @@ def _filters(m, L=EN):
     for kind, name, values in groups:
         if len(values) < 2:
             continue
-        shown = (lambda v: label(v)) if kind == "engine" else (lambda v: L(PERSONAS.get(v, v.replace("_", " ").capitalize())) if kind == "persona" else v)
+        shown = (lambda v: label(v)) if kind == "engine" else (lambda v, kind=kind: L(PERSONAS.get(v, v.replace("_", " ").capitalize())) if kind == "persona" else v)
         out.append(f'<div class="grp"><span class="lbl">{name}</span>' + "".join(
             f'<button type="button" class="tog" aria-pressed="true" data-k="{kind}" data-v="{e(v)}">{e(shown(v))}</button>' for v in values) + "</div>")
     find = e(L("Search questions and answers"))
@@ -579,7 +579,7 @@ def render(m, actions, site, demo=False, title="", lang="en"):
         rows_ = (m.get("segments") or {}).get(key) or []
         if key == "persona" and len(rows_) < 2:         # every question has a persona: one alone would only repeat your totals
             continue
-        seg = lambda s_: L(s_["label"]) if key == "persona" else s_["label"]          # persona labels have a line in every language; audiences and intents are yours
+        seg = lambda s_, key=key: L(s_["label"]) if key == "persona" else s_["label"]          # persona labels have a line in every language; audiences and intents are yours
         if rows_ and not any(s_["visibility"] or s_["citation"] for s_ in rows_):
             h.append(f'<h2>{L(title_)}</h2><p class="note">{L("No answer named you, {whoever}. Answers: {list}.", whoever=L(whoever), list=", ".join(f'{e(seg(s_) if key == "audience" else seg(s_).lower())} {s_["answers"]}' for s_ in rows_))}</p>')
         elif rows_:

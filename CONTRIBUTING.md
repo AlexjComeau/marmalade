@@ -29,7 +29,7 @@ each language.
 ## Before you open a pull request
 
 - Python 3.12 or newer, standard library only. A new dependency needs a strong reason.
-- Run `python3 -m unittest discover -s tests` before you open a pull request. Add a test for what you change.
+- Run `python3 scripts/verify.py` before you open a pull request. Add a test for what you change. It runs the tests (`python3 -m unittest discover -s tests`), the generated-file checks, ruff, pyright and a build of the wheel. Ruff and pyright run through `uvx`, so there is nothing to install; `--no-lint` skips them, and `--only tests`, `--only drift`, `--only lint` or `--only wheel` runs one group.
 - A new engine is one entry in `ENGINES`, a branch in `request` and `extract` in `marmalade/engines.py`,
   and a reply shape in `tests/test_marmalade.py`.
 - Anything that spends money is tested with a stub, never a live call.

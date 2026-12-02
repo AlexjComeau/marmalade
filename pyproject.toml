@@ -29,3 +29,53 @@ packages = ["marmalade", "marmalade.languages"]
 
 [tool.setuptools.package-data]
 marmalade = ["packs/*.toml"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 160
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "I"]   # pyflakes (F) and the E9 syntax errors stay on everywhere
+# Baseline, to tighten later: these are what the tree trips today (counts from the run that set them), kept
+# off so the check is green without touching the code. Remove one, fix what it finds, and the gate is stricter.
+ignore = [
+    "E501",    # 620 lines longer than 160 (a few are very long data lines)
+    "E731",    # 112 lambdas assigned to a name
+    "B904",    # 22 raise inside except without "from"
+    "UP031",   # 13 printf-style % formatting
+    "B905",    # 9 zip() without strict=
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The same idea for the rules that trip in only a few places: the file stays checked for everything else.
+"marmalade/report.py" = ["F401"]                 # an unused import
+"marmalade/cli.py" = ["F541", "I001"]            # an f-string with no placeholder; import order
+"marmalade/metrics.py" = ["I001"]
+"marmalade/engines.py" = ["I001"]                # import order (the file changed during this work)
+"marmalade/build.py" = ["B008"]                  # len() in a default argument
+"marmalade/research.py" = ["B018"]               # a bare attribute access
+"marmalade/scan.py" = ["UP017"]                  # timezone.utc instead of datetime.UTC
+"marmalade/score.py" = ["B007"]                  # an unused loop variable
+"tests/test_build.py" = ["F401"]
+"tests/test_card.py" = ["F401"]
+"tests/test_daily.py" = ["I001"]
+"tests/test_first_look.py" = ["UP017"]
+"tests/test_hardening.py" = ["F401", "I001"]
+"tests/test_insights.py" = ["E702"]
+"tests/test_no_agent_loop.py" = ["E402", "I001"]
+"tests/test_report_look.py" = ["F541"]
+
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "basic"
+include = ["marmalade"]
+# Baseline, to tighten later: these reports are off because the tree trips them today (61 errors in all,
+# counts from the run that set them). Turn one back on, fix what it finds, and the gate is stricter.
+reportArgumentType = false           # 34
+reportCallIssue = false              # 9
+reportOptionalMemberAccess = false   # 7
+reportOptionalSubscript = false      # 4
+reportAttributeAccessIssue = false   # 3
+reportOperatorIssue = false          # 2
+reportGeneralTypeIssues = false      # 1
+reportOptionalOperand = false        # 1

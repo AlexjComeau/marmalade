@@ -20,7 +20,7 @@ plan are defined in [glossary.md](glossary.md).
 | Module | What lives there |
 | - | - |
 | `cli.py` | Every command is declared once in `COMMANDS`. The parser, `--help` and `docs/commands.md` are generated from it |
-| `config.py` | The config dataclass, the `.env` reader, the SQLite schema and its one migration |
+| `config.py` | The config dataclass, the `.env` reader, the SQLite schema, its migrations and the schema version (`pragma user_version`); the file is opened in write-ahead mode with a ten-second wait for a second writer |
 | `engines.py` | One entry per engine in `ENGINES`; `request` builds the call, `extract` reads the reply, `judge` grades an answer |
 | `scan.py` | What to ask, the spend cap, one retry for failures, storing answers, `rescore` |
 | `score.py` | Name matching, source kinds, which questions are scored, names in lists |
@@ -99,8 +99,12 @@ a log replaces the days it covers, so reading the same file twice never double c
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests
+python3 scripts/verify.py
 ```
+
+That is the one command to run. For the tests it runs `python3 -m unittest discover -s tests`, and it also
+checks the generated files, runs ruff and pyright, and builds the wheel and runs it from a clean environment.
+`--only tests` runs just the tests.
 
 Every test builds its own project in a temporary folder, usually from the demo.
 `tests/test_hardening.py` holds the cases that came out of code review: odd replies, dropped

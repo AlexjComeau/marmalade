@@ -17,7 +17,8 @@ month. The same tracking costs about $4.80 a month here. Every plan, the method 
 About $4.80 a month for 50 questions on six engines once a week, and about $34 a month for the same
 set every day. A first look at 10 questions on three engines is about 5 cents. `marmalade doctor`
 prices your own setup, every scan prints its price before it asks anything, and `max_cost` caps what
-one scan can spend.
+one scan can spend: no call starts unless its estimate still fits, no single call may cost more than 25 cents, and
+a call that costs more than its estimate can push a scan a few cents over the cap, never more ([the exact rule](configuration.md#scan)).
 
 ## How do I check if ChatGPT mentions my brand?
 

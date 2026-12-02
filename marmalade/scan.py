@@ -7,6 +7,7 @@ import json
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from typing import NamedTuple
 
 from . import config, engines, score
 
@@ -37,16 +38,32 @@ def planned(cfg, only=None, n=None, repeats=None):
     return [(p, e, r) for p in live for e in names for r in range(repeats or cfg.repeats)]
 
 
+class AnswerKey(NamedTuple):
+    """One answer's identity, as the answers table keys it. It is a plain tuple too, so it compares and hashes
+    with the (question, country, engine, repeat) tuples older code and tests build."""
+    prompt: str
+    country: str
+    engine: str
+    repeat: int
+
+
 def _done(conn, day):
     """What already has an answer for that day: a second run the same day asks only the rest."""
-    return {(r["prompt"], r["country"], r["engine"], r["rep"])
+    return {AnswerKey(r["prompt"], r["country"], r["engine"], r["rep"])
             for r in config.rows(conn, "select prompt, country, engine, rep from answers where day = ? and answered = 1", (day,))}
 
 
 def _key(job):
-    """A job as _done keys it: (question, country, engine, repeat)."""
+    """A job as _done keys it: the one place the key is built from a job."""
     p, e, rep = job
-    return p["text"], p["country"], e, rep
+    return AnswerKey(p["text"], p["country"], e, rep)
+
+
+def job_cost(cfg, engine, judge):
+    """What one call is expected to cost, before it is made: the engine's price, grading when it is on, and ChatGPT's
+    search queries when they are on. The same figure prices a scan and reserves room under the cap."""
+    return (engines.ENGINES[engine]["est"] + (engines.JUDGE_EST if judge else 0)
+            + (engines.QUERIES_EST if cfg.search_queries and engine == "chatgpt" else 0))
 
 
 def estimate(cfg, only=None, n=None, repeats=None, judge=None, conn=None, today=None):
@@ -55,9 +72,9 @@ def estimate(cfg, only=None, n=None, repeats=None, judge=None, conn=None, today=
     jobs = planned(cfg, only, n, repeats)
     if conn is not None:
         done = _done(conn, (today or datetime.date.today()).isoformat())
-        jobs = [j for j in jobs if (j[0]["text"], j[1], j[2]) not in done]
-    extra = engines.JUDGE_EST if (cfg.judge if judge is None else judge) else 0
-    return len(jobs), sum(engines.ENGINES[e]["est"] + extra + (engines.QUERIES_EST if cfg.search_queries and e == "chatgpt" else 0) for _, e, _ in jobs)
+        jobs = [j for j in jobs if _key(j) not in done]
+    graded = cfg.judge if judge is None else judge
+    return len(jobs), sum(job_cost(cfg, e, graded) for _, e, _ in jobs)
 
 
 def asks(cfg, only=None, n=None, repeats=None, conn=None, today=None):
@@ -114,7 +131,7 @@ def rescore(conn, cfg):
     return changed
 
 
-QUIET_OK = ("overview", "aimode")     # Google often shows no AI answer for a query: a normal result, so it is never retried
+QUIET_OK = engines.NO_ANSWER_OK          # Google often shows no AI answer for a query: a normal result, so it is never retried
 DOWN = 3                               # unbilled failures in a row before an engine is left alone for the rest of a scan
 
 
@@ -186,8 +203,11 @@ def run(cfg, conn, only=None, judge=False, today=None, ask=engines.ask, grade=en
     """Ask what has not been asked today, and store each answer as soon as it arrives.
 
     The cap: a call starts only while the spend so far, plus the estimates of the calls under way,
-    plus its own estimate, fits inside cfg.max_cost. A refused key or Ctrl-C stops new calls; what
-    was already paid for stays stored, and the same command later asks only what is missing.
+    plus its own estimate, fits inside cfg.max_cost, and no single call may cost more than min($0.25, cfg.max_cost),
+    which Treg enforces. A call that costs more than its estimate is still paid for, so a scan can end a little over
+    the cap: by at most the calls under way (`workers`) times the gap between a call's price and its estimate.
+    A refused key or Ctrl-C stops new calls; what was already paid for stays stored, and the same command later asks
+    only what is missing.
     While it runs, a row in the scans table says how far it got, so `status` can say the numbers are
     partial; `progress(done, total, answered, spent)` is called after each answer is stored."""
     day = (today or datetime.date.today()).isoformat()
@@ -214,7 +234,7 @@ def _run(cfg, conn, day, done, jobs, scan_id, judge, ask, grade, workers, log, p
 
     def one(job, retry=False, **kw):
         p, e, rep = job
-        est = engines.ENGINES[e]["est"] + (engines.JUDGE_EST if judge else 0)
+        est = job_cost(cfg, e, judge)           # the same figure the price quoted before the scan
         with lock:
             if e in benched and not retry:                    # stored as a failure, so the report shows it and a rerun today asks it again
                 return p, e, rep, json.dumps({"error": f"{engines.ENGINES[e]['label']} failed {DOWN} times in a row, so it was skipped for this scan"}), 0.0, None
@@ -255,7 +275,7 @@ def _run(cfg, conn, day, done, jobs, scan_id, judge, ask, grade, workers, log, p
     def keep(res):                              # one writer: SQLite stays on this thread
         p, e, rep, raw, cost, g = res
         ok, brands, _ = record(conn, cfg, day, p, e, raw, cost, g, rep)
-        kept[(p["text"], p["country"], e, rep)] = (ok, cfg.brand.name in brands)
+        kept[_key((p, e, rep))] = (ok, cfg.brand.name in brands)
         if scan_id is not None:
             conn.execute("update scans set saved = ?, cost = ?, updated = ? where id = ?", (len(kept), spent[0], _now(), scan_id))
         conn.commit()                           # on disk as soon as it is paid for

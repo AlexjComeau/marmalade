@@ -23,7 +23,7 @@ PyPI's trusted publishing, so no PyPI token is stored in GitHub or anywhere else
 
 1. Set the version in `pyproject.toml`, `marmalade/__init__.py` and the three plugin manifests in `plugin/` (`.claude-plugin`, `.codex-plugin`, `.cursor-plugin`), then run `python3 scripts/plugin_directory.py` so `plugin-directory/` follows (a test fails when it does not),
    and add a section to `CHANGELOG.md`.
-2. Run the tests: `python3 -m unittest discover -s tests`.
+2. Run every check: `python3 scripts/verify.py`. It runs the tests (`python3 -m unittest discover -s tests`), the generated-file checks, ruff, pyright, and builds the wheel and runs it from a clean environment. The release workflow runs the tests and the wheel checks again before it publishes.
 3. Commit, then tag and push the tag:
 
    ```bash

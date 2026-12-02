@@ -47,7 +47,7 @@ After you add a competitor or an alias, `marmalade rescore` re-reads every store
 | `engines` | `["chatgpt", "gemini", "perplexity"]` if the key is missing | Which engines to ask. `init` writes six: those three plus `aimode`, `overview` and `copilot`. Claude is the seventh and stays off unless you add `"claude"` |
 | `country` | `"US"` | Two-letter country, sent to ChatGPT, Gemini, Claude and the two Google engines. `marmalade init --site` sets it from the home page when the site says where it sells (its address, its locale or its domain ending). A question can set its own, see [Several countries](#several-countries) |
 | `language` | `"en"` | Language for the two Google engines, and the language of the report unless `[report] language` says otherwise. A question can set its own |
-| `max_cost` | `2.00` | Dollars. The cap on one scan: no call starts unless its estimate still fits under it |
+| `max_cost` | `2.00` | Dollars. The cap on one scan: a call starts only while what the scan has spent, plus the estimates of the calls under way, plus its own estimate fits under it, and no single call may cost more than the smaller of $0.25 and the cap (Treg enforces that). A call that costs more than its estimate is still paid for, so a scan can end a little over the cap: by at most the number of workers (4) times the gap between a call's price and its estimate, a few cents at most. A refused key or Ctrl-C stops new calls and keeps what was paid for |
 | `facts` | `"facts.md"` | The facts file |
 | `repeats` | `1` | Ask each question this many times per scan, 1 to 5 |
 | `judge` | `true` | Every scan grades its answers with [Jev](judging.md), about $0.0001 an answer; `false` turns it off (`--no-judge` skips one scan) |

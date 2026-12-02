@@ -175,7 +175,7 @@ _GENERIC = {"pricing", "price", "pros", "cons", "best", "features", "key", "over
             "risk", "risks", "data", "strategy", "automation", "research", "monitoring", "transparency",
             "control", "flexibility", "speed", "performance", "reliability", "accuracy", "customization",
             "this", "that", "these", "those", "here", "there", "also", "then", "next", "first", "second", "third", "finally",
-            "advanced", "beginner", "beginners", "experienced", "who", "is", "are", "can", "do", "does", "not", "all", "any"}
+            "advanced", "beginner", "beginners", "experienced", "is", "are", "can", "do", "does", "not", "all", "any"}
 
 
 _NAME = r"[A-Z][\w.&'+-]*(?: [A-Z0-9][\w.&'+-]*){0,2}"
