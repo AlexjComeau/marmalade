@@ -58,8 +58,23 @@ def _addresses(host, port):
         return set()
 
 
+_NAT64 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))   # IPv6 doors onto IPv4 networks, private ones included
+_PINS = {}                                       # host -> the public address _public checked, which the connection then uses
+
+
 def _global(addrs):
-    return bool(addrs) and all(ipaddress.ip_address(a).is_global for a in addrs)
+    """True when every address is on the open web: not private, loopback, link-local, or a NAT64 door that the standard
+    library counts as global."""
+    try:
+        ips = [ipaddress.ip_address(a) for a in addrs]
+    except ValueError:
+        return False
+    return bool(ips) and all(ip.is_global and not any(ip in net for net in _NAT64) for ip in ips)
+
+
+def _pin(host, addrs):
+    """Remember which checked address to connect to for this host: an IPv4 one when there is one."""
+    _PINS[host] = sorted(addrs, key=lambda a: (":" in a, a))[0]
 
 
 def _literal(host):
@@ -94,6 +109,7 @@ def _public(url):
         return False
     addrs = _addresses(host, port)
     if _global(addrs):
+        _pin(host, addrs)
         return True
     if _literal(host) or not _NAME.fullmatch(host):
         return False
@@ -111,7 +127,39 @@ class _PublicRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl) if _public(newurl) else None
 
 
-_open = urllib.request.build_opener(_PublicRedirects).open
+class _PinnedHTTP(http.client.HTTPConnection):
+    """Connects to the address `_public` checked for the host, so a name cannot answer one address to the check and
+    another to the connection (DNS rebinding). A host with no pin, such as a proxy, connects as usual."""
+    def connect(self):
+        ip = _PINS.get(self.host.lower())
+        if ip is None:
+            return super().connect()
+        self.sock = socket.create_connection((ip, self.port), self.timeout, self.source_address)
+        if self._tunnel_host:
+            self._tunnel()
+
+
+class _PinnedHTTPS(http.client.HTTPSConnection):
+    """The same for https: the checked address carries the connection, the host name still names the certificate."""
+    def connect(self):
+        ip = _PINS.get(self.host.lower())
+        if ip is None:
+            return super().connect()
+        sock = socket.create_connection((ip, self.port), self.timeout, self.source_address)
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+
+
+class _PinnedHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_PinnedHTTP, req)
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_PinnedHTTPS, req, context=self._context)
+
+
+_open = urllib.request.build_opener(_PublicRedirects, _PinnedHTTPHandler, _PinnedHTTPSHandler).open
 
 
 def _ascii(url):

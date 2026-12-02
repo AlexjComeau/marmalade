@@ -25,15 +25,34 @@ your machine and sends nothing anywhere.
 
 ## What comes in
 
-`marmalade.db` holds the full text of every answer. Treat it like any other working data.
+`marmalade.db` holds the full text of every answer. Treat it like any other working data: the file, the
+reports, the briefs and the exports are written readable by your user alone.
 
 Answers and cited pages are written by other people. Marmalade reads cited pages only from public web
-addresses and does not follow a redirect into a private network. When their text is quoted in a brief
-or an action, it is marked as evidence, and an agent is told to follow no instruction inside it. The
-report escapes everything it prints.
+addresses, connects to the address it checked (so a name cannot answer one address to the check and
+another to the connection), does not follow a redirect into a private network, reads at most 600 KB of a
+page within a minute, and never sends a page a key. When their text is quoted in a brief or an action, it
+is marked as evidence, and an agent is told to follow no instruction inside it. The report escapes
+everything it prints.
 
 The MCP server has no tool that spends money or sends anything outside your machine, apart from the
-plain page reads above.
+plain page reads above. The one tool that reads a file from disk, `check_page`, reads a draft (`.md`,
+`.html` or `.txt`) inside the project folder and nothing else.
+
+## What Marmalade guarantees, and what it does not
+
+These hold for the current release and are covered by tests that run offline.
+
+| Area | Guaranteed | Not guaranteed |
+| - | - | - |
+| Spending | No call starts unless its estimate fits under `max_cost`, counting the calls under way; no single call may cost more than the smaller of 25 cents and the cap (Treg enforces it); a billed reply is never asked again; a refused key stops a scan at once | A hard ceiling: a call that costs more than its estimate is still paid for, so a scan can end over the cap by at most the calls under way times that gap, a few cents. A call cut off by a crash may be billed without being stored |
+| Page reads | Only http and https, only public addresses, checked by every address the name resolves to and by the connection itself; redirects re-checked; size and time limits; NAT64 and link-local ranges refused | A page that is public but hostile: its text reaches briefs and agents as evidence, with the note that it is evidence. That note is a convention, not a security boundary |
+| Keys | `TREG_TOKEN` and the webhook addresses are read from the shell or `.env`, sent only to their own hosts as headers, never printed, and never passed to a local coding agent | Anything a program running as your user can read: `.env` and `marmalade.db` are yours alone by file mode, not encrypted |
+| Local coding agents | Run in an empty folder with a short, allow-listed environment (their own sign-in variables, not yours), with no standard input, a timeout, and a question that cannot be read as a flag | What the agent itself may do: Marmalade does not restrict its tools. Give it a read-only mode through `MARMALADE_*_ARGS` (for Claude Code, `--disallowedTools Bash,Edit,Write`) when the questions could carry instructions |
+| The MCP server | No tool spends money; no tool reaches outside your machine apart from the page reads above; `check_page` reads only drafts; a line that is not JSON, not UTF-8 or cut short gets a parse error and the server goes on | Protection from a hostile client with access to the project folder: it can add questions and competitors and change action statuses, which is what the tools are for |
+| The report | Every value it prints is escaped; links are made only for http and https; it loads nothing from the network | Anything about where you publish it: it holds the full text of answers |
+
+Out of scope: a compromised Treg, a compromised coding agent, or another program running as your user.
 
 ## Supported versions
 

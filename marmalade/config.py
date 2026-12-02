@@ -348,6 +348,24 @@ def _migrate(c, root="."):
         raise SystemExit(f"{DB} is in an older layout that could not be updated ({e}). The file was left as it was.")
 
 
+def private_file(path, newline=None):
+    """Open `path` for writing, readable by your user alone (0600), replacing what was there. Reports, briefs and exports
+    hold the full text of every answer; the database holds the same."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(os.fspath(path), flags, 0o600)
+    try:
+        os.fchmod(fd, 0o600)                     # a file that existed keeps its old mode otherwise
+    except (OSError, AttributeError):
+        pass
+    return os.fdopen(fd, "w", encoding="utf-8", newline=newline)
+
+
+def write_private(path, text, newline=None):
+    """Write `text` to a file readable by your user alone."""
+    with private_file(path, newline) as f:
+        f.write(text)
+
+
 def locked(err):
     """Is this SQLite error the file being held by another process?"""
     return "locked" in str(err).lower() or "busy" in str(err).lower()
@@ -371,9 +389,14 @@ def db(root=".", timeout=10):
     """Open marmalade.db in `root`, creating or upgrading its tables. Rows come back as sqlite3.Row. The file is kept in
     write-ahead mode, so a report or the MCP server can read while a scan writes, and a second writer waits up to ten
     seconds before it is told the file is in use. `pragma user_version` holds SCHEMA_VERSION once the layout is current."""
-    c = sqlite3.connect(os.path.join(root, DB), timeout=timeout)
+    path = os.path.join(root, DB)
+    c = sqlite3.connect(path, timeout=timeout)
     c.row_factory = sqlite3.Row
     try:
+        try:
+            os.chmod(path, 0o600)                # the answers are yours alone; the -wal and -shm files take the same mode
+        except OSError:
+            pass
         try:
             c.execute("pragma journal_mode=wal").fetchone()      # a read-only folder keeps the default journal: still fine
         except sqlite3.OperationalError:

@@ -249,9 +249,9 @@ def save_brief(root, b):
     """Write briefs/ID.md (for people and agents) and briefs/ID.json (for `check`). Returns the Markdown path."""
     folder = Path(root) / BRIEFS
     folder.mkdir(exist_ok=True)
-    (folder / f"{b['id']}.json").write_text(json.dumps(b, indent=1, default=str), encoding="utf-8")
+    config.write_private(folder / f"{b['id']}.json", json.dumps(b, indent=1, default=str))
     path = folder / f"{b['id']}.md"
-    path.write_text(brief_markdown(b), encoding="utf-8")
+    config.write_private(path, brief_markdown(b))
     return path
 
 

@@ -24,7 +24,7 @@ def _write_report(cfg, conn, days, is_demo=False):
     m = metrics.compute(conn, cfg, days)
     site = config.rows(conn, "select * from site order by ok, key")
     path = Path(cfg.root) / REPORT
-    path.write_text(report.render(m, research.plan(conn), site, demo=is_demo, title=cfg.report_title, lang=cfg.report_language), encoding="utf-8")
+    config.write_private(path, report.render(m, research.plan(conn), site, demo=is_demo, title=cfg.report_title, lang=cfg.report_language))
     return path, m
 
 
@@ -1655,7 +1655,7 @@ def _main(argv, db):
         print(f"{_green(path.resolve().as_posix())}: {_answers(m['answers'])}, visibility {m['me']['visibility'] * 100:.0f}%.", file=err)
         if args.md:
             md = Path(cfg.root) / "marmalade-report.md"
-            md.write_text(report.markdown(m, research.plan(conn)), encoding="utf-8")
+            config.write_private(md, report.markdown(m, research.plan(conn)))
             print(f"{md}: the headline numbers, the leaderboard and the plan as Markdown.", file=err)
         if args.json:
             print(json.dumps(report_card(cfg, conn, args.days, path, m), indent=1, default=str))

@@ -55,6 +55,10 @@ questions on ChatGPT, Google AI Overviews and Perplexity, about 5 cents.
   folder so no project's instructions shape the answer. A developer tool can then see whether coding agents recommend
   it. Nothing is billed through Treg: each answer uses your own plan with that agent and takes ten seconds or more.
   `MARMALADE_CLAUDE_CODE_ARGS`, `MARMALADE_CODEX_ARGS` and `MARMALADE_GEMINI_ARGS` in `.env` add flags, such as a model.
+  A local agent runs in an empty folder with a short environment: its own sign-in variables, never your Treg key,
+  webhook addresses or other `MARMALADE_*` settings, because it reads answers and pages other people wrote. Marmalade
+  does not limit the agent's tools; when the questions could carry instructions, give it a read-only mode through those
+  flags, such as `MARMALADE_CLAUDE_CODE_ARGS=--disallowedTools Bash,Edit,Write`.
   Grading still goes through Treg, so a key is needed unless `judge = false`. Claude Code was run for real on 29 November
   2026; Codex and Gemini CLI follow the flags their help pages document (Codex 0.172, Gemini CLI 0.71) and were not run
   with an account here, so tell us if your version answers differently.

@@ -41,7 +41,7 @@ TOOLS = {
                              {"limit": {"type": "integer", "default": 4}}, []),
     "get_brief": ("A full page brief for one write or fix action on the plan: the question, who the engines name now and what they say, the pages they cite and what those have, an outline, the requirements the page must meet, and the facts you may use. Reads public pages; spends nothing. Also saves briefs/ID.md. Other kinds of action have no outline: they return only their handoff, and check_page then errors.",
                   {"id": {"type": "string"}}, ["id"]),
-    "check_page": ("Hold a draft against its brief. Pass `path` (a file in the project or anywhere readable) or `text` (the draft itself). Returns each requirement as met or not, and any figures that are not in facts.md.",
+    "check_page": ("Hold a draft against its brief. Pass `path` (a .md, .html or .txt draft inside the project folder) or `text` (the draft itself). Returns each requirement as met or not, and any figures that are not in facts.md.",
                    {"id": {"type": "string"}, "path": {"type": "string"}, "text": {"type": "string"}}, ["id"]),
     "verify_actions": ("Check whether shipped actions moved the answers for their questions. It needs a new scan after the shipped date, and a scan is paid.", {}, []),
     "get_status": ("Use it first when setting up, or before the first scan. Where the project stands: what is set and what is missing (brand, questions, competitors, engines, the Treg key, facts.md, Slack), the price of a full scan and of a first look, the spend cap, notes on a thin setup, and the next step. Free.", {}, []),
@@ -168,8 +168,11 @@ def _call(name, args, cfg, conn):
             from pathlib import Path
             target = Path(args["path"])
             target = (target if target.is_absolute() else cfg.root / target).resolve()
-            if not target.is_relative_to(Path(cfg.root).resolve()):
+            root = Path(cfg.root).resolve()
+            if not target.is_relative_to(root):
                 raise ValueError("path must be a file inside the project folder. Pass the draft as text instead")
+            if target.suffix.lower() not in DRAFTS or any(part.startswith(".") for part in target.relative_to(root).parts):
+                raise ValueError("path must be a .md, .html or .txt draft, not a settings or data file. Pass the draft as text instead")
             draft = target.read_text(encoding="utf-8")
         else:
             raise ValueError("pass path or text")
@@ -271,15 +274,36 @@ def handle(msg, root="."):
     return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"method not found: {method}"}}
 
 
-def serve(root=".", stdin=sys.stdin, stdout=sys.stdout):
-    """Read one JSON-RPC message per line from stdin and write each reply to stdout, until stdin closes."""
-    for line in stdin:
-        line = line.strip()
-        if not line:
-            continue
+DRAFTS = (".md", ".markdown", ".html", ".htm", ".txt")      # what check_page reads from disk: drafts, never settings or data
+
+
+def _frames(stdin):
+    """One line of stdin at a time as text. A line that is not valid UTF-8 comes back as None, so the server can
+    answer with a parse error and go on instead of stopping; a stream with no bytes behind it is read as text."""
+    raw = getattr(stdin, "buffer", None)
+    if raw is None:
+        yield from stdin
+        return
+    for line in raw:
         try:
+            yield line.decode("utf-8")
+        except UnicodeDecodeError:
+            yield None
+
+
+def serve(root=".", stdin=sys.stdin, stdout=sys.stdout):
+    """Read one JSON-RPC message per line from stdin and write each reply to stdout, until stdin closes. A line that is
+    not JSON, not UTF-8, cut short or nested too deep gets a parse error and the server carries on."""
+    for line in _frames(stdin):
+        if line is not None:
+            line = line.strip()
+            if not line:
+                continue
+        try:
+            if line is None:
+                raise ValueError("not utf-8")
             reply = handle(json.loads(line), root)
-        except (ValueError, RecursionError):      # not JSON, or nested too deep to read: answer and carry on
+        except (ValueError, RecursionError):      # not JSON, not UTF-8, or nested too deep to read: answer and carry on
             reply = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}
         if reply is not None:
             stdout.write(json.dumps(reply) + "\n")

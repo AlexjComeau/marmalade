@@ -6,7 +6,7 @@ import json
 import os
 import re
 
-from . import layout, metrics, research, score
+from . import config, layout, metrics, research, score
 from .engines import ENGINES
 from .i18n import COUNTRY_NAMES, EN, Lang
 
@@ -858,7 +858,7 @@ def markdown(m, actions):
 def export_answers(conn, out_dir, days=30):
     """Every stored answer in the period as answers.csv: the full text, the brands named, the pages cited, the cost."""
     os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(out_dir, "answers.csv"), "w", newline="", encoding="utf-8") as f:
+    with config.private_file(os.path.join(out_dir, "answers.csv"), newline="") as f:
         w = csv.writer(f)
         w.writerow(["day", "engine", "question", "country", "topic", "repeat", "brands_named", "cited_urls", "cost_usd", "answer"])
         for a in metrics.window(conn, days):
@@ -870,7 +870,7 @@ def export_csv(m, actions, out_dir):
     """Write the report's tables as CSV files in `out_dir` -> the file names written."""
     os.makedirs(out_dir, exist_ok=True)
     def write(name, header, rows):
-        with open(os.path.join(out_dir, name), "w", newline="", encoding="utf-8") as f:
+        with config.private_file(os.path.join(out_dir, name), newline="") as f:
             w = csv.writer(f)
             w.writerow(header)
             w.writerows([_csv(x) for x in r] for r in rows)

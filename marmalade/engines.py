@@ -224,9 +224,27 @@ def local_missing(names):
     return [e for e in local_engines(names) if not local_ready(e)]
 
 
+_ENV_KEEP = {"PATH", "HOME", "USER", "LOGNAME", "SHELL", "TERM", "LANG", "LANGUAGE", "TZ", "TMPDIR", "TMP", "TEMP",
+             "SSL_CERT_FILE", "SSL_CERT_DIR", "NO_PROXY", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY",
+             "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "APPDATA", "LOCALAPPDATA", "USERPROFILE", "PROGRAMDATA", "HOMEDRIVE", "HOMEPATH"}
+_ENV_PREFIXES = ("LC_", "XDG_", "ANTHROPIC_", "CLAUDE_", "OPENAI_", "CODEX_", "GEMINI_", "GOOGLE_", "NODE_", "NVM_", "NPM_", "BUN_", "DENO_",
+                 "HOMEBREW_", "CONDA_", "VIRTUAL_ENV", "PYENV_")
+
+
+def local_env(env=None):
+    """The environment a local agent runs with: what it needs to run and to sign in, and nothing of Marmalade's own.
+    The Treg key, the webhook addresses and every MARMALADE_* setting stay out, because the agent reads pages and
+    answers other people wrote and must not be able to hand them anything of yours."""
+    env = os.environ if env is None else env
+    return {k: v for k, v in env.items() if k in _ENV_KEEP or k.startswith(_ENV_PREFIXES)}
+
+
 def local_command(prompt, engine="claude_code", out=""):
-    """The command that asks a local engine one question. `{out}` in its flags is the file Codex writes its answer to."""
+    """The command that asks a local engine one question. `{out}` in its flags is the file Codex writes its answer to.
+    A question that starts with a dash gets a space in front, so no agent reads it as one of its own flags."""
     e = LOCAL[engine]
+    if prompt.startswith("-"):
+        prompt = " " + prompt
     return [e["exe"]] + [a.replace("{out}", out) for a in e["before"]] + [prompt] + e["after"] + shlex.split(os.environ.get(e["env"], ""))
 
 
@@ -239,7 +257,8 @@ def ask_local(prompt, engine="claude_code", run=None):
     with tempfile.TemporaryDirectory() as d:
         out_file = os.path.join(d, "answer.md")
         try:
-            r = run(local_command(prompt, engine, out_file), cwd=d, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=LOCAL_TIMEOUT)
+            r = run(local_command(prompt, engine, out_file), cwd=d, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=LOCAL_TIMEOUT,
+                    env=local_env())
         except FileNotFoundError:
             return json.dumps({"error": f"the {exe} command is not installed on this machine"}), 0.0
         except subprocess.TimeoutExpired:

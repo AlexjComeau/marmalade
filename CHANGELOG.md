@@ -24,6 +24,15 @@
   wheel in a clean folder and runs `demo`, `plan`, `status --json` and an MCP initialize. CI runs the same steps as
   separate lint and wheel jobs, tests Python 3.15 too, checks the package with `twine`, and publishes with
   attestations. A test keeps `pyproject.toml` and `__version__` in step.
+- The trust boundaries are tighter and written down. A local coding agent used as an engine now runs with a short,
+  allow-listed environment (its own sign-in variables, never your Treg key, webhook addresses or `MARMALADE_*`
+  settings) and a question that cannot be read as one of its flags. A page read connects to the address that was
+  checked, so a name cannot answer one address to the check and another to the connection, and NAT64 doors onto
+  private networks are refused like the networks behind them. The agent server answers bytes that are not UTF-8 or
+  a line cut short with a parse error and carries on, and `check_page` reads only `.md`, `.html` and `.txt` drafts
+  inside the project. The database, the reports, the briefs and the exports are written readable by your user
+  alone. SECURITY.md gains a table of what is guaranteed and what is not, and a test runs every command and
+  generated file with a sentinel key to prove it appears nowhere.
 
 ## 0.6.0
 
