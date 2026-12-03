@@ -34,6 +34,8 @@ class NoKey(unittest.TestCase):
             had = os.environ.pop(name, None)
             if had is not None:
                 self.addCleanup(os.environ.__setitem__, name, had)
+        self.addCleanup(setattr, research, "_resolve", research._resolve)
+        research._resolve = lambda host, port, **kw: [(2, 1, 6, "", ("93.184.215.14", port))]      # no test here asks DNS: a made-up site reads as a public one
         self.dir = tempfile.mkdtemp()
 
     def demo(self):
