@@ -45,8 +45,8 @@ respostas. Você paga só pelas chamadas de API: cerca de **$4.80 por mês** par
 O plano de entrada do Jam lista o mesmo rastreamento a $144 por mês ([todos os planos comparados](docs/compare.md)).
 
 Cada resposta é avaliada pelo [Jev](docs/judging.md), um modelo de decisão da TypeSafe, por cerca de $0.0001 a
-resposta. O Jev decide a quais marcas uma resposta realmente se refere, então uma palavra comum, ou outra empresa com o seu
-nome, não conta como sua. Ele também avalia como a resposta descreve cada marca, qual delas ela
+resposta. O Jev decide a quais marcas uma resposta realmente se refere, para que uma palavra comum, ou outra empresa com o seu
+nome, não conte como sua. Ele também avalia como a resposta descreve cada marca, qual delas ela
 recomenda e se ela acerta os seus fatos. O Jev devolve rótulos e probabilidades, nunca texto
 próprio.
 

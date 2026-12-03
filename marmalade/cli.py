@@ -1,6 +1,7 @@
 """The marmalade command line. Every command is declared once in COMMANDS; the help text, the
 overview printed by `marmalade --help` and docs/commands.md are all generated from that table."""
 import argparse
+import difflib
 import json
 import math
 import os
@@ -36,7 +37,10 @@ _plural = services.plural
 
 def _status(cfg, conn):
     d = status_data(cfg, conn)
-    print(f"{d['brand']}: {_plural(d['questions'], 'question')}, {_plural(d['competitors'], 'competitor')}, {_plural(len(d['engines']), 'engine')}.")
+    scored = "" if d["scored_questions"] == d["questions"] else f" ({d['scored_questions']} scored)"      # the report counts the scored ones
+    print(f"{d['brand']}: {_plural(d['questions'], 'question')}{scored}, {_plural(d['competitors'], 'competitor')}, {_plural(len(d['engines']), 'engine')}.")
+    if d["unknown_engines"]:
+        print("Needs a look: " + engines.unknown_text(d["unknown_engines"]))
     last = d["last_scan"]
     if not last:
         print("No scan yet.")
@@ -57,6 +61,8 @@ def _status(cfg, conn):
 def _doctor(cfg, conn):
     d = doctor_data(cfg, conn)
     s_ = d["scan"]
+    if demo.is_demo(cfg):
+        print("This is the demo project: every brand and answer in it is made up, and it needs no key. For your own site: `marmalade start yoursite.com`.")
     print(f"Brand: {d['brand']} ({d['domain'] or 'no domain set'}), {_plural(d['competitors'], 'competitor')}, {_plural(d['questions'], 'question')}.")
     print(f"Engines: {', '.join(engines.ENGINES[e]['label'] for e in d['engines'])}. Asked as {metrics.markets_text(d['markets'] or [{'country': cfg.country, 'language': cfg.language}])}.")
     for e, here in d["local_engines"].items():
@@ -69,6 +75,7 @@ def _doctor(cfg, conn):
     print(f"Cap per scan: ${s_['cap']:.2f}." + (_raise_cap(s_["estimate"]) if s_["over_cap"] else ""))
     print(f"A first look (`{d['first_look']['command']}`) = {_answers(d['first_look']['answers'])}, about ${d['first_look']['estimate']:.2f}.")
     print("TREG_TOKEN: " + ("set" + (f", team {d['treg_org']}" if d["treg_org"] else "") if d["treg_token"]
+                            else "not needed for the demo." if demo.is_demo(cfg)
                             else "NOT SET. Create a key at https://treg.to and put TREG_TOKEN=... in a .env file in this folder."))
     print("facts.md: " + ("found" if d["facts"] else "missing, empty or still the template. Graded answers are checked against it."))
     print("Alerts: " + (", ".join(notify.LABELS[k] for k in d["channels"]) + " webhook set" if d["channels"]
@@ -181,6 +188,18 @@ def _connect(root, quiet=False):
         for f, what in done:
             print(f"{what:<10} {f}")
     return done
+
+
+def _action_id(conn, given):
+    """An action id as typed -> the whole id. Its first letters are enough when no other action starts with them,
+    so nobody has to copy eight hex digits. An id nothing matches comes back as typed, for the command to refuse."""
+    ids = [r["id"] for r in config.rows(conn, "select id from actions")]
+    if not given or given in ids:
+        return given
+    close = sorted(i for i in ids if i.startswith(given))
+    if len(close) > 1:
+        raise SystemExit(f"{given} could be {', '.join(close[:6])}{' or others' if len(close) > 6 else ''}. Type a little more of the id.")
+    return close[0] if close else given
 
 
 def _usd(v):
@@ -447,9 +466,14 @@ def _green(text):
 def _saved(cfg, root, path):
     """Where the answers and the report are, as full paths, and the one command that opens the report."""
     folder = Path(cfg.root).resolve()
-    cmd = "marmalade report --open" if Path(root).resolve() == Path.cwd().resolve() else f"marmalade -C {shlex.quote(folder.as_posix())} report --open"
     return (f"Answers saved in {(folder / config.DB).as_posix()}.\nReport: {_green(path.resolve().as_posix())}\n"
-            f"Open it: `{cmd}` (every answer, under its question)")
+            f"Open it: `{_open_cmd(cfg, root)}` (every answer, under its question)")
+
+
+def _open_cmd(cfg, root):
+    """The one command that opens the report, from wherever the person is standing."""
+    folder = Path(cfg.root).resolve()
+    return "marmalade report --open" if Path(root).resolve() == Path.cwd().resolve() else f"marmalade -C {shlex.quote(folder.as_posix())} report --open"
 
 
 def _open_report(path):
@@ -494,15 +518,18 @@ def _start(args, db):
 
     placeholder = bool(cfg) and _has_placeholders(cfg)       # set up by hand (`init --no-draft`) and not filled in yet
     if not os.environ.get("TREG_TOKEN") or not cfg or placeholder:
-        print(f"Step 2 of 3: set up tracking for {site}, in {'this folder' if here else f'the folder {shown}'}.")
+        print(f"Step 2 of 3: set up tracking for {site}, in {'this folder' if here else f'the folder {shown}'}. "
+              f"(Step 1 is the free site check, `marmalade audit {site}`. Step 3 is a first look at who AI names.)")
     if not os.environ.get("TREG_TOKEN"):
         folder.mkdir(parents=True, exist_ok=True)
         _ignore_env(folder)                     # .env is kept out of git before there is a key in it
         print("\nYour Treg key. Marmalade uses Treg to ask each AI engine your questions. One Treg key covers all of them, "
               "and you pay per answer. Most answers cost under a cent. Get a key at https://treg.to.")
         if not live:
-            print(f"To add it, run `{human}` in your own terminal. Or put the line TREG_TOKEN=your-key in {env} yourself. "
-                  f"Never paste the key into a chat.\nThen run `{again}` again.")
+            print(f"To add it, one of two ways:\n"
+                  f"  1. Run `{human}` in your own terminal. It asks for the key with the typing hidden.\n"
+                  f"  2. Or put the line TREG_TOKEN=your-key in {env} yourself, in an editor.\n"
+                  f"Never paste the key into a chat. Then run `{again}` again: it carries on from here.")
             return 0
         print(f"Paste it here, not into a chat. The typing stays hidden, and the key is saved to {env} on this machine. "
               "Marmalade sends it only to Treg.")
@@ -836,21 +863,21 @@ COMMANDS = [
             F("--status", choices=research.STATUSES, help="only actions with this status"),
             F("--all", action="store_true", help="include skipped and stale actions"), JSON]),
         ("action", "show one action with the instructions for your agent, or change its status", [
-            F("id", help="an action id from `marmalade plan`"),
+            F("id", help="an action id from `marmalade plan` or `marmalade next`. Its first letters are enough when no other id starts with them"),
             F("--status", choices=research.STATUSES, help="move the action. `shipped` with --url saves today's numbers, so `verify` can compare later"),
             F("--url", help="with --status shipped: where the finished work lives")]),
         ("brief", "write a page brief for one action: what the engines say, what they cite, an outline, requirements", [
-            F("id", help="an action id from `marmalade plan`"),
+            F("id", help="an action id from `marmalade plan` or `marmalade next`. Its first letters are enough when no other id starts with them"),
             F("--no-fetch", action="store_true", help="do not read the cited pages"),
             F("--print", action="store_true", help="print the brief and write no file")]),
         ("draft", "a first draft of the page for one action, written from its brief and your facts, then held against the brief", [
-            F("id", help="an action id from `marmalade plan`"),
+            F("id", help="an action id from `marmalade plan` or `marmalade next`. Its first letters are enough when no other id starts with them"),
             F("--engine", choices=build.WRITERS, default="claude", help="who writes it: Claude through Treg (the default), or a coding agent on this machine"),
             F("--print", action="store_true", help="print what the writer would be asked and ask nothing"),
             F("--yes", action="store_true", help="do not ask before the call")]),
         ("check", "the draft check: compare a draft with its brief and list what is missing", [
             F("draft", help="a Markdown or HTML file, or the URL of the live page"),
-            F("--for", dest="action", required=True, metavar="ID", help="the action the page is for")]),
+            F("--for", dest="action", required=True, metavar="ID", help="the action the page is for: its id, or the first letters of it")]),
         ("why", "what the pages the engines cite for a question have that yours lacks", [
             F("target", help="an action id, or a tracked question in quotes"), DAYS]),
         ("verify", "did the work you marked shipped change the answers?", []),
@@ -894,7 +921,12 @@ COMMANDS = [
 def overview():
     """The grouped command list shown by `marmalade --help`."""
     lines = ["Marmalade: find out which brands AI recommends to your buyers.", "",
-             "Treg (treg.to) is the service that asks the AI engines for you. You pay it per answer, usually under a cent.", ""]
+             "Treg (treg.to) is the service that asks the AI engines for you. You pay it per answer, usually under a cent.", "",
+             "New here? Four commands cover most days:",
+             "  marmalade demo                 look around a made-up project, free",
+             "  marmalade start yoursite.com   set up your own; it asks before it spends",
+             "  marmalade report --open        read the report",
+             "  marmalade next                 the few things worth doing now", ""]
     for section, commands in COMMANDS:
         lines.append(section + ":")
         lines += [f"  {name:<11} {what}" for name, what, _ in commands]
@@ -903,9 +935,22 @@ def overview():
     return "\n".join(lines)
 
 
+class _Parser(argparse.ArgumentParser):
+    """argparse, with a guess for a misspelt command in place of the list of all of them."""
+
+    def error(self, message):
+        m = re.search(r"argument COMMAND: invalid choice: '([^']*)'", message)
+        if not m:
+            super().error(message)
+        names = [name for _, commands in COMMANDS for name, _, _ in commands]
+        close = difflib.get_close_matches(m.group(1), names, n=1, cutoff=0.6)
+        guess = f" Did you mean `marmalade {close[0]}`?" if close else ""
+        self.exit(2, f"marmalade: there is no command `{m.group(1)}`.{guess} `marmalade --help` lists every command.\n")
+
+
 def build_parser():
     """The argparse parser, built from COMMANDS: one sub-command each, with its flags."""
-    ap = argparse.ArgumentParser(prog="marmalade", description=overview(), formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = _Parser(prog="marmalade", description=overview(), formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--version", action="version", version=__version__)
     ap.add_argument("-C", "--dir", default=".", metavar="DIR", help="the project folder (default: the current one)")
     sub = ap.add_subparsers(dest="cmd", metavar="COMMAND")
@@ -1010,10 +1055,14 @@ def _cmd_init(ctx):
         draft.write_project(root, site, drafted)
         _ignore_env(root)
         print(f"Wrote {config.CONFIG} and facts.md. Read both and fix anything wrong. "
-              + ("One model call drafted them from your home page." if drafted else "They start from your home page and a placeholder question to replace."))
+              + ("One model call drafted them from your home page." if drafted
+                 else "They start from your home page and a placeholder question to replace." if site["ok"]
+                 else f"{site['domain']} could not be read, so the name is a guess and the question is a placeholder. Replace both."))
         if not args.no_agents:
             _connect(root, quiet=True)
-        print("Next: `marmalade doctor`, then `marmalade scan --sample 10 --engines chatgpt,overview,perplexity` for a first look.")
+        print("Next: `marmalade doctor`, then `marmalade scan --sample 10 --engines chatgpt,overview,perplexity` for a first look." if drafted
+              else f"Next: replace the placeholder question in {config.CONFIG} (`marmalade suggest` prints a brief for your agent to write real ones), "
+                   "then `marmalade doctor`. A scan would ask the placeholder as it stands.")
         return 0
     for name, text in ((config.CONFIG, config.TEMPLATE), ("facts.md", config.FACTS_TEMPLATE)):
         path = Path(root) / name
@@ -1021,11 +1070,13 @@ def _cmd_init(ctx):
             print(f"{name} is already here, left as it is.")
         else:
             path.write_text(text, encoding="utf-8")
-            print(f"Wrote {name}.")
+            print(f"Wrote {name}" + (": a blank template, with placeholder names and one placeholder question to replace." if name == config.CONFIG else "."))
     _ignore_env(root)
     if not args.no_agents:
         _connect(root, quiet=True)
     print("Next: edit marmalade.toml, put TREG_TOKEN=... (a key from https://treg.to) in .env here, then `marmalade doctor`.")
+    print("Quicker: move these two files away and run `marmalade init --site yoursite.com`. It reads your name and description from your "
+          "home page and, with a key, drafts your competitors and questions. `marmalade init --example list` shows ready-made question packs.")
     return 0
 
 
@@ -1081,7 +1132,7 @@ def _cmd_cost(ctx):
     names = _engines(args.engines) or []
     bad = [e for e in names if e not in engines.ENGINES]
     if bad or not names:
-        raise SystemExit(f"Unknown engine: {', '.join(bad) or '(none given)'}. Choose from {', '.join(engines.ENGINES)}.")
+        raise SystemExit(engines.unknown_text(bad))
     per = args.questions * sum(engines.ENGINES[e]["est"] for e in names)
     _say(args, {"questions": args.questions, "engines": names, "per_scan": round(per, 4), "scans_per_month": args.per_month, "per_month": round(per * args.per_month, 2)},
          f"{_plural(args.questions, 'question')} on {_plural(len(names), 'engine')} ({', '.join(engines.ENGINES[e]['label'] for e in names)}): about ${per:,.2f} a scan.\n"
@@ -1117,13 +1168,16 @@ def _cmd_llms_txt(ctx):
     """`marmalade llms-txt` (before a project is loaded)."""
     args, root = ctx.args, ctx.root
     in_project = (Path(root) / config.CONFIG).exists()
-    site = _site_arg(args.site, "llms-txt") if args.site or not in_project else config.load(root).brand.domain
+    cfg = config.load(root) if in_project and not args.site else None
+    site = _site_arg(args.site, "llms-txt") if cfg is None else cfg.brand.domain
     if not site:
         raise SystemExit("marmalade.toml names no site under [brand]. Pass one: `marmalade llms-txt yoursite.com`")
     text, info = research.llms_txt_draft(site, pages=args.pages)
     note = (f"A draft from {_plural(info['pages'], 'page')} read from the {info['source']}" + (f", {_plural(len(info['sections']), 'section')}" if info["sections"] else "")
             + f". Read every line, fix what is wrong or missing, then publish it as plain text at https://{site}/llms.txt. "
             "The site audit (`marmalade audit`) will see it.")
+    if cfg is not None and demo.is_demo(cfg):
+        note = f"This is the demo project, so {site} is a made-up site with no pages to read. Try a real one: `marmalade llms-txt yoursite.com`. " + note
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8", newline="\n")
     if args.json:
@@ -1151,6 +1205,7 @@ def _cmd_connect(ctx):
     """`marmalade connect`."""
     root = ctx.root
     _connect(root)
+    print("Next: open this folder in Claude Code, Cursor or VS Code and ask what to do next for your AI visibility. Any other agent can read AGENTS.md.")
     return 0
 
 
@@ -1223,6 +1278,7 @@ def _cmd_brief(ctx):
     """`marmalade brief`."""
     args, root = ctx.args, ctx.root
     cfg, conn = ctx.cfg, ctx.conn
+    args.id = _action_id(conn, args.id)
     try:
         b = build.brief(conn, cfg, args.id, fetch=not args.no_fetch)
     except KeyError:
@@ -1244,6 +1300,7 @@ def _cmd_draft(ctx):
     """`marmalade draft`."""
     args, root = ctx.args, ctx.root
     cfg, conn = ctx.cfg, ctx.conn
+    args.id = _action_id(conn, args.id)
     try:
         b = build.load_brief(root, conn, cfg, args.id)
     except KeyError:
@@ -1283,6 +1340,7 @@ def _cmd_check(ctx):
     """`marmalade check`."""
     args, root = ctx.args, ctx.root
     cfg, conn = ctx.cfg, ctx.conn
+    args.action = _action_id(conn, args.action)
     try:
         b = build.load_brief(root, conn, cfg, args.action)
     except KeyError:
@@ -1503,11 +1561,16 @@ def _cmd_action(ctx):
     """`marmalade action`."""
     args = ctx.args
     cfg, conn = ctx.cfg, ctx.conn
+    args.id = _action_id(conn, args.id)
     try:
         a = research.set_status(conn, cfg, args.id, args.status, url=args.url) if args.status else config.rows(conn, "select * from actions where id = ?", (args.id,))[0]
     except (KeyError, IndexError):
         raise SystemExit(f"No action {args.id}. See `marmalade plan`.")
     print(f"{a['title']}\n{research.KIND_LABEL[a['kind']]} | {a['status']} | {a['id']}\n\nWhy: {a['why']}\n\nInstructions for your agent:\n{a['handoff']}")
+    if a["kind"] == "setup" and not args.status:        # site work is often someone else's job: the same words, ready to send
+        site = cfg.brand.domain or "our site"
+        print(f"\nNo agent? Send this to whoever runs {site}:\n"
+              f"  Could you make one change to {site}? {a['title']}.\n  Why: {a['why']}\n  What to do: {a['handoff']}")
     return 0
 
 
@@ -1535,8 +1598,9 @@ def _cmd_why(ctx):
     """`marmalade why`."""
     args = ctx.args
     cfg, conn = ctx.cfg, ctx.conn
-    hit = config.rows(conn, "select prompts from actions where id = ?", (args.target,))
-    prompt = hit[0]["prompts"][0] if hit and hit[0]["prompts"] else args.target
+    target = _action_id(conn, args.target) if re.fullmatch(r"[a-z]{2}_[0-9a-f]*", args.target) else args.target
+    hit = config.rows(conn, "select prompts from actions where id = ?", (target,))
+    prompt = hit[0]["prompts"][0] if hit and hit[0]["prompts"] else target
     try:
         print(research.why_text(research.why(conn, cfg, prompt, args.days), cfg))
     except KeyError as e:
@@ -1649,6 +1713,8 @@ def _cmd_report(ctx):
     path, m = _write_report(cfg, conn, args.days)
     err = sys.stderr if args.json else sys.stdout    # with --json, only the card goes to stdout
     print(f"{_green(path.resolve().as_posix())}: {_answers(m['answers'])}, visibility {m['me']['visibility'] * 100:.0f}%.", file=err)
+    if not args.open:
+        print(f"Open it: `{_open_cmd(cfg, ctx.root)}`", file=err)
     if args.md:
         md = Path(cfg.root) / "marmalade-report.md"
         config.write_private(md, report.markdown(m, research.plan(conn)))
@@ -1667,7 +1733,7 @@ def _cmd_export(ctx):
     m = metrics.compute(conn, cfg, args.days)
     files = report.export_csv(m, research.plan(conn, hidden=True), os.path.join(root, args.out))
     files += report.export_answers(conn, os.path.join(root, args.out), args.days)
-    print(f"Wrote {', '.join(files)} to {args.out}/.")
+    print(f"Wrote {', '.join(files)} to {args.out}/. They open in any spreadsheet app, and answers.csv holds every answer in full.")
     return 0
 
 

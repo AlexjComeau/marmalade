@@ -37,6 +37,11 @@ engines = ["chatgpt", "gemini", "perplexity", "aimode", "overview", "copilot"]
 max_cost = 2.00
 
 '''
+def is_demo(cfg):
+    """Is this project the made-up one `marmalade demo` builds? Its domain cannot exist: .example is reserved."""
+    return cfg.brand.name == "Lumen" and cfg.brand.domain == "lumen.example"
+
+
 PROMPTS = [
     ("best crm for a five person agency", "CRM for agencies", "shopper", 0.55),
     ("crm that agencies use to track client work", "CRM for agencies", "newcomer", 0.45),

@@ -45,8 +45,8 @@ respuesta. Solo pagas las llamadas a la API: unos **$4.80 al mes** por 50 pregun
 El plan de entrada de Jam ofrece el mismo seguimiento por $144 al mes ([todos los planes comparados](docs/compare.md)).
 
 Cada respuesta la califica [Jev](docs/judging.md), un modelo de decisión de TypeSafe, por unos $0.0001 por
-respuesta. Jev decide a qué marcas se refiere de verdad una respuesta, así que una palabra común, u otra
-empresa con tu nombre, no cuenta como tuya. También califica cómo describe la respuesta a cada marca, cuál
+respuesta. Jev decide a qué marcas se refiere de verdad una respuesta, para que una palabra común, u otra
+empresa con tu nombre, no cuente como tuya. También califica cómo describe la respuesta a cada marca, cuál
 recomienda y si acierta con tus datos. Jev devuelve etiquetas y probabilidades, nunca texto propio.
 
 <p align="center">

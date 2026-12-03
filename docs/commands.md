@@ -261,7 +261,7 @@ Show one action with the instructions for your agent, or change its status.
 
 | Argument | Meaning |
 | - | - |
-| `id` | an action id from `marmalade plan` |
+| `id` | an action id from `marmalade plan` or `marmalade next`. Its first letters are enough when no other id starts with them |
 | `--status` | move the action. `shipped` with --url saves today's numbers, so `verify` can compare later |
 | `--url` | with --status shipped: where the finished work lives |
 
@@ -271,7 +271,7 @@ Write a page brief for one action: what the engines say, what they cite, an outl
 
 | Argument | Meaning |
 | - | - |
-| `id` | an action id from `marmalade plan` |
+| `id` | an action id from `marmalade plan` or `marmalade next`. Its first letters are enough when no other id starts with them |
 | `--no-fetch` | do not read the cited pages |
 | `--print` | print the brief and write no file |
 
@@ -281,7 +281,7 @@ A first draft of the page for one action, written from its brief and your facts,
 
 | Argument | Meaning |
 | - | - |
-| `id` | an action id from `marmalade plan` |
+| `id` | an action id from `marmalade plan` or `marmalade next`. Its first letters are enough when no other id starts with them |
 | `--engine` | who writes it: Claude through Treg (the default), or a coding agent on this machine |
 | `--print` | print what the writer would be asked and ask nothing |
 | `--yes` | do not ask before the call |
@@ -293,7 +293,7 @@ The draft check: compare a draft with its brief and list what is missing.
 | Argument | Meaning |
 | - | - |
 | `draft` | a Markdown or HTML file, or the URL of the live page |
-| `--for` `ID` | the action the page is for |
+| `--for` `ID` | the action the page is for: its id, or the first letters of it |
 
 ### `marmalade why [--days N] target`
 

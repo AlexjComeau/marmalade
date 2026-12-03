@@ -44,8 +44,8 @@ questions on six engines every week. Jam's entry plan lists the same tracking at
 ([every plan compared](docs/compare.md)).
 
 Every answer is graded by [Jev](docs/judging.md), a decision model made by TypeSafe, for about $0.0001 an
-answer. Jev decides which brands an answer really means, so a common word, or another company with your
-name, is not counted as yours. It also grades how the answer describes each brand, which one it
+answer. Jev decides which brands an answer really means, to keep a common word, or another company with your
+name, from being counted as yours. It also grades how the answer describes each brand, which one it
 recommends, and whether it gets your facts right. Jev returns labels and probabilities, never text of its
 own.
 

@@ -178,7 +178,7 @@ class Daily(unittest.TestCase):
     # ---- knowing what to do next
     def test_status_says_what_to_run_next(self):
         code, out = run("-C", self.dir)                                          # bare `marmalade` inside a project
-        self.assertIn("Lumen: 12 questions, 4 competitors", out)
+        self.assertIn("Lumen: 12 questions (10 scored), 4 competitors", out)     # two name a tracked brand, so the report leaves them out
         self.assertIn("Last scan", out)
         self.assertIn("Next: `marmalade action ", out)
         d = tempfile.mkdtemp()

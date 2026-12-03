@@ -95,7 +95,7 @@ def render(rows, days=30, today=None):
     h = [f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
          f'<title>Marmalade overview</title><style>{report.CSS}</style></head><body><main>',
          f'<a class="brand" href="{report.REPO}">{report.LOGO}</a>',
-         f'<h1>Every client on the AI shortlist</h1><p class="sub">{_n(len(rows), "project")}, the last {days} days, as of {e(today.strftime("%-d %B %Y") if hasattr(today, "strftime") else str(today))}.</p>',
+         f'<h1>Every client on the AI shortlist</h1><p class="sub">{_n(len(rows), "project")}, the last {days} days, as of {e(f"{today.day} {today:%B %Y}" if hasattr(today, "strftime") else str(today))}.</p>',
          f'<p class="headline">{e(headline(rows, days))}</p>',
          '<p class="note">Visibility is the share of AI answers that name the client. Since the last scan is the move from the scan before, and "within the swing" means '
          'the move is smaller than chance with this many answers. The leader is the tracked competitor named most often, and the gap is how far ahead it is. '

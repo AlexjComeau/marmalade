@@ -31,7 +31,7 @@ def planned(cfg, only=None, n=None, repeats=None):
     names = [e for e in (only or cfg.engines)]
     bad = [e for e in names if e not in engines.ENGINES]
     if bad:
-        raise SystemExit(f"Unknown engine: {', '.join(bad)}. Choose from {', '.join(engines.ENGINES)}.")
+        raise SystemExit(engines.unknown_text(bad))
     live = [p for p in cfg.prompts if not p.get("paused")]
     if n:
         live = sample([p for p in live if score.why_left_out(p["text"], p["persona"], cfg) is None], n)

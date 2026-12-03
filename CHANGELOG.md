@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+- A misspelt command gets a guess, not the whole command list: `marmalade scna` answers "Did you mean
+  `marmalade scan`?". A misspelt engine in `marmalade.toml` or `--engines` gets the same and is told where engines
+  are set, and `status` now flags it instead of counting it as an engine.
+- `marmalade --help` leads with the four commands that cover most days: `demo`, `start`, `report --open` and `next`.
+- An action id can be typed short. `marmalade action se_9` works when no other id starts that way, in `action`,
+  `brief`, `draft`, `check --for` and `why`. When two ids fit, both are listed and nothing is changed.
+- `marmalade action` on a site task ends with the same instructions as a short note to send to whoever runs the
+  site, for people with no agent.
+- First steps say more plainly what happened. A bare `marmalade init` says it wrote a blank template and names the
+  two quicker ways in. `init --site` on a site that could not be read no longer says the files start from your home
+  page, and no longer points at a scan that would ask the placeholder question. `start`, run by an agent or a
+  script, names all three steps and lays out the two ways to add the key.
+- In the demo project, `doctor` says it is the demo and that no key is needed, and `llms-txt` says the site is
+  made up.
+- `status` shows how many questions are scored when that differs from how many are tracked, such as "12 questions
+  (10 scored)", which is the count the report uses. `report` ends with the command that opens it, `export` says
+  what the files are for, and `connect` says what to do next.
+- Fixed: `marmalade overview` crashed on Windows, on the date in its first line.
+- Docs: the grading page now reports both checks of lookalike names. The first scored six made-up lookalikes at
+  0.2 or less. A second, on 2 December 2026, scored them from 0.05 to 0.81, and one would have counted as the
+  brand. The README says what the check is for and no longer says a namesake is never counted.
+
 ## 0.7.0
 
 - The price quoted before a scan now counts only what is left to ask today. A second run the same day used to be

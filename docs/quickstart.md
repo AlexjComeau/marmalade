@@ -128,6 +128,7 @@ marmalade check draft.md --for ID   # the draft check: does the draft meet the b
 ```
 
 ID is the short code next to each action in `marmalade next` or `marmalade plan`, such as `wr_0e7dbfd7`.
+Its first letters are enough when no other action starts with them, so `wr_0e` works too.
 
 The whole loop, with examples: [next-steps.md](next-steps.md).
 

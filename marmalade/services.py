@@ -41,11 +41,18 @@ def report_card(cfg, conn, days, path, m):
             "untracked": m["untracked"][:5], "next": build.next_steps(conn, cfg, 3), "cost": m["cost"]}
 
 
+def scored_questions(cfg):
+    """The questions that count toward the scores: not paused, and not kept out for naming a tracked brand."""
+    from . import score
+    return [p for p in cfg.prompts if not p.get("paused") and score.why_left_out(p["text"], p["persona"], cfg) is None]
+
+
 def status_data(cfg, conn):
     """Where the project stands, and the one command to run next -> dict (shared by `status --json` and MCP)."""
     last = metrics.last_scan(conn)
     under_way = scan.running(conn)
-    out = {"brand": cfg.brand.name, "questions": len(cfg.prompts), "competitors": len(cfg.competitors), "engines": list(cfg.engines),
+    out = {"brand": cfg.brand.name, "questions": len(cfg.prompts), "scored_questions": len(scored_questions(cfg)),
+           "competitors": len(cfg.competitors), "engines": list(cfg.engines), "unknown_engines": [e for e in cfg.engines if e not in engines.ENGINES],
            "last_scan": last, "running": under_way, "partial": bool(under_way), "visibility": None, "citation": None, "answers": 0, "alerts": [], "next": None}
     if not last:
         out["next"] = (build.next_steps(conn, cfg, 1)[0] if os.environ.get("TREG_TOKEN")
@@ -71,10 +78,9 @@ def markets(cfg):
 
 def doctor_data(cfg, conn):
     """The setup check -> dict (shared by `doctor`, `doctor --json` and the MCP server)."""
-    from . import score
     n, est = scan.estimate(cfg)
     look_n, look = scan.estimate(cfg, list(build.FIRST_LOOK), 10)
-    scored = [p for p in cfg.prompts if not p.get("paused") and score.why_left_out(p["text"], p["persona"], cfg) is None]
+    scored = scored_questions(cfg)
     notes = []
     if cfg.brand.name == "Your Product" or cfg.brand.domain == "example.com":
         notes.append(f"{config.CONFIG} still has the template's placeholders. Put in your own name, domain and questions before a paid scan.")

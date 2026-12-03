@@ -55,8 +55,20 @@ QUERIES_EST = 0.0008      # extra per ChatGPT answer when search_queries is on
 JUDGE_TOOL = "openrouter.ai-judge.decide"
 JUDGE_MODEL = "typesafe/jev-1.14"   # Jev, TypeSafe's decision model: typed answers with probabilities, never text
 MENTION_MIN = 0.5         # below this chance that an answer means a brand, its name is a namesake there and is not counted.
-                          # Checked live on 27 Nov 2026: 255 real mentions all scored 0.8 or more; six made-up namesakes, 0.2 or less
+                          # Checked live on 27 Nov 2026: 255 real mentions all scored 0.8 or more. Six made-up namesakes scored 0.2 or less then,
+                          # and 0.05 to 0.81 in a second check on 2 Dec 2026, so one would have counted (docs/judging.md)
 KINDS = ("rival", "partner", "other")     # what Jev may call a name that is listed in an answer but not tracked; "rival" is stored as it is
+
+
+def unknown_text(names):
+    """One sentence for engine names Marmalade does not know, each with the nearest real name."""
+    import difflib
+    said = []
+    for n in names:
+        close = difflib.get_close_matches(str(n).lower(), list(ENGINES), n=1, cutoff=0.6)
+        said.append(f"{n} (did you mean {close[0]}?)" if close else str(n))
+    return (f"Unknown engine: {', '.join(said) or '(none given)'}. Choose from {', '.join(ENGINES)}. "
+            "Engines are listed in marmalade.toml under [scan], or given with --engines.")
 
 
 def claude_model():

@@ -45,8 +45,8 @@ réponse. Vous ne payez que les appels d'API : environ **$4.80 par mois** pour 5
 L'offre d'entrée de Jam affiche le même suivi à $144 par mois ([tous les forfaits comparés](docs/compare.md)).
 
 Chaque réponse est évaluée par [Jev](docs/judging.md), un modèle de décision créé par TypeSafe, pour environ $0.0001 la
-réponse. Jev décide quelles marques une réponse désigne vraiment : un mot courant, ou une autre entreprise du même nom
-que vous, n'est donc pas compté comme vous. Il évalue aussi comment la réponse présente chaque marque, laquelle elle
+réponse. Jev décide quelles marques une réponse désigne vraiment, pour qu'un mot courant, ou une autre entreprise du même nom
+que vous, ne soit pas compté comme vous. Il évalue aussi comment la réponse présente chaque marque, laquelle elle
 recommande, et si elle a bien vos faits. Jev répond par des étiquettes et des probabilités, jamais par un texte
 de sa composition.
 
