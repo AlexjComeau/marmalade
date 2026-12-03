@@ -99,7 +99,7 @@ class AScanThatStoppedShort(unittest.TestCase):
         self.conn.commit()
 
     def test_it_is_reported_once_with_what_may_have_been_billed(self):
-        old = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1)).isoformat(timespec="seconds")
+        old = (datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=1)).isoformat(timespec="seconds")
         self.conn.execute("insert into scans (day, started, updated, planned, saved, cost, pid) values (?, ?, ?, 20, 17, 0.05, 999999)", ("2026-11-30", "2026-11-30T09:15:02+00:00", old))
         self.conn.execute("insert into scans (day, started, updated, planned, saved, cost, pid) values (?, ?, ?, 9, 2, 0.01, ?)", ("2026-12-01", old, old, os.getpid()))
         self.conn.commit()
