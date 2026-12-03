@@ -3,6 +3,8 @@
 Every engine but the last three is one tool in the catalog of [Treg](https://treg.to), the service Marmalade
 uses to ask each AI engine. One Treg key calls them all, and Marmalade does not talk to a provider directly or
 need another account. The last three are the coding agents on your own machine, asked through their own commands.
+A model on a router of your own, such as OpenRouter, can be an engine too, with no Treg key:
+[your own key](own-key.md).
 
 | Engine | In `marmalade.toml` | Treg tool | Estimate used | Measured per answer |
 | - | - | - | - | - |
@@ -16,6 +18,7 @@ need another account. The last three are the coding agents on your own machine, 
 | Claude Code | `claude_code` | none: the `claude` command on your machine | $0 | your Claude plan, not Treg (about $0.18 of API-equivalent per question on 29 November 2026) |
 | Codex | `codex` | none: the `codex` command on your machine | $0 | your OpenAI plan, not Treg |
 | Gemini CLI | `gemini_cli` | none: the `gemini` command on your machine | $0 | your Google plan, not Treg |
+| Any model on your own router | `api:MODEL` | none: [your router](own-key.md), on your own key | $0.02 with web search, $0.002 without | what the router bills; not yet run live here |
 | AI search volume | `marmalade volume` | [`dataforseo.x.ai-optimization-ai-keyword-data-keywords-search-volume-live`](https://treg.to/catalog/endpoints/dataforseo.x.ai-optimization-ai-keyword-data-keywords-search-volume-live) | $0.012 a call | $0.0114 for 14 phrases |
 | Grading with [Jev](judging.md) (on by default) | every scan | [`openrouter.ai-judge.decide`](https://treg.to/catalog/endpoints/openrouter.ai-judge.decide) | $0.0001 an answer | about $0.00004 to $0.0001 |
 
@@ -59,9 +62,13 @@ questions on ChatGPT, Google AI Overviews and Perplexity, about 5 cents.
   webhook addresses or other `MARMALADE_*` settings, because it reads answers and pages other people wrote. Marmalade
   does not limit the agent's tools; when the questions could carry instructions, give it a read-only mode through those
   flags, such as `MARMALADE_CLAUDE_CODE_ARGS=--disallowedTools Bash,Edit,Write`.
-  Grading still goes through Treg, so a key is needed unless `judge = false`. Claude Code was run for real on 29 November
+  Grading still goes through Treg, so a key is needed unless `judge = false`. With no Treg key and an OpenRouter key
+  (`OPENROUTER_API_KEY`), grading goes through OpenRouter in its place, and the price line says so. Claude Code was run for real on 29 November
   2026; Codex and Gemini CLI follow the flags their help pages document (Codex 0.172, Gemini CLI 0.71) and were not run
   with an account here, so tell us if your version answers differently.
+- **A router of your own can be an engine.** Name a model as `api:` and its name at the router, such as
+  `"api:perplexity/sonar"`, and the questions go to it on your own key. The answers are API answers, which differ from what
+  the apps show, so the report lists them apart. [Your own key](own-key.md) has the setup, the cost and the limits.
 - **`max_cost`** in `marmalade.toml` caps a scan. No call starts unless its estimate still fits under the cap.
 - **ChatGPT's own searches are experimental and off.** Treg's ChatGPT tool has a field for the web searches
   ChatGPT ran before answering. On 26 November 2026 it came back empty on three questions out of three,

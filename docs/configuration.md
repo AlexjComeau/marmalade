@@ -44,7 +44,7 @@ After you add a competitor or an alias, `marmalade rescore` re-reads every store
 
 | Key | Default | Meaning |
 | - | - | - |
-| `engines` | `["chatgpt", "gemini", "perplexity"]` if the key is missing | Which engines to ask. `init` writes six: those three plus `aimode`, `overview` and `copilot`. Claude is the seventh and stays off unless you add `"claude"` |
+| `engines` | `["chatgpt", "gemini", "perplexity"]` if the key is missing | Which engines to ask. `init` writes six: those three plus `aimode`, `overview` and `copilot`. Claude is the seventh and stays off unless you add `"claude"`. `"claude_code"`, `"codex"` and `"gemini_cli"` are the coding agents on your machine, and `"api:MODEL"` is a model on a router of your own, see `[router]` |
 | `country` | `"US"` | Two-letter country, sent to ChatGPT, Gemini, Claude and the two Google engines. `marmalade init --site` sets it from the home page when the site says where it sells (its address, its locale or its domain ending). A question can set its own, see [Several countries](#several-countries) |
 | `language` | `"en"` | Language for the two Google engines, and the language of the report unless `[report] language` says otherwise. A question can set its own |
 | `max_cost` | `2.00` | Dollars. The cap on one scan: a call starts only while what the scan has spent, plus the estimates of the calls under way, plus its own estimate fits under it, and no single call may cost more than the smaller of $0.25 and the cap (Treg enforces that). A call that costs more than its estimate is still paid for, so a scan can end a little over the cap: by at most the number of workers (4) times the gap between a call's price and its estimate, a few cents at most. A refused key or Ctrl-C stops new calls and keeps what was paid for |
@@ -60,6 +60,18 @@ After you add a competitor or an alias, `marmalade rescore` re-reads every store
 | `url` | `""` | Where you publish the report, if anywhere. The Slack message links to it |
 | `title` | `""` | A line under the report's heading, such as the client's name. `marmalade overview` labels the client with it |
 | `language` | `""` | The language of the report's labels and sentences: `en`, `es`, `fr`, `de`, `pt`, `ja` or `zh`. Empty means `[scan] language`, so a project that asks in French gets a French report. Answers, your questions and the plan's actions stay as they are |
+
+### `[router]` (optional)
+
+For engines named `api:MODEL`: models asked through a router of your own, with no Treg key. Leave the table out to
+use OpenRouter with the key in `OPENROUTER_API_KEY`. [Your own key](own-key.md) is the guide.
+
+| Key | Default | Meaning |
+| - | - | - |
+| `base_url` | `"https://openrouter.ai/api/v1"` | The router's address: OpenRouter, or any address that speaks the OpenAI chat format. It must be https, except for `localhost` |
+| `key_env` | `"OPENROUTER_API_KEY"` | The name of the variable that holds the key. Never the key itself. `TREG_TOKEN` and `MARMALADE_` variables are refused |
+| `search` | `true` | Offer each model web search, with your country. It is OpenRouter's own feature and is not asked for on another router. `false` asks each model from what it knows |
+| `est` | `0.02` with search, `0.002` without, `0` on this machine | Dollars per answer, for the price shown before a scan. What is stored is what the router billed |
 
 ### `[treg]`
 
@@ -136,11 +148,13 @@ The `intent` key says where the buyer is in choosing a product. The report break
 ## Keys and other environment variables
 
 Marmalade reads these from the environment, and from `.env` in the project folder when they are not
-already set. Only lines that start with `TREG_` or `MARMALADE_` are read from `.env`.
+already set. Only lines that start with `TREG_` or `MARMALADE_` are read from `.env`, and the line for your
+router's key: `OPENROUTER_API_KEY`, or the variable `[router] key_env` names.
 
 | Variable | Needed for | Meaning |
 | - | - | - |
-| `TREG_TOKEN` | Every paid call | Your Treg key |
+| `TREG_TOKEN` | Every paid call through Treg | Your Treg key |
+| `OPENROUTER_API_KEY` | Engines named `api:MODEL` | The key for a router of your own. `[router] key_env` can name another variable |
 | `TREG_ORG` | Personal sign-in tokens only | Your Treg team's name |
 | `MARMALADE_SLACK_WEBHOOK` | Slack | A Slack incoming-webhook URL |
 | `MARMALADE_DISCORD_WEBHOOK` | Discord | A Discord channel webhook URL |

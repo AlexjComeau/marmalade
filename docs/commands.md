@@ -67,7 +67,7 @@ Price any setup without a project.
 | Argument | Meaning |
 | - | - |
 | `--questions` `N` | how many questions (default 50) |
-| `--engines` `LIST` | a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, and your own coding agents at no Treg cost: claude_code, codex, gemini_cli (default: all except claude) |
+| `--engines` `LIST` | a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, your own coding agents at no Treg cost: claude_code, codex, gemini_cli, and any model on a router of your own, as api:MODEL (default: all except claude) |
 | `--per-month` `SCANS` | scans a month: 4.3 is weekly (the default), 15 every other day, 30 daily |
 | `--json` | print the result as JSON, for scripts and agents |
 
@@ -75,11 +75,11 @@ Price any setup without a project.
 
 ### `marmalade scan [--engines LIST] [--sample N] [--repeats N] [--no-judge] [--judge] [--dry-run] [--json]`
 
-Ask every question on every engine and store the answers. This costs money through Treg, and the estimate prints first.
+Ask every question on every engine and store the answers. This costs money, through Treg or a router of your own, and the estimate prints first.
 
 | Argument | Meaning |
 | - | - |
-| `--engines` `LIST` | only these engines, as a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, and your own coding agents at no Treg cost: claude_code, codex, gemini_cli |
+| `--engines` `LIST` | only these engines, as a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, your own coding agents at no Treg cost: claude_code, codex, gemini_cli, and any model on a router of your own, as api:MODEL |
 | `--sample` `N` | ask only N questions, spread across your topics |
 | `--repeats` `N` | ask each question N times, 1 to 5, to see how much the answers vary |
 | `--no-judge` | skip grading this time. Jev, the model that grades each answer, costs about $0.0001 an answer |
@@ -93,7 +93,7 @@ Scan, then run the site audit and the analysis, write the report and print its s
 
 | Argument | Meaning |
 | - | - |
-| `--engines` `LIST` | only these engines, as a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, and your own coding agents at no Treg cost: claude_code, codex, gemini_cli |
+| `--engines` `LIST` | only these engines, as a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, your own coding agents at no Treg cost: claude_code, codex, gemini_cli, and any model on a router of your own, as api:MODEL |
 | `--sample` `N` | ask only N questions, spread across your topics |
 | `--no-judge` | skip grading this time |
 | `--judge` | grade answers even when marmalade.toml says judge = false |

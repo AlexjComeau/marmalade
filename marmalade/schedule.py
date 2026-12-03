@@ -54,6 +54,7 @@ jobs:
         env:
           TREG_TOKEN: ${{ secrets.TREG_TOKEN }}
           TREG_ORG: ${{ secrets.TREG_ORG }}                         # only for a personal sign-in token
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}     # only for engines named api:MODEL, asked through your own router
           MARMALADE_SLACK_WEBHOOK: ${{ secrets.MARMALADE_SLACK_WEBHOOK || secrets.SLACK_WEBHOOK }}   # optional: no secret, no Slack
           MARMALADE_DISCORD_WEBHOOK: ${{ secrets.MARMALADE_DISCORD_WEBHOOK }}                      # optional, the same for Discord
           MARMALADE_TEAMS_WEBHOOK: ${{ secrets.MARMALADE_TEAMS_WEBHOOK }}                          # and for Teams

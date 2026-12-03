@@ -62,7 +62,7 @@ def _key(job):
 def job_cost(cfg, engine, judge):
     """What one call is expected to cost, before it is made: the engine's price, grading when it is on, and ChatGPT's
     search queries when they are on. The same figure prices a scan and reserves room under the cap."""
-    return (engines.ENGINES[engine]["est"] + (engines.JUDGE_EST if judge else 0)
+    return (engines.est(engine, cfg.router) + (engines.JUDGE_EST if judge else 0)
             + (engines.QUERIES_EST if cfg.search_queries and engine == "chatgpt" else 0))
 
 
@@ -161,9 +161,11 @@ def record(conn, cfg, day, prompt, engine, raw, cost, grade=None, rep=0):
         brands = [b for b in brands if b != cfg.brand.name]
         grade = dict(grade or {}, confused_with=other)
     searched = engines.queries(engine, raw) if answered else []
-    conn.execute("insert or replace into answers (day, prompt, country, topic, persona, engine, rep, answered, text, brands, urls, queries, cost, grade) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    came = engines.via(engine, raw)             # for a model asked through a router: the model that answered and whether it searched
+    conn.execute("insert or replace into answers (day, prompt, country, topic, persona, engine, rep, answered, text, brands, urls, queries, cost, grade, via) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                  (day, prompt["text"], prompt.get("country") or cfg.country.upper(), prompt["topic"], prompt["persona"], engine, rep, int(answered), text,
-                  json.dumps(brands), json.dumps(urls), json.dumps(searched) if searched else None, cost, json.dumps(grade) if grade else None))
+                  json.dumps(brands), json.dumps(urls), json.dumps(searched) if searched else None, cost, json.dumps(grade) if grade else None,
+                  json.dumps(came) if came else None))
     return answered, brands, text
 
 
@@ -231,6 +233,8 @@ def run(cfg, conn, only=None, judge=False, today=None, ask=engines.ask, grade=en
     plus its own estimate, fits inside cfg.max_cost, and no single call may cost more than min($0.25, cfg.max_cost),
     which Treg enforces. A call that costs more than its estimate is still paid for, so a scan can end a little over
     the cap: by at most the calls under way (`workers`) times the gap between a call's price and its estimate.
+    A router of your own has no such price ceiling per call: an `api:` engine is held to its estimate ([router] est),
+    its answer to engines.ROUTER_TOKENS and its web searches to engines.ROUTER_SEARCHES.
     A refused key or Ctrl-C stops new calls; what was already paid for stays stored, and the same command later asks
     only what is missing.
     While it runs, a row in the scans table says how far it got, so `status` can say the numbers are
@@ -256,6 +260,7 @@ def run(cfg, conn, only=None, judge=False, today=None, ask=engines.ask, grade=en
 def _run(cfg, conn, day, done, jobs, scan_id, judge, ask, grade, workers, log, progress):
     spent, held, lock, stop = [0.0], [0.0], threading.Lock(), threading.Event()
     facts = cfg.facts_text() if judge else ""
+    own = {"router": cfg.router} if engines.judge_route(cfg.router) == "router" else {}     # grading goes where the key in hand can reach
     results, kept = [], {}                      # kept: (question, country, engine, repeat) -> (answered, you were named)
     misses, benched = {}, set()                 # unbilled failures in a row per engine; engines left alone for this scan
 
@@ -271,14 +276,15 @@ def _run(cfg, conn, day, done, jobs, scan_id, judge, ask, grade, workers, log, p
         raw, cost, g = "", 0.0, None
         try:
             raw, cost = ask(e, p["text"], p["country"], cfg.tag, language=p["language"], search_queries=cfg.search_queries,
-                            max_cost=min(0.25, cfg.max_cost), **kw)       # Treg refuses a single call dearer than the cap
+                            max_cost=min(0.25, cfg.max_cost),             # Treg refuses a single call dearer than the cap
+                            **({"router": cfg.router} if engines.ENGINES[e].get("router") else {}), **kw)
             text = engines.extract(e, raw)[1]
             seen = text[:engines.JUDGE_CHARS]       # Jev reads this much: a name first given later is left ungraded, never ruled out
             named = score.brands_in(seen, cfg.brands) if judge else []
             others = score.untracked_in(seen, cfg.brands) if judge else []
             if named or others:                 # Jev grades every answer that names a brand: see engines.judge
                 g, c2 = grade(cfg.brand.name, facts, text, cfg.tag, named=named, question=p["text"],
-                              domains={b.name: b.domain for b in cfg.brands}, others=others)
+                              domains={b.name: b.domain for b in cfg.brands}, others=others, **own)
                 cost += c2
         except engines.TregError:
             stop.set()                          # a refused key: every further call would be refused too
@@ -363,7 +369,7 @@ def _run(cfg, conn, day, done, jobs, scan_id, judge, ask, grade, workers, log, p
     skipped = len(jobs) - len(results)
     down = ", ".join(engines.ENGINES[e]["label"] for e in sorted(benched))
     log(f"{day}: asked {asked} of {len(jobs)} ({len(done)} already answered today), {answered} answered, "
-        f"{cfg.brand.name} named in {named}. Spent ${spent[0]:.3f} through Treg." + (f" Retried {retried}." if retried else "")
+        f"{cfg.brand.name} named in {named}. Spent ${spent[0]:.3f} through {engines.paid_through([e for _, e, _ in jobs], judge, cfg.router)}." + (f" Retried {retried}." if retried else "")
         + (f" {down} kept failing, so {left_alone} of its questions were left for a later run today." if left_alone else "")
         + (f" Stopped at the ${cfg.max_cost:.2f} cap, {skipped} left." if skipped else ""))
     return {"day": day, "asked": asked, "answered": answered, "named": named, "cost": spent[0], "skipped": skipped, "left_alone": left_alone}

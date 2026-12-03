@@ -47,6 +47,28 @@ def scored_questions(cfg):
     return [p for p in cfg.prompts if not p.get("paused") and score.why_left_out(p["text"], p["persona"], cfg) is None]
 
 
+def keys_missing(cfg):
+    """The keys this project's engines need that are not set -> [(variable, where it is from)]. Engines asked through
+    Treg need TREG_TOKEN, engines named api:MODEL need the router's key, coding agents need neither."""
+    names = [e for e in cfg.engines if e in engines.ENGINES]
+    out = []
+    if engines.needs_treg(names, cfg.judge, cfg.router) and not os.environ.get("TREG_TOKEN"):
+        out.append(("TREG_TOKEN", "https://treg.to"))
+    if any(engines.ENGINES[e].get("router") for e in names) and not engines.router_ready(cfg.router):
+        out.append((engines.router_of(cfg.router)["key_env"], engines.router_host(cfg.router)))
+    return out
+
+
+def router_data(cfg):
+    """The router as `doctor` shows it, or None when no engine is asked through one."""
+    own = [e for e in cfg.engines if e in engines.ENGINES and engines.ENGINES[e].get("router")]
+    if not own:
+        return None
+    r = engines.router_of(cfg.router)
+    return {"host": engines.router_host(r), "key_env": r["key_env"], "key": bool(engines.router_key(r)), "local": engines.router_local(r),
+            "search": engines.router_searches(r), "search_asked": r["search"], "engines": own, "est": engines.est(own[0], r)}
+
+
 def status_data(cfg, conn):
     """Where the project stands, and the one command to run next -> dict (shared by `status --json` and MCP)."""
     last = metrics.last_scan(conn)
@@ -55,8 +77,15 @@ def status_data(cfg, conn):
            "competitors": len(cfg.competitors), "engines": list(cfg.engines), "unknown_engines": [e for e in cfg.engines if e not in engines.ENGINES],
            "last_scan": last, "running": under_way, "partial": bool(under_way), "visibility": None, "citation": None, "answers": 0, "alerts": [], "next": None}
     if not last:
-        out["next"] = (build.next_steps(conn, cfg, 1)[0] if os.environ.get("TREG_TOKEN")
-                       else {"command": "marmalade start", "step": "Add a Treg key (from https://treg.to). Run this in your own terminal, or put TREG_TOKEN=... in .env here yourself", "paid": False})
+        missing = keys_missing(cfg)
+        out["keys_missing"] = [name for name, _ in missing]
+        if not missing:
+            out["next"] = build.next_steps(conn, cfg, 1)[0]
+        elif missing[0][0] == "TREG_TOKEN":
+            out["next"] = {"command": "marmalade start", "step": "Add a Treg key (from https://treg.to). Run this in your own terminal, or put TREG_TOKEN=... in .env here yourself", "paid": False}
+        else:
+            out["next"] = {"command": "marmalade doctor", "paid": False,
+                           "step": f"Put {missing[0][0]}=... in .env here. It is the key for {missing[0][1]}, the router your {engines.ROUTER}MODEL engines are asked through"}
         return out
     m = metrics.compute(conn, cfg, 30)
     out.update(visibility=m["me"]["visibility"], citation=m["me"]["citation"], answers=m["answers"], alerts=m["alerts"])
@@ -79,7 +108,8 @@ def markets(cfg):
 def doctor_data(cfg, conn):
     """The setup check -> dict (shared by `doctor`, `doctor --json` and the MCP server)."""
     n, est = scan.estimate(cfg)
-    look_n, look = scan.estimate(cfg, list(build.FIRST_LOOK), 10)
+    look_n, look = scan.estimate(cfg, build.first_look(cfg), 10)
+    route = engines.judge_route(cfg.router)
     scored = scored_questions(cfg)
     notes = []
     if cfg.brand.name == "Your Product" or cfg.brand.domain == "example.com":
@@ -116,9 +146,13 @@ def doctor_data(cfg, conn):
             "engines": list(cfg.engines), "repeats": cfg.repeats, "country": cfg.country, "language": cfg.language, "markets": markets(cfg),
             "niche": metrics.niche_terms(cfg)[0], "niche_found": metrics.niche_terms(cfg)[1],
             "scan": {"answers": n, "estimate": round(est, 4), "weekly_month": round(est * 4.3, 2), "daily_month": round(est * 30, 2),
-                     "cap": cfg.max_cost, "over_cap": est > cfg.max_cost, "cap_to_set": math.ceil(est * 4) / 4 if est > cfg.max_cost else None},
-            "first_look": {"answers": look_n, "estimate": round(look, 4), "command": "marmalade scan --sample 10 --engines " + ",".join(build.FIRST_LOOK)},
+                     "cap": cfg.max_cost, "over_cap": est > cfg.max_cost, "cap_to_set": math.ceil(est * 4) / 4 if est > cfg.max_cost else None,
+                     "through": engines.paid_through(cfg.engines, cfg.judge, cfg.router)},
+            "first_look": {"answers": look_n, "estimate": round(look, 4), "command": build.first_look_command(cfg),
+                           "through": engines.paid_through(build.first_look(cfg), cfg.judge, cfg.router)},
             "treg_token": bool(os.environ.get("TREG_TOKEN")), "treg_org": os.environ.get("TREG_ORG") or None,
+            "treg_needed": engines.needs_treg(cfg.engines, cfg.judge, cfg.router), "keys_missing": [name for name, _ in keys_missing(cfg)],
+            "router": router_data(cfg), "grading": {"on": bool(cfg.judge), "through": route, "host": engines.router_host(cfg.router) if route == "router" else None},
             "local_engines": {e: engines.local_ready(e) for e in engines.local_engines(cfg.engines)},
             "facts": bool(cfg.facts_text().strip()), "slack": bool(notify.webhook()), "channels": list(notify.webhooks()),
             "volume_checked": d["checked"] if d else None, "agents_connected": agents, "notes": notes}

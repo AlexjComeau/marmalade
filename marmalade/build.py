@@ -29,12 +29,25 @@ FIRST_LOOK = ("chatgpt", "overview", "perplexity")     # engines for a cheap fir
 DRAFT_COST = 0.01      # one draft call: under a cent
 
 
+def first_look(cfg):
+    """The engines a cheap first look asks: three through Treg, or the project's own when none of them is asked through
+    Treg (models on a router of your own, coding agents here), so a first look needs no Treg key either."""
+    own = [e for e in cfg.engines if e in ENGINES]
+    return list(FIRST_LOOK) if not own or engines.via_treg(own) else own
+
+
+def first_look_command(cfg):
+    look = first_look(cfg)
+    return "marmalade scan --sample 10" + (" --engines " + ",".join(look) if look == list(FIRST_LOOK) else "")
+
+
 def next_steps(conn, cfg, limit=4, today=None):
     """-> [{"step", "why", "command", "action"}], most useful first. A step that spends money also
     carries "paid": True and "cost", the estimate in dollars, so an agent can say so before anyone runs it."""
     today = today or datetime.date.today()
     last = metrics.last_scan(conn)
-    paid = lambda n=None, only=None: {"paid": True, "cost": round(scan.estimate(cfg, only, n)[1], 2)}
+    paid = lambda n=None, only=None: {"paid": True, "cost": round(scan.estimate(cfg, only, n)[1], 2),
+                                      "through": engines.paid_through(only or cfg.engines, cfg.judge, cfg.router)}
     if not last:
         if cfg.brand.name == "Your Product" or cfg.brand.domain == "example.com":
             return [{"step": f"Put your own name and site in {config.CONFIG}", "why": "It still has the template's made-up name and domain, so a scan would track nobody.",
@@ -46,7 +59,7 @@ def next_steps(conn, cfg, limit=4, today=None):
                             "For free instead: `marmalade suggest` prints instructions for your agent to write them.",
                      "command": f"marmalade init --site {shlex.quote(cfg.brand.domain)}", "action": None, "paid": True, "cost": DRAFT_COST}]
         return [{"step": "Take a first look", "why": "No question has been asked yet, so there is nothing to act on.",   # the same first look `doctor` prices
-                 "command": "marmalade scan --sample 10 --engines " + ",".join(FIRST_LOOK), "action": None, **paid(10, list(FIRST_LOOK))}]
+                 "command": first_look_command(cfg), "action": None, **paid(10, first_look(cfg))}]
     out = []
     under_way = scan.running(conn)
     if under_way:
@@ -99,7 +112,7 @@ def next_steps(conn, cfg, limit=4, today=None):
 
 
 def next_text(steps):
-    cost = lambda s: f"   (paid: about ${s['cost']:.2f} through Treg)" if s.get("paid") else ""
+    cost = lambda s: f"   (paid: about ${s['cost']:.2f} through {s.get('through', 'Treg')})" if s.get("paid") else ""
     return "\n".join(f"{i}. {s['step']}\n   {s['why']}\n   Run: {s['command']}{cost(s)}" for i, s in enumerate(steps, 1))
 
 

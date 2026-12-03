@@ -238,6 +238,9 @@ si les réponses ont bougé ou si la nouvelle page a été citée. La boucle com
   vous êtes nommé, et le scan planifié le tient à jour. C'est gratuit.
 - **Vos propres agents de code comme moteurs.** Ajoutez `claude_code`, `codex` ou `gemini_cli` à `engines` et les mêmes questions
   vont à cet agent sur votre machine, pour qu'un outil de développement voie si les agents de code le recommandent. Chacun utilise votre propre forfait, pas Treg.
+- **Votre propre clé de routeur comme moteurs.** Avec une clé OpenRouter, ou toute adresse compatible OpenAI, ajoutez `api:` et le nom
+  d'un modèle à `engines` et les questions vont à ce modèle sur votre compte, sans clé Treg. Ce sont des réponses d'API, qui
+  diffèrent de ce que montrent les applications, donc le rapport les liste à part. [Comment faire](docs/own-key.md).
 - **Vos données en fichiers.** `marmalade export` écrit les chiffres, le plan et chaque réponse stockée en CSV, et
   `marmalade report --md` écrit une version courte en Markdown pour une pull request ou un wiki.
 - **Plusieurs clients.** `marmalade overview` lit le dossier de projet de chaque client et écrit une seule page : la

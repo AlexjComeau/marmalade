@@ -5,8 +5,11 @@ import os
 import re
 import sqlite3
 import tomllib
+import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from .engines import ROUTER_KEY
 
 CONFIG, DB = "marmalade.toml", "marmalade.db"
 PERSONAS = ("newcomer", "shopper", "expert", "names_competitor", "names_you")
@@ -46,6 +49,14 @@ language = ""                # the report's own language: en, es, fr, de, pt, ja
 # Treg (treg.to) is the service that asks the AI engines for you. Your key goes in .env, not here.
 [treg]
 tag = "marmalade"            # shows up in your Treg usage report
+
+# A router of your own, for engines named "api:MODEL" in the list above, such as "api:perplexity/sonar". No Treg key is
+# needed for those. They are API answers: what a model says to software, not what its maker's app shows a buyer.
+# [router]
+# base_url = "https://openrouter.ai/api/v1"   # OpenRouter, or any address that speaks the OpenAI chat format
+# key_env = "OPENROUTER_API_KEY"              # the NAME of the variable in .env that holds the key. Never the key itself
+# search = true                               # let the model search the web (an OpenRouter feature); false asks from its memory
+# est = 0.02                                  # dollars per answer, for the price shown before a scan
 
 # Same name as another product? Describe it here, and answers about that one are left out.
 # [[namesake]]
@@ -108,6 +119,7 @@ class Config:
     report_title: str = ""           # a line under the report's heading, such as the client's name; the overview shows it too
     report_language: str = "en"      # the language of the report's labels and sentences: [report] language, else `language`
     niche: list = field(default_factory=list)   # what buyers in your niche write ("Shopify"): the report splits the numbers by it
+    router: dict = field(default_factory=dict)  # [router]: base_url, key_env, search, est, for the engines named api:MODEL
 
     @property
     def brands(self):
@@ -125,9 +137,9 @@ class Config:
 ENV_FILE = ".env"
 
 
-def load_env(root="."):
-    """Read TREG_* and MARMALADE_* from the project's .env, so cron and launchd need no shell setup.
-    Values already in the environment win. Returns the names it set."""
+def load_env(root=".", also=(ROUTER_KEY,)):
+    """Read TREG_* and MARMALADE_* from the project's .env, and the key of a router of your own (`also`), so cron and
+    launchd need no shell setup. Values already in the environment win. Returns the names it set."""
     path, got = Path(root) / ENV_FILE, []
     if not path.exists():
         return got
@@ -137,7 +149,7 @@ def load_env(root="."):
             continue
         key, value = line.split("=", 1)
         key, value = key.strip(), value.strip().strip("'\"")
-        if key.startswith(("TREG_", "MARMALADE_")) and value and key not in os.environ:
+        if (key.startswith(("TREG_", "MARMALADE_")) or key in also) and value and key not in os.environ:
             os.environ[key] = value
             got.append(key)
     return got
@@ -213,6 +225,39 @@ def _nth(i):
     return f"{i}{'th' if 10 <= i % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(i % 10, 'th')}"
 
 
+def _router(d):
+    """[router] -> the settings for engines asked through a router of your own, each checked. The key is never written
+    here: `key_env` is the name of the variable that holds it, and a value that looks like a key is refused."""
+    t = _table(d, "router")
+    out = {}
+    url = _str(t, "base_url", "[router] base_url")
+    if url:
+        parts = urllib.parse.urlsplit(url)
+        local = (parts.hostname or "") in ("localhost", "127.0.0.1", "::1")
+        if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
+            raise SystemExit(f'{CONFIG}: [router] base_url must be an address such as "https://openrouter.ai/api/v1".')
+        if parts.scheme == "http" and not local:
+            raise SystemExit(f"{CONFIG}: [router] base_url must start with https, so the key is never sent in the clear. Plain http is for a router on this machine.")
+        out["base_url"] = url.rstrip("/")
+    name = _str(t, "key_env", "[router] key_env")
+    if name:
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{1,63}", name) or name.lower().startswith(("sk_", "sk-")):
+            raise SystemExit(f'{CONFIG}: [router] key_env is the name of the variable that holds the key, such as "OPENROUTER_API_KEY". '
+                             "Put the key itself in .env, never in this file.")
+        if name.upper().startswith(("TREG_", "MARMALADE_")):       # the Treg key and the webhook addresses go to their own hosts only
+            raise SystemExit(f"{CONFIG}: [router] key_env cannot be {name}. That variable is sent to its own service and never to a router. "
+                             "Give the router's key a name of its own.")
+        out["key_env"] = name
+    if "search" in t:
+        out["search"] = _bool(t, "search", "[router] search", True)
+    if "est" in t:
+        est = _number(t, "est", "[router] est", 0.02)
+        if est < 0:
+            raise SystemExit(f"{CONFIG}: [router] est is dollars per answer and cannot be below zero.")
+        out["est"] = est
+    return out
+
+
 def load(root="."):
     """marmalade.toml -> Config. Every mistake a person can make in the file ends in one plain sentence."""
     root = Path(root)
@@ -263,6 +308,9 @@ def load(root="."):
     facts = _str(scan, "facts", "[scan] facts", "facts.md")
     if not (root / facts).resolve().is_relative_to(root.resolve()):
         raise SystemExit(f'{CONFIG}: [scan] facts must be a file inside this project folder, such as "facts.md".')
+    router = _router(d)
+    if router.get("key_env"):                   # a router key under a name of your own may also live in this project's .env
+        load_env(root, also=(router["key_env"],))
     return Config(root, brand, comps, prompts, _strings(scan.get("engines"), "[scan] engines") or ["chatgpt", "gemini", "perplexity"],
                   home[0], _number(scan, "max_cost", "[scan] max_cost", 2.0), facts,
                   _str(treg, "tag", "[treg] tag", "marmalade"), home[1],
@@ -272,7 +320,8 @@ def load(root="."):
                   judge=_bool(scan, "judge", "[scan] judge", True), report_url=_str(_table(d, "report"), "url", "[report] url"),
                   report_title=_str(_table(d, "report"), "title", "[report] title")[:120],
                   report_language=(_str(_table(d, "report"), "language", "[report] language") or _str(scan, "language", "[scan] language", "en") or "en").strip().lower()[:8],
-                  niche=[b["niche"].strip()] if isinstance(b.get("niche"), str) and b["niche"].strip() else _strings(b.get("niche") or None, "[brand] niche"))
+                  niche=[b["niche"].strip()] if isinstance(b.get("niche"), str) and b["niche"].strip() else _strings(b.get("niche") or None, "[brand] niche"),
+                  router=router)
 
 
 def quote(v):
@@ -298,6 +347,7 @@ SCHEMA = '''
 create table if not exists answers (
   id integer primary key, day text, prompt text, topic text, persona text, engine text, rep integer default 0,
   answered int, text text, brands text, urls text, queries text, cost real default 0, grade text, country text not null,
+  via text,
   unique (day, prompt, country, engine, rep));
 create table if not exists actions (
   id text primary key, kind text, title text, why text, evidence text, prompts text, target text,
@@ -312,7 +362,8 @@ create table if not exists scans (id integer primary key, day text, started text
 
 ANSWER_COLUMNS = ("id", "day", "prompt", "topic", "persona", "engine", "rep", "answered", "text", "brands", "urls", "queries", "cost", "grade")
 ACTION_COLUMNS = ("id", "kind", "title", "why", "evidence", "prompts", "target", "score", "status", "handoff", "created", "updated", "baseline")
-SCHEMA_VERSION = 3               # pragma user_version: 1 one answer per question and day, 2 repeats and queries, 3 countries and handoffs
+SCHEMA_VERSION = 4               # pragma user_version: 1 one answer per question and day, 2 repeats and queries, 3 countries and handoffs,
+                                 # 4 where a router's answer came from (the via column)
 LOCKED = (f"{DB} is in use by another Marmalade (a scan, the MCP server or a report). Wait for it to finish, or close it, "
           "and run the command again.")
 NEEDED = {"day", "prompt", "engine", "answered", "text"}         # a table without these is not an answers history
@@ -336,6 +387,8 @@ def _migrate(c, root="."):
     answer was asked in the project's country, so those rows get it from marmalade.toml."""
     cols = {r[1] for r in c.execute("pragma table_info(answers)")}
     if {"rep", "country"} <= cols:
+        if "via" not in cols:                   # added for answers asked through a router: one empty column, nothing rebuilt
+            c.execute("alter table answers add column via text")
         return
     if not NEEDED <= cols:
         raise SystemExit(f"{DB} is in an older layout that could not be updated (its answers table has no {', '.join(sorted(NEEDED - cols))} column). The file was left as it was.")
@@ -424,7 +477,7 @@ def rows(conn, sql, args=()):
     out = []
     for r in conn.execute(sql, args):
         d = dict(r)
-        for k in ("brands", "urls", "queries", "evidence", "prompts", "grade", "baseline"):
+        for k in ("brands", "urls", "queries", "evidence", "prompts", "grade", "baseline", "via"):
             if k in d and isinstance(d[k], str):
                 try:
                     d[k] = json.loads(d[k])

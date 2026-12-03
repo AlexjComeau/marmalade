@@ -35,7 +35,15 @@ questions name you, who is named when you are not, and the pages ChatGPT cited.
 ## Which AI engines does it track?
 
 ChatGPT, Gemini, Perplexity, Google AI Mode, Google AI Overviews, Copilot and Claude. Each one is asked
-the way a buyer would ask it, with web search on.
+the way a buyer would ask it, with web search on. You can add the coding agents on your machine (Claude Code,
+Codex, Gemini CLI) and any model on a router of your own, such as OpenRouter.
+
+## Can I use my own OpenRouter key and skip Treg?
+
+Yes, for models asked through their API. Put `OPENROUTER_API_KEY=...` in `.env`, name the models in `engines` as
+`api:` and the model's name, and a scan needs no Treg key. Grading works through OpenRouter too. These are API
+answers, which differ from what the ChatGPT or Gemini apps show a buyer, so the report lists them apart and the
+app engines still go through Treg. [Your own key](own-key.md) has the details.
 
 ## Can I self-host it? Where does my data go?
 
@@ -51,6 +59,8 @@ your config. There is no account with us and no telemetry. This is everything th
 - The report message, to Slack, Discord or Teams, when you have set a webhook.
 - With `marmalade draft`: the page brief and your facts file, to Claude through Treg, or to a coding agent
   on your machine if you choose one.
+- With an engine named `api:MODEL`: each question, to the router you set, on your own key. If grading runs
+  through OpenRouter, the grading details above go there in place of Treg.
 
 ## Can it show which AI bots read my site, and how much traffic AI sends me?
 
@@ -122,7 +132,8 @@ template in `examples/scheduled-scan/` it runs every week with no machine of you
 
 Treg is a catalog of tools behind one key. You sign up and pay at [treg.to](https://treg.to), and there is
 no Marmalade account. Marmalade uses nine of its tools: the seven engines, grading with Jev and AI search
-volume. That is why there is no scraper to maintain and no seven vendor accounts to open.
+volume. That is why there is no scraper to maintain and no seven vendor accounts to open. Models asked
+through a [router of your own](own-key.md) and the coding agents on your machine need no Treg key.
 
 ## Why is it called Marmalade?
 

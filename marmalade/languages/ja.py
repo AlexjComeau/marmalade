@@ -294,4 +294,12 @@ TABLE = {
     "Where each engine gets its answers: the share of its citations by kind of site.": "各エンジンが回答をどこから得ているか。サイトの種類別の引用の割合です。",
     "Pages the engines lean on, and who they name": "エンジンが頼るページと、そこで挙がる名前",
     "The most-cited pages that are not yours, and how many of the answers citing each one name each brand. A page whose answers name your competitors and not you is a page to get listed on.": "あなたのものではない最も引用されたページと、それぞれを引用する回答のうち各ブランドの名前を挙げた数です。回答が競合の名前を挙げてあなたを挙げないページは、掲載を狙うべきページです。",
+    "How it is asked": "質問の方法",
+    "App": "アプリ",
+    "API": "API",
+    "Coding agent": "コーディングエージェント",
+    "An app answer is what a buyer sees in that product. An API answer is what the maker's model says to software, and the two often differ.": "アプリの回答は、購入者がその製品で実際に目にするものです。APIの回答は、提供元のモデルがソフトウェアに返すもので、両者はしばしば異なります。",
+    "A coding agent answers on your own machine.": "コーディングエージェントは、あなた自身のマシンで回答します。",
+    "{lane}: named in {share} of {answers}": "{lane}: {answers}のうち{share}で言及",
+    "{engine} searched the web in {n} of {answers}.": "{engine}は{answers}のうち{n}件でウェブを検索しました。",
 }

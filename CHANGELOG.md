@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- New: ask any model through a router of your own, with no Treg key. Put `OPENROUTER_API_KEY=...` in `.env`, name
+  a model in `engines` as `api:` and its name at the router, such as `"api:perplexity/sonar"`, and its questions go
+  to OpenRouter on your account. By default each model is offered web search, with your country, and the sources it
+  cites are stored as citations. `[router]` in `marmalade.toml` points at any other address that speaks the OpenAI
+  chat format, including Ollama or LM Studio on your machine. [docs/own-key.md](docs/own-key.md) has the setup, the
+  cost and the limits. This path was built from OpenRouter's published API and tested offline.
+- The report says how each engine is asked. "By engine" gains a "How it is asked" column: App, API or Coding
+  agent. When a project mixes them, one line under the table gives your share of answers for each. An API answer
+  often differs from what the app shows a buyer, so a model asked through a router is labelled "(API)" everywhere
+  and is never passed off as the app. No existing number changes.
+- Every answer from a router stores where it came from: the model that answered, the provider that served it,
+  whether web search was offered and how many searches ran. The report says in how many answers each model
+  searched. The database gains one column for this on first open, and nothing in it is lost.
+- Grading without a Treg key. With an OpenRouter key and no Treg key, Jev is asked through OpenRouter, which serves
+  it directly, and the price line says so. With neither, a scan of router engines says its answers are not graded
+  and carries on.
+- `doctor`, `status`, `start` and the price before a scan follow the keys a project needs. A project whose engines
+  are all a router's models or coding agents is no longer asked for a Treg key, and its first look asks its own
+  engines. `doctor` shows the router, whether its key is set and whether web search is on. At the key step, `start`
+  says when this machine already has an OpenRouter key or a coding agent, and where to read about using them.
+- A router's key is read from the shell or `.env`, goes only to the router's address, over https unless the router
+  is on this machine, is never printed and is taken out of error text. `TREG_TOKEN` and `MARMALADE_` variables
+  cannot be named as a router's key.
+- The tests on Windows are now required to pass, on Python 3.12 to 3.15.
 - Fixed: on Windows with Python 3.12 to 3.14, the repository's own checks (`scripts/verify.py` and the language
   table check) stopped on a character the console could not show. They now print "?" in its place, and the
   checks they run speak UTF-8 to each other. A leftover folder named `build` no longer hides the build tool

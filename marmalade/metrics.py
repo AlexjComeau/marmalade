@@ -14,7 +14,8 @@ import re
 from collections import Counter, defaultdict
 
 from . import config, engines as engines_, score
-from .engines import ENGINES
+from .engines import ENGINES, SURFACES
+from .engines import surface as asked_through
 
 QUIET = "no AI answer shown"
 
@@ -70,6 +71,16 @@ def _brand_stats(answers, b):
             "position": sum(pos) / len(pos) if pos else None,
             "judged": len(judged), "recommended": sum(1 for a in judged if a["grade"].get("recommended") == b.name and b.name in a["brands"]) / len(judged) if judged else None,
             "toned": len(tones), "positive": sum(1 for t in tones if t == "positive") / len(tones) if tones else None}
+
+
+def _searched(answers):
+    """For a model asked through a router: was web search asked for, and in how many answers did the model use it
+    -> {"search", "searched"}, or {} for every other engine and for answers stored before this was kept."""
+    known = [a["via"] for a in answers if isinstance(a.get("via"), dict)]
+    if not known:
+        return {}
+    return {"search": any(v.get("search") for v in known), "searched": sum(1 for v in known if (v.get("searches") or 0) > 0),
+            "search_known": sum(1 for v in known if "searches" in v)}
 
 
 def _describing(name, answers, used, cfg):
@@ -206,7 +217,11 @@ def compute(conn, cfg, days=30, today=None):
         by_country[a["country"]].append(a)
         by_day[a["day"]].append(a)
 
-    engines = [dict(_brand_stats(v, cfg.brand), engine=k) for k, v in sorted(by_engine.items())]
+    engines = [dict(_brand_stats(v, cfg.brand), engine=k, surface=asked_through(k), **_searched(v)) for k, v in sorted(by_engine.items())]
+    by_lane = defaultdict(list)                      # how each answer was asked: the app a buyer uses, the maker's API, a coding agent here
+    for a in scored_:
+        by_lane[asked_through(a["engine"])].append(a)
+    lanes = [dict(_brand_stats(by_lane[k], cfg.brand), lane=k, engines=len({a["engine"] for a in by_lane[k]})) for k in SURFACES if by_lane.get(k)]
     meta = {(p["text"], p["country"]): p for p in cfg.prompts}
     tongue = lambda key: (meta.get(key) or {}).get("language") or cfg.language.lower()
     countries = [dict(_brand_stats(v, cfg.brand), country=k, languages=sorted({tongue((a["prompt"], k)) for a in v}),
@@ -310,7 +325,7 @@ def compute(conn, cfg, days=30, today=None):
          "roster": [{"name": b.name, "aliases": list(b.aliases), "own": b.own} for b in cfg.brands],
          "health": health(conn), "changes": changes(conn, cfg), "untracked": others,
          "confused": sum(1 for a in everything if (a.get("grade") or {}).get("confused_with")),
-         "me": me, "before": before, "board": board, "engines": engines, "countries": countries, "segments": segments, "topics": topics, "prompts": prompts,
+         "me": me, "before": before, "board": board, "engines": engines, "lanes": lanes, "countries": countries, "segments": segments, "topics": topics, "prompts": prompts,
          "trend": trend, "trend_names": [cfg.brand.name] + top, "tone_trend": mood, "misses": misses, "sources": sources, "searches": searches(scored_),
          "stability": {"groups": len(twice), "agree": sum(1 for v in twice if len(set(v)) == 1) / len(twice)} if twice else None,
          "latest": {"day": last_day, "answers": dict(latest)},

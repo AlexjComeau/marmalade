@@ -21,6 +21,9 @@ Nothing leaves until you run a command that needs it. Each line names the comman
   account with its maker.
 - **Coding agents as engines** (`claude_code`, `codex`, `gemini_cli` in `engines`): your questions go to
   that program on your machine, so to its maker under your own plan, not through Treg.
+- **A router of your own** (`api:MODEL` in `engines`): each question, the model's name, and your country when
+  web search is on, go to the router you set (OpenRouter unless `[router]` names another), on your own key and
+  not through Treg. With no Treg key and an OpenRouter key, the grading details above go to OpenRouter instead.
 - **Plain web requests**: to your own site (`audit`, `init --site`), to the public pages the engines cite
   (`why`, `brief`, and `check` when you give it a URL), and to a draft URL you give `check`. These requests
   carry the address and a User-Agent that names Marmalade, nothing else of yours.
@@ -28,8 +31,10 @@ Nothing leaves until you run a command that needs it. Each line names the comman
   nowhere else. Nothing is posted unless you set one.
 - **Your Treg key**: to treg.to only. Each Treg call also carries a tag that names Marmalade, so your Treg
   usage page can tell its calls apart.
+- **Your router's key**: to the router's address only.
 
 Treg's own policy covers what Treg receives, and each engine's policy covers what Treg passes on to it.
+A router's policy covers what you send through it.
 Marmalade adds no identifier of its own to any of these calls.
 
 ## What is stored, and where

@@ -377,6 +377,35 @@ def _markets(markets, L=EN):
     return L("asked in {markets}", markets=L.names([L("{country} ({language})", country=L.country(c), language=L.language(l_)) for c, l_ in pairs], cap=6))
 
 
+LANES = {"app": "App", "api": "API", "agent": "Coding agent"}       # how an engine is asked, as the By engine table says it
+
+
+def _lane(s):
+    """An engine row's lane. Rows computed before lanes were kept get theirs from the engine table."""
+    return s.get("surface") or ENGINES.get(s["engine"], {}).get("surface", "app")
+
+
+def _lanes_note(m, L=EN):
+    """Under the By engine table, as HTML: what an app answer and an API answer are and each kind's share, when a
+    project mixes kinds; and for a model asked through a router with search on, how often it searched. "" when
+    there is nothing to say."""
+    lanes = m.get("lanes") or []
+    said = []
+    if len(lanes) > 1:
+        kinds = {x["lane"] for x in lanes}
+        if {"app", "api"} <= kinds:
+            said.append(L("An app answer is what a buyer sees in that product. An API answer is what the maker's model says to software, and the two often differ."))
+        if "agent" in kinds:
+            said.append(L("A coding agent answers on your own machine."))
+        said.append(L.names([L("{lane}: named in {share} of {answers}", lane=L(LANES[x["lane"]]), share=pct(x["visibility"]), answers=L.n(x["answers"], "answer"))
+                             for x in lanes], cap=3) + ".")
+    label = lambda x: ENGINES.get(x, {}).get("label", x)
+    for s in m.get("engines") or []:
+        if s.get("search") and s.get("search_known"):
+            said.append(L("{engine} searched the web in {n} of {answers}.", engine=html.escape(label(s["engine"])), n=s["searched"], answers=L.n(s["search_known"], "answer")))
+    return L.sp.join(said)
+
+
 def covers(m, L=EN):
     """What the answers cover, in a sentence. It says how many of your questions and engines a scan used, and the market."""
     c = m.get("coverage") or {}
@@ -557,13 +586,16 @@ def render(m, actions, site, demo=False, title="", lang="en"):
             f'{e(label(s["engine"]))} {s["answers"]}' + (" (" + L("{failed} of {asked} failed in the last scan", failed=failed[s["engine"]]["failed"], asked=failed[s["engine"]]["asked"]) + ")" if failed.get(s["engine"], {}).get("failed") else "")
             for s in m["engines"]))}</p>')
     elif m["engines"]:
-        h.append(f'<h2>{L("By engine")}</h2><div class="card scroll"><table><tr><th>{L("Engine")}</th><th class="n">{L("Visibility")}</th><th class="n">{L("Citation share")}</th><th class="n">{L("Avg position")}</th><th class="n">{L("Answers")}</th><th class="n">{L("Failed in last scan")}</th></tr>')
+        h.append(f'<h2>{L("By engine")}</h2><div class="card scroll"><table><tr><th>{L("Engine")}</th><th>{L("How it is asked")}</th><th class="n">{L("Visibility")}</th><th class="n">{L("Citation share")}</th><th class="n">{L("Avg position")}</th><th class="n">{L("Answers")}</th><th class="n">{L("Failed in last scan")}</th></tr>')
         for s in sorted(m["engines"], key=lambda s: -s["visibility"]):
             pos = "-" if s["position"] is None else f'{s["position"]:.1f}'
             f_ = failed.get(s["engine"])
             fail = "-" if not f_ else (L("{failed} of {asked}", failed=f_["failed"], asked=f_["asked"]) + (f' <b>{L("check")}</b>' if f_["degraded"] else ""))
-            h.append(f'<tr><td>{e(label(s["engine"]))}</td><td class="n">{pct(s["visibility"])}</td><td class="n">{pct(s["citation"])}</td><td class="n">{pos}</td><td class="n">{s["answers"]}</td><td class="n">{fail}</td></tr>')
+            h.append(f'<tr><td>{e(label(s["engine"]))}</td><td>{L(LANES[_lane(s)])}</td><td class="n">{pct(s["visibility"])}</td><td class="n">{pct(s["citation"])}</td><td class="n">{pos}</td><td class="n">{s["answers"]}</td><td class="n">{fail}</td></tr>')
         h.append("</table></div>")
+        note = _lanes_note(m, L)
+        if note:
+            h.append(f'<p class="note">{note}</p>')
 
     if several:
         h.append(f'<h2>{L("By country")}</h2><p class="note">{L("The numbers for each country the questions were asked in.")}</p><div class="card scroll"><table><tr><th>{L("Country")}</th>'
@@ -821,8 +853,11 @@ def markdown(m, actions):
     prof = m.get("profile") or {}
     if prof.get("quotes"):
         out += ["", f"## How the engines describe {m['brand']}", ""] + [f"> {_md(q['sentence'])}\n>\n> {_md(q['label'])}\n" for q in prof["quotes"]]
-    out += ["", "## By engine", "", "| Engine | Visibility | Citation share | Answers |", "| - | - | - | - |"]
-    out += [f"| {engine(s['engine'])} | {pct(s['visibility'])} | {pct(s['citation'])} | {s['answers']} |" for s in sorted(m["engines"], key=lambda s: -s["visibility"])]
+    out += ["", "## By engine", "", "| Engine | How it is asked | Visibility | Citation share | Answers |", "| - | - | - | - | - |"]
+    out += [f"| {engine(s['engine'])} | {LANES[_lane(s)]} | {pct(s['visibility'])} | {pct(s['citation'])} | {s['answers']} |" for s in sorted(m["engines"], key=lambda s: -s["visibility"])]
+    lanes = re.sub(r"<[^>]+>", "", html.unescape(_lanes_note(m)))
+    if lanes:
+        out += ["", lanes]
     several = len(m.get("countries") or []) > 1
     if several:
         out += ["", "## By country", "", "| Country | Questions | Visibility | Citation share | Answers |", "| - | - | - | - | - |"]

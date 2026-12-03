@@ -238,6 +238,9 @@ se as respostas mudaram ou se a nova página foi citada. O ciclo completo, passo
   citado, e a varredura agendada o mantém atualizado. É grátis.
 - **Os seus próprios agentes de código como mecanismos.** Adicione `claude_code`, `codex` ou `gemini_cli` a `engines` e as mesmas
   perguntas vão para esse agente na sua máquina, para que uma ferramenta de desenvolvimento veja se os agentes de código a recomendam. Cada um usa o seu próprio plano, não o Treg.
+- **A sua própria chave de roteador como mecanismos.** Com uma chave do OpenRouter, ou qualquer endereço compatível com a OpenAI, adicione
+  `api:` e o nome de um modelo a `engines` e as perguntas vão para esse modelo na sua conta, sem chave do Treg. São respostas de API,
+  que diferem do que os apps mostram, por isso o relatório as lista à parte. [Como fazer](docs/own-key.md).
 - **Seus dados em arquivos.** `marmalade export` grava os números, o plano e todas as respostas guardadas em CSV, e
   `marmalade report --md` grava uma versão curta em Markdown para um pull request ou uma wiki.
 - **Vários clientes.** `marmalade overview` lê a pasta de projeto de cada cliente e grava uma única página: a

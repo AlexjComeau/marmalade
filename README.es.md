@@ -238,6 +238,9 @@ dice si las respuestas cambiaron o si la página nueva fue citada. El ciclo comp
   apareces, y el escaneo programado la mantiene al día. Es gratis.
 - **Tus propios agentes de código como motores.** Añade `claude_code`, `codex` o `gemini_cli` a `engines` y las mismas preguntas
   van a ese agente en tu máquina, para que una herramienta de desarrollo vea si los agentes de código la recomiendan. Cada uno usa tu propio plan, no Treg.
+- **Tu propia clave de router como motores.** Con una clave de OpenRouter, o cualquier dirección compatible con OpenAI, añade `api:` y
+  el nombre de un modelo a `engines` y las preguntas van a ese modelo en tu cuenta, sin clave de Treg. Son respuestas de API, que
+  difieren de lo que muestran las apps, así que el informe las lista aparte. [Cómo](docs/own-key.md).
 - **Tus datos como archivos.** `marmalade export` escribe las cifras, el plan y cada respuesta guardada como CSV, y
   `marmalade report --md` escribe una versión corta en Markdown para un pull request o una wiki.
 - **Varios clientes.** `marmalade overview` lee la carpeta de proyecto de cada cliente y escribe una sola página: la

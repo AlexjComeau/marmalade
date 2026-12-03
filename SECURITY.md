@@ -8,12 +8,18 @@ place Marmalade writes the key is that `.env` file, when you type it into `marma
 stays hidden, and on Mac and Linux the file is made readable by your user alone. Marmalade never prints
 it. Keep the key out of `marmalade.toml` and out of git: `marmalade init` and `marmalade start` add
 `.env` to the project's `.gitignore`. The Slack webhook URL is handled the same way and is sent only to
-Slack. Only `TREG_*` and `MARMALADE_*` lines are read from `.env`.
+Slack. Only `TREG_*` and `MARMALADE_*` lines are read from `.env`, and the line for a router's key.
+
+The key for a router of your own (`OPENROUTER_API_KEY`, or the variable `[router] key_env` names) is read the
+same way and sent only to that router's address, as a header. The address must be https unless it is on this
+machine, a call to it never follows a redirect, and the key is taken out of any error text before it is shown.
+`TREG_TOKEN` and `MARMALADE_` variables cannot be named as a router's key.
 
 ## What leaves your machine
 
 - Each question, your country and language, to Treg, which passes them to the engine.
 - For grading (on by default, `judge = false` turns it off): the question, the answer, the brand names and domains, and your facts file, to Treg's judge tool, which runs Jev.
+- With an engine named `api:MODEL`: each question, the model's name, and your country when web search is on, to the router you set. With no Treg key and an OpenRouter key, grading sends its details to OpenRouter in place of Treg.
 - With `marmalade init --site`: your domain and product name, in one Perplexity call through Treg.
 - With `marmalade volume`: your topics, brand names and questions, to DataForSEO through Treg.
 - Plain web requests to your own site (`audit`, `init --site`) and to the public pages the engines cite
@@ -45,14 +51,14 @@ These hold for the current release and are covered by tests that run offline.
 
 | Area | Guaranteed | Not guaranteed |
 | - | - | - |
-| Spending | No call starts unless its estimate fits under `max_cost`, counting the calls under way; no single call may cost more than the smaller of 25 cents and the cap (Treg enforces it); a billed reply is never asked again; a refused key stops a scan at once | A hard ceiling: a call that costs more than its estimate is still paid for, so a scan can end over the cap by at most the calls under way times that gap, a few cents. A call cut off by a crash may be billed without being stored |
+| Spending | No call starts unless its estimate fits under `max_cost`, counting the calls under way; no single call may cost more than the smaller of 25 cents and the cap (Treg enforces it); a billed reply is never asked again; a refused key stops a scan at once | A hard ceiling: a call that costs more than its estimate is still paid for, so a scan can end over the cap by at most the calls under way times that gap, a few cents. A call cut off by a crash may be billed without being stored. A router of your own has no ceiling per call: an answer costs what the model bills, kept small by a limit of 3,000 tokens and 3 searches |
 | Page reads | Only http and https, only public addresses, checked by every address the name resolves to and by the connection itself; redirects re-checked; size and time limits; NAT64 and link-local ranges refused | A page that is public but hostile: its text reaches briefs and agents as evidence, with the note that it is evidence. That note is a convention, not a security boundary |
-| Keys | `TREG_TOKEN` and the webhook addresses are read from the shell or `.env`, sent only to their own hosts as headers, never printed, and never passed to a local coding agent | Anything a program running as your user can read: `.env` and `marmalade.db` are yours alone by file mode, not encrypted |
+| Keys | `TREG_TOKEN` and the webhook addresses are read from the shell or `.env`, sent only to their own hosts as headers, never printed, and never passed to a local coding agent. A router's key goes only to the router's address, over https or to this machine, is never printed, and cannot be `TREG_TOKEN` or a `MARMALADE_` variable | Anything a program running as your user can read: `.env` and `marmalade.db` are yours alone by file mode, not encrypted. A `marmalade.toml` you did not write: it names which variable is sent to which router, so read it before a paid command, as you would a script |
 | Local coding agents | Run in an empty folder with a short, allow-listed environment (their own sign-in variables, not yours), with no standard input, a timeout, and a question that cannot be read as a flag | What the agent itself may do: Marmalade does not restrict its tools. Give it a read-only mode through `MARMALADE_*_ARGS` (for Claude Code, `--disallowedTools Bash,Edit,Write`) when the questions could carry instructions |
 | The MCP server | No tool spends money; no tool reaches outside your machine apart from the page reads above; `check_page` reads only drafts; a line that is not JSON, not UTF-8 or cut short gets a parse error and the server goes on | Protection from a hostile client with access to the project folder: it can add questions and competitors and change action statuses, which is what the tools are for |
 | The report | Every value it prints is escaped; links are made only for http and https; it loads nothing from the network | Anything about where you publish it: it holds the full text of answers |
 
-Out of scope: a compromised Treg, a compromised coding agent, or another program running as your user.
+Out of scope: a compromised Treg, a compromised router, a compromised coding agent, or another program running as your user.
 
 ## Supported versions
 

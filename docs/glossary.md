@@ -8,6 +8,10 @@ Each entry is one or two sentences. The guides link here the first time they use
 
 **Engine.** One AI product Marmalade asks: ChatGPT, Gemini, Perplexity, Google AI Mode, Google AI Overviews, Copilot or Claude. In `marmalade.toml` and on the command line they are `chatgpt`, `gemini`, `perplexity`, `aimode`, `overview`, `copilot` and `claude` ([engines](engines.md)).
 
+**API answer.** What a model says when software asks it through its maker's API. It often differs from what the maker's app shows a buyer, so the report lists the two apart ([your own key](own-key.md)).
+
+**Router.** A service that passes a question to many models behind one key, such as OpenRouter. An engine named `api:MODEL` is asked through yours, with no Treg key.
+
 **Scan.** Asking every question on every engine you track, once. It costs money, and it asks only what has no answer yet that day, so a scan that stopped early picks up where it left off. `marmalade run` is a scan plus the analysis, the report and the message to Slack, Discord or Teams.
 
 **First look.** A small first scan: 10 questions on ChatGPT, Google AI Overviews and Perplexity, about 5 cents. `marmalade start` offers it before anything bigger.

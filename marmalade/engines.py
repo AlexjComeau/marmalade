@@ -1,8 +1,9 @@
-"""The answer engines, reached through Treg (https://treg.to): one key, one bill, seven engines.
+"""The answer engines. Seven are reached through Treg (https://treg.to): one key, one bill. Three are the coding
+agents on this machine. Any number more are models asked through a router of your own, named `api:` and the model.
 
-Each engine is one tool in Treg's catalog. `request` builds the call, `extract` turns the tool's
-reply into (answered, answer text, cited URLs). Treg reports what each call cost in a response
-header, so the amounts stored per answer are the billed ones, not estimates.
+Each Treg engine is one tool in Treg's catalog. `request` builds the call, `extract` turns a reply into (answered,
+answer text, cited URLs). Treg reports what each call cost in a response header and a router reports it in the reply,
+so the amounts stored per answer are the billed ones, not estimates.
 """
 import http.client
 import json
@@ -23,21 +24,56 @@ from . import __version__
 BASE = "https://treg.to"
 UA = f"marmalade/{__version__} (+https://treg.to)"
 
+ROUTER = "api:"           # an engine asked through a router of your own is named api: and then the model, such as api:openai/gpt-5.2
+ROUTER_URL = "https://openrouter.ai/api/v1"     # the router asked when marmalade.toml names none: OpenRouter
+ROUTER_KEY = "OPENROUTER_API_KEY"               # the variable its key is read from, unless [router] key_env names another
+ROUTER_EST, ROUTER_EST_PLAIN = 0.02, 0.002      # dollars per answer with web search on and off: a guess for the price shown before a
+                                                # scan, since models differ a hundredfold. What is stored is what the router billed
+ROUTER_TOKENS = 3000      # the longest answer a router's model is asked for
+ROUTER_SEARCHES = 3       # the most web searches one answer may run
+DECISIONS = "/api/alpha/decisions"              # where OpenRouter serves Jev: the address Treg's judge tool calls for us
+SURFACES = ("app", "api", "agent")              # how an engine is asked: the product a buyer uses, the maker's API, a coding agent here
+
+
+class _Engines(dict):
+    """The engine table. A model asked through a router has no row of its own: any name that is `api:` and then a
+    model is answered here, so every lookup elsewhere works for it unchanged. Going through the table gives the
+    built-in engines only."""
+
+    @staticmethod
+    def _made(key):
+        return isinstance(key, str) and key.startswith(ROUTER) and len(key) > len(ROUTER) and not re.search(r"[\s\"']", key)
+
+    def __missing__(self, key):
+        if self._made(key):
+            model = key[len(ROUTER):]
+            return dict(label=f"{model} (API)", tool=None, method="router", est=ROUTER_EST, router=True, model=model, surface="api")
+        raise KeyError(key)
+
+    def __contains__(self, key):
+        return dict.__contains__(self, key) or self._made(key)
+
+    def get(self, key, default=None):
+        return self[key] if key in self else default
+
+
 # est = dollars per answer, from Treg's catalog and our own runs (Nov 2026). Used for `doctor` and --dry-run only.
-ENGINES = {
-    "chatgpt":    dict(label="ChatGPT",             tool="cloro.ai-search.chatgpt.scrape",     method="POST", est=0.0028),
-    "gemini":     dict(label="Gemini",              tool="cloro.ai-search.gemini.scrape",      method="POST", est=0.0024),
-    "perplexity": dict(label="Perplexity",          tool="perplexity.web.answer.low",          method="POST", est=0.002),
-    "aimode":     dict(label="Google AI Mode",      tool="litescrape.google.serp.ai_mode",     method="GET",  est=0.00015),
-    "overview":   dict(label="Google AI Overviews", tool="litescrape.google.serp.ai_overview", method="GET",  est=0.00015),
-    "copilot":    dict(label="Copilot (Bing)",      tool="serpapi.x.bing-copilot",             method="GET",  est=0.015),
-    "claude":     dict(label="Claude",              tool="dataforseo.x.ai-optimization-claude-llm-responses-live", method="POST", est=0.065),
+# surface = how the engine is asked. An "app" answer is what a buyer sees in that product. An "api" answer is what the
+# maker's model says to software, which is not the same thing: Perplexity and Claude are asked that way here.
+ENGINES = _Engines({
+    "chatgpt":    dict(label="ChatGPT",             tool="cloro.ai-search.chatgpt.scrape",     method="POST", est=0.0028, surface="app"),
+    "gemini":     dict(label="Gemini",              tool="cloro.ai-search.gemini.scrape",      method="POST", est=0.0024, surface="app"),
+    "perplexity": dict(label="Perplexity",          tool="perplexity.web.answer.low",          method="POST", est=0.002, surface="api"),
+    "aimode":     dict(label="Google AI Mode",      tool="litescrape.google.serp.ai_mode",     method="GET",  est=0.00015, surface="app"),
+    "overview":   dict(label="Google AI Overviews", tool="litescrape.google.serp.ai_overview", method="GET",  est=0.00015, surface="app"),
+    "copilot":    dict(label="Copilot (Bing)",      tool="serpapi.x.bing-copilot",             method="GET",  est=0.015, surface="app"),
+    "claude":     dict(label="Claude",              tool="dataforseo.x.ai-optimization-claude-llm-responses-live", method="POST", est=0.065, surface="api"),
     # Not Treg tools: the coding agents on this machine, asked through their own commands. They cost nothing through
     # Treg and use your own plan with each one, so a developer tool can see whether coding agents recommend it.
-    "claude_code": dict(label="Claude Code",        tool=None, method="local", est=0.0, local=True),
-    "codex":       dict(label="Codex",              tool=None, method="local", est=0.0, local=True),
-    "gemini_cli":  dict(label="Gemini CLI",         tool=None, method="local", est=0.0, local=True),
-}
+    "claude_code": dict(label="Claude Code",        tool=None, method="local", est=0.0, local=True, surface="agent"),
+    "codex":       dict(label="Codex",              tool=None, method="local", est=0.0, local=True, surface="agent"),
+    "gemini_cli":  dict(label="Gemini CLI",         tool=None, method="local", est=0.0, local=True, surface="agent"),
+})
 # How each local engine is asked: its executable, the flags around the question, and the .env variable that adds flags
 # (such as a model). Claude Code and Gemini CLI print JSON; Codex writes its last message to a file.
 LOCAL = {
@@ -67,8 +103,13 @@ def unknown_text(names):
     for n in names:
         close = difflib.get_close_matches(str(n).lower(), list(ENGINES), n=1, cutoff=0.6)
         said.append(f"{n} (did you mean {close[0]}?)" if close else str(n))
-    return (f"Unknown engine: {', '.join(said) or '(none given)'}. Choose from {', '.join(ENGINES)}. "
-            "Engines are listed in marmalade.toml under [scan], or given with --engines.")
+    return (f"Unknown engine: {', '.join(said) or '(none given)'}. Choose from {', '.join(ENGINES)}, or name a model to ask "
+            f"through your own router as {ROUTER}MODEL. Engines are listed in marmalade.toml under [scan], or given with --engines.")
+
+
+def surface(engine):
+    """How an engine is asked: "app", "api" or "agent". A name nobody knows reads as an app, the oldest kind."""
+    return ENGINES.get(engine, {}).get("surface", "app")
 
 
 def claude_model():
@@ -174,6 +215,216 @@ def call(tool, payload, method="POST", tag="marmalade", max_cost=0.25, timeout=2
         text = str(e) or type(e).__name__
         kind = TIMEOUT if "timed out" in text.lower() or isinstance(e, TimeoutError) else NETWORK
         return json.dumps({"error": kind, "detail": text}), 0.0
+
+
+# ------------------------------------------------------------------ a router of your own
+# A model named `api:MODEL` is asked through a router that speaks the OpenAI chat format: OpenRouter unless
+# marmalade.toml names another under [router] (a LiteLLM proxy, a company gateway, Ollama on this machine). It needs no
+# Treg key. What comes back is what that model's API says, which is not what the maker's app shows a buyer, so every
+# such engine is labelled by its model and "(API)" and the report keeps the two kinds apart.
+
+
+class RouterError(TregError):
+    """The router refused the key (401) or says the account has no credit left (402): nothing more works through it
+    until that is fixed, so a scan stops at once, as it does for a refused Treg key."""
+
+
+def router_of(router=None):
+    """The router settings with their defaults filled in -> {"base_url", "key_env", "search", "est"}."""
+    r = dict(router or {})
+    r["base_url"] = str(r.get("base_url") or ROUTER_URL).rstrip("/")
+    r["key_env"] = str(r.get("key_env") or ROUTER_KEY)
+    r["search"] = True if r.get("search") is None else bool(r["search"])
+    r["est"] = r.get("est")
+    return r
+
+
+def router_host(router=None):
+    return urllib.parse.urlsplit(router_of(router)["base_url"]).hostname or ""
+
+
+def router_local(router=None):
+    """Is the router on this machine (Ollama, LM Studio, a proxy you run)? Such a router needs no key and bills nothing."""
+    return router_host(router) in ("localhost", "127.0.0.1", "::1")
+
+
+def is_openrouter(router=None):
+    host = router_host(router)
+    return host == "openrouter.ai" or host.endswith(".openrouter.ai")
+
+
+def router_key(router=None):
+    return os.environ.get(router_of(router)["key_env"]) or ""
+
+
+def router_ready(router=None):
+    """Can the router be asked: its key is set, or it is on this machine and needs none."""
+    return bool(router_key(router)) or router_local(router)
+
+
+def router_searches(router=None):
+    """Is web search asked for? Turning it on is OpenRouter's own feature: another gateway is asked plainly, and a
+    model that searches by itself there still returns its sources."""
+    return router_of(router)["search"] and is_openrouter(router)
+
+
+def est(engine, router=None):
+    """Dollars one answer from this engine is expected to cost, for the price shown before a scan."""
+    e = ENGINES[engine]
+    if not e.get("router"):
+        return e["est"]
+    r = router_of(router)
+    if isinstance(r["est"], (int, float)) and not isinstance(r["est"], bool) and r["est"] >= 0:
+        return float(r["est"])
+    return 0.0 if router_local(r) else (ROUTER_EST if router_searches(r) else ROUTER_EST_PLAIN)
+
+
+def via_treg(names):
+    """Is any of these engines asked through Treg: neither a coding agent on this machine nor a model on your own router?"""
+    return any(not ENGINES[e].get("local") and not ENGINES[e].get("router") for e in names if e in ENGINES)
+
+
+def paid_through(names, judge=False, router=None):
+    """Who bills for a scan of these engines, in words: "Treg", the router's host, or "Treg and" the host."""
+    route = judge_route(router) if judge else None
+    treg = via_treg(names) or (bool(judge) and route != "router")
+    own = (any(ENGINES[e].get("router") for e in names if e in ENGINES) and not router_local(router)) or route == "router"
+    if own:
+        return f"Treg and {router_host(router)}" if treg else router_host(router)
+    return "Treg"
+
+
+def judge_route(router=None):
+    """Who can grade: "treg" when TREG_TOKEN is set, "router" when the router is OpenRouter with its key (it serves
+    Jev itself, at the address Treg's judge tool calls), else None."""
+    if os.environ.get("TREG_TOKEN"):
+        return "treg"
+    return "router" if is_openrouter(router) and router_key(router) else None
+
+
+def needs_treg(names, judge=False, router=None):
+    """Does a scan of these engines need the Treg key? An engine asked through Treg does. So does grading, unless
+    OpenRouter can do it on the key in hand, or the scan asks a router's models, which go on ungraded and say so."""
+    own = any(ENGINES[e].get("router") for e in names if e in ENGINES)
+    return via_treg(names) or (bool(judge) and not own and judge_route(router) != "router")
+
+
+def _said(body):
+    """The sentence in a router's error body ({"error": {"message": ...}}), or the body's first words."""
+    try:
+        err = json.loads(body).get("error")
+        msg = err.get("message") if isinstance(err, dict) else err
+        return str(msg)[:200] if msg else ""
+    except (ValueError, AttributeError, TypeError):
+        return _CTRL.sub("", str(body))[:200]
+
+
+def _seconds(headers):
+    after = ((headers.get("Retry-After") if headers else "") or "").strip()
+    return float(after) if after.replace(".", "", 1).isdigit() else None
+
+
+def router_request(model, prompt, country="US", router=None):
+    """The chat request for one question. With search on, OpenRouter's web search tool is offered and the model decides
+    whether to use it, as the apps do; the country goes with it, which a provider's own search honours."""
+    body = {"model": model, "messages": [{"role": "user", "content": prompt}], "max_tokens": ROUTER_TOKENS}
+    if router_searches(router):
+        cc = re.sub(r"[^A-Za-z]", "", (country or "").split("-")[0])[:2].upper()
+        params = {"max_uses": ROUTER_SEARCHES}
+        if len(cc) == 2:
+            params["user_location"] = {"type": "approximate", "country": cc}
+        body["tools"] = [{"type": "openrouter:web_search", "parameters": params}]
+    return body
+
+
+def router_call(router, payload, path="/chat/completions", timeout=240, opener=None):
+    """One call to the router -> (raw body, dollars billed). `path` is added to the router's address, or replaces its
+    path when it starts at the root, as OpenRouter's Decisions API does. A call that fails on the way comes back as
+    an error body with no charge, in the form `fault` reads; only a refused key or an empty account raises."""
+    r = router_of(router)
+    host, key = router_host(r), router_key(r)
+    if not key and not router_local(r):
+        raise RouterError(f"{r['key_env']} is not set, so nothing was asked through {host}. Put {r['key_env']}=... in a .env file in the project folder.")
+    root = "{0.scheme}://{0.netloc}".format(urllib.parse.urlsplit(r["base_url"]))
+    url = (root + path) if path.startswith("/api/") else (r["base_url"] + path)
+    headers = {"Content-Type": "application/json", "User-Agent": f"marmalade/{__version__}"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers=headers, method="POST")
+    hide = lambda s: s.replace(key, "[key]") if key else s          # an error that quotes the request must not print the key
+    try:
+        with (opener or _open)(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        said = hide(_said(e.read().decode("utf-8", "replace")[:600]))
+        if e.code == 401:
+            raise RouterError(f"{host} refused the key (401). Check {r['key_env']}. {said}".strip())
+        if e.code == 402:
+            raise RouterError(f"{host} says the account has no credit left (402). Add credit there, then run the same command: it asks only what is missing. {said}".strip())
+        if e.code == 429:
+            return json.dumps({"error": RATE_LIMITED, "status": 429, "retry_after": _seconds(e.headers), "body": said}), 0.0
+        if e.code in (502, 503, 504):
+            return json.dumps({"error": UNAVAILABLE, "status": e.code, "retry_after": _seconds(e.headers), "body": said}), 0.0
+        if e.code == 408:
+            return json.dumps({"error": TIMEOUT, "status": 408, "body": said}), 0.0
+        return json.dumps({"error": f"{host} turned the request down ({e.code}): {said}"[:300], "status": e.code}), 0.0
+    except (urllib.error.URLError, http.client.HTTPException, OSError) as e:     # no network, a dropped connection, a timeout
+        text = hide(str(e) or type(e).__name__)
+        kind = TIMEOUT if "timed out" in text.lower() or isinstance(e, TimeoutError) else NETWORK
+        return json.dumps({"error": kind, "detail": text}), 0.0
+    try:                                        # a failure while the model answers can ride on a 200: at the top, or beside the choice
+        d = json.loads(raw)
+        first = (d.get("choices") or [{}])[0] if isinstance(d.get("choices"), list) else {}
+        err = d.get("error") or (first.get("error") if isinstance(first, dict) else None)
+        usage = d.get("usage") if isinstance(d.get("usage"), dict) else {}
+        cost = usage.get("cost")
+        cost = float(cost) if isinstance(cost, (int, float)) and not isinstance(cost, bool) and cost > 0 else 0.0
+        if err and not cost:
+            code = err.get("code") if isinstance(err, dict) else None
+            said = hide(_said(json.dumps({"error": err})))
+            if code == 429:
+                return json.dumps({"error": RATE_LIMITED, "status": 429, "retry_after": None, "body": said}), 0.0
+            if code in (502, 503, 504):
+                return json.dumps({"error": UNAVAILABLE, "status": code, "body": said}), 0.0
+            return json.dumps({"error": f"{host} could not answer: {said}"[:300], "status": code}), 0.0
+        return raw, cost
+    except (ValueError, AttributeError, TypeError, IndexError):
+        return raw, 0.0
+
+
+def ask_router(engine, prompt, country="US", router=None, **kw):
+    """Ask one model through the router -> (raw reply, dollars billed). The reply is stamped with whether search was
+    asked for, so the answer's record can say so."""
+    search = router_searches(router)
+    raw, cost = router_call(router, router_request(ENGINES[engine]["model"], prompt, country, router), **{k: v for k, v in kw.items() if k in ("timeout", "opener")})
+    try:
+        d = json.loads(raw)
+        if isinstance(d, dict) and "choices" in d:
+            d["marmalade"] = {"search": search}
+            raw = json.dumps(d)
+    except ValueError:
+        pass
+    return raw, cost
+
+
+def via(engine, raw):
+    """Where an answer came from, for the engines whose reply says -> {"model", "provider", "search", "searches"} with
+    what is known, or None. `search` is whether web search was asked for; `searches` is how many the model ran."""
+    if not ENGINES.get(engine, {}).get("router"):
+        return None
+    try:
+        d = json.loads(raw)
+    except ValueError:
+        return None
+    if not isinstance(d, dict) or not isinstance(d.get("choices"), list):
+        return None
+    usage = d.get("usage") if isinstance(d.get("usage"), dict) else {}
+    tools = usage.get("server_tool_use_details") if isinstance(usage.get("server_tool_use_details"), dict) else {}
+    n = tools.get("web_search_requests")
+    stamp = d.get("marmalade") if isinstance(d.get("marmalade"), dict) else {}
+    out = {"model": _CTRL.sub("", str(d.get("model") or ""))[:80] or None, "provider": _CTRL.sub("", str(d.get("provider") or ""))[:40] or None,
+           "search": bool(stamp.get("search")), "searches": n if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else None}
+    return {k: v for k, v in out.items() if v is not None}
 
 
 _TRACKING = ("utm_", "gclid", "fbclid", "msclkid", "srsltid", "mc_cid", "mc_eid", "igshid", "ref_src", "_hsenc", "_hsmi", "trk")
@@ -293,21 +544,26 @@ def ask_local(prompt, engine="claude_code", run=None):
     return json.dumps({"engine": engine, "result": out}), 0.0
 
 
-def ask(engine, prompt, country="US", tag="marmalade", retry_wait=20, language="en", search_queries=False, retries=2, sleep=time.sleep, **kw):
+def ask(engine, prompt, country="US", tag="marmalade", retry_wait=20, language="en", search_queries=False, retries=2, sleep=time.sleep, router=None, **kw):
     """Ask one engine one question -> (raw reply, dollars billed). A reply that was not billed and failed for a reason
     worth a retry (rate limited, unavailable, timed out, no network, empty) is asked again up to `retries` times, after
     the wait the engine asked for or `retry_wait` seconds doubled each time with a little jitter. A billed reply is
-    never retried, so nothing is paid for twice; the dollars of every call made are added up."""
+    never retried, so nothing is paid for twice; the dollars of every call made are added up. `router` is the
+    project's [router] table, used by the engines named `api:MODEL`."""
     if ENGINES[engine].get("local"):
         return ask_local(prompt, engine)
-    tool, method, payload = request(engine, prompt, country, language, search_queries)
-    raw, cost = call(tool, payload, method, tag, **kw)
+    if ENGINES[engine].get("router"):
+        once = lambda: ask_router(engine, prompt, country, router, **kw)
+    else:
+        tool, method, payload = request(engine, prompt, country, language, search_queries)
+        once = lambda: call(tool, payload, method, tag, **kw)
+    raw, cost = once()
     for attempt in range(1, retries + 1):
         kind = fault(raw, cost)
         if kind not in RETRIES or (kind == EMPTY and engine in NO_ANSWER_OK):
             break
         sleep(backoff(attempt, retry_wait, retry_after(raw) if kind == RATE_LIMITED else None))
-        again, more = call(tool, payload, method, tag, **kw)
+        again, more = once()
         raw, cost = again, cost + more
     return raw, cost
 
@@ -363,6 +619,17 @@ def _read(engine, d):
         urls = [x.get("link") for x in a.get("references") or []]
     elif ENGINES.get(engine, {}).get("local"):
         text = "" if d.get("is_error") else str(d.get("result") or "")     # links in the text are picked up by `extract`
+    elif ENGINES.get(engine, {}).get("router"):
+        first = (d.get("choices") or [{}])[0]
+        msg = first.get("message") if isinstance(first, dict) and isinstance(first.get("message"), dict) else {}
+        content = msg.get("content")
+        if isinstance(content, list):               # some gateways send the answer in parts
+            content = " ".join(str(c.get("text") or "") for c in content if isinstance(c, dict))
+        text = content if isinstance(content, str) else ""
+        notes = [a.get("url_citation") for a in msg.get("annotations") or [] if isinstance(a, dict) and a.get("type") == "url_citation"]
+        urls = [n.get("url") for n in notes if isinstance(n, dict)]
+        urls += [u for u in d.get("citations") or [] if isinstance(u, str)]         # Sonar's own list, when a gateway passes it on
+        urls += [s.get("url") for s in d.get("search_results") or [] if isinstance(s, dict)]
     elif engine == "claude":
         try:
             for item in d["tasks"][0]["result"][0]["items"]:
@@ -398,7 +665,7 @@ TONES = {"positive": "recommends {b} or describes it favourably", "neutral": "li
          "mixed": "favourable and unfavourable points, or doubts and caveats", "negative": "tells the reader to avoid {b}"}
 
 
-def judge(brand, facts, answer, tag="marmalade", named=None, question="", domains=None, others=(), **kw):
+def judge(brand, facts, answer, tag="marmalade", named=None, question="", domains=None, others=(), router=None, **kw):
     """Grade one answer with Jev -> (dict or None, cost). One call asks every question at once:
     - for each tracked brand in `named` (the order the answer names them): does the answer mean that product, or
       a common word or another company with the same name? And how does it present it?
@@ -442,7 +709,11 @@ def judge(brand, facts, answer, tag="marmalade", named=None, question="", domain
                      for b in dict.fromkeys([brand] + named))
     state = ("# Decision context\n\n" + (f"<question>{esc(question)}</question>\n\n" if question else "") + f"<brands>\n{esc(listed)}</brands>\n\n"
              + (f"<facts>{esc(facts[:3000])}</facts>\n\n" if facts else "") + f"<answer>{esc(answer[:JUDGE_CHARS])}</answer>")
-    raw, cost = call(JUDGE_TOOL, {"model": JUDGE_MODEL, "state": state, "questions": q}, "POST", tag, **kw)
+    asked = {"model": JUDGE_MODEL, "state": state, "questions": q}
+    if judge_route(router) == "router":         # no Treg key, and the router is OpenRouter: the same request goes to it directly
+        raw, cost = router_call(router, asked, DECISIONS, **{k: v for k, v in kw.items() if k in ("timeout", "opener")})
+    else:
+        raw, cost = call(JUDGE_TOOL, asked, "POST", tag, **kw)
     try:
         d = json.loads(raw)
         a = d["answers"]

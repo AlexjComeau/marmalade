@@ -294,4 +294,12 @@ TABLE = {
     "Where each engine gets its answers: the share of its citations by kind of site.": "D'où chaque moteur tire ses réponses : la part de ses citations par type de site.",
     "Pages the engines lean on, and who they name": "Les pages sur lesquelles les moteurs s'appuient, et qui elles nomment",
     "The most-cited pages that are not yours, and how many of the answers citing each one name each brand. A page whose answers name your competitors and not you is a page to get listed on.": "Les pages les plus citées qui ne sont pas les vôtres, et combien des réponses qui citent chacune nomment chaque marque. Une page dont les réponses nomment vos concurrents et pas vous est une page où il faut figurer.",
+    "How it is asked": "Comment la question est posée",
+    "App": "Application",
+    "API": "API",
+    "Coding agent": "Agent de code",
+    "An app answer is what a buyer sees in that product. An API answer is what the maker's model says to software, and the two often differ.": "Une réponse d'application est ce qu'un acheteur voit dans ce produit. Une réponse d'API est ce que le modèle de l'éditeur répond à un logiciel, et les deux diffèrent souvent.",
+    "A coding agent answers on your own machine.": "Un agent de code répond sur votre propre machine.",
+    "{lane}: named in {share} of {answers}": "{lane} : nommée dans {share} des {answers}",
+    "{engine} searched the web in {n} of {answers}.": "{engine} a cherché sur le web pour {n} des {answers}.",
 }

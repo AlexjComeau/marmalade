@@ -236,6 +236,9 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
   and the scheduled scan keeps it current. It is free.
 - **Your own coding agents as engines.** Add `claude_code`, `codex` or `gemini_cli` to `engines` and the same questions go to
   that agent on your machine, so a developer tool can see whether coding agents recommend it. Each uses your own plan, not Treg.
+- **Your own router key as engines.** With an OpenRouter key, or any address that speaks the OpenAI chat format, add `api:` and a
+  model's name to `engines` and the questions go to that model on your account, with no Treg key. These are API answers, which
+  differ from what the apps show, so the report lists them apart. [How](docs/own-key.md).
 - **Your data as files.** `marmalade export` writes the numbers, the plan and every stored answer as CSV, and
   `marmalade report --md` writes a short Markdown version for a pull request or a wiki.
 - **Several clients.** `marmalade overview` reads every client's project folder and writes one page: each
@@ -416,6 +419,8 @@ volume.
   Teams get a message only if you set a webhook.
 - `draft` sends the page brief and your facts file to Claude through Treg, or to a coding agent on your
   machine, only when you run it.
+- An engine you name as `api:MODEL` is asked through a router of your own, on your key: its questions go to
+  that router and not to Treg ([how](docs/own-key.md)).
 
 Everything else stays in the project folder. The full list is in [SECURITY.md](SECURITY.md), and [PRIVACY.md](PRIVACY.md) is the privacy statement: what leaves your machine, what is stored, and where.
 

@@ -44,8 +44,10 @@ def _status(cfg, conn):
     last = d["last_scan"]
     if not last:
         print("No scan yet.")
-        print("Next: `marmalade start` prices a first look and asks before it spends anything." if os.environ.get("TREG_TOKEN")
-              else "Next: run `marmalade start` in your own terminal to add your Treg key (from https://treg.to).")
+        missing = d.get("keys_missing") or []
+        print("Next: `marmalade start` prices a first look and asks before it spends anything." if not missing
+              else "Next: run `marmalade start` in your own terminal to add your Treg key (from https://treg.to)." if missing[0] == "TREG_TOKEN"
+              else f"Next: put {missing[0]}=... in .env here. It is the key for the router your {engines.ROUTER}MODEL engines are asked through.")
         return
     if d["running"]:
         r = d["running"]
@@ -70,13 +72,27 @@ def _doctor(cfg, conn):
                                                      else f"NOT FOUND. Install it or take {e} out of engines."))
     if d["niche"]:
         print(f"Niche: {' or '.join(d['niche'])}" + (" (found in your questions; set niche under [brand] to change it)." if d["niche_found"] else "."))
-    print(f"One scan asks {_answers(s_['answers'])}{f' ({cfg.repeats} per question)' if cfg.repeats > 1 else ''}, about ${s_['estimate']:.2f} through Treg.")
+    print(f"One scan asks {_answers(s_['answers'])}{f' ({cfg.repeats} per question)' if cfg.repeats > 1 else ''}, about ${s_['estimate']:.2f} through {s_['through']}.")
     print(f"Weekly scans cost about ${s_['weekly_month']:.2f} a month, daily scans about ${s_['daily_month']:.2f}.")
     print(f"Cap per scan: ${s_['cap']:.2f}." + (_raise_cap(s_["estimate"]) if s_["over_cap"] else ""))
     print(f"A first look (`{d['first_look']['command']}`) = {_answers(d['first_look']['answers'])}, about ${d['first_look']['estimate']:.2f}.")
     print("TREG_TOKEN: " + ("set" + (f", team {d['treg_org']}" if d["treg_org"] else "") if d["treg_token"]
                             else "not needed for the demo." if demo.is_demo(cfg)
+                            else "not set, and not needed to ask: none of your engines is asked through Treg." if not d["treg_needed"]
                             else "NOT SET. Create a key at https://treg.to and put TREG_TOKEN=... in a .env file in this folder."))
+    r = d["router"]
+    if r:
+        key = ("it runs on this machine, so it needs no key" if r["local"] else f"{r['key_env']} is set" if r["key"]
+               else f"{r['key_env']} is NOT SET. Put {r['key_env']}=... in .env here")
+        search = (f"Each answer may search the web, up to {engines.ROUTER_SEARCHES} times." if r["search"]
+                  else "Web search is not asked for here: turning it on is OpenRouter's own feature, so a model answers from what it knows unless it searches by itself."
+                  if r["search_asked"] else "Web search is off, so each model answers from what it knows.")
+        print(f"Router: {r['host']}, for {', '.join(r['engines'])}: {key}. {search} These are API answers, which differ from what the apps show ({DOCS}own-key.md).")
+    g = d["grading"]
+    if g["on"] and not d["treg_token"] and not d["treg_needed"] and not demo.is_demo(cfg):
+        print("Grading: " + (f"Jev through {g['host']}, on the key in {engines.router_of(cfg.router)['key_env']}. `judge = false` under [scan] turns it off."
+                             if g["through"] == "router"
+                             else "NOT RUNNING, so names are matched by spelling alone. It needs TREG_TOKEN, or an OpenRouter key."))
     print("facts.md: " + ("found" if d["facts"] else "missing, empty or still the template. Graded answers are checked against it."))
     print("Alerts: " + (", ".join(notify.LABELS[k] for k in d["channels"]) + " webhook set" if d["channels"]
                         else f"not set up. Put {notify.ENV}=... (or the Discord or Teams one) in .env, then run `marmalade notify --test`."))
@@ -226,17 +242,50 @@ def _need_key():
                          "in the project folder, or put TREG_TOKEN=... in .env there yourself.")
 
 
+NOT_GRADED = ("Answers are not graded this time: grading runs through Treg, or through OpenRouter when that is your router, "
+              "and neither key is set.")
+
+
+def _keys(cfg, only, judge):
+    """Before a scan spends: stop with one sentence when a key its engines need is missing -> whether the answers
+    can be graded. Engines asked through Treg need TREG_TOKEN, engines named api:MODEL need the router's key, and
+    coding agents need neither. Grading goes through Treg, or through OpenRouter when it is the router and its key
+    is the one in hand."""
+    names = only or cfg.engines
+    if engines.needs_treg(names, judge, cfg.router):
+        _need_key()                             # as before: with no router in play, grading needs the Treg key too
+    if any(engines.ENGINES[e].get("router") for e in names) and not engines.router_ready(cfg.router):
+        r = engines.router_of(cfg.router)
+        raise SystemExit(f"{r['key_env']} is not set, so nothing was asked. It is the key for {engines.router_host(r)}, the router your "
+                         f"{engines.ROUTER}MODEL engines are asked through. Put {r['key_env']}=... in .env here.")
+    return bool(judge) and engines.judge_route(cfg.router) is not None
+
+
+def _through(cfg, names, judge=False):
+    """Who bills for a scan of these engines, for the price line: "Treg", the router's host, or both."""
+    return engines.paid_through(names, judge, cfg.router)
+
+
+def _router_note(cfg, names):
+    """One sentence when a scan asks models through a router: its part of the price is a guess, and where to set it."""
+    own = [e for e in names if engines.ENGINES[e].get("router")]
+    if not own or engines.router_local(cfg.router):
+        return ""
+    return (f" The {engines.router_host(cfg.router)} part is a guess at {_usd(engines.est(own[0], cfg.router))} an answer, since models differ: "
+            "set est under [router] to change it. What is stored is what the router billed.")
+
+
 def _raise_cap(est):
     """What to say when a scan's estimate is over max_cost, with the cap that would let all of it run."""
     return f" The estimate is over the cap, so the scan stops early. To run all of it set max_cost = {math.ceil(est * 4) / 4:.2f} under [scan]."
 
 
-def _price(cfg, n, est, names=None):
-    """One line before a paid scan: how many answers, the estimate and the cap."""
+def _price(cfg, n, est, names=None, judge=False):
+    """One line before a paid scan: how many answers, the estimate, who bills and the cap."""
     if not n:
         return "Nothing new to ask: every one of these questions already has today's answer."
-    local = _local_note(names or [])
-    return f"Asking for {_answers(n)}, about {_usd(est)} through Treg (cap ${cfg.max_cost:.2f})." + (_raise_cap(est) if est > cfg.max_cost else "") + local
+    local = _local_note(names or []) + _router_note(cfg, names or [])
+    return f"Asking for {_answers(n)}, about {_usd(est)} through {_through(cfg, names or [], judge)} (cap ${cfg.max_cost:.2f})." + (_raise_cap(est) if est > cfg.max_cost else "") + local
 
 
 def _local_note(names):
@@ -254,11 +303,6 @@ def _need_local(cfg, only):
     if missing:
         what = ", ".join(f"{e} ({engines.LOCAL[e]['exe']})" for e in missing)
         raise SystemExit(f"These engines need a command that is not on this machine: {what}. Install it, or take the engine out of engines.")
-
-
-def _treg_needed(cfg, only, judge):
-    """A key is needed when any engine goes through Treg, or when answers are graded (grading does)."""
-    return bool(judge) or any(not engines.ENGINES[e].get("local") for e in (only or cfg.engines))
 
 
 def _sentence(what):
@@ -517,14 +561,19 @@ def _start(args, db):
         return _start_done(cfg, conn, folder, live, args)
 
     placeholder = bool(cfg) and _has_placeholders(cfg)       # set up by hand (`init --no-draft`) and not filled in yet
-    if not os.environ.get("TREG_TOKEN") or not cfg or placeholder:
+    keyless = bool(cfg) and not engines.needs_treg(cfg.engines, cfg.judge, cfg.router)    # nothing this project asks needs Treg: no key is asked for
+    need_key = not os.environ.get("TREG_TOKEN") and not keyless
+    if need_key or not cfg or placeholder:
         print(f"Step 2 of 3: set up tracking for {site}, in {'this folder' if here else f'the folder {shown}'}. "
               f"(Step 1 is the free site check, `marmalade audit {site}`. Step 3 is a first look at who AI names.)")
-    if not os.environ.get("TREG_TOKEN"):
+    if need_key:
         folder.mkdir(parents=True, exist_ok=True)
         _ignore_env(folder)                     # .env is kept out of git before there is a key in it
         print("\nYour Treg key. Marmalade uses Treg to ask each AI engine your questions. One Treg key covers all of them, "
               "and you pay per answer. Most answers cost under a cent. Get a key at https://treg.to.")
+        also = _own_route()
+        if also:
+            print(also)
         if not live:
             print(f"To add it, one of two ways:\n"
                   f"  1. Run `{human}` in your own terminal. It asks for the key with the typing hidden.\n"
@@ -540,6 +589,10 @@ def _start(args, db):
         _save_key(folder, key)
         print(f"Saved to {env}, kept out of git.")
 
+    if placeholder and not os.environ.get("TREG_TOKEN"):     # your own engines and no Treg key: the paid draft is not on offer
+        print(f"\n{config.CONFIG} still has the template's placeholder question. Write the questions your buyers ask in its place "
+              f"(`{pre} suggest` prints a brief for your agent), then run `{again}` again for step 3.")
+        return 0
     if not cfg or placeholder:                  # a new project, or one still holding the template's placeholder question
         rivals_too = not cfg or not cfg.competitors
         what = ("your competitors and " if rivals_too else "") + "about 25 questions buyers ask"
@@ -575,6 +628,9 @@ def _start(args, db):
                   f"They are in {config.CONFIG}, with your facts in facts.md. Read both when you can and fix anything wrong.")
             _connect(folder, quiet=True)
         cfg, conn = config.load(folder), conn or db(folder)
+    elif not cfg.competitors and not os.environ.get("TREG_TOKEN"):      # the draft is a Treg call, so here they are added by hand
+        print(f"\nNo competitors tracked yet. Add them yourself: `{pre} add-competitor \"NAME\" --domain THEIR-SITE`. "
+              "Without competitors, the first report still lists who else the answers name.")
     elif not cfg.competitors:                   # your own questions, and no competitors yet: drafting them is optional
         if not live:
             print(f"\nNo competitors tracked yet. `{pre} init --site {shlex.quote(site)}` drafts them from your home page and leaves your questions as they are. "
@@ -593,7 +649,7 @@ def _start(args, db):
         print(f"{config.CONFIG} still has the template's made-up name, domain or question. Put in your own, and the questions "
               f"your buyers ask (`{pre} suggest` prints a brief for your agent to draft them), then run `{again}` again.")
         return 0
-    look = list(build.FIRST_LOOK)
+    look = build.first_look(cfg)
     n, est = scan.estimate(cfg, look, 10, conn=conn)
     if not n:                                   # every question paused, or naming a tracked brand: nothing a scan would ask
         print(f"Nothing to ask yet: no question in {config.CONFIG} can be scored. Paused questions, and questions that name your brand or a "
@@ -602,23 +658,39 @@ def _start(args, db):
         return 0
     asked = len({job[0]["text"] for job in scan.planned(cfg, look, 10)})
     names = [engines.ENGINES[e]["label"] for e in look]
-    print(f"A first look asks {_plural(asked, 'question')} on {', '.join(names[:-1])} and {names[-1]}: {_answers(n)}, about {_usd(est)} through Treg.")
+    print(f"A first look asks {_plural(asked, 'question')} on {' and '.join(filter(None, [', '.join(names[:-1]), names[-1]]))}: {_answers(n)}, "
+          f"about {_usd(est)} through {_through(cfg, look, cfg.judge)}.{_router_note(cfg, look)}")
     print(_asks_text(scan.asks(cfg, look, 10, conn=conn), cfg))
     if not live:
-        print(f"To run it:\n  {pre} scan --sample 10 --engines {','.join(look)}\nThen run `{again}` again: it writes your report.")
+        print(f"To run it:\n  {pre}{build.first_look_command(cfg).removeprefix('marmalade')}\nThen run `{again}` again: it writes your report.")
         return 0
+    _need_local(cfg, look)
+    graded = _keys(cfg, look, cfg.judge)
+    if cfg.judge and not graded:
+        print(NOT_GRADED)
     if not _yes(f"Run it for about {_usd(est)}?"):
         print(f"Nothing was asked. When you are ready, run `{again}` again.")
         return 0
     print("Asking now. This takes a minute or two.", flush=True)
     try:
-        scan.run(cfg, conn, look, cfg.judge, n=10, progress=_progress(sys.stdout))
+        scan.run(cfg, conn, look, graded, n=10, progress=_progress(sys.stdout))
     except engines.TregError as e:
         return _start_failed(e, env, again, from_shell)
     if not _has_answers(conn):
         print(f"No answer came back, so there is no report yet. Run `{again}` again later: it asks only what failed.")
         return 1
     return _start_done(cfg, conn, folder, live, args)
+
+
+def _own_route():
+    """What this machine already has that asks without a Treg key, as one line for the key step, or "". It only
+    informs: nothing is read beyond whether the variable is set and the commands are on PATH, and nothing is set up."""
+    have = ([f"an OpenRouter key ({engines.ROUTER_KEY})"] if os.environ.get(engines.ROUTER_KEY) else []) \
+        + [engines.ENGINES[e]["label"] for e in engines.LOCAL if engines.local_ready(e)]
+    if not have:
+        return ""
+    return (f"This machine also has {' and '.join(filter(None, [', '.join(have[:-1]), have[-1]]))}. Marmalade can ask through "
+            f"{'that' if len(have) == 1 else 'those'} with no Treg key: {DOCS}own-key.md")
 
 
 def _read_home(site):
@@ -762,7 +834,8 @@ def _start_done(cfg, conn, folder, live, args):
 
 F = lambda *flags, **kw: (flags, kw)          # one argument: its flags and its argparse settings
 JSON = F("--json", action="store_true", help="print the result as JSON, for scripts and agents")
-ENGINE_LIST = "a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, and your own coding agents at no Treg cost: claude_code, codex, gemini_cli"
+ENGINE_LIST = ("a comma-separated list: chatgpt, gemini, perplexity, aimode (Google AI Mode), overview (Google AI Overviews), copilot, claude, "
+               "your own coding agents at no Treg cost: claude_code, codex, gemini_cli, and any model on a router of your own, as api:MODEL")
 DAYS = F("--days", type=_whole(1, 3650), default=30, metavar="N", help="how many days of answers to read (default 30)")
 
 # (section, [(command, what it does, [arguments])]) in the order a new user meets them
@@ -796,7 +869,7 @@ COMMANDS = [
             F("--per-month", type=float, default=4.3, metavar="SCANS", help="scans a month: 4.3 is weekly (the default), 15 every other day, 30 daily"), JSON]),
     ]),
     ("Measure", [
-        ("scan", "ask every question on every engine and store the answers. This costs money through Treg, and the estimate prints first", [
+        ("scan", "ask every question on every engine and store the answers. This costs money, through Treg or a router of your own, and the estimate prints first", [
             F("--engines", metavar="LIST", help="only these engines, as " + ENGINE_LIST),
             F("--sample", type=_whole(1, 10000), metavar="N", help="ask only N questions, spread across your topics"),
             F("--repeats", type=int, choices=range(1, 6), metavar="N", help="ask each question N times, 1 to 5, to see how much the answers vary"),
@@ -1133,10 +1206,10 @@ def _cmd_cost(ctx):
     bad = [e for e in names if e not in engines.ENGINES]
     if bad or not names:
         raise SystemExit(engines.unknown_text(bad))
-    per = args.questions * sum(engines.ENGINES[e]["est"] for e in names)
+    per = args.questions * sum(engines.est(e) for e in names)         # outside a project, a router's model is priced as OpenRouter with search on
     _say(args, {"questions": args.questions, "engines": names, "per_scan": round(per, 4), "scans_per_month": args.per_month, "per_month": round(per * args.per_month, 2)},
          f"{_plural(args.questions, 'question')} on {_plural(len(names), 'engine')} ({', '.join(engines.ENGINES[e]['label'] for e in names)}): about ${per:,.2f} a scan.\n"
-         f"{args.per_month:g} scans a month: about ${per * args.per_month:,.2f} a month, all of it paid to Treg for the calls.")
+         f"{args.per_month:g} scans a month: about ${per * args.per_month:,.2f} a month, all of it paid to {engines.paid_through(names)} for the calls.")
     return 0
 
 
@@ -1372,9 +1445,12 @@ def _cmd_run(ctx):
     n, est = scan.estimate(cfg, only, args.sample, judge=judge, conn=conn)
     if n:
         _need_local(cfg, only)
-        if _treg_needed(cfg, only, judge):
-            _need_key()
-    print(_price(cfg, n, est, only or cfg.engines))
+        graded = _keys(cfg, only, judge)        # every key the engines need is checked here, graded or not
+        if judge and not graded:
+            judge = False
+            n, est = scan.estimate(cfg, only, args.sample, judge=judge, conn=conn)
+            print(NOT_GRADED)
+    print(_price(cfg, n, est, only or cfg.engines, judge))
     try:
         scan.run(cfg, conn, only, judge, n=args.sample, progress=_progress(sys.stdout))
     except engines.TregError as e:
@@ -1470,16 +1546,19 @@ def _cmd_scan(ctx):
     if args.dry_run:
         a = scan.asks(cfg, only, args.sample, args.repeats, conn=conn)
         _say(args, dict(a, answers=n, estimate=round(est, 4), cap=cfg.max_cost, over_cap=est > cfg.max_cost, asked=False),
-             f"Would ask for {_answers(n)}, about {_usd(est)} through Treg (cap ${cfg.max_cost:.2f}). Nothing was asked."
-             + _local_note(only or cfg.engines)
+             f"Would ask for {_answers(n)}, about {_usd(est)} through {_through(cfg, only or cfg.engines, judge)} (cap ${cfg.max_cost:.2f}). Nothing was asked."
+             + _local_note(only or cfg.engines) + _router_note(cfg, only or cfg.engines)
              + (("\n" + _asks_text(a, cfg)) if n else ""))
         return 0
+    err = sys.stderr if args.json else sys.stdout    # with --json, only the result goes to stdout
     if n:
         _need_local(cfg, only)
-        if _treg_needed(cfg, only, judge):
-            _need_key()
-    err = sys.stderr if args.json else sys.stdout    # with --json, only the result goes to stdout
-    print(_price(cfg, n, est, only or cfg.engines), file=err, flush=True)
+        graded = _keys(cfg, only, judge)        # every key the engines need is checked here, graded or not
+        if judge and not graded:
+            judge = False
+            n, est = scan.estimate(cfg, only, args.sample, args.repeats, judge=judge, conn=conn)
+            print(NOT_GRADED, file=err)
+    print(_price(cfg, n, est, only or cfg.engines, judge), file=err, flush=True)
     try:
         out = scan.run(cfg, conn, only, judge, n=args.sample, repeats=args.repeats, log=lambda s_: print(s_, file=err, flush=True), progress=_progress(err))
     except engines.TregError as e:

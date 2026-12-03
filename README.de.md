@@ -248,6 +248,9 @@ ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
   genannt wirst, und der geplante Scan hält es aktuell. Es ist kostenlos.
 - **Deine eigenen Coding-Agenten als Engines.** Füge `claude_code`, `codex` oder `gemini_cli` zu `engines` hinzu, und dieselben
   Fragen gehen an diesen Agenten auf deinem Rechner, damit ein Entwickler-Tool sieht, ob Coding-Agenten es empfehlen. Jeder nutzt deinen eigenen Plan, nicht Treg.
+- **Dein eigener Router-Schlüssel als Engines.** Mit einem OpenRouter-Schlüssel oder jeder OpenAI-kompatiblen Adresse fügst du `api:` und
+  den Namen eines Modells zu `engines` hinzu, und die Fragen gehen über dein Konto an dieses Modell, ohne Treg-Schlüssel. Das sind
+  API-Antworten, die sich von dem unterscheiden, was die Apps zeigen, deshalb führt der Bericht sie getrennt auf. [So geht es](docs/own-key.md).
 - **Deine Daten als Dateien.** `marmalade export` schreibt die Kennzahlen, den Plan und jede gespeicherte
   Antwort als CSV, und `marmalade report --md` schreibt eine kurze Markdown-Fassung für einen Pull Request
   oder ein Wiki.

@@ -294,4 +294,12 @@ TABLE = {
     "Where each engine gets its answers: the share of its citations by kind of site.": "每个引擎的回答来自哪里：按网站类型划分的引用占比。",
     "Pages the engines lean on, and who they name": "引擎依赖的页面，以及它们提到了谁",
     "The most-cited pages that are not yours, and how many of the answers citing each one name each brand. A page whose answers name your competitors and not you is a page to get listed on.": "被引用最多且不属于你的页面，以及引用每个页面的回答中提到各品牌的数量。回答里提到了你的竞争对手却没有提到你的页面，正是你应该争取上榜的页面。",
+    "How it is asked": "提问方式",
+    "App": "应用",
+    "API": "API",
+    "Coding agent": "编程智能体",
+    "An app answer is what a buyer sees in that product. An API answer is what the maker's model says to software, and the two often differ.": "应用回答是买家在该产品中看到的内容。API 回答是厂商的模型对软件的回答，两者常常不同。",
+    "A coding agent answers on your own machine.": "编程智能体在你自己的电脑上回答。",
+    "{lane}: named in {share} of {answers}": "{lane}：在{answers}中有{share}提到",
+    "{engine} searched the web in {n} of {answers}.": "{engine} 在{answers}中有 {n} 条搜索了网页。",
 }

@@ -39,8 +39,10 @@ Jev, first look, the plan, brief) are defined in [docs/glossary.md](docs/glossar
 
 Paid calls go through Treg, and only these commands make them: `marmalade scan`, `marmalade run`,
 `marmalade volume`, `marmalade init --site` without `--no-draft`, `marmalade draft` unless `--engine` names a
-coding agent on this machine, and the runs a `marmalade schedule` timer starts. Before each one, tell the user
-the command and its price, and wait for a yes.
+coding agent on this machine, and the runs a `marmalade schedule` timer starts. An engine named `api:MODEL` in
+`marmalade.toml` is asked through the user's own router instead, on that router's key and bill, and the price line
+names who bills ([docs/own-key.md](docs/own-key.md)). Before each one, tell the user the command and its price, and
+wait for a yes.
 
 - `marmalade scan --dry-run` prices a scan, and `run` costs what its scan costs.
 - `marmalade volume --dry-run` prices a volume refresh. Drafting with `init --site` costs under a cent.

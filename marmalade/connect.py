@@ -32,14 +32,15 @@ https://github.com/AlexjComeau/marmalade
   source you link.
 - `marmalade.db`: every stored answer, the plan and the site check. Read it through the commands or the
   MCP tools, not by hand.
-- `.env`: the Treg key. Never print it, never commit it, and never ask the user to paste a key into chat.
+- `.env`: the keys. Never print one, never commit it, and never ask the user to paste a key into chat.
 
 ## Money
 
 Treg (treg.to) is the service that sends each question to the AI engines. The user pays it per answer
 with one key, and there is no Marmalade account. These commands make paid calls through Treg:
 `marmalade scan`, `marmalade run`, `marmalade volume`, and `marmalade init --site` without
-`--no-draft`. Switching on `marmalade schedule` starts recurring paid scans too. Before running one, tell the user the command and its
+`--no-draft`. An engine named `api:MODEL` in `marmalade.toml` is asked through the user's own router instead, on
+that router's key and bill; the price line names who bills. Switching on `marmalade schedule` starts recurring paid scans too. Before running one, tell the user the command and its
 price (`marmalade scan --dry-run --json` or `marmalade doctor --json` prints it) and wait for a yes.
 `marmalade start` asks the user y/N in their terminal before each paid step. When you run it, add
 `--no-input`: it then asks nothing, spends nothing, and prints the next command and its price. Never

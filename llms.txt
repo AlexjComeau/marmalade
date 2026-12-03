@@ -17,6 +17,7 @@ Install with `pipx install marmalade-ai`. Try it with `marmalade demo`. Check wh
 - [How the numbers are computed](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/scoring.md)
 - [How answers are graded](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/judging.md): Jev, a decision model made by TypeSafe, checks every answer for mentions, tone, recommendations, competitors and your facts, for about $0.0001 an answer
 - [Engines and costs](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/engines.md)
+- [Your own key](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/own-key.md): asking models through OpenRouter or another router of your own, with no Treg key
 - [Using it from your agent](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/agent.md): the MCP server, the Claude Code, Codex and Cursor plugins, JSON output
 - [From Muse](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/muse.md): set up and run from Meta's Muse, with the key in its credential store; Muse Code's MCP settings
 - [What the paid trackers cost](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/compare.md): Jam, Peec AI, OtterlyAI and Profound side by side

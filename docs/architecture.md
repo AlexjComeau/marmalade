@@ -8,7 +8,7 @@ plan are defined in [glossary.md](glossary.md).
 
 1. `config.py` reads `marmalade.toml` and opens `marmalade.db`.
 2. `scan.py` lists what has not been asked today, and asks it on a small thread pool.
-3. `engines.py` makes each call through Treg and turns the reply into text and cited URLs.
+3. `engines.py` makes each call, through Treg, a coding agent's command or a router of your own, and turns the reply into text and cited URLs.
 4. `score.py` finds which tracked brands the text names, and in what order.
 5. `scan.py` writes each answer as it arrives and commits it. Only the main thread writes to the database.
 6. `metrics.py` computes every number from the stored rows, on demand. Nothing is cached.
@@ -57,7 +57,8 @@ country is rebuilt on first open, and its rows get the project's `[scan] country
 | `brands` | JSON list of tracked brands named, in order of first mention |
 | `urls` | JSON list of cited URLs, tracking parameters removed |
 | `queries` | JSON list of web searches the engine reported, when asked for |
-| `cost` | Dollars billed for this answer, as reported by Treg |
+| `cost` | Dollars billed for this answer, as reported by Treg or by your router |
+| `via` | JSON object for an answer from a router of your own: the `model` that answered, the `provider` that served it, whether web `search` was offered and how many `searches` ran. Empty for every other engine |
 | `grade` | JSON object from Jev: `model`, `mention` (chance the answer means each brand), `tones`, `recommended`, `tone`, `others` (`rival`, `partner` or `other` for each untracked name), `wrong_fact`, `wrong_product`; `error` for a failed call; `confused_with` for a namesake you listed |
 
 **`actions`**: the plan. `id` is a short hash of the kind and its subject, so the same finding keeps the

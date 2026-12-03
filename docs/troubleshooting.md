@@ -21,6 +21,12 @@ written as text where a list is expected (`aliases = ["Acme CRM"]`). Fix the lin
 Marmalade looks for the key in the environment, then in a `.env` file in the project folder. Put
 `TREG_TOKEN=your-key` in `.env` next to `marmalade.toml`. `marmalade doctor` says whether it was found.
 
+## "OPENROUTER_API_KEY is not set", or a router refused the key
+
+An engine named `api:MODEL` is asked through a router of your own. Put its key in `.env` next to
+`marmalade.toml`, under the name `marmalade doctor` shows. A 401 means the key is wrong or revoked, and a 402
+means the router's account is out of credit. [Your own key](own-key.md) lists the other messages.
+
 ## "Treg refused the key"
 
 The message carries a status of 401 or 403. The key is wrong, was revoked, or came from a personal
