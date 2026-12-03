@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - The price quoted before a scan now counts only what is left to ask today. A second run the same day used to be
   priced as a whole scan (the filter compared a key without the country, so nothing matched); `marmalade scan`,

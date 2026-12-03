@@ -3,7 +3,7 @@ name: ai-visibility-tracking
 description: "When the user wants to know whether ChatGPT, Gemini, Perplexity, Google AI Mode, Google AI Overviews, Copilot or Claude name or recommend their brand, which competitors AI names instead, which pages AI cites, or wants to track AI search visibility (GEO, AEO, LLM SEO) over time. Uses Marmalade, an open source alternative to Profound, Peec AI and Jam that runs on the user's machine: sets up a project, prices a first scan, runs it only with the user's yes, and reads the report. Not for server logs (use ai-bot-traffic), crawler blocks (use ai-crawler-check) or writing a page (use ai-answer-to-page)."
 license: MIT
 metadata:
-  version: 0.6.0
+  version: 0.7.0
   homepage: https://github.com/AlexjComeau/marmalade
 ---
 
