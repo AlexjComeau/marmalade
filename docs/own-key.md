@@ -68,8 +68,11 @@ searched the web.
 `search = false` under `[router]` asks each model from what it knows, with no search. That is cheaper, and it
 measures something different: what the model learned in training.
 
+A model that takes no tools is asked without the search tool. Perplexity's Sonar models are the common case: they
+search by themselves, and their sources are stored all the same. The router's refusal of the first try costs nothing.
+
 Turning search on is OpenRouter's own feature. On another router Marmalade asks plainly, and a model that searches by
-itself there (Perplexity's Sonar models do) still returns its sources.
+itself there still returns its sources.
 
 ## What it costs
 
@@ -78,17 +81,20 @@ answer at a guess:
 
 | Case | Guess per answer |
 | - | - |
-| OpenRouter with search on | $0.02 |
+| OpenRouter with search on | $0.03 |
 | Search off, or another router | $0.002 |
 | A router on this machine | $0 |
 
-Set `est` under `[router]` to change the guess once you know your models. What is stored with each answer is what
+On 2 December 2026 one answer from `openai/gpt-5-mini` with two searches cost $0.027 to $0.029, most of it the
+searches at a cent each, and one from `perplexity/sonar` cost $0.005. Set `est` under `[router]` to change the guess
+once you know your models. What is stored with each answer is what
 the router says it billed, so `marmalade report` shows what you really spent.
 
 `max_cost` caps a scan the same way as always: no call starts unless the estimate still fits. One thing is weaker
 than through Treg. Treg refuses a single call that would cost more than its limit; a router has no such limit, so
-one long answer from an expensive model costs what it costs. Each answer is limited to 3,000 tokens and 3 searches
-to keep that small. Start with `--sample 5` on a model you have not priced.
+one long answer from an expensive model costs what it costs. Each answer is limited to 6,000 tokens, the model's
+thinking included, and 3 searches, to keep that small. When an answer runs into that limit it stops early, and the
+report says in how many answers that happened. Start with `--sample 5` on a model you have not priced.
 
 OpenRouter is prepaid credit, not a subscription. If you want answers on a subscription you already pay for, that is
 the coding agents.
@@ -160,11 +166,13 @@ another variable, add a line for it under `env:` in that workflow.
 - **"OPENROUTER_API_KEY is not set"**: the key is not in the environment or in `.env` next to `marmalade.toml`.
 - **"refused the key (401)"**: the key is wrong or was revoked. The scan stops at once and keeps what it has.
 - **"no credit left (402)"**: add credit at the router and run the same command. It asks only what is missing.
+  With very little credit left, OpenRouter can also refuse a call while others are still under way.
 - **"turned the request down (404)"** or **(400)**: usually a model name the router does not have. Check the
   spelling against the router's model list.
 - **Rate limits and outages** come back as failed answers that cost nothing. Run the scan again later that day.
 - **No citations**: the model did not search, or the router does not return sources. The answer text is still
   read for brand names.
 
-This path was built from OpenRouter's published API and tested offline against recorded reply shapes. Tell us in
-an issue if your router answers differently.
+This path was run against OpenRouter on 2 December 2026: `openai/gpt-5-mini` with web search, `perplexity/sonar`,
+grading with Jev, a wrong key, an unknown model and an account out of credit. Other routers are tested offline against
+the same reply shapes. Tell us in an issue if yours answers differently.

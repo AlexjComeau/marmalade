@@ -56,7 +56,7 @@ tag = "marmalade"            # shows up in your Treg usage report
 # base_url = "https://openrouter.ai/api/v1"   # OpenRouter, or any address that speaks the OpenAI chat format
 # key_env = "OPENROUTER_API_KEY"              # the NAME of the variable in .env that holds the key. Never the key itself
 # search = true                               # let the model search the web (an OpenRouter feature); false asks from its memory
-# est = 0.02                                  # dollars per answer, for the price shown before a scan
+# est = 0.03                                  # dollars per answer, for the price shown before a scan
 
 # Same name as another product? Describe it here, and answers about that one are left out.
 # [[namesake]]
@@ -251,7 +251,7 @@ def _router(d):
     if "search" in t:
         out["search"] = _bool(t, "search", "[router] search", True)
     if "est" in t:
-        est = _number(t, "est", "[router] est", 0.02)
+        est = _number(t, "est", "[router] est", 0.03)
         if est < 0:
             raise SystemExit(f"{CONFIG}: [router] est is dollars per answer and cannot be below zero.")
         out["est"] = est

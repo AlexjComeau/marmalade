@@ -302,4 +302,5 @@ TABLE = {
     "A coding agent answers on your own machine.": "コーディングエージェントは、あなた自身のマシンで回答します。",
     "{lane}: named in {share} of {answers}": "{lane}: {answers}のうち{share}で言及",
     "{engine} searched the web in {n} of {answers}.": "{engine}は{answers}のうち{n}件でウェブを検索しました。",
+    "{engine} ran into the length limit in {n} of {answers}, so those answers stop early.": "{engine}は{answers}のうち{n}件で長さの上限に達したため、その回答は途中で終わっています。",
 }

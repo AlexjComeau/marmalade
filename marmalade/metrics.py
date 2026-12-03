@@ -74,13 +74,14 @@ def _brand_stats(answers, b):
 
 
 def _searched(answers):
-    """For a model asked through a router: was web search asked for, and in how many answers did the model use it
-    -> {"search", "searched"}, or {} for every other engine and for answers stored before this was kept."""
+    """For a model asked through a router: was web search asked for, in how many answers did the model use it, and
+    how many answers ran into the length limit -> {"search", "searched", "search_known", "cut", "via_known"}, or {}
+    for every other engine and for answers stored before this was kept."""
     known = [a["via"] for a in answers if isinstance(a.get("via"), dict)]
     if not known:
         return {}
     return {"search": any(v.get("search") for v in known), "searched": sum(1 for v in known if (v.get("searches") or 0) > 0),
-            "search_known": sum(1 for v in known if "searches" in v)}
+            "search_known": sum(1 for v in known if "searches" in v), "cut": sum(1 for v in known if v.get("cut")), "via_known": len(known)}
 
 
 def _describing(name, answers, used, cfg):

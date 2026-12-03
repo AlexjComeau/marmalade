@@ -91,6 +91,8 @@ class OwnKey(unittest.TestCase):
         patch = mock.patch.object(engines, "call", side_effect=AssertionError("a Treg call was made"))
         self.treg = patch.start()
         self.addCleanup(patch.stop)
+        engines._NO_TOOLS.clear()
+        self.addCleanup(engines._NO_TOOLS.clear)
         self.dir = tempfile.mkdtemp()
         self.sent = []
 
@@ -177,6 +179,39 @@ class TheEngine(OwnKey):
         self.assertEqual(cost, 0.0)                                         # this gateway reports no price
         self.assertEqual(self.sent[0].full_url, "https://llm.example/v1/chat/completions")
         self.assertEqual(engines.via(MODEL, raw), {"search": False})        # search is OpenRouter's own feature: not asked for here
+
+    def test_a_model_that_takes_no_tools_is_asked_again_without_the_search_tool(self):
+        self.key()
+        refused = (404, {"error": {"code": 404, "message": "No endpoints found that support tool use. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection"}}, {})
+        answer = dict(CHAT, usage={"cost": 0.0053})                         # as Perplexity's Sonar answered on 2 Dec 2026: sources, a price, no search count
+        def fake(req, timeout=None):
+            self.sent.append(req)
+            if "tools" in json.loads(req.data):
+                h = email.message.Message()
+                raise urllib.error.HTTPError(req.full_url, refused[0], "Not Found", h, io.BytesIO(json.dumps(refused[1]).encode()))
+            return _Reply(answer)
+        patch = mock.patch.object(engines, "_open", fake)
+        patch.start()
+        self.addCleanup(patch.stop)
+        raw, cost = engines.ask(MODEL, Q, "US", router={})
+        self.assertEqual((len(self.sent), cost, engines.extract(MODEL, raw)[0]), (2, 0.0053, True))
+        self.assertEqual(engines.via(MODEL, raw), {"model": "acme/model-1", "provider": "Acme Cloud", "search": False})
+        engines.ask(MODEL, Q, "US", router={})                              # from then on it is asked plainly at once
+        self.assertEqual(len(self.sent), 3)
+        self.assertNotIn("tools", self.body(2))
+        engines.ask("api:acme/model-2", Q, "US", router={})                 # another model is still offered search
+        self.assertIn("tools", self.body(3))
+
+    def test_an_answer_that_ran_into_the_length_limit_is_marked(self):
+        self.key()
+        cut = json.loads(json.dumps(CHAT))
+        cut["choices"][0]["finish_reason"] = "length"
+        self.network(cut)
+        raw, cost = engines.ask(MODEL, Q, "US", router={})
+        self.assertIs(engines.via(MODEL, raw)["cut"], True)
+        whole = json.loads(json.dumps(CHAT))
+        whole["choices"][0]["finish_reason"] = "stop"
+        self.assertNotIn("cut", engines.via(MODEL, json.dumps(dict(whole, marmalade={"search": True}))))
 
     def test_a_refused_key_or_an_empty_account_stops_at_once_and_never_shows_the_key(self):
         self.key()
@@ -328,7 +363,19 @@ class TheScan(OwnKey):
         self.assertIn("acme/model-1 (API)", page)
         self.assertIn("How it is asked", page)
         self.assertIn("acme/model-1 (API) searched the web in 2 of 2 answers.", page)
+        self.assertNotIn("ran into the length limit", page)
         self.assertNotIn(KEY, page)
+
+    def test_the_report_says_when_answers_were_cut_short(self):
+        self.project()
+        self.key()
+        cut = json.loads(json.dumps(CHAT))
+        cut["choices"][0]["finish_reason"] = "length"
+        self.network(cut)
+        run("-C", self.dir, "scan", "--sample", "1")
+        self.assertIs(self.rows()[0]["via"]["cut"], True)
+        run("-C", self.dir, "report")
+        self.assertIn("acme/model-1 (API) ran into the length limit in 1 of 1 answer, so those answers stop early.", Path(self.dir, "marmalade-report.html").read_text(encoding="utf-8"))
 
     def test_grading_goes_through_openrouter_when_there_is_no_treg_key(self):
         self.project(judge=True)

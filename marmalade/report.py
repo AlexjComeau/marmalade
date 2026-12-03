@@ -387,8 +387,8 @@ def _lane(s):
 
 def _lanes_note(m, L=EN):
     """Under the By engine table, as HTML: what an app answer and an API answer are and each kind's share, when a
-    project mixes kinds; and for a model asked through a router with search on, how often it searched. "" when
-    there is nothing to say."""
+    project mixes kinds; and for a model asked through a router, how often it searched and how often its answer was
+    cut off at the length limit. "" when there is nothing to say."""
     lanes = m.get("lanes") or []
     said = []
     if len(lanes) > 1:
@@ -403,6 +403,8 @@ def _lanes_note(m, L=EN):
     for s in m.get("engines") or []:
         if s.get("search") and s.get("search_known"):
             said.append(L("{engine} searched the web in {n} of {answers}.", engine=html.escape(label(s["engine"])), n=s["searched"], answers=L.n(s["search_known"], "answer")))
+        if s.get("cut"):                        # an answer that stops mid-way names fewer brands than the model meant to
+            said.append(L("{engine} ran into the length limit in {n} of {answers}, so those answers stop early.", engine=html.escape(label(s["engine"])), n=s["cut"], answers=L.n(s["via_known"], "answer")))
     return L.sp.join(said)
 
 

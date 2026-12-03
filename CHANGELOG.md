@@ -7,14 +7,15 @@
   to OpenRouter on your account. By default each model is offered web search, with your country, and the sources it
   cites are stored as citations. `[router]` in `marmalade.toml` points at any other address that speaks the OpenAI
   chat format, including Ollama or LM Studio on your machine. [docs/own-key.md](docs/own-key.md) has the setup, the
-  cost and the limits. This path was built from OpenRouter's published API and tested offline.
+  cost and the limits. It was run against OpenRouter on 2 December 2026; other routers are tested offline.
 - The report says how each engine is asked. "By engine" gains a "How it is asked" column: App, API or Coding
   agent. When a project mixes them, one line under the table gives your share of answers for each. An API answer
   often differs from what the app shows a buyer, so a model asked through a router is labelled "(API)" everywhere
   and is never passed off as the app. No existing number changes.
 - Every answer from a router stores where it came from: the model that answered, the provider that served it,
   whether web search was offered and how many searches ran. The report says in how many answers each model
-  searched. The database gains one column for this on first open, and nothing in it is lost.
+  searched, and in how many an answer ran into the length limit and stops early. The database gains one column for
+  this on first open, and nothing in it is lost.
 - Grading without a Treg key. With an OpenRouter key and no Treg key, Jev is asked through OpenRouter, which serves
   it directly, and the price line says so. With neither, a scan of router engines says its answers are not graded
   and carries on.

@@ -18,7 +18,7 @@ A model on a router of your own, such as OpenRouter, can be an engine too, with 
 | Claude Code | `claude_code` | none: the `claude` command on your machine | $0 | your Claude plan, not Treg (about $0.18 of API-equivalent per question on 29 November 2026) |
 | Codex | `codex` | none: the `codex` command on your machine | $0 | your OpenAI plan, not Treg |
 | Gemini CLI | `gemini_cli` | none: the `gemini` command on your machine | $0 | your Google plan, not Treg |
-| Any model on your own router | `api:MODEL` | none: [your router](own-key.md), on your own key | $0.02 with web search, $0.002 without | what the router bills; not yet run live here |
+| Any model on your own router | `api:MODEL` | none: [your router](own-key.md), on your own key | $0.03 with web search, $0.002 without | $0.027 to $0.029 for `openai/gpt-5-mini` with two searches, $0.005 for `perplexity/sonar`, on 2 December 2026 |
 | AI search volume | `marmalade volume` | [`dataforseo.x.ai-optimization-ai-keyword-data-keywords-search-volume-live`](https://treg.to/catalog/endpoints/dataforseo.x.ai-optimization-ai-keyword-data-keywords-search-volume-live) | $0.012 a call | $0.0114 for 14 phrases |
 | Grading with [Jev](judging.md) (on by default) | every scan | [`openrouter.ai-judge.decide`](https://treg.to/catalog/endpoints/openrouter.ai-judge.decide) | $0.0001 an answer | about $0.00004 to $0.0001 |
 

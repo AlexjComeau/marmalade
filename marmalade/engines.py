@@ -27,9 +27,9 @@ UA = f"marmalade/{__version__} (+https://treg.to)"
 ROUTER = "api:"           # an engine asked through a router of your own is named api: and then the model, such as api:openai/gpt-5.2
 ROUTER_URL = "https://openrouter.ai/api/v1"     # the router asked when marmalade.toml names none: OpenRouter
 ROUTER_KEY = "OPENROUTER_API_KEY"               # the variable its key is read from, unless [router] key_env names another
-ROUTER_EST, ROUTER_EST_PLAIN = 0.02, 0.002      # dollars per answer with web search on and off: a guess for the price shown before a
+ROUTER_EST, ROUTER_EST_PLAIN = 0.03, 0.002      # dollars per answer with web search on and off: a guess for the price shown before a
                                                 # scan, since models differ a hundredfold. What is stored is what the router billed
-ROUTER_TOKENS = 3000      # the longest answer a router's model is asked for
+ROUTER_TOKENS = 6000      # the longest answer a router's model is asked for, its thinking included: at 3,000 a live answer was cut short (2 Dec 2026)
 ROUTER_SEARCHES = 3       # the most web searches one answer may run
 DECISIONS = "/api/alpha/decisions"              # where OpenRouter serves Jev: the address Treg's judge tool calls for us
 SURFACES = ("app", "api", "agent")              # how an engine is asked: the product a buyer uses, the maker's API, a coding agent here
@@ -392,11 +392,31 @@ def router_call(router, payload, path="/chat/completions", timeout=240, opener=N
         return raw, 0.0
 
 
+_NO_TOOLS = set()         # models the router said take no tools, such as Perplexity's Sonar, which searches by itself: asked plainly from then on
+
+
+def _takes_no_tools(raw):
+    """Did the router turn the request down because no provider of this model accepts tools?"""
+    try:
+        d = json.loads(raw)
+    except ValueError:
+        return False
+    return isinstance(d, dict) and d.get("status") == 404 and "tool use" in str(d.get("error") or "").lower()
+
+
 def ask_router(engine, prompt, country="US", router=None, **kw):
     """Ask one model through the router -> (raw reply, dollars billed). The reply is stamped with whether search was
-    asked for, so the answer's record can say so."""
-    search = router_searches(router)
-    raw, cost = router_call(router, router_request(ENGINES[engine]["model"], prompt, country, router), **{k: v for k, v in kw.items() if k in ("timeout", "opener")})
+    asked for, so the answer's record can say so. A model that takes no tools is asked again without the search
+    tool, at no charge for the refusal, and plainly from then on."""
+    model = ENGINES[engine]["model"]
+    kw = {k: v for k, v in kw.items() if k in ("timeout", "opener")}
+    plain = dict(router_of(router), search=False)
+    search = router_searches(router) and model not in _NO_TOOLS
+    raw, cost = router_call(router, router_request(model, prompt, country, router if search else plain), **kw)
+    if search and not cost and _takes_no_tools(raw):
+        _NO_TOOLS.add(model)
+        search = False
+        raw, cost = router_call(router, router_request(model, prompt, country, plain), **kw)
     try:
         d = json.loads(raw)
         if isinstance(d, dict) and "choices" in d:
@@ -409,7 +429,8 @@ def ask_router(engine, prompt, country="US", router=None, **kw):
 
 def via(engine, raw):
     """Where an answer came from, for the engines whose reply says -> {"model", "provider", "search", "searches"} with
-    what is known, or None. `search` is whether web search was asked for; `searches` is how many the model ran."""
+    what is known, or None. `search` is whether web search was asked for; `searches` is how many the model ran;
+    `cut` is there when the answer ran into the length limit."""
     if not ENGINES.get(engine, {}).get("router"):
         return None
     try:
@@ -422,8 +443,10 @@ def via(engine, raw):
     tools = usage.get("server_tool_use_details") if isinstance(usage.get("server_tool_use_details"), dict) else {}
     n = tools.get("web_search_requests")
     stamp = d.get("marmalade") if isinstance(d.get("marmalade"), dict) else {}
+    first = d["choices"][0] if d["choices"] and isinstance(d["choices"][0], dict) else {}
     out = {"model": _CTRL.sub("", str(d.get("model") or ""))[:80] or None, "provider": _CTRL.sub("", str(d.get("provider") or ""))[:40] or None,
-           "search": bool(stamp.get("search")), "searches": n if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else None}
+           "search": bool(stamp.get("search")), "searches": n if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else None,
+           "cut": True if first.get("finish_reason") == "length" else None}      # the answer ran into the length limit and stops mid-way
     return {k: v for k, v in out.items() if v is not None}
 
 

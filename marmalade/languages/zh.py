@@ -302,4 +302,5 @@ TABLE = {
     "A coding agent answers on your own machine.": "编程智能体在你自己的电脑上回答。",
     "{lane}: named in {share} of {answers}": "{lane}：在{answers}中有{share}提到",
     "{engine} searched the web in {n} of {answers}.": "{engine} 在{answers}中有 {n} 条搜索了网页。",
+    "{engine} ran into the length limit in {n} of {answers}, so those answers stop early.": "{engine} 在{answers}中有 {n} 条达到了长度上限，这些回答提前结束。",
 }
