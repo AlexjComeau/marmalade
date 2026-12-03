@@ -34,7 +34,8 @@ SKIP = "skip"
 def run(cmd, cwd=ROOT, input=None, timeout=900):
     """Run a command and return (exit code, combined output)."""
     try:
-        p = subprocess.run(cmd, cwd=cwd, input=input, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        p = subprocess.run(cmd, cwd=cwd, input=input, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+                           env=dict(os.environ, PYTHONIOENCODING="utf-8"))      # read as UTF-8 above, so written as UTF-8 here
     except FileNotFoundError as e:
         return 127, str(e)
     except subprocess.TimeoutExpired:
@@ -85,7 +86,11 @@ def pyright():
 
 def build_tool(name, module, script):
     """How to run build or twine: the installed module, else uvx, else nothing."""
-    if importlib.util.find_spec(module):
+    try:                                        # the tool itself, not a folder that happens to be called build
+        found = importlib.util.find_spec(module + ".__main__")
+    except (ImportError, ValueError):
+        found = None
+    if found:
         return [PY, "-m", module]
     if shutil.which("uvx"):
         return ["uvx", "--from", name, script]
@@ -158,6 +163,9 @@ def main(argv=None):
     ap.add_argument("--only", choices=GROUPS, help="run one group only")
     ap.add_argument("--no-lint", action="store_true", help="skip ruff and pyright")
     args = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):     # Windows' older console encoding cannot show every character: print "?" in its place
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     groups = [args.only] if args.only else [g for g in GROUPS if not (args.no_lint and g == "lint")]
     rows = []
     for group, label, fn in STEPS:

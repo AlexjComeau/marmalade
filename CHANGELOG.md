@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: on Windows with Python 3.12 to 3.14, the repository's own checks (`scripts/verify.py` and the language
+  table check) stopped on a character the console could not show. They now print "?" in its place, and the
+  checks they run speak UTF-8 to each other. A leftover folder named `build` no longer hides the build tool
+  from `scripts/verify.py`.
+
 ## 0.7.1
 
 - A misspelt command gets a guess, not the whole command list: `marmalade scna` answers "Did you mean

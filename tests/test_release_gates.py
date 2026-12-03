@@ -29,6 +29,15 @@ class ReleaseGates(unittest.TestCase):
         for word in ("--only", "--no-lint"):
             self.assertIn(word, p.stdout)
 
+    def test_the_checks_run_on_a_console_that_cannot_show_every_character(self):
+        import os
+        env = dict(os.environ, PYTHONIOENCODING="cp1252")                # what a piped Windows console used before Python 3.15
+        p = subprocess.run([sys.executable, "-m", "marmalade.i18n"], cwd=ROOT, env=env, capture_output=True, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr[-400:])
+        p = subprocess.run([sys.executable, str(ROOT / "scripts" / "verify.py"), "--only", "drift"], cwd=ROOT, env=env, capture_output=True, timeout=120)
+        self.assertEqual(p.returncode, 0, (p.stdout + p.stderr)[-600:])
+        self.assertIn(b"3 of 3 steps passed", p.stdout)
+
     def test_verify_script_pins_its_linters(self):
         text = (ROOT / "scripts" / "verify.py").read_text(encoding="utf-8")
         for name in ("RUFF_VERSION", "PYRIGHT_VERSION"):

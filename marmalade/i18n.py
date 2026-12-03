@@ -181,6 +181,8 @@ _load()
 
 if __name__ == "__main__":
     import sys
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")    # a console that cannot show a language's own name prints "?" in its place
     gaps = missing()
     for k, v in gaps.items():
         print(f"{LANGUAGES[k]}: {len(v)} missing" + (": " + "; ".join(v[:5]) if v else ""))
