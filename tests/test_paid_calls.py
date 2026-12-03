@@ -90,6 +90,31 @@ class ThePriceBeforeAScan(unittest.TestCase):
             self.assertGreater(out["cost"], 0)
 
 
+class AScanThatStoppedShort(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.cfg, self.conn = demo.build(self.dir)
+        self.addCleanup(self.conn.close)
+        self.conn.execute("delete from answers")
+        self.conn.commit()
+
+    def test_it_is_reported_once_with_what_may_have_been_billed(self):
+        old = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1)).isoformat(timespec="seconds")
+        self.conn.execute("insert into scans (day, started, updated, planned, saved, cost, pid) values (?, ?, ?, 20, 17, 0.05, 999999)", ("2026-11-30", "2026-11-30T09:15:02+00:00", old))
+        self.conn.execute("insert into scans (day, started, updated, planned, saved, cost, pid) values (?, ?, ?, 9, 2, 0.01, ?)", ("2026-12-01", old, old, os.getpid()))
+        self.conn.commit()
+        said = []
+        scan.run(self.cfg, self.conn, only=["chatgpt"], ask=lambda *a, **kw: (GOOD, 0.001), workers=4, log=said.append, n=2)
+        notes = [s for s in said if "stopped before it finished" in s]
+        self.assertEqual(len(notes), 1)
+        self.assertIn("A scan started 2026-11-30 09:15 UTC stopped before it finished: 17 of 20 answers were stored.", notes[0])
+        self.assertIn("Up to 3 calls under way then may have been billed", notes[0])           # not 4: only 3 were missing
+        self.assertEqual(self.conn.execute("select count(*) from scans where finished is null").fetchone()[0], 1)    # this process's own row stays open
+        said.clear()
+        scan.run(self.cfg, self.conn, only=["chatgpt"], ask=lambda *a, **kw: (GOOD, 0.001), workers=4, log=said.append, n=2)
+        self.assertFalse([s for s in said if "stopped before it finished" in s])
+
+
 class Reply(io.BytesIO):
     headers = {"x-treg-cost-micro": "2800"}            # a billed reply
 

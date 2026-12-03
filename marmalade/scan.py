@@ -187,6 +187,31 @@ def _alive(pid):
     return True
 
 
+def stopped_short(conn, workers=4):
+    """Scans that stopped without saying so (a kill, a crash, the laptop shut) -> [{"started", "planned", "saved", "lost"}],
+    and their rows are closed so they are reported once. `lost` is how many calls may have been made and billed with no
+    answer stored: at most the calls under way when it stopped, which is `workers`. A scan still under way, in this
+    process or a live one, is left alone."""
+    out, now = [], datetime.datetime.now(datetime.timezone.utc)
+    for r in conn.execute("select id, started, updated, planned, saved, pid from scans where finished is null order by id").fetchall():
+        quiet = (now - datetime.datetime.fromisoformat(r["updated"])).total_seconds()
+        if r["pid"] == os.getpid() or (quiet <= QUIET and _alive(r["pid"])):
+            continue
+        missing = max(0, (r["planned"] or 0) - (r["saved"] or 0))
+        out.append({"started": r["started"], "planned": r["planned"] or 0, "saved": r["saved"] or 0, "lost": min(workers, missing)})
+        conn.execute("update scans set finished = ? where id = ?", (_now(), r["id"]))
+    conn.commit()
+    return out
+
+
+def stopped_text(s):
+    """One line on a scan that stopped short, for the log before the next scan starts."""
+    when = s["started"][:16].replace("T", " ") + " UTC"
+    return (f"A scan started {when} stopped before it finished: {s['saved']} of {s['planned']} answers were stored. "
+            f"Up to {s['lost']} call{'s' if s['lost'] != 1 else ''} under way then may have been billed without an answer stored; "
+            "the answers still missing are asked again now.")
+
+
 def running(conn):
     """The scan under way in this project, if there is one -> {"day", "started", "planned", "saved", "cost"} or None.
     A scan that stopped without saying so (killed, or the laptop shut) stops counting after 15 minutes without an answer."""
@@ -211,6 +236,8 @@ def run(cfg, conn, only=None, judge=False, today=None, ask=engines.ask, grade=en
     While it runs, a row in the scans table says how far it got, so `status` can say the numbers are
     partial; `progress(done, total, answered, spent)` is called after each answer is stored."""
     day = (today or datetime.date.today()).isoformat()
+    for s in stopped_short(conn, workers):      # a scan that was killed is reported once, before anything is asked again
+        log(stopped_text(s))
     done = _done(conn, day)
     jobs = [j for j in planned(cfg, only, n, repeats) if _key(j) not in done]
     if not jobs:                                # nothing to ask, so nothing is under way

@@ -33,6 +33,9 @@
   inside the project. The database, the reports, the briefs and the exports are written readable by your user
   alone. SECURITY.md gains a table of what is guaranteed and what is not, and a test runs every command and
   generated file with a sentinel key to prove it appears nowhere.
+- A scan that was killed, crashed or shut with the laptop is reported once, before the next scan asks anything: how many
+  answers it had stored, and that up to four calls under way may have been billed without an answer stored. The
+  missing answers are asked again as before.
 
 ## 0.6.0
 
