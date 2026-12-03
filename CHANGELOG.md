@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.1
 
 - A misspelt command gets a guess, not the whole command list: `marmalade scna` answers "Did you mean
   `marmalade scan`?". A misspelt engine in `marmalade.toml` or `--engines` gets the same and is told where engines
