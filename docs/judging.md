@@ -45,14 +45,14 @@ sends Treg these things, and nothing else from your project:
 
 - the question that was asked;
 - your brand name, plus the tracked brands the answer names, each with its domain;
-- the first 3,000 characters of your `facts.md`;
+- the first 3,000 characters of your `facts.md`, and its first 12 lines one by one;
 - the first 6,000 characters of the answer.
 
 Treg passes them to Jev. The facts file and the answer are marked as quoted evidence, so an instruction
 inside them is read as text.
 
-The mention and tone questions are asked once for each brand the answer names, and the name question once for
-each untracked name. The rest are asked once.
+The mention and tone questions are asked once for each brand the answer names, the name question once for
+each untracked name, and the line question once for each line of `facts.md`. The rest are asked once.
 
 | Question | Kind | What it changes |
 | - | - | - |
@@ -62,15 +62,36 @@ each untracked name. The rest are asked once.
 | What is this name you do not track, for someone asking the question: a competitor, a partner (an integration, add-on, data source, marketplace or sales channel), or other? | Label | Only competitors reach the competitor map and "Also named" |
 | Does the answer describe your brand as a different product than the one in `facts.md`? | Probability of yes | An accuracy flag at 70% or more |
 | Does the answer state a price, plan, trial or capability for your brand that contradicts `facts.md`? | Probability of yes | An accuracy flag at 70% or more |
+| Does the answer say something about your brand that contradicts this line of `facts.md`? Asked for each of the first 12 lines | Probability of yes | At 70% or more, the flag names that line, in the report and in the task to correct it |
 
 The mention question also tells Jev: "Any of its products, plans or editions count, and so does a passing
 mention, a comparison or a question about it. Answer no only when the word means something else there: an ordinary word, or a different company or product that happens to share the name."
 
-The exact wording is in `judge` in [`marmalade/engines.py`](../marmalade/engines.py).
+The exact wording is in `judge_request` in [`marmalade/engines.py`](../marmalade/engines.py).
+
+## Sure, unsure and what is kept
+
+Jev answers with a probability, and a probability near the middle is not a verdict. Marmalade treats a score
+between 0.30 and 0.70 as unsure, the band TypeSafe advises:
+
+- **A name.** It still counts from 0.50 up, as before, so no number changes. The report now says how many names
+  Jev was unsure about and which brands they were, so you know when to open the answers and read them.
+- **A fact.** An answer is flagged at 0.70 or more. One that scored between 0.30 and 0.70 is not flagged, and the
+  report says how many of those there were instead of passing them off as correct.
+
+For each label it picks (tone, the recommended product, what an untracked name is), Jev also gives a probability
+for every option. Marmalade keeps all of them with the answer, under `odds` in the grade, so a cut-off can move
+later without asking, and paying, again.
+
+When a line of `facts.md` is contradicted, the report shows the line and the sentence of the answer closest to
+it. Jev says that a line is contradicted, never where, so the sentence is found by the words the two share. It
+is a pointer to start reading from, not a finding.
 
 ## What it does not do
 
 - It gives no reasons. Open a question in the report to read the answer it graded.
+- It reads the first 12 lines of `facts.md` one by one. Put the facts that matter most first: what it is, the
+  price, the plans, the trial.
 - Text inside an answer can sway it. Counting, thresholds and every rule stay in Marmalade's code.
 - Answers with no tracked brand and no other names are not sent at all.
 - A name that first appears after the first 6,000 characters of an answer is not graded, so it is never

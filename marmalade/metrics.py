@@ -306,8 +306,11 @@ def compute(conn, cfg, days=30, today=None):
     graded = [a for a in everything if a.get("grade") and cfg.brand.name in (a.get("brands") or [])
               and ("tone" in a["grade"] or "wrong_fact" in a["grade"] or "wrong_product" in a["grade"])]
     flags = [{"day": a["day"], "engine": a["engine"], "prompt": a["prompt"], "id": a["id"],
-              "wrong_fact": a["grade"].get("wrong_fact"), "wrong_product": a["grade"].get("wrong_product")}
-             for a in graded if _yes(a["grade"].get("wrong_fact")) or _yes(a["grade"].get("wrong_product"))]
+              "wrong_fact": a["grade"].get("wrong_fact"), "wrong_product": a["grade"].get("wrong_product"),
+              "lines": wrong_lines(a["grade"])[:3], "says": said_about(a.get("text"), (wrong_lines(a["grade"]) or [""])[0])}
+             for a in graded if contradicts(a["grade"])]
+    unsure = [{"day": a["day"], "engine": a["engine"], "prompt": a["prompt"], "id": a["id"], "p": unsure_fact(a["grade"])}
+              for a in graded if unsure_fact(a["grade"]) is not None]
     tone = Counter(a["grade"].get("tone") for a in graded)
 
     repeats = defaultdict(list)                      # the same question asked more than once in one scan
@@ -331,7 +334,7 @@ def compute(conn, cfg, days=30, today=None):
          "stability": {"groups": len(twice), "agree": sum(1 for v in twice if len(set(v)) == 1) / len(twice)} if twice else None,
          "latest": {"day": last_day, "answers": dict(latest)},
          "last_scan": last_scan(conn),
-         "accuracy": {"graded": len(graded), "flags": flags, "tone": dict(tone)},
+         "accuracy": {"graded": len(graded), "flags": flags, "unsure": unsure, "tone": dict(tone)},
          "map": cmap, "jev": jev(everything), "rivals_n": len(cfg.competitors), "coverage": coverage(cfg, by_prompt, by_engine, tongue),
          "niche": niche_split(cfg, scored_),
          "cost": sum(a["cost"] or 0 for a in everything),
@@ -383,8 +386,47 @@ def niche_split(cfg, answers):
 
 def _yes(v):
     if isinstance(v, (int, float)) and not isinstance(v, bool):
-        return v >= 0.7
+        return v >= engines_.FACT_MIN
     return v in (True, "true", "yes")
+
+
+def _unsure(v):
+    """Is this one of Jev's scores it was unsure about: inside the band, so neither a clear yes nor a clear no?"""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and engines_.UNSURE[0] < v < engines_.UNSURE[1]
+
+
+def wrong_lines(grade):
+    """The lines of facts.md an answer contradicts, by Jev's question about each line -> [line], the surest first."""
+    return [w["line"] for w in (grade or {}).get("wrong_lines") or [] if isinstance(w, dict) and _yes(w.get("p")) and w.get("line")]
+
+
+def contradicts(grade):
+    """Does an answer get something about you wrong: a fact, a line of facts.md, or the product itself?"""
+    return bool(grade) and (_yes(grade.get("wrong_fact")) or _yes(grade.get("wrong_product")) or bool(wrong_lines(grade)))
+
+
+def unsure_fact(grade):
+    """An answer that is not flagged, but where Jev was unsure whether it contradicts facts.md -> the score, or None."""
+    if not grade or contradicts(grade):
+        return None
+    scores = [grade.get("wrong_fact"), grade.get("wrong_product")] + [w.get("p") for w in grade.get("wrong_lines") or [] if isinstance(w, dict)]
+    inside = [v for v in scores if _unsure(v)]
+    return max(inside) if inside else None
+
+
+_WORD = re.compile(r"[^\W\d_]{4,}", re.UNICODE)
+
+
+def said_about(text, line):
+    """The sentence of an answer closest to a line of facts.md, by the words they share -> the sentence, or "" when
+    none shares at least two. Jev says that a line is contradicted, never where, so this is a pointer, not a finding."""
+    want = {w.lower() for w in _WORD.findall(line or "")}
+    best, most = "", 1
+    for s in re.split(r"(?<=[.!?。！？])\s+|\n+", text or ""):
+        shared = len(want & {w.lower() for w in _WORD.findall(s)})
+        if shared > most:
+            best, most = s.strip(" -*#>\t"), shared
+    return best[:240]
 
 
 def searches(answers, top=25):
@@ -484,8 +526,10 @@ def competitor_map(by_topic, scored_, cfg, others, rivals=8, extra=5):
 
 
 def jev(answers):
-    """Which answers Jev graded, and with which model -> {"graded", "model", "namesakes": {brand: answers}}."""
-    models, namesakes = Counter(), Counter()
+    """Which answers Jev graded, and with which model -> {"graded", "model", "namesakes": {brand: answers},
+    "unsure": {brand: answers}}. Unsure is a name whose score fell inside the band: it is counted or not by the
+    cut-off as always, and the report says how many there were."""
+    models, namesakes, unsure = Counter(), Counter(), Counter()
     for a in answers:
         g = a.get("grade") or {}
         if g.get("model") or g.get("tones") or "mention" in g or "others" in g:
@@ -493,7 +537,9 @@ def jev(answers):
         for b, p in (g.get("mention") or {}).items():
             if isinstance(p, (int, float)) and p < engines_.MENTION_MIN:
                 namesakes[b] += 1
-    return {"graded": sum(models.values()), "model": models.most_common(1)[0][0] if models else None, "namesakes": dict(namesakes)}
+            if _unsure(p):
+                unsure[b] += 1
+    return {"graded": sum(models.values()), "model": models.most_common(1)[0][0] if models else None, "namesakes": dict(namesakes), "unsure": dict(unsure)}
 
 
 def untracked(answers, cfg, min_answers=None):

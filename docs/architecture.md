@@ -59,7 +59,7 @@ country is rebuilt on first open, and its rows get the project's `[scan] country
 | `queries` | JSON list of web searches the engine reported, when asked for |
 | `cost` | Dollars billed for this answer, as reported by Treg or by your router |
 | `via` | JSON object for an answer from a router of your own: the `model` that answered, the `provider` that served it, whether web `search` was offered and how many `searches` ran. Empty for every other engine |
-| `grade` | JSON object from Jev: `model`, `mention` (chance the answer means each brand), `tones`, `recommended`, `tone`, `others` (`rival`, `partner` or `other` for each untracked name), `wrong_fact`, `wrong_product`; `error` for a failed call; `confused_with` for a namesake you listed |
+| `grade` | JSON object from Jev: `model`, `mention` (chance the answer means each brand), `tones`, `recommended`, `tone`, `others` (`rival`, `partner` or `other` for each untracked name), `wrong_fact`, `wrong_product`, `wrong_lines` (the lines of `facts.md` that scored over 0.30 as contradicted, each with its chance) and `facts_asked`, `odds` (every option's probability for tone, the pick and untracked names); `error` for a failed call; `confused_with` for a namesake you listed |
 
 **`actions`**: the plan. `id` is a short hash of the kind and its subject, so the same finding keeps the
 same id from one `analyse` to the next and its status survives.

@@ -6,7 +6,7 @@ import json
 import os
 import re
 
-from . import config, layout, metrics, research, score
+from . import config, engines, layout, metrics, research, score
 from .engines import ENGINES
 from .i18n import COUNTRY_NAMES, EN, Lang
 
@@ -715,7 +715,10 @@ def render(m, actions, site, demo=False, title="", lang="en"):
         h.append('<p class="note">' + L.one(jv["graded"], "{n} answer was graded by {jev}.", "{n} answers were graded by {jev}.", n=f"{jv['graded']:,}", jev=_jev(jv.get("model"))) + L.sp
                  + (L("It found {answers} where a tracked name meant something else, a common word or another company, and those are not counted: {list}.",
                       answers=L.n(sum(odd.values()), "answer"), list=", ".join(f"{e(b)} ({v})" for b, v in sorted(odd.items(), key=lambda kv: -kv[1]))) if odd
-                    else L("Every tracked name it checked meant that brand.")) + "</p>")
+                    else L("Every tracked name it checked meant that brand."))
+                 + (L.sp + L("It was unsure about {names} (a score between {lo} and {hi}): {list}. A name counts from {min} up.",
+                             names=L.n(sum(jv["unsure"].values()), "name"), lo=f"{engines.UNSURE[0]:.2f}", hi=f"{engines.UNSURE[1]:.2f}", min=f"{engines.MENTION_MIN:.2f}",
+                             list=", ".join(f"{e(b)} ({v})" for b, v in sorted(jv["unsure"].items(), key=lambda kv: -kv[1]))) if jv.get("unsure") else "") + "</p>")
     if not acc["graded"]:
         h.append(f'<p class="note">{L("No answers graded yet. Scans grade each answer with Jev, a model from TypeSafe, for about $0.0001 an answer, unless marmalade.toml says <code>judge = false</code>. With a facts.md, graded answers that name you are also checked against it.")}</p>')
     else:
@@ -726,8 +729,16 @@ def render(m, actions, site, demo=False, title="", lang="en"):
             h.append(f'<div class="card scroll"><table><tr><th>{L("Day")}</th><th>{L("Engine")}</th><th>{L("Question")}</th><th>{L("Problem")}</th></tr>')
             for f in sorted(acc["flags"], key=lambda f: f["day"], reverse=True)[:20]:
                 what = L("wrong product") if metrics._yes(f.get("wrong_product")) else L("wrong fact")
+                for line in f.get("lines") or []:               # which line of facts.md, when Jev was asked about each
+                    what += f'<div class="note">{L("Contradicts this line of facts.md:")} {e(line)}</div>'
+                if f.get("says"):
+                    what += f'<div class="note">{L("Closest sentence in the answer:")} {e(f["says"])}</div>'
                 h.append(f'<tr><td class="nw">{e(_day(f["day"], L))}</td><td>{e(ENGINES.get(f["engine"], {}).get("label", f["engine"]))}</td><td class="wrap">{e(f["prompt"])}</td><td>{what}</td></tr>')
             h.append("</table></div>")
+        if acc.get("unsure"):
+            h.append('<p class="note">' + L.one(len(acc["unsure"]), "{n} more answer may contradict facts.md: Jev was unsure (a score between {lo} and {hi}), so it is not flagged.",
+                                                "{n} more answers may contradict facts.md: Jev was unsure (a score between {lo} and {hi}), so they are not flagged.",
+                                                n=len(acc["unsure"]), lo=f"{engines.UNSURE[0]:.2f}", hi=f"{engines.UNSURE[1]:.2f}") + "</p>")
 
     if site:
         h.append(f'<h2>{L("Can the engines read your site?")}</h2><div class="card scroll"><table><tr><th>{L("Check")}</th><th>{L("Result")}</th><th></th></tr>')

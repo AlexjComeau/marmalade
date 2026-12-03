@@ -303,4 +303,11 @@ TABLE = {
     "{lane}: named in {share} of {answers}": "{lane} : nommée dans {share} des {answers}",
     "{engine} searched the web in {n} of {answers}.": "{engine} a cherché sur le web pour {n} des {answers}.",
     "{engine} ran into the length limit in {n} of {answers}, so those answers stop early.": "{engine} a atteint la limite de longueur pour {n} des {answers}, ces réponses s'arrêtent donc avant la fin.",
+    "{n} name": "{n} nom",
+    "{n} names": "{n} noms",
+    "It was unsure about {names} (a score between {lo} and {hi}): {list}. A name counts from {min} up.": "Il a hésité sur {names} (un score entre {lo} et {hi}) : {list}. Un nom compte à partir de {min}.",
+    "Contradicts this line of facts.md:": "Contredit cette ligne de facts.md :",
+    "Closest sentence in the answer:": "Phrase la plus proche dans la réponse :",
+    "{n} more answer may contradict facts.md: Jev was unsure (a score between {lo} and {hi}), so it is not flagged.": "{n} autre réponse contredit peut-être facts.md : Jev a hésité (un score entre {lo} et {hi}), elle n'est donc pas signalée.",
+    "{n} more answers may contradict facts.md: Jev was unsure (a score between {lo} and {hi}), so they are not flagged.": "{n} autres réponses contredisent peut-être facts.md : Jev a hésité (un score entre {lo} et {hi}), elles ne sont donc pas signalées.",
 }

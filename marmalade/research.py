@@ -1108,13 +1108,15 @@ def _find_fixes(ctx):
                            "with facts.md: what it is, who it is for, its plans, prices and features. List every difference. "
                            f"If {me.name} can edit the page, as with its own profile on a review site, draft the corrected text. If it cannot, "
                            "draft a short correction request to the page's owner. Show me what you drafted before you change or send anything."))
-    wrong = [a for a in metrics.window(conn, days, today) if a.get("grade") and (metrics._yes(a["grade"].get("wrong_fact")) or metrics._yes(a["grade"].get("wrong_product")))]
+    wrong = [a for a in metrics.window(conn, days, today) if metrics.contradicts(a.get("grade"))]
     for prompt in sorted({a["prompt"] for a in wrong}):
         rows = [a for a in wrong if a["prompt"] == prompt]
         cited = Counter(u for a in rows for u in a["urls"]).most_common(4)
-        out.append(_action("fix", "fact|" + prompt, f'Correct what AI says about you for "{prompt}"', f"{_cite(len(rows), 'state')} something that contradicts facts.md.",
-                           3.0 * share(rows), [prompt], None, {"answers": [a["id"] for a in rows][:12], "cited_pages": [u for u, _ in cited]},
-                           f'AI answers to "{prompt}" get a fact about {me.name} wrong. Read the stored answers, find the wrong statement, then check these cited pages for where it comes from: {", ".join(u for u, _ in cited) or "none cited"}. '
+        lines = [line for line, _ in Counter(line for a in rows for line in metrics.wrong_lines(a["grade"])).most_common(3)]     # which lines of facts.md, when Jev was asked about each
+        named = (" The line" + ("s" if len(lines) > 1 else "") + " of facts.md contradicted: " + "; ".join(f'"{line}"' for line in lines) + ".") if lines else ""
+        out.append(_action("fix", "fact|" + prompt, f'Correct what AI says about you for "{prompt}"', f"{_cite(len(rows), 'state')} something that contradicts facts.md.{named}",
+                           3.0 * share(rows), [prompt], None, {"answers": [a["id"] for a in rows][:12], "cited_pages": [u for u, _ in cited], **({"facts": lines} if lines else {})},
+                           f'AI answers to "{prompt}" get a fact about {me.name} wrong.{named} Read the stored answers, find the wrong statement, then check these cited pages for where it comes from: {", ".join(u for u, _ in cited) or "none cited"}. '
                            f"If the source is our own page, fix it to match facts.md. If it is someone else's page, draft a short correction request to its author."))
 
     ctx.profiled = profiled

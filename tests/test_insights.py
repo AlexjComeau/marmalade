@@ -78,7 +78,7 @@ class Insights(unittest.TestCase):
         try:
             g, cost = engines.judge("Lumen", "Lumen costs $12.", LONG, named=["Harborline", "Lumen"])
             q = seen["payload"]["questions"]
-            self.assertEqual(set(q), {"mention_0", "mention_1", "tone_0", "tone_1", "pick", "wrong_product", "wrong_fact"})
+            self.assertEqual(set(q), {"mention_0", "mention_1", "tone_0", "tone_1", "pick", "wrong_product", "wrong_fact", "fact_0"})      # and one question per line of facts
             self.assertEqual(seen["payload"]["model"], "typesafe/jev-1.14")
             self.assertEqual(set(q["pick"]["criteria"]), {"b0", "b1", "other", "none"})
             self.assertIn("Harborline", q["tone_0"]["instructions"])

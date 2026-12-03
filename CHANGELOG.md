@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Which fact is wrong. With a `facts.md`, Jev is now asked about each of its first 12 lines, in the same call.
+  When an answer contradicts one, the report names the line and shows the closest sentence of the answer, and the
+  task to correct it names the line too. Before, the flag said only that something contradicted your facts.
+- An honest "unsure". A score between 0.30 and 0.70 is now reported as unsure. The report says how many names Jev
+  was unsure about and for which brands, and how many answers may contradict `facts.md` without being flagged.
+  No count changes: a name still counts from 0.50 up, and a fact is still flagged from 0.70 up.
+- Every probability is kept. Jev gives a probability for each option of each label it picks (tone, the
+  recommended product, what an untracked name is). Marmalade used to store the winning label alone. It now stores
+  them all with the answer, so a cut-off can move later without asking again.
+- The grader's report card. `scripts/eval.py` scores labelled answers through the whole chain a scan uses (the
+  name match, Jev and the cut-off) and prints precision and recall at every cut-off, whether a score means what
+  it says, and every disagreement. `evals/` holds a public sample of hard cases with made-up brands and the
+  method ([evals/README.md](evals/README.md)).
+
 ## 0.8.0
 
 - New: ask any model through a router of your own, with no Treg key. Put `OPENROUTER_API_KEY=...` in `.env`, name
