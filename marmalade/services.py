@@ -1,0 +1,164 @@
+"""The work the command line and the MCP server share, so neither drifts from the other.
+
+`cli.py` and `mcp.py` both import from here and never from each other: this module is the one place a report is
+written, the setup check is built and a site address is read. It imports no command and no tool.
+"""
+import math
+import os
+import shlex
+import urllib.parse
+from pathlib import Path
+
+from . import build, config, connect, demand, engines, metrics, notify, report, research, scan
+
+REPORT = "marmalade-report.html"
+DOCS = "https://github.com/AlexjComeau/marmalade/blob/main/docs/"      # the guides are not installed with the package
+HOW_TO_SHOW = ("One self-contained HTML page that loads nothing from the network. If your interface can show an interactive page "
+               "(an artifact, a canvas, a preview pane), show it there. Otherwise attach the file, or open it in the browser, and say where it is.")
+
+
+def plural(n, word):
+    """1 question, 2 questions."""
+    return f"{n:,} {word}" + ("" if n == 1 else "s")
+
+
+def write_report(cfg, conn, days, is_demo=False):
+    m = metrics.compute(conn, cfg, days)
+    site = config.rows(conn, "select * from site order by ok, key")
+    path = Path(cfg.root) / REPORT
+    config.write_private(path, report.render(m, research.plan(conn), site, demo=is_demo, title=cfg.report_title, lang=cfg.report_language))
+    return path, m
+
+
+def report_card(cfg, conn, days, path, m):
+    """The report as a dict an agent can show beside the page: the headline, the numbers with their noise band, the
+    leaderboard, alerts, the next steps with their prices, and where the page is (shared by `report --json` and the MCP server)."""
+    actions = research.plan(conn)
+    return {"brand": m["brand"], "days": days, "from": m["from"], "to": m["to"], "answers": m["answers"],
+            "report": path.resolve().as_posix(), "bytes": path.stat().st_size, "how_to_show": HOW_TO_SHOW,
+            "headline": report.headline(m), "covers": report.covers(m), "lines": report.summary_lines(m, actions) if m["answers"] else [],
+            "me": m["me"], "stability": m["stability"], "board": m["board"], "engines": m["engines"], "alerts": m["alerts"],
+            "untracked": m["untracked"][:5], "next": build.next_steps(conn, cfg, 3), "cost": m["cost"]}
+
+
+def status_data(cfg, conn):
+    """Where the project stands, and the one command to run next -> dict (shared by `status --json` and MCP)."""
+    last = metrics.last_scan(conn)
+    under_way = scan.running(conn)
+    out = {"brand": cfg.brand.name, "questions": len(cfg.prompts), "competitors": len(cfg.competitors), "engines": list(cfg.engines),
+           "last_scan": last, "running": under_way, "partial": bool(under_way), "visibility": None, "citation": None, "answers": 0, "alerts": [], "next": None}
+    if not last:
+        out["next"] = (build.next_steps(conn, cfg, 1)[0] if os.environ.get("TREG_TOKEN")
+                       else {"command": "marmalade start", "step": "Add a Treg key (from https://treg.to). Run this in your own terminal, or put TREG_TOKEN=... in .env here yourself", "paid": False})
+        return out
+    m = metrics.compute(conn, cfg, 30)
+    out.update(visibility=m["me"]["visibility"], citation=m["me"]["citation"], answers=m["answers"], alerts=m["alerts"])
+    step = build.next_steps(conn, cfg, 1)
+    out["next"] = step[0] if step else None
+    return out
+
+
+def markets(cfg):
+    """Every country and language the live questions are asked in, the project's first -> [{"country", "language", "questions"}]."""
+    count = {}
+    for p in cfg.prompts:
+        if not p.get("paused"):
+            k = (p["country"], p["language"])
+            count[k] = count.get(k, 0) + 1
+    home = (cfg.country.upper(), cfg.language.lower())
+    return [{"country": c, "language": l_, "questions": n} for (c, l_), n in sorted(count.items(), key=lambda kv: (kv[0] != home, kv[0]))]
+
+
+def doctor_data(cfg, conn):
+    """The setup check -> dict (shared by `doctor`, `doctor --json` and the MCP server)."""
+    from . import score
+    n, est = scan.estimate(cfg)
+    look_n, look = scan.estimate(cfg, list(build.FIRST_LOOK), 10)
+    scored = [p for p in cfg.prompts if not p.get("paused") and score.why_left_out(p["text"], p["persona"], cfg) is None]
+    notes = []
+    if cfg.brand.name == "Your Product" or cfg.brand.domain == "example.com":
+        notes.append(f"{config.CONFIG} still has the template's placeholders. Put in your own name, domain and questions before a paid scan.")
+    elif config.has_placeholders(cfg):
+        notes.append(f"{config.CONFIG} still has the template's placeholder question. `marmalade init --site {shlex.quote(cfg.brand.domain)}` drafts about 25 questions "
+                     "buyers ask in its place. That is one paid call, under a cent. Or `marmalade suggest` prints a brief for your agent to write them.")
+    if not cfg.competitors:
+        notes.append("No competitors listed, so the leaderboard will only show you. `marmalade discover` finds them after a scan.")
+    hosts = {}
+    for c in cfg.competitors:
+        if c.domain and "/" not in c.domain:
+            hosts.setdefault(c.domain, []).append(c.name)
+    for host, names in hosts.items():
+        if len(names) > 1:                      # two products of one vendor: every page on its site would count for both
+            notes.append(f"{' and '.join(names)} share the site {host}, so every page on it counts as a citation of each. Give each its own part "
+                         f'of the site under its [[competitor]] entry, such as path = "/products/{names[0].lower().split()[0]}".')
+    if len(scored) < 10:
+        notes.append(f"Only {plural(len(scored), 'scored question')}: the numbers will swing a lot. 20 to 50 is a good range.")
+    if len(cfg.prompts) > len(scored):
+        notes.append(f"Kept out of the scores because they are paused or name a tracked brand: {plural(len(cfg.prompts) - len(scored), 'question')}.")
+    if len({p['topic'] for p in scored}) == 1 and len(scored) > 5:
+        notes.append("Every question has the same topic. Give them topics and the report can show where you are weak.")
+    if not cfg.brand.domain:
+        notes.append("No domain set for your brand, so citations of your site cannot be counted and `marmalade audit` cannot run.")
+    for e in engines.local_missing(cfg.engines):
+        notes.append(f"{e} is in your engines, but the `{engines.LOCAL[e]['exe']}` command is not on this machine. Install it or take {e} out of engines.")
+    if not cfg.judge:
+        notes.append(f"{config.CONFIG} says judge = false, so answers are not graded. Grading checks which brand each answer means, how it describes "
+                     f"each one, which it recommends and whether it gets your facts right. Set judge = true to turn it on. See {DOCS}judging.md.")
+    d = demand.stored(conn)
+    agents = connect.connected(cfg.root)
+    return {"brand": cfg.brand.name, "domain": cfg.brand.domain, "competitors": len(cfg.competitors), "questions": len(cfg.prompts), "scored_questions": len(scored),
+            "engines": list(cfg.engines), "repeats": cfg.repeats, "country": cfg.country, "language": cfg.language, "markets": markets(cfg),
+            "niche": metrics.niche_terms(cfg)[0], "niche_found": metrics.niche_terms(cfg)[1],
+            "scan": {"answers": n, "estimate": round(est, 4), "weekly_month": round(est * 4.3, 2), "daily_month": round(est * 30, 2),
+                     "cap": cfg.max_cost, "over_cap": est > cfg.max_cost, "cap_to_set": math.ceil(est * 4) / 4 if est > cfg.max_cost else None},
+            "first_look": {"answers": look_n, "estimate": round(look, 4), "command": "marmalade scan --sample 10 --engines " + ",".join(build.FIRST_LOOK)},
+            "treg_token": bool(os.environ.get("TREG_TOKEN")), "treg_org": os.environ.get("TREG_ORG") or None,
+            "local_engines": {e: engines.local_ready(e) for e in engines.local_engines(cfg.engines)},
+            "facts": bool(cfg.facts_text().strip()), "slack": bool(notify.webhook()), "channels": list(notify.webhooks()),
+            "volume_checked": d["checked"] if d else None, "agents_connected": agents, "notes": notes}
+
+
+AUDIT_LABELS = {"robots": "robots.txt", "bots": "CDN or firewall", "llms_txt": "llms.txt", "sitemap": "sitemap",
+                "renders": "text without JavaScript", "schema": "structured data", "thin": "pages with their own text",
+                "pricing": "prices without JavaScript", "agent_docs": "docs for coding agents"}
+
+
+def audit_text(site, res, project):
+    """The site audit as a few plain lines: each check, and for each one that fails, what to do."""
+    step2 = ("" if project else f"\n\nThis check is free. Step 2 of 3: see which brands ChatGPT, Perplexity and Google's AI answers "
+                                f"name when your buyers ask. `marmalade start {site}` sets it up and asks before it spends anything.")
+    if res and all(ok is None for ok, _ in res.values()):    # turned away or down: say so once, judge nothing
+        why = "; ".join(sorted({d.removeprefix("could not check: ") for _, d in res.values()}))
+        return (f"Could not check {site}: {why}.\nThe site turned this check away or did not answer, so nothing was judged. "
+                "Some sites refuse every automated request; others let it through later." + step2)
+    out = [f"Can AI bots read {site}?", ""]
+    for key, (ok, detail) in sorted(res.items(), key=lambda kv: (kv[1][0] is not False, list(AUDIT_LABELS).index(kv[0]) if kv[0] in AUDIT_LABELS else 99)):
+        out.append(f"  {'SKIP' if ok is None else 'ok  ' if ok else 'FIX '}  {AUDIT_LABELS.get(key, key):<25} {detail}")
+        if ok is False and key in research.TECH:
+            out.append(f"        {'':<25} -> {research.TECH[key][0]}")
+    fixes, skipped = (sum(1 for ok, _ in res.values() if ok is v) for v in (False, None))
+    note = f" {skipped} could not be checked." if skipped else ""
+    out += ["", (f"{fixes} to fix.{note}" if fixes else f"Nothing to fix in what was checked.{note}" if skipped
+                 else "Nothing to fix: AI bots can read the site.")]
+    return "\n".join(out) + step2
+
+
+def site_arg(raw, cmd):
+    """A site as typed (https://www.Site.com/page?x) -> its host with www. kept, or stop. Public sites only. For `audit`
+    and `llms-txt`, a folder typed after the host with a slash at its end is kept (pages.example/tracker/), so the check
+    reads the site where it lives; a pasted page address (site.com/pricing?ref=1) still means the site."""
+    raw = (raw or "").strip()
+    free = cmd in ("audit", "llms-txt")         # the commands that need no project
+    try:                                        # the host exactly as typed (www. kept), without a query, port or login
+        parts = urllib.parse.urlsplit(raw if "//" in raw else "//" + raw)
+        folder = free and parts.path.endswith("/") and bool(parts.path.strip("/"))
+        site, section = parts.hostname or "", config._section(parts.path) if folder else ""
+    except ValueError:
+        site, section = "", ""
+    if not site or "." not in site:
+        raise SystemExit(f"Name the site{' to check' if cmd == 'audit' else ''}, such as `marmalade {cmd} yoursite.com`"
+                         + (", or run it in a project." if free else "."))
+    if not research._public(f"https://{site}/"):
+        raise SystemExit(f"{site} is a private or local address, or does not resolve from this machine. "
+                         + ("The check reads public sites only." if cmd == "audit" else "Marmalade reads public sites only." if free else "Marmalade tracks public sites only."))
+    return site + section

@@ -36,6 +36,11 @@
 - A scan that was killed, crashed or shut with the laptop is reported once, before the next scan asks anything: how many
   answers it had stored, and that up to four calls under way may have been billed without an answer stored. The
   missing answers are asked again as before.
+- Inside: the command line and the agent server now call one `services` module for the report, its card, the status and
+  doctor data and the site audit, so the two cannot drift; the command dispatcher is one short function with a handler
+  per command, and the plan's five finders are five functions. Nothing a user sees changed, which a snapshot of every
+  free demo command before and after confirms. `python3 scripts/bench.py` times the report on 10,000 stored answers
+  and the architecture doc records the numbers: every query uses the answers index.
 
 ## 0.6.0
 

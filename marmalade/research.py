@@ -20,6 +20,7 @@ import urllib.request
 import urllib.robotparser
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 from . import config, metrics, score
 
@@ -961,7 +962,6 @@ def find(conn, cfg, days=30, today=None):
     me = cfg.brand
     wanted = (demand.stored(conn) or {}).get("topics") or {}       # AI search volume per topic, when `marmalade volume` has run
     topic_of = {p["text"]: p["topic"] for p in cfg.prompts}
-    out = []
     share = lambda rows: 100.0 * len(rows) / (len(answers) or 1)     # impact = share of all answers touched, weighted by kind
     by_prompt = defaultdict(list)
     for a in answers:
@@ -970,7 +970,20 @@ def find(conn, cfg, days=30, today=None):
     site = (config.get_meta(conn, "sitemap") or {}).get("urls") or []
     ours = site + sorted({u for a in answers for u in a["urls"] if score.kind_of(u, cfg) == "own"})
     stored = {r["url"]: r["own"] for r in config.rows(conn, "select url, own from pages")}
+    ctx = SimpleNamespace(conn=conn, cfg=cfg, days=days, today=today, answers=answers, me=me, wanted=wanted, topic_of=topic_of,
+                          share=share, by_prompt=by_prompt, listed=listed, site=site, ours=ours, stored=stored)
+    out = _find_pages(ctx)
+    out += _find_fixes(ctx)                     # sets ctx.profiled, which the last finder reads
+    out += _find_technical(ctx)
+    out += _find_listings_and_threads(ctx)
+    out.sort(key=lambda a: -a["score"])
+    return out
 
+
+def _find_pages(ctx):
+    """Questions where others are named and you are not, and open questions: a page to write."""
+    cfg, me, wanted, topic_of, share, by_prompt, listed, ours, stored = ctx.cfg, ctx.me, ctx.wanted, ctx.topic_of, ctx.share, ctx.by_prompt, ctx.listed, ctx.ours, ctx.stored
+    out = []
     # 1 new pages: questions where others are named and you are not, and open questions, where nobody else is named
     for prompt, rows in by_prompt.items():
         if len(rows) < 3:
@@ -1013,7 +1026,13 @@ def find(conn, cfg, days=30, today=None):
                            + f"Run `marmalade why {_aid('write', key)}` to see what the cited pages have that ours lacks. " + beat
                            + "Every factual claim needs a source or must come from facts.md; invent nothing. "
                            "Save it as Markdown and show me the draft. Do not publish it or open a pull request unless I ask."))
+    return out
 
+
+def _find_fixes(ctx):
+    """Edits to pages that exist: cited but silent, gone, noindex, canonical elsewhere, profiles, and wrong facts."""
+    conn, cfg, days, today, answers, me, share = ctx.conn, ctx.cfg, ctx.days, ctx.today, ctx.answers, ctx.me, ctx.share
+    out = []
     # 2 page edits: your page is the source, but the answer does not name you; your page is cited but gone, says
     # noindex or names another page as canonical (from the last site audit, see check_cited); review or reference pages
     # that answers naming you cite, since engines repeat what they say; and answers that got a fact wrong
@@ -1098,13 +1117,27 @@ def find(conn, cfg, days=30, today=None):
                            f'AI answers to "{prompt}" get a fact about {me.name} wrong. Read the stored answers, find the wrong statement, then check these cited pages for where it comes from: {", ".join(u for u, _ in cited) or "none cited"}. '
                            f"If the source is our own page, fix it to match facts.md. If it is someone else's page, draft a short correction request to its author."))
 
+    ctx.profiled = profiled
+    return out
+
+
+def _find_technical(ctx):
+    """What the site check found."""
+    conn, me = ctx.conn, ctx.me
+    out = []
     # 3 technical: what the site check found
     for r in config.rows(conn, "select * from site where ok = 0"):
         if r["key"] in TECH:
             title, why, prompt = TECH[r["key"]]
             out.append(_action("setup", r["key"], title, why.format(detail=r["detail"]), TECH_SCORE[r["key"]], [], f"https://{me.domain}", {"check": r["key"], "detail": r["detail"]},
                                prompt.format(domain=me.domain, thin=THIN, detail=r["detail"].removeprefix("blocks ") if r["key"] == "robots" else r["detail"])))
+    return out
 
+
+def _find_listings_and_threads(ctx):
+    """Third-party pages that carry competitors into answers you are missing from."""
+    cfg, answers, me, share, profiled = ctx.cfg, ctx.answers, ctx.me, ctx.share, ctx.profiled
+    out = []
     # 4 outreach and 5 community: third-party pages that carry competitors into answers you are missing from
     third = defaultdict(list)
     for a in answers:
@@ -1146,8 +1179,8 @@ def find(conn, cfg, days=30, today=None):
                                + (" It is a PDF, which its owner rarely updates." if pdf else ""),
                                1.5 * share(rows) * (0.5 if pdf else 1) * (1 if several else 0.6), prompts, url, {"answers": [a["id"] for a in rows][:12]},
                                f"Read {url} and find who maintains it. Draft a short pitch asking to include {me.name}: what it is, who it is for, and one fact from facts.md the page's readers would care about. Do not send it; give me the draft."))
-    out.sort(key=lambda a: -a["score"])
     return out
+
 
 
 # ------------------------------------------------------------------ why they win

@@ -8,6 +8,7 @@ import re
 import shlex
 import sqlite3
 import sys
+import types
 import urllib.request
 import urllib.parse
 import webbrowser
@@ -15,49 +16,22 @@ from pathlib import Path
 
 from . import __version__, badge, build, card, config, connect, demand, demo, draft, engines, mcp, metrics, notify, packs, report, research, scan, schedule
 from . import overview as rollup       # `overview` is the help text below
+from . import services
 
-REPORT = "marmalade-report.html"
-DOCS = "https://github.com/AlexjComeau/marmalade/blob/main/docs/"      # the guides are not installed with the package
-
-
-def _write_report(cfg, conn, days, is_demo=False):
-    m = metrics.compute(conn, cfg, days)
-    site = config.rows(conn, "select * from site order by ok, key")
-    path = Path(cfg.root) / REPORT
-    config.write_private(path, report.render(m, research.plan(conn), site, demo=is_demo, title=cfg.report_title, lang=cfg.report_language))
-    return path, m
-
-
-HOW_TO_SHOW = ("One self-contained HTML page that loads nothing from the network. If your interface can show an interactive page "
-               "(an artifact, a canvas, a preview pane), show it there. Otherwise attach the file, or open it in the browser, and say where it is.")
-
-
-def report_card(cfg, conn, days, path, m):
-    """The report as a dict an agent can show beside the page: the headline, the numbers with their noise band, the
-    leaderboard, alerts, the next steps with their prices, and where the page is (shared by `report --json` and the MCP server)."""
-    actions = research.plan(conn)
-    return {"brand": m["brand"], "days": days, "from": m["from"], "to": m["to"], "answers": m["answers"],
-            "report": path.resolve().as_posix(), "bytes": path.stat().st_size, "how_to_show": HOW_TO_SHOW,
-            "headline": report.headline(m), "covers": report.covers(m), "lines": report.summary_lines(m, actions) if m["answers"] else [],
-            "me": m["me"], "stability": m["stability"], "board": m["board"], "engines": m["engines"], "alerts": m["alerts"],
-            "untracked": m["untracked"][:5], "next": build.next_steps(conn, cfg, 3), "cost": m["cost"]}
-
-
-def status_data(cfg, conn):
-    """Where the project stands, and the one command to run next -> dict (shared by `status --json` and MCP)."""
-    last = metrics.last_scan(conn)
-    under_way = scan.running(conn)
-    out = {"brand": cfg.brand.name, "questions": len(cfg.prompts), "competitors": len(cfg.competitors), "engines": list(cfg.engines),
-           "last_scan": last, "running": under_way, "partial": bool(under_way), "visibility": None, "citation": None, "answers": 0, "alerts": [], "next": None}
-    if not last:
-        out["next"] = (build.next_steps(conn, cfg, 1)[0] if os.environ.get("TREG_TOKEN")
-                       else {"command": "marmalade start", "step": "Add a Treg key (from https://treg.to). Run this in your own terminal, or put TREG_TOKEN=... in .env here yourself", "paid": False})
-        return out
-    m = metrics.compute(conn, cfg, 30)
-    out.update(visibility=m["me"]["visibility"], citation=m["me"]["citation"], answers=m["answers"], alerts=m["alerts"])
-    step = build.next_steps(conn, cfg, 1)
-    out["next"] = step[0] if step else None
-    return out
+REPORT = services.REPORT
+DOCS = services.DOCS                    # the guides are not installed with the package
+HOW_TO_SHOW = services.HOW_TO_SHOW
+AUDIT_LABELS = services.AUDIT_LABELS
+# The shared work lives in services.py so the MCP server can use it without importing this module. These names stay
+# here because the tests and the rest of this file call them.
+_write_report = services.write_report
+report_card = services.report_card
+status_data = services.status_data
+doctor_data = services.doctor_data
+_markets = services.markets
+_audit_text = services.audit_text
+_site_arg = services.site_arg
+_plural = services.plural
 
 
 def _status(cfg, conn):
@@ -78,66 +52,6 @@ def _status(cfg, conn):
         print("Needs a look: " + a)
     if d["next"]:
         print(f"Next: `{d['next']['command']}` ({d['next']['step']}). `marmalade next` lists the rest.")
-
-
-def _markets(cfg):
-    """Every country and language the live questions are asked in, the project's first -> [{"country", "language", "questions"}]."""
-    count = {}
-    for p in cfg.prompts:
-        if not p.get("paused"):
-            k = (p["country"], p["language"])
-            count[k] = count.get(k, 0) + 1
-    home = (cfg.country.upper(), cfg.language.lower())
-    return [{"country": c, "language": l_, "questions": n} for (c, l_), n in sorted(count.items(), key=lambda kv: (kv[0] != home, kv[0]))]
-
-
-def doctor_data(cfg, conn):
-    """The setup check -> dict (shared by `doctor`, `doctor --json` and the MCP server)."""
-    from . import score
-    n, est = scan.estimate(cfg)
-    look_n, look = scan.estimate(cfg, list(build.FIRST_LOOK), 10)
-    scored = [p for p in cfg.prompts if not p.get("paused") and score.why_left_out(p["text"], p["persona"], cfg) is None]
-    notes = []
-    if cfg.brand.name == "Your Product" or cfg.brand.domain == "example.com":
-        notes.append(f"{config.CONFIG} still has the template's placeholders. Put in your own name, domain and questions before a paid scan.")
-    elif _has_placeholders(cfg):
-        notes.append(f"{config.CONFIG} still has the template's placeholder question. `marmalade init --site {shlex.quote(cfg.brand.domain)}` drafts about 25 questions "
-                     "buyers ask in its place. That is one paid call, under a cent. Or `marmalade suggest` prints a brief for your agent to write them.")
-    if not cfg.competitors:
-        notes.append("No competitors listed, so the leaderboard will only show you. `marmalade discover` finds them after a scan.")
-    hosts = {}
-    for c in cfg.competitors:
-        if c.domain and "/" not in c.domain:
-            hosts.setdefault(c.domain, []).append(c.name)
-    for host, names in hosts.items():
-        if len(names) > 1:                      # two products of one vendor: every page on its site would count for both
-            notes.append(f"{' and '.join(names)} share the site {host}, so every page on it counts as a citation of each. Give each its own part "
-                         f'of the site under its [[competitor]] entry, such as path = "/products/{names[0].lower().split()[0]}".')
-    if len(scored) < 10:
-        notes.append(f"Only {_plural(len(scored), 'scored question')}: the numbers will swing a lot. 20 to 50 is a good range.")
-    if len(cfg.prompts) > len(scored):
-        notes.append(f"Kept out of the scores because they are paused or name a tracked brand: {_plural(len(cfg.prompts) - len(scored), 'question')}.")
-    if len({p['topic'] for p in scored}) == 1 and len(scored) > 5:
-        notes.append("Every question has the same topic. Give them topics and the report can show where you are weak.")
-    if not cfg.brand.domain:
-        notes.append("No domain set for your brand, so citations of your site cannot be counted and `marmalade audit` cannot run.")
-    for e in engines.local_missing(cfg.engines):
-        notes.append(f"{e} is in your engines, but the `{engines.LOCAL[e]['exe']}` command is not on this machine. Install it or take {e} out of engines.")
-    if not cfg.judge:
-        notes.append(f"{config.CONFIG} says judge = false, so answers are not graded. Grading checks which brand each answer means, how it describes "
-                     f"each one, which it recommends and whether it gets your facts right. Set judge = true to turn it on. See {DOCS}judging.md.")
-    d = demand.stored(conn)
-    agents = connect.connected(cfg.root)
-    return {"brand": cfg.brand.name, "domain": cfg.brand.domain, "competitors": len(cfg.competitors), "questions": len(cfg.prompts), "scored_questions": len(scored),
-            "engines": list(cfg.engines), "repeats": cfg.repeats, "country": cfg.country, "language": cfg.language, "markets": _markets(cfg),
-            "niche": metrics.niche_terms(cfg)[0], "niche_found": metrics.niche_terms(cfg)[1],
-            "scan": {"answers": n, "estimate": round(est, 4), "weekly_month": round(est * 4.3, 2), "daily_month": round(est * 30, 2),
-                     "cap": cfg.max_cost, "over_cap": est > cfg.max_cost, "cap_to_set": math.ceil(est * 4) / 4 if est > cfg.max_cost else None},
-            "first_look": {"answers": look_n, "estimate": round(look, 4), "command": "marmalade scan --sample 10 --engines " + ",".join(build.FIRST_LOOK)},
-            "treg_token": bool(os.environ.get("TREG_TOKEN")), "treg_org": os.environ.get("TREG_ORG") or None,
-            "local_engines": {e: engines.local_ready(e) for e in engines.local_engines(cfg.engines)},
-            "facts": bool(cfg.facts_text().strip()), "slack": bool(notify.webhook()), "channels": list(notify.webhooks()),
-            "volume_checked": d["checked"] if d else None, "agents_connected": agents, "notes": notes}
 
 
 def _doctor(cfg, conn):
@@ -238,31 +152,6 @@ def _dead_text(dead):
     return f"{_plural(len(dead), 'page')} that AI answers cite now {'returns' if len(dead) == 1 else 'return'} {' or '.join(codes)}: {urls}."
 
 
-AUDIT_LABELS = {"robots": "robots.txt", "bots": "CDN or firewall", "llms_txt": "llms.txt", "sitemap": "sitemap",
-                "renders": "text without JavaScript", "schema": "structured data", "thin": "pages with their own text",
-                "pricing": "prices without JavaScript", "agent_docs": "docs for coding agents"}
-
-
-def _audit_text(site, res, project):
-    """The site audit as a few plain lines: each check, and for each one that fails, what to do."""
-    step2 = ("" if project else f"\n\nThis check is free. Step 2 of 3: see which brands ChatGPT, Perplexity and Google's AI answers "
-                                f"name when your buyers ask. `marmalade start {site}` sets it up and asks before it spends anything.")
-    if res and all(ok is None for ok, _ in res.values()):    # turned away or down: say so once, judge nothing
-        why = "; ".join(sorted({d.removeprefix("could not check: ") for _, d in res.values()}))
-        return (f"Could not check {site}: {why}.\nThe site turned this check away or did not answer, so nothing was judged. "
-                "Some sites refuse every automated request; others let it through later." + step2)
-    out = [f"Can AI bots read {site}?", ""]
-    for key, (ok, detail) in sorted(res.items(), key=lambda kv: (kv[1][0] is not False, list(AUDIT_LABELS).index(kv[0]) if kv[0] in AUDIT_LABELS else 99)):
-        out.append(f"  {'SKIP' if ok is None else 'ok  ' if ok else 'FIX '}  {AUDIT_LABELS.get(key, key):<25} {detail}")
-        if ok is False and key in research.TECH:
-            out.append(f"        {'':<25} -> {research.TECH[key][0]}")
-    fixes, skipped = (sum(1 for ok, _ in res.values() if ok is v) for v in (False, None))
-    note = f" {skipped} could not be checked." if skipped else ""
-    out += ["", (f"{fixes} to fix.{note}" if fixes else f"Nothing to fix in what was checked.{note}" if skipped
-                 else "Nothing to fix: AI bots can read the site.")]
-    return "\n".join(out) + step2
-
-
 def _ignore_env(root, extra=()):
     """Keep the key file (and any `extra` paths) out of git: write a .gitignore, or add the missing lines
     to the one already here."""
@@ -308,11 +197,6 @@ def _judge(args, cfg):
     return False if getattr(args, "no_judge", False) else bool(getattr(args, "judge", False) or cfg.judge)
 
 
-def _plural(n, word):
-    """1 question, 2 questions."""
-    return f"{n:,} {word}" + ("" if n == 1 else "s")
-
-
 _has_placeholders = config.has_placeholders
 
 
@@ -321,27 +205,6 @@ def _need_key():
     if not os.environ.get("TREG_TOKEN"):
         raise SystemExit("TREG_TOKEN is not set, so nothing was asked. Get a key at https://treg.to. Then run `marmalade start` "
                          "in the project folder, or put TREG_TOKEN=... in .env there yourself.")
-
-
-def _site_arg(raw, cmd):
-    """A site as typed (https://www.Site.com/page?x) -> its host with www. kept, or stop. Public sites only. For `audit`
-    and `llms-txt`, a folder typed after the host with a slash at its end is kept (pages.example/tracker/), so the check
-    reads the site where it lives; a pasted page address (site.com/pricing?ref=1) still means the site."""
-    raw = (raw or "").strip()
-    free = cmd in ("audit", "llms-txt")         # the commands that need no project
-    try:                                        # the host exactly as typed (www. kept), without a query, port or login
-        parts = urllib.parse.urlsplit(raw if "//" in raw else "//" + raw)
-        folder = free and parts.path.endswith("/") and bool(parts.path.strip("/"))
-        site, section = parts.hostname or "", config._section(parts.path) if folder else ""
-    except ValueError:
-        site, section = "", ""
-    if not site or "." not in site:
-        raise SystemExit(f"Name the site{' to check' if cmd == 'audit' else ''}, such as `marmalade {cmd} yoursite.com`"
-                         + (", or run it in a project." if free else "."))
-    if not research._public(f"https://{site}/"):
-        raise SystemExit(f"{site} is a private or local address, or does not resolve from this machine. "
-                         + ("The check reads public sites only." if cmd == "audit" else "Marmalade reads public sites only." if free else "Marmalade tracks public sites only."))
-    return site + section
 
 
 def _raise_cap(est):
@@ -1100,10 +963,762 @@ def main(argv=None):
             conn.close()
 
 
+def _audit_without_project(args, root):
+    """`audit` with a site, or in a folder that holds no project, checks the site alone and needs no project to load."""
+    return bool(args.site or not (Path(root) / config.CONFIG).exists())
+
+
+def _cmd_init(ctx):
+    """`marmalade init` (before a project is loaded)."""
+    args, root, db = ctx.args, ctx.root, ctx.db
+    if args.example:
+        if args.example == "list":
+            print(packs.listing())
+            print('\nExample: marmalade init --example saas --category "help desk software"')
+            return 0
+        pack = packs.load(args.example)
+        prompts = packs.fill(pack, args.category or "", args.city)
+        if (Path(root) / config.CONFIG).exists():
+            raise SystemExit(f"{config.CONFIG} is already here. Move it away first, or add questions with `marmalade add-prompt`.")
+        site = draft.read_site(args.site) if args.site else {"domain": "example.com", "name": "Your Product", "description": "", "ok": False}
+        draft.write_project(root, site, {"description": site["description"], "rivals": [], "prompts": prompts})
+        _ignore_env(root)
+        print(f"Wrote {config.CONFIG} with {_plural(len(prompts), 'question')} from the {args.example} pack, and facts.md. No paid call was made.")
+        if not args.no_agents:
+            _connect(root, quiet=True)
+        print("Next: open marmalade.toml, " + ("" if args.site else "set your name and domain, ") + "add your competitors and cut any question a buyer would not ask. Then `marmalade doctor`.")
+        return 0
+    if args.site:
+        if (Path(root) / config.CONFIG).exists():
+            return _fill_in(args, root, db)
+        site = draft.read_site(args.site)
+        print(f"Read {site['domain']}: {site['name']}" + (f" - {site['description'][:110]}" if site["description"] else "") if site["ok"]
+              else f"Could not read {site['domain']}. Using the name {site['name']}; edit it in {config.CONFIG}.")
+        _say_market(site)
+        drafted = None
+        if args.no_draft or not os.environ.get("TREG_TOKEN"):
+            print("No paid call was made." + ("" if args.no_draft else " TREG_TOKEN is not set (https://treg.to).") + " Competitors and questions are left for you: `marmalade suggest` writes the brief for your agent.")
+        else:
+            print("Drafting competitors and questions with one Perplexity call through Treg (under a cent)...")
+            try:
+                drafted, cost = draft.draft(site)
+            except engines.TregError as e:
+                print(e, file=sys.stderr)
+                return 1
+            print(f"Drafted {_plural(len(drafted['rivals']), 'competitor')} and {_plural(len(drafted['prompts']), 'question')} for ${cost:.4f}." if drafted
+                  else f"{_bad_draft(cost)} Use `marmalade suggest` for the brief.")
+        draft.write_project(root, site, drafted)
+        _ignore_env(root)
+        print(f"Wrote {config.CONFIG} and facts.md. Read both and fix anything wrong. "
+              + ("One model call drafted them from your home page." if drafted else "They start from your home page and a placeholder question to replace."))
+        if not args.no_agents:
+            _connect(root, quiet=True)
+        print("Next: `marmalade doctor`, then `marmalade scan --sample 10 --engines chatgpt,overview,perplexity` for a first look.")
+        return 0
+    for name, text in ((config.CONFIG, config.TEMPLATE), ("facts.md", config.FACTS_TEMPLATE)):
+        path = Path(root) / name
+        if path.exists():
+            print(f"{name} is already here, left as it is.")
+        else:
+            path.write_text(text, encoding="utf-8")
+            print(f"Wrote {name}.")
+    _ignore_env(root)
+    if not args.no_agents:
+        _connect(root, quiet=True)
+    print("Next: edit marmalade.toml, put TREG_TOKEN=... (a key from https://treg.to) in .env here, then `marmalade doctor`.")
+    return 0
+
+
+def _cmd_demo(ctx):
+    """`marmalade demo` (before a project is loaded)."""
+    args, root = ctx.args, ctx.root
+    out = Path(root) / "marmalade-demo"
+    cfg, conn = demo.build(out)
+    path, m = _write_report(cfg, conn, 30, is_demo=True)
+    print(f"Demo project in {out}/ (fictional brands, generated answers).")
+    print(f"{_answers(m['answers'])}, visibility {m['me']['visibility'] * 100:.0f}%, {_plural(len(research.plan(conn)), 'action')} on the plan.")
+    print(f"Report: {_green(path)}")
+    print(f"To explore it: `cd {out}`, then `marmalade next`, `marmalade plan` or `marmalade report --open`.")
+    conn.close()
+    if args.open:
+        webbrowser.open(path.resolve().as_uri())
+    return 0
+
+
+def _cmd_mcp(ctx):
+    """`marmalade mcp` (before a project is loaded)."""
+    root = ctx.root
+    mcp.serve(root)
+    return 0
+
+
+def _cmd_overview(ctx):
+    """`marmalade overview` (before a project is loaded)."""
+    args, root = ctx.args, ctx.root
+    folders = [Path(f) if Path(f).is_absolute() else Path(root) / f for f in args.folders] or rollup.projects(root)
+    missing = [name for name, f in zip(args.folders, folders) if not (f / config.CONFIG).exists()]
+    if missing:
+        raise SystemExit(f"Not a Marmalade project (no {config.CONFIG}): {', '.join(missing)}")
+    if not folders:
+        raise SystemExit(f"No project folders here. Run `marmalade overview` in the folder that holds your clients' project folders, or name them: marmalade overview clients/acme clients/bravo")
+    rows = rollup.collect(folders, args.days)
+    if args.json:
+        print(rollup.as_json(rows))
+        return 0
+    out = rollup.write(rows, Path(root) / args.out if not Path(args.out).is_absolute() else args.out, args.days)
+    print(f"{_green(out)}: {rollup.headline(rows, args.days)}")
+    bad = [r for r in rows if r.get("error")]
+    for r in bad:
+        print(f"Could not read {r['folder']}/: {r['error']}", file=sys.stderr)
+    if args.open:
+        webbrowser.open(Path(out).resolve().as_uri())
+    return 0
+
+
+def _cmd_cost(ctx):
+    """`marmalade cost` (before a project is loaded)."""
+    args = ctx.args
+    names = _engines(args.engines) or []
+    bad = [e for e in names if e not in engines.ENGINES]
+    if bad or not names:
+        raise SystemExit(f"Unknown engine: {', '.join(bad) or '(none given)'}. Choose from {', '.join(engines.ENGINES)}.")
+    per = args.questions * sum(engines.ENGINES[e]["est"] for e in names)
+    _say(args, {"questions": args.questions, "engines": names, "per_scan": round(per, 4), "scans_per_month": args.per_month, "per_month": round(per * args.per_month, 2)},
+         f"{_plural(args.questions, 'question')} on {_plural(len(names), 'engine')} ({', '.join(engines.ENGINES[e]['label'] for e in names)}): about ${per:,.2f} a scan.\n"
+         f"{args.per_month:g} scans a month: about ${per * args.per_month:,.2f} a month, all of it paid to Treg for the calls.")
+    return 0
+
+
+def _cmd_audit(ctx):
+    """`marmalade audit` (before a project is loaded)."""
+    args, root = ctx.args, ctx.root
+    cfg, conn = ctx.cfg, ctx.conn
+    if _audit_without_project(args, root):
+        site = _site_arg(args.site, "audit")
+        res = research.audit_site(site)
+        in_project = (Path(root) / config.CONFIG).exists()
+        _say(args, {"site": site, "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()}}, _audit_text(site, res, project=in_project))
+        return 0
+    if not cfg.brand.domain:
+        raise SystemExit("Set [brand] domain in marmalade.toml first.")
+    res = research.audit_site(cfg.brand.domain)
+    research.save_audit(conn, res)
+    _price_check(cfg, conn, res)
+    found = _cited_check(cfg, conn, res)
+    pages = lambda k: found.get(k) if found else None       # None: the cited pages were not checked this time
+    lines = _cited_text(found)
+    _say(args, {"site": cfg.brand.domain, "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
+                "dead_pages": pages("dead"), "noindex_pages": pages("noindex"), "canonical_pages": pages("canonical")},
+         _audit_text(cfg.brand.domain, res, project=True) + ("\n" + lines if lines else ""))
+    return 0
+
+
+def _cmd_llms_txt(ctx):
+    """`marmalade llms-txt` (before a project is loaded)."""
+    args, root = ctx.args, ctx.root
+    in_project = (Path(root) / config.CONFIG).exists()
+    site = _site_arg(args.site, "llms-txt") if args.site or not in_project else config.load(root).brand.domain
+    if not site:
+        raise SystemExit("marmalade.toml names no site under [brand]. Pass one: `marmalade llms-txt yoursite.com`")
+    text, info = research.llms_txt_draft(site, pages=args.pages)
+    note = (f"A draft from {_plural(info['pages'], 'page')} read from the {info['source']}" + (f", {_plural(len(info['sections']), 'section')}" if info["sections"] else "")
+            + f". Read every line, fix what is wrong or missing, then publish it as plain text at https://{site}/llms.txt. "
+            "The site audit (`marmalade audit`) will see it.")
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+    if args.json:
+        print(json.dumps({"site": site, **info, "out": args.out, "text": text}, indent=1))
+    elif args.out:
+        print(f"Wrote {args.out}. {note}")
+    else:
+        print(text)
+        print("\n" + note, file=sys.stderr)
+    return 0
+
+
+def _cmd_doctor(ctx):
+    """`marmalade doctor`."""
+    args = ctx.args
+    cfg, conn = ctx.cfg, ctx.conn
+    if args.json:
+        print(json.dumps(doctor_data(cfg, conn), indent=1))
+    else:
+        _doctor(cfg, conn)
+    return 0
+
+
+def _cmd_connect(ctx):
+    """`marmalade connect`."""
+    root = ctx.root
+    _connect(root)
+    return 0
+
+
+def _cmd_status(ctx):
+    """`marmalade status`."""
+    args = ctx.args
+    cfg, conn = ctx.cfg, ctx.conn
+    if args.json:
+        print(json.dumps(status_data(cfg, conn), indent=1, default=str))
+    else:
+        _status(cfg, conn)
+    return 0
+
+
+def _cmd_next(ctx):
+    """`marmalade next`."""
+    args = ctx.args
+    cfg, conn = ctx.cfg, ctx.conn
+    steps = build.next_steps(conn, cfg)
+    _say(args, steps, build.next_text(steps))
+    return 0
+
+
+def _cmd_volume(ctx):
+    """`marmalade volume`."""
+    args = ctx.args
+    cfg, conn = ctx.cfg, ctx.conn
+    where = (args.country or cfg.country).upper()
+    n, est = demand.estimate(cfg, where)
+    demand.location(cfg, where)
+    if args.dry_run:
+        _say(args, {"phrases": n, "estimate": est, "country": where, "asked": False}, f"Would ask for the AI search volume in {metrics.COUNTRIES.get(where, where)} of {_plural(n, 'phrase')} (your topics, brand names and the questions asked there), about {_usd(est)} through Treg. Nothing was asked.")
+        return 0
+    _need_key()
+    print(f"Asking for the AI search volume in {metrics.COUNTRIES.get(where, where)} of {_plural(n, 'phrase')}, about {_usd(est)} through Treg.", file=sys.stderr if args.json else sys.stdout)
+    try:
+        rows, cost = demand.fetch(cfg, country=where)
+    except engines.TregError as e:
+        print(e, file=sys.stderr)
+        return 1
+    demand.save(conn, rows, where)
+    d = demand.stored(conn)
+    _say(args, dict(d, cost=cost), demand.text(d, cfg) + f"\n\nBilled ${cost:.4f}. The report shows these next to your topics. `marmalade analyse` uses them to put the pages worth writing first.")
+    return 0
+
+
+def _cmd_traffic(ctx):
+    """`marmalade traffic`."""
+    args = ctx.args
+    conn = ctx.conn
+    from . import traffic
+    if args.logs:
+        missing = [f for f in args.logs if not Path(f).is_file()]
+        if missing:
+            raise SystemExit(f"No such file: {', '.join(missing)}.")
+        try:
+            rows = traffic.tally(traffic.read(args.logs))
+        except OSError as e:
+            raise SystemExit(f"Could not read {e.filename or 'a log file'}: {e.strerror or e}. Server logs are often readable "
+                             "only by root. Copy them somewhere you can read, then run this on the copies: "
+                             'sudo cp /var/log/nginx/access.log* ~/ai-logs/ && sudo chown "$USER" ~/ai-logs/*')
+        days_written = traffic.save(conn, rows)
+        print(f"Read {_plural(len(args.logs), 'log file')}. AI activity on {_plural(days_written, 'day')} is stored.", file=sys.stderr if args.json else sys.stdout)
+    s_ = traffic.summary(conn, args.days)
+    _say(args, s_, traffic.text(s_))
+    return 0
+
+
+def _cmd_brief(ctx):
+    """`marmalade brief`."""
+    args, root = ctx.args, ctx.root
+    cfg, conn = ctx.cfg, ctx.conn
+    try:
+        b = build.brief(conn, cfg, args.id, fetch=not args.no_fetch)
+    except KeyError:
+        raise SystemExit(f"No action {args.id}. See `marmalade plan`.")
+    if args.print:
+        print(build.brief_markdown(b))
+        return 0
+    path = build.save_brief(root, b)
+    print(f"Wrote {path}.")
+    if "question" in b:
+        must = sum(1 for n in b["needs"] if build._required(n))
+        print(f'For "{b["question"]}": {_plural(len(b["cited"]), "cited page")} read, {_plural(len(b["outline"]), "outline point")}, '
+              f'{_plural(must, "requirement")} and {_plural(len(b["needs"]) - must, "suggestion")}.')
+        print(f"Hand that file to your agent, or run /marmalade:build-page {b['id']} in Claude Code. Then: marmalade check YOUR-DRAFT --for {b['id']}")
+    return 0
+
+
+def _cmd_draft(ctx):
+    """`marmalade draft`."""
+    args, root = ctx.args, ctx.root
+    cfg, conn = ctx.cfg, ctx.conn
+    try:
+        b = build.load_brief(root, conn, cfg, args.id)
+    except KeyError:
+        raise SystemExit(f"No action {args.id}. See `marmalade plan`.")
+    if "needs" not in b:
+        raise SystemExit(f"Action {args.id} is not a page, so there is nothing to draft. `marmalade action {args.id}` shows what to do.")
+    b = dict(b, facts=cfg.facts_text().strip())          # the facts as they are now, not as they were when the brief was saved
+    if args.print:
+        print(build.request_text(build.draft_request(b, cfg, args.engine)))
+        return 0
+    label = engines.ENGINES[args.engine]["label"]
+    if engines.ENGINES[args.engine].get("local"):
+        _need_local(cfg, [args.engine])
+        price = f"{label} writes it on this machine, on your own plan, not through Treg."
+    else:
+        _need_key()
+        price = f"One {label} call through Treg, about {_usd(build.DRAFT_EST)} (cap ${build.DRAFT_MAX_COST:.2f})."
+    if not (Path(root) / build.BRIEFS / f"{args.id}.json").exists():
+        print(f"No saved brief for {args.id}, so this one was built without reading the cited pages. `marmalade brief {args.id}` first gives a fuller one.")
+    if not b["facts"]:
+        print(f"facts.md is empty, so the draft can say nothing about {cfg.brand.name} beyond its name. Fill it in first for a draft worth keeping.")
+    if not args.yes and not _yes(f'Draft the page for "{b["question"]}"? {price}'):
+        print("Nothing drafted.")
+        return 1
+    try:
+        text, cost = build.draft_page(b, cfg, args.engine)
+    except build.NoDraft as e:
+        raise SystemExit(f"No draft: {e}")
+    path = build.save_draft(root, args.id, text)
+    print(f"Wrote {path}" + (f" for ${cost:.2f}" if cost else "") + ". A first draft: read every sentence before it goes live, "
+          "and fill each [ADD: ...] note from your own facts.")
+    print(build.check_text(build.check(text, b, cfg), b))
+    return 0
+
+
+def _cmd_check(ctx):
+    """`marmalade check`."""
+    args, root = ctx.args, ctx.root
+    cfg, conn = ctx.cfg, ctx.conn
+    try:
+        b = build.load_brief(root, conn, cfg, args.action)
+    except KeyError:
+        raise SystemExit(f"No action {args.action}. See `marmalade plan`.")
+    if "needs" not in b:
+        raise SystemExit(f"Action {args.action} is not a page, so there is no draft to check. `marmalade action {args.action}` shows what to do.")
+    if args.draft.startswith(("http://", "https://")):
+        status, text = research._get(args.draft, local=True)      # your own draft may be on localhost
+        if status != 200:
+            raise SystemExit(f"Could not read {args.draft} (status {status}).")
+    else:
+        try:
+            text = Path(args.draft).read_text(encoding="utf-8-sig")
+        except OSError as e:
+            raise SystemExit(f"Could not read {args.draft}: {e.strerror}.")
+        except UnicodeDecodeError:
+            raise SystemExit(f"{args.draft} is not saved as UTF-8 text. Save it as UTF-8, or pass the page's URL.")
+    c = build.check(text, b, cfg)
+    print(build.check_text(c, b))
+    return 0 if c["passed"] else 2
+
+
+def _cmd_run(ctx):
+    """`marmalade run`."""
+    args, root = ctx.args, ctx.root
+    cfg, conn = ctx.cfg, ctx.conn
+    only = _engines(args.engines)
+    judge = _judge(args, cfg)
+    n, est = scan.estimate(cfg, only, args.sample, judge=judge, conn=conn)
+    if n:
+        _need_local(cfg, only)
+        if _treg_needed(cfg, only, judge):
+            _need_key()
+    print(_price(cfg, n, est, only or cfg.engines))
+    try:
+        scan.run(cfg, conn, only, judge, n=args.sample, progress=_progress(sys.stdout))
+    except engines.TregError as e:
+        print(e, file=sys.stderr)
+        return 1
+    _audit_if_stale(cfg, conn)
+    out = research.write_plan(conn, cfg)
+    path, m = _write_report(cfg, conn, 30)
+    print(f"Plan: {out['proposed']} actions ({out['new']} new).\n" + _saved(cfg, root, path))
+    print(metrics.digest(m))
+    if notify.webhooks() and not args.no_slack:     # the scan is paid for and stored: a channel's trouble must not fail the run
+        sent = notify.post_all(m, research.plan(conn), cfg.report_url, log=lambda s_: print(s_, file=sys.stderr))
+        if sent:
+            print("Posted to " + ", ".join(notify.LABELS[k] for k in sent) + ".")
+    return 2 if args.fail_on_alert and m["alerts"] else 0
+
+
+def _cmd_notify(ctx):
+    """`marmalade slack` and `marmalade notify`."""
+    args = ctx.args
+    cfg, conn = ctx.cfg, ctx.conn
+    kinds = ["slack"] if args.cmd == "slack" else (list(notify.webhooks()) or list(notify.ENVS)) if args.print else list(notify.webhooks())
+    if not kinds:
+        raise SystemExit("No webhook is set. Put one or more of " + ", ".join(f"{v}=https://..." for v in notify.ENVS.values())
+                         + f" in .env here. Guide: {DOCS}slack.md")
+    if args.cmd == "slack" and not notify.webhook() and not args.print:
+        raise SystemExit(f"{notify.ENV} is not set. Create an incoming webhook in Slack and put {notify.ENV}=https://hooks.slack.com/... in .env here. Guide: {DOCS}slack.md")
+    if not args.test and not args.print and not metrics.last_scan(conn):
+        raise SystemExit(f"Nothing to report yet. Run a scan first, or use `marmalade {args.cmd} --test` to check the webhook.")
+    m, acts = (None, None) if args.test else (metrics.compute(conn, cfg, 30), research.plan(conn))
+    for kind in kinds:
+        body = notify.test_payload(cfg.brand.name, kind) if args.test else notify.message(kind, m, acts, cfg.report_url)
+        if args.print:
+            print((f"{notify.LABELS[kind]}:\n" if args.cmd == "notify" else "") + json.dumps(body, indent=1))     # `slack --print` stays bare JSON
+            continue
+        notify.post(notify.webhook(kind), body, kind=kind)
+        print(f"Posted to {notify.LABELS[kind]}.")
+    return 0
+
+
+def _cmd_schedule(ctx):
+    """`marmalade schedule`."""
+    args, root = ctx.args, ctx.root
+    cfg = ctx.cfg
+    try:
+        hour, minute = (int(x) for x in args.at.split(":"))
+        assert 0 <= hour < 24 and 0 <= minute < 60
+    except (ValueError, AssertionError):
+        raise SystemExit("--at takes a 24-hour time such as 08:00.")
+    daily = not args.weekly
+    n, est = scan.estimate(cfg)
+    print(f"{'Every day' if daily else 'Every Monday'} at {hour:02d}:{minute:02d}: `marmalade run`. One scan is about ${est:.2f}, so about ${est * (30 if daily else 4.3):.2f} a month.")
+    if args.github:
+        path = Path(root) / ".github" / "workflows" / "marmalade.yml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(schedule.github_workflow(daily, hour, minute), encoding="utf-8")
+        print(f"Wrote {path}. GitHub reads the time as UTC.")
+        print("To switch it on with the GitHub CLI (https://cli.github.com), from this folder:")
+        if not (Path(root) / ".git").exists():
+            print('  git init -b main && git add -A && git commit -m "Marmalade project"')
+        print("  gh repo create YOUR-REPO-NAME --private --source . --push")
+        print("  gh secret set -f .env      # every line of .env becomes a secret: TREG_TOKEN, and MARMALADE_SLACK_WEBHOOK if you have one")
+        print("Or push this folder to a private repo yourself and add the secret TREG_TOKEN in its settings. .env stays out of git.")
+    elif args.launchd:
+        if sys.platform != "darwin":
+            raise SystemExit("launchd is macOS only. Use --cron or --github here.")
+        label = schedule.launchd_label(root)
+        path = Path(root) / f"{label}.plist"
+        path.write_text(schedule.launchd_plist(root, daily, hour, minute), encoding="utf-8")
+        print(f"Wrote {path}.")
+        print(f"To switch it on: cp {shlex.quote(str(path))} ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/{label}.plist")
+        print("Keep TREG_TOKEN (and a webhook for Slack, Discord or Teams) in .env in this folder. Output goes to marmalade.log.")
+    elif args.windows:
+        create, delete = schedule.schtasks_lines(root, daily, hour, minute)
+        print("In a Windows terminal, in this folder, this creates the task:\n  " + create)
+        print(f"Keep TREG_TOKEN (and a webhook for Slack, Discord or Teams) in .env in this folder. Output goes to marmalade.log.\nTo remove it:\n  {delete}")
+    else:
+        print(schedule.cron_line(root, daily, hour, minute))
+        if sys.platform == "win32":
+            print("Windows has no cron. Use --github, or have Task Scheduler run `marmalade run` in this folder at that time.")
+        else:
+            print("To switch it on: run `crontab -e` and paste that line. Keep TREG_TOKEN (and a webhook for Slack, Discord or Teams) in .env in this folder.")
+    return 0
+
+
+def _cmd_scan(ctx):
+    """`marmalade scan`."""
+    args, root = ctx.args, ctx.root
+    cfg, conn = ctx.cfg, ctx.conn
+    only = _engines(args.engines)
+    judge = _judge(args, cfg)
+    n, est = scan.estimate(cfg, only, args.sample, args.repeats, judge=judge, conn=conn)
+    if args.dry_run:
+        a = scan.asks(cfg, only, args.sample, args.repeats, conn=conn)
+        _say(args, dict(a, answers=n, estimate=round(est, 4), cap=cfg.max_cost, over_cap=est > cfg.max_cost, asked=False),
+             f"Would ask for {_answers(n)}, about {_usd(est)} through Treg (cap ${cfg.max_cost:.2f}). Nothing was asked."
+             + _local_note(only or cfg.engines)
+             + (("\n" + _asks_text(a, cfg)) if n else ""))
+        return 0
+    if n:
+        _need_local(cfg, only)
+        if _treg_needed(cfg, only, judge):
+            _need_key()
+    err = sys.stderr if args.json else sys.stdout    # with --json, only the result goes to stdout
+    print(_price(cfg, n, est, only or cfg.engines), file=err, flush=True)
+    try:
+        out = scan.run(cfg, conn, only, judge, n=args.sample, repeats=args.repeats, log=lambda s_: print(s_, file=err, flush=True), progress=_progress(err))
+    except engines.TregError as e:
+        print(e, file=sys.stderr)
+        print(f"Whatever was answered before that is saved in {(Path(cfg.root).resolve() / config.DB).as_posix()}. "
+              "The same scan later asks only what is missing.", file=sys.stderr)
+        return 1
+    research.write_plan(conn, cfg)          # free: the plan and the report are ready the moment the answers are in
+    path, _ = _write_report(cfg, conn, 30)
+    print(_saved(cfg, root, path), file=err)
+    if args.json:
+        print(json.dumps(dict(out, db=(Path(cfg.root).resolve() / config.DB).as_posix(), report=path.resolve().as_posix()), indent=1))
+    return 0
+
+
+def _cmd_add_prompt(ctx):
+    """`marmalade add-prompt`."""
+    args, root = ctx.args, ctx.root
+    if bool(args.text) == bool(args.from_file):
+        raise SystemExit("Give one question in quotes, or --from FILE for a list.")
+    if args.from_file:
+        rows = config.read_questions(args.from_file)
+        added, skipped = config.add_prompts(root, rows, topic=args.topic, persona=args.persona, intent=args.intent, audience=args.audience,
+                                            country=args.country, language=args.language)
+        print(f"Now tracking {_plural(added, 'new question')} from {args.from_file}." + (f" {_plural(len(skipped), 'question')} skipped (blank, too long or already tracked)." if skipped else ""))
+        if added:
+            print("Next: `marmalade doctor` to see what a scan of them costs.")
+        return 0
+    added = config.add_prompt(root, args.text, args.topic, args.persona, args.intent, args.audience, country=args.country, language=args.language)
+    print(f"Now tracking: {args.text}" + (f" (asked in {args.country.upper()})" if args.country else "") if added else "Already tracked, nothing added.")
+    return 0
+
+
+def _cmd_add_competitor(ctx):
+    """`marmalade add-competitor`."""
+    args, root = ctx.args, ctx.root
+    conn = ctx.conn
+    if not config.add_competitor(root, args.name, args.domain or "", args.alias, path=args.path):
+        print(f"{args.name} is already tracked, nothing added.")
+        return 0
+    changed = scan.rescore(conn, config.load(root))
+    print(f"Now tracking {args.name}. Re-read every stored answer with {args.name} tracked: {changed} changed. Nothing was asked.")
+    return 0
+
+
+def _cmd_suggest(ctx):
+    """`marmalade suggest`."""
+    args = ctx.args
+    cfg = ctx.cfg
+    print(suggest_brief(cfg, read_notes(args.from_files) if args.from_files else None))
+    return 0
+
+
+def _cmd_analyse(ctx):
+    """`marmalade analyse`."""
+    args = ctx.args
+    cfg, conn = ctx.cfg, ctx.conn
+    out = research.write_plan(conn, cfg, args.days)
+    print(f"Plan written: {_plural(out['proposed'], 'action')} ({out['new']} new, {out['stale']} no longer proposed). See `marmalade plan`.")
+    return 0
+
+
+def _cmd_plan(ctx):
+    """`marmalade plan`."""
+    args = ctx.args
+    conn = ctx.conn
+    rows = research.plan(conn, args.status, args.kind, hidden=args.all)
+    if args.json:
+        print(json.dumps([{k: a[k] for k in ("id", "kind", "status", "score", "title", "why", "target", "prompts", "handoff")} for a in rows], indent=1))
+        return 0
+    if not rows:
+        print("The plan is empty. Run `marmalade scan`, then `marmalade analyse`.")
+    for i, a in enumerate(rows, 1):
+        print(f"{i:>3}. [{research.KIND_LABEL[a['kind']]:<9}] {a['title']}  ({a['id']}, {a['status']})\n       {a['why']}")
+    return 0
+
+
+def _cmd_action(ctx):
+    """`marmalade action`."""
+    args = ctx.args
+    cfg, conn = ctx.cfg, ctx.conn
+    try:
+        a = research.set_status(conn, cfg, args.id, args.status, url=args.url) if args.status else config.rows(conn, "select * from actions where id = ?", (args.id,))[0]
+    except (KeyError, IndexError):
+        raise SystemExit(f"No action {args.id}. See `marmalade plan`.")
+    print(f"{a['title']}\n{research.KIND_LABEL[a['kind']]} | {a['status']} | {a['id']}\n\nWhy: {a['why']}\n\nInstructions for your agent:\n{a['handoff']}")
+    return 0
+
+
+def _cmd_rescore(ctx):
+    """`marmalade rescore`."""
+    cfg, conn = ctx.cfg, ctx.conn
+    print(f"Re-read every stored answer with the competitors and aliases you track now: {scan.rescore(conn, cfg)} changed. Nothing was asked.")
+    return 0
+
+
+def _cmd_changes(ctx):
+    """`marmalade changes`."""
+    args = ctx.args
+    cfg, conn = ctx.cfg, ctx.conn
+    m = metrics.compute(conn, cfg, 30)
+    text = metrics.digest(m)
+    print(text)
+    if args.slack_webhook:                  # reading never posts on its own: `marmalade slack` uses the webhook in .env
+        notify.post(args.slack_webhook, notify.payload(m, research.plan(conn), cfg.report_url))
+        print("Posted to Slack.")
+    return 2 if args.fail_on_alert and m["alerts"] else 0
+
+
+def _cmd_why(ctx):
+    """`marmalade why`."""
+    args = ctx.args
+    cfg, conn = ctx.cfg, ctx.conn
+    hit = config.rows(conn, "select prompts from actions where id = ?", (args.target,))
+    prompt = hit[0]["prompts"][0] if hit and hit[0]["prompts"] else args.target
+    try:
+        print(research.why_text(research.why(conn, cfg, prompt, args.days), cfg))
+    except KeyError as e:
+        raise SystemExit(f"{e.args[0]}. Give an action id from `marmalade plan` or a question you track.")
+    return 0
+
+
+def _cmd_discover(ctx):
+    """`marmalade discover`."""
+    args, root = ctx.args, ctx.root
+    cfg, conn = ctx.cfg, ctx.conn
+    found = metrics.untracked(metrics.window(conn, args.days), cfg)
+    if not found:
+        print("Nothing new: every name the answers list repeatedly is already tracked.")
+        return 0
+    for u in found:
+        print(f"{u['name']:<28} named in {_plural(u['answers'], 'answer'):<12} on {_plural(u['engines'], 'engine'):<10} {u['site']}")
+    if args.add:
+        added = [u["name"] for u in found if config.add_competitor(root, u["name"], u["site"] or "")]
+        changed = scan.rescore(conn, config.load(root))
+        print(f"\nNow tracking {', '.join(added) if added else 'nothing new'}. Re-read every stored answer: {changed} changed. Nothing was asked. "
+              f"Cut any that is not a real competitor from {config.CONFIG}.")
+        return 0
+    print("\nEach count is every answer that names the brand, counted the way tracking will count it. Tracking one is free: "
+          "it re-reads your stored answers and asks nothing. To track one, or all of them with `marmalade discover --add`:")
+    for u in found[:3]:
+        print(f"  marmalade add-competitor {shlex.quote(u['name'])}" + (f" --domain {shlex.quote(u['site'])}" if u["site"] else ""))
+    return 0
+
+
+def _cmd_verify(ctx):
+    """`marmalade verify`."""
+    cfg, conn = ctx.cfg, ctx.conn
+    res = research.verify(conn, cfg)
+    if not res:
+        print("Nothing to verify. Mark an action shipped first: `marmalade action ID --status shipped`.")
+    for v in res:
+        if v["result"] == "waiting":
+            print(f"waiting     {v['title']} ({_plural(v['answers_since'], 'answer')} since you shipped it, 3 needed)")
+        else:
+            print(f"{v['result']:<11} {v['title']}: {v['before'] * 100:.0f}% -> {v['after'] * 100:.0f}% of answers" + (f", page cited {_plural(v['cited_since'], 'time')}" if v.get("cited_since") else ""))
+    return 0
+
+
+def _cmd_card(ctx):
+    """`marmalade card`."""
+    args = ctx.args
+    cfg, conn = ctx.cfg, ctx.conn
+    m = metrics.compute(conn, cfg, args.days)
+    if not m["answers"]:
+        raise SystemExit("There are no answers to draw yet. Run `marmalade scan` first.")
+    title = args.title or card.TITLE
+    out = (args.out or "").strip()
+    for ext in (".svg", ".html", ".png"):
+        if out.lower().endswith(ext):
+            out = out[:-len(ext)]
+    if not out or Path(out).name in ("", ".", ".."):
+        raise SystemExit("--out needs a file name, such as `--out my-card`.")
+    svg_text, alt = card.svg(m, cfg, title=args.title, about=args.about, rows=args.rows, highlight=not args.no_highlight)
+    stem = Path(cfg.root) / out
+    stem.parent.mkdir(parents=True, exist_ok=True)
+    svg_path, page_path = stem.with_name(stem.name + ".svg"), stem.with_name(stem.name + ".html")
+    svg_path.write_text(svg_text, encoding="utf-8")
+    page_path.write_text(card.page(svg_text, alt, title, name=stem.name), encoding="utf-8")
+    print(svg_path)
+    print(page_path)
+    print(f"Open {page_path.name} and press Download PNG to post it.")
+    if args.open:
+        webbrowser.open(page_path.resolve().as_uri())
+    return 0
+
+
+def _cmd_summary(ctx):
+    """`marmalade summary`."""
+    args = ctx.args
+    cfg, conn = ctx.cfg, ctx.conn
+    m = metrics.compute(conn, cfg, args.days)
+    if not m["answers"]:
+        raise SystemExit("There are no answers to sum up yet. Run `marmalade scan` first.")
+    lines = report.summary_lines(m, research.plan(conn))
+    _say(args, {"brand": m["brand"], "days": args.days, "lines": lines}, "\n".join(lines))
+    return 0
+
+
+def _cmd_badge(ctx):
+    """`marmalade badge`."""
+    args = ctx.args
+    cfg, conn = ctx.cfg, ctx.conn
+    m = metrics.compute(conn, cfg, args.days)
+    if not m["answers"]:
+        raise SystemExit("There are no answers to count yet. Run `marmalade scan` first.")
+    out = Path(cfg.root) / (args.out or badge.FILE)
+    if out.suffix.lower() != ".json" or out.name in ("", ".json"):
+        raise SystemExit("--out needs a .json file name, such as `--out marmalade-badge.json`.")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(badge.endpoint(m, args.label), indent=2) + "\n", encoding="utf-8")
+    print(f"{out}: {args.label} | {badge.message(m)} ({_plural(m['answers'], 'answer')} in the last {_plural(args.days, 'day')})")
+    for what, md in badge.snippets(m, args.label, args.link, cfg.report_url):
+        print(f"\n{what}:\n  {md}")
+    if not cfg.report_url:
+        print(f"\nFor the live badge, put {out.name} at a public address (the scheduled scan's publish job serves it next to the report "
+              "on GitHub Pages) and replace the placeholder in the address above. Set `url` under [report] in marmalade.toml to have it filled in.")
+    return 0
+
+
+def _cmd_report(ctx):
+    """`marmalade report`."""
+    args = ctx.args
+    cfg, conn = ctx.cfg, ctx.conn
+    path, m = _write_report(cfg, conn, args.days)
+    err = sys.stderr if args.json else sys.stdout    # with --json, only the card goes to stdout
+    print(f"{_green(path.resolve().as_posix())}: {_answers(m['answers'])}, visibility {m['me']['visibility'] * 100:.0f}%.", file=err)
+    if args.md:
+        md = Path(cfg.root) / "marmalade-report.md"
+        config.write_private(md, report.markdown(m, research.plan(conn)))
+        print(f"{md}: the headline numbers, the leaderboard and the plan as Markdown.", file=err)
+    if args.json:
+        print(json.dumps(report_card(cfg, conn, args.days, path, m), indent=1, default=str))
+    if args.open:
+        webbrowser.open(path.resolve().as_uri())
+    return 0
+
+
+def _cmd_export(ctx):
+    """`marmalade export`."""
+    args, root = ctx.args, ctx.root
+    cfg, conn = ctx.cfg, ctx.conn
+    m = metrics.compute(conn, cfg, args.days)
+    files = report.export_csv(m, research.plan(conn, hidden=True), os.path.join(root, args.out))
+    files += report.export_answers(conn, os.path.join(root, args.out), args.days)
+    print(f"Wrote {', '.join(files)} to {args.out}/.")
+    return 0
+
+
+_COMMANDS = {
+    "init": _cmd_init,
+    "demo": _cmd_demo,
+    "mcp": _cmd_mcp,
+    "overview": _cmd_overview,
+    "cost": _cmd_cost,
+    "audit": _cmd_audit,
+    "llms-txt": _cmd_llms_txt,
+    "doctor": _cmd_doctor,
+    "connect": _cmd_connect,
+    "status": _cmd_status,
+    "next": _cmd_next,
+    "volume": _cmd_volume,
+    "traffic": _cmd_traffic,
+    "brief": _cmd_brief,
+    "draft": _cmd_draft,
+    "check": _cmd_check,
+    "run": _cmd_run,
+    "slack": _cmd_notify,
+    "notify": _cmd_notify,
+    "schedule": _cmd_schedule,
+    "scan": _cmd_scan,
+    "add-prompt": _cmd_add_prompt,
+    "add-competitor": _cmd_add_competitor,
+    "suggest": _cmd_suggest,
+    "analyse": _cmd_analyse,
+    "plan": _cmd_plan,
+    "action": _cmd_action,
+    "rescore": _cmd_rescore,
+    "changes": _cmd_changes,
+    "why": _cmd_why,
+    "discover": _cmd_discover,
+    "verify": _cmd_verify,
+    "card": _cmd_card,
+    "summary": _cmd_summary,
+    "badge": _cmd_badge,
+    "report": _cmd_report,
+    "export": _cmd_export,
+}
+# These commands run before the project loads. `audit` joins them when `_audit_without_project` says so.
+_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt"}
+
+
+
 def _main(argv, db):
-    """The command dispatcher: one `if args.cmd ==` branch per command. The commands that work without a project
-    (start, init, demo, mcp, cost, and audit with a site) come first. Then it loads the project and its database,
-    and the rest follow."""
+    """The command dispatcher: the checks every command shares, then one `_cmd_*` handler per command from `_COMMANDS`.
+    The commands that work without a project (start, init, demo, mcp, overview, cost, llms-txt, and audit with a site)
+    run first. Then it loads the project and its database, and the rest follow."""
     ap = build_parser()
     args = ap.parse_args(argv)
     root = args.dir
@@ -1131,544 +1746,14 @@ def _main(argv, db):
         else:
             print(start_screen())
         return 0
-    if args.cmd == "init" and args.example:
-        if args.example == "list":
-            print(packs.listing())
-            print('\nExample: marmalade init --example saas --category "help desk software"')
-            return 0
-        pack = packs.load(args.example)
-        prompts = packs.fill(pack, args.category or "", args.city)
-        if (Path(root) / config.CONFIG).exists():
-            raise SystemExit(f"{config.CONFIG} is already here. Move it away first, or add questions with `marmalade add-prompt`.")
-        site = draft.read_site(args.site) if args.site else {"domain": "example.com", "name": "Your Product", "description": "", "ok": False}
-        draft.write_project(root, site, {"description": site["description"], "rivals": [], "prompts": prompts})
-        _ignore_env(root)
-        print(f"Wrote {config.CONFIG} with {_plural(len(prompts), 'question')} from the {args.example} pack, and facts.md. No paid call was made.")
-        if not args.no_agents:
-            _connect(root, quiet=True)
-        print("Next: open marmalade.toml, " + ("" if args.site else "set your name and domain, ") + "add your competitors and cut any question a buyer would not ask. Then `marmalade doctor`.")
-        return 0
-    if args.cmd == "init" and args.site:
-        if (Path(root) / config.CONFIG).exists():
-            return _fill_in(args, root, db)
-        site = draft.read_site(args.site)
-        print(f"Read {site['domain']}: {site['name']}" + (f" - {site['description'][:110]}" if site["description"] else "") if site["ok"]
-              else f"Could not read {site['domain']}. Using the name {site['name']}; edit it in {config.CONFIG}.")
-        _say_market(site)
-        drafted = None
-        if args.no_draft or not os.environ.get("TREG_TOKEN"):
-            print("No paid call was made." + ("" if args.no_draft else " TREG_TOKEN is not set (https://treg.to).") + " Competitors and questions are left for you: `marmalade suggest` writes the brief for your agent.")
-        else:
-            print("Drafting competitors and questions with one Perplexity call through Treg (under a cent)...")
-            try:
-                drafted, cost = draft.draft(site)
-            except engines.TregError as e:
-                print(e, file=sys.stderr)
-                return 1
-            print(f"Drafted {_plural(len(drafted['rivals']), 'competitor')} and {_plural(len(drafted['prompts']), 'question')} for ${cost:.4f}." if drafted
-                  else f"{_bad_draft(cost)} Use `marmalade suggest` for the brief.")
-        draft.write_project(root, site, drafted)
-        _ignore_env(root)
-        print(f"Wrote {config.CONFIG} and facts.md. Read both and fix anything wrong. "
-              + ("One model call drafted them from your home page." if drafted else "They start from your home page and a placeholder question to replace."))
-        if not args.no_agents:
-            _connect(root, quiet=True)
-        print("Next: `marmalade doctor`, then `marmalade scan --sample 10 --engines chatgpt,overview,perplexity` for a first look.")
-        return 0
-    if args.cmd == "init":
-        for name, text in ((config.CONFIG, config.TEMPLATE), ("facts.md", config.FACTS_TEMPLATE)):
-            path = Path(root) / name
-            if path.exists():
-                print(f"{name} is already here, left as it is.")
-            else:
-                path.write_text(text, encoding="utf-8")
-                print(f"Wrote {name}.")
-        _ignore_env(root)
-        if not args.no_agents:
-            _connect(root, quiet=True)
-        print("Next: edit marmalade.toml, put TREG_TOKEN=... (a key from https://treg.to) in .env here, then `marmalade doctor`.")
-        return 0
-    if args.cmd == "demo":
-        out = Path(root) / "marmalade-demo"
-        cfg, conn = demo.build(out)
-        path, m = _write_report(cfg, conn, 30, is_demo=True)
-        print(f"Demo project in {out}/ (fictional brands, generated answers).")
-        print(f"{_answers(m['answers'])}, visibility {m['me']['visibility'] * 100:.0f}%, {_plural(len(research.plan(conn)), 'action')} on the plan.")
-        print(f"Report: {_green(path)}")
-        print(f"To explore it: `cd {out}`, then `marmalade next`, `marmalade plan` or `marmalade report --open`.")
-        conn.close()
-        if args.open:
-            webbrowser.open(path.resolve().as_uri())
-        return 0
-    if args.cmd == "mcp":
-        mcp.serve(root)
-        return 0
-    if args.cmd == "overview":
-        folders = [Path(f) if Path(f).is_absolute() else Path(root) / f for f in args.folders] or rollup.projects(root)
-        missing = [name for name, f in zip(args.folders, folders) if not (f / config.CONFIG).exists()]
-        if missing:
-            raise SystemExit(f"Not a Marmalade project (no {config.CONFIG}): {', '.join(missing)}")
-        if not folders:
-            raise SystemExit(f"No project folders here. Run `marmalade overview` in the folder that holds your clients' project folders, or name them: marmalade overview clients/acme clients/bravo")
-        rows = rollup.collect(folders, args.days)
-        if args.json:
-            print(rollup.as_json(rows))
-            return 0
-        out = rollup.write(rows, Path(root) / args.out if not Path(args.out).is_absolute() else args.out, args.days)
-        print(f"{_green(out)}: {rollup.headline(rows, args.days)}")
-        bad = [r for r in rows if r.get("error")]
-        for r in bad:
-            print(f"Could not read {r['folder']}/: {r['error']}", file=sys.stderr)
-        if args.open:
-            webbrowser.open(Path(out).resolve().as_uri())
-        return 0
-    if args.cmd == "cost":
-        names = _engines(args.engines) or []
-        bad = [e for e in names if e not in engines.ENGINES]
-        if bad or not names:
-            raise SystemExit(f"Unknown engine: {', '.join(bad) or '(none given)'}. Choose from {', '.join(engines.ENGINES)}.")
-        per = args.questions * sum(engines.ENGINES[e]["est"] for e in names)
-        _say(args, {"questions": args.questions, "engines": names, "per_scan": round(per, 4), "scans_per_month": args.per_month, "per_month": round(per * args.per_month, 2)},
-             f"{_plural(args.questions, 'question')} on {_plural(len(names), 'engine')} ({', '.join(engines.ENGINES[e]['label'] for e in names)}): about ${per:,.2f} a scan.\n"
-             f"{args.per_month:g} scans a month: about ${per * args.per_month:,.2f} a month, all of it paid to Treg for the calls.")
-        return 0
 
-    if args.cmd == "audit" and (args.site or not (Path(root) / config.CONFIG).exists()):
-        site = _site_arg(args.site, "audit")
-        res = research.audit_site(site)
-        in_project = (Path(root) / config.CONFIG).exists()
-        _say(args, {"site": site, "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()}}, _audit_text(site, res, project=in_project))
-        return 0
-
-    if args.cmd == "llms-txt":
-        in_project = (Path(root) / config.CONFIG).exists()
-        site = _site_arg(args.site, "llms-txt") if args.site or not in_project else config.load(root).brand.domain
-        if not site:
-            raise SystemExit("marmalade.toml names no site under [brand]. Pass one: `marmalade llms-txt yoursite.com`")
-        text, info = research.llms_txt_draft(site, pages=args.pages)
-        note = (f"A draft from {_plural(info['pages'], 'page')} read from the {info['source']}" + (f", {_plural(len(info['sections']), 'section')}" if info["sections"] else "")
-                + f". Read every line, fix what is wrong or missing, then publish it as plain text at https://{site}/llms.txt. "
-                "The site audit (`marmalade audit`) will see it.")
-        if args.out:
-            Path(args.out).write_text(text, encoding="utf-8", newline="\n")
-        if args.json:
-            print(json.dumps({"site": site, **info, "out": args.out, "text": text}, indent=1))
-        elif args.out:
-            print(f"Wrote {args.out}. {note}")
-        else:
-            print(text)
-            print("\n" + note, file=sys.stderr)
-        return 0
-
+    ctx = types.SimpleNamespace(args=args, root=root, db=db, cfg=None, conn=None)
+    if args.cmd in _NO_PROJECT or (args.cmd == "audit" and _audit_without_project(args, root)):
+        return _COMMANDS[args.cmd](ctx)
     cfg, conn = config.load(root), db(root)
-    if args.cmd == "doctor":
-        if args.json:
-            print(json.dumps(doctor_data(cfg, conn), indent=1))
-        else:
-            _doctor(cfg, conn)
-        return 0
-    if args.cmd == "connect":
-        _connect(root)
-        return 0
-    if args.cmd == "status":
-        if args.json:
-            print(json.dumps(status_data(cfg, conn), indent=1, default=str))
-        else:
-            _status(cfg, conn)
-        return 0
-    if args.cmd == "next":
-        steps = build.next_steps(conn, cfg)
-        _say(args, steps, build.next_text(steps))
-        return 0
-    if args.cmd == "volume":
-        where = (args.country or cfg.country).upper()
-        n, est = demand.estimate(cfg, where)
-        demand.location(cfg, where)
-        if args.dry_run:
-            _say(args, {"phrases": n, "estimate": est, "country": where, "asked": False}, f"Would ask for the AI search volume in {metrics.COUNTRIES.get(where, where)} of {_plural(n, 'phrase')} (your topics, brand names and the questions asked there), about {_usd(est)} through Treg. Nothing was asked.")
-            return 0
-        _need_key()
-        print(f"Asking for the AI search volume in {metrics.COUNTRIES.get(where, where)} of {_plural(n, 'phrase')}, about {_usd(est)} through Treg.", file=sys.stderr if args.json else sys.stdout)
-        try:
-            rows, cost = demand.fetch(cfg, country=where)
-        except engines.TregError as e:
-            print(e, file=sys.stderr)
-            return 1
-        demand.save(conn, rows, where)
-        d = demand.stored(conn)
-        _say(args, dict(d, cost=cost), demand.text(d, cfg) + f"\n\nBilled ${cost:.4f}. The report shows these next to your topics. `marmalade analyse` uses them to put the pages worth writing first.")
-        return 0
-    if args.cmd == "traffic":
-        from . import traffic
-        if args.logs:
-            missing = [f for f in args.logs if not Path(f).is_file()]
-            if missing:
-                raise SystemExit(f"No such file: {', '.join(missing)}.")
-            try:
-                rows = traffic.tally(traffic.read(args.logs))
-            except OSError as e:
-                raise SystemExit(f"Could not read {e.filename or 'a log file'}: {e.strerror or e}. Server logs are often readable "
-                                 "only by root. Copy them somewhere you can read, then run this on the copies: "
-                                 'sudo cp /var/log/nginx/access.log* ~/ai-logs/ && sudo chown "$USER" ~/ai-logs/*')
-            days_written = traffic.save(conn, rows)
-            print(f"Read {_plural(len(args.logs), 'log file')}. AI activity on {_plural(days_written, 'day')} is stored.", file=sys.stderr if args.json else sys.stdout)
-        s_ = traffic.summary(conn, args.days)
-        _say(args, s_, traffic.text(s_))
-        return 0
-    if args.cmd == "brief":
-        try:
-            b = build.brief(conn, cfg, args.id, fetch=not args.no_fetch)
-        except KeyError:
-            raise SystemExit(f"No action {args.id}. See `marmalade plan`.")
-        if args.print:
-            print(build.brief_markdown(b))
-            return 0
-        path = build.save_brief(root, b)
-        print(f"Wrote {path}.")
-        if "question" in b:
-            must = sum(1 for n in b["needs"] if build._required(n))
-            print(f'For "{b["question"]}": {_plural(len(b["cited"]), "cited page")} read, {_plural(len(b["outline"]), "outline point")}, '
-                  f'{_plural(must, "requirement")} and {_plural(len(b["needs"]) - must, "suggestion")}.')
-            print(f"Hand that file to your agent, or run /marmalade:build-page {b['id']} in Claude Code. Then: marmalade check YOUR-DRAFT --for {b['id']}")
-        return 0
-    if args.cmd == "draft":
-        try:
-            b = build.load_brief(root, conn, cfg, args.id)
-        except KeyError:
-            raise SystemExit(f"No action {args.id}. See `marmalade plan`.")
-        if "needs" not in b:
-            raise SystemExit(f"Action {args.id} is not a page, so there is nothing to draft. `marmalade action {args.id}` shows what to do.")
-        b = dict(b, facts=cfg.facts_text().strip())          # the facts as they are now, not as they were when the brief was saved
-        if args.print:
-            print(build.request_text(build.draft_request(b, cfg, args.engine)))
-            return 0
-        label = engines.ENGINES[args.engine]["label"]
-        if engines.ENGINES[args.engine].get("local"):
-            _need_local(cfg, [args.engine])
-            price = f"{label} writes it on this machine, on your own plan, not through Treg."
-        else:
-            _need_key()
-            price = f"One {label} call through Treg, about {_usd(build.DRAFT_EST)} (cap ${build.DRAFT_MAX_COST:.2f})."
-        if not (Path(root) / build.BRIEFS / f"{args.id}.json").exists():
-            print(f"No saved brief for {args.id}, so this one was built without reading the cited pages. `marmalade brief {args.id}` first gives a fuller one.")
-        if not b["facts"]:
-            print(f"facts.md is empty, so the draft can say nothing about {cfg.brand.name} beyond its name. Fill it in first for a draft worth keeping.")
-        if not args.yes and not _yes(f'Draft the page for "{b["question"]}"? {price}'):
-            print("Nothing drafted.")
-            return 1
-        try:
-            text, cost = build.draft_page(b, cfg, args.engine)
-        except build.NoDraft as e:
-            raise SystemExit(f"No draft: {e}")
-        path = build.save_draft(root, args.id, text)
-        print(f"Wrote {path}" + (f" for ${cost:.2f}" if cost else "") + ". A first draft: read every sentence before it goes live, "
-              "and fill each [ADD: ...] note from your own facts.")
-        print(build.check_text(build.check(text, b, cfg), b))
-        return 0
-    if args.cmd == "check":
-        try:
-            b = build.load_brief(root, conn, cfg, args.action)
-        except KeyError:
-            raise SystemExit(f"No action {args.action}. See `marmalade plan`.")
-        if "needs" not in b:
-            raise SystemExit(f"Action {args.action} is not a page, so there is no draft to check. `marmalade action {args.action}` shows what to do.")
-        if args.draft.startswith(("http://", "https://")):
-            status, text = research._get(args.draft, local=True)      # your own draft may be on localhost
-            if status != 200:
-                raise SystemExit(f"Could not read {args.draft} (status {status}).")
-        else:
-            try:
-                text = Path(args.draft).read_text(encoding="utf-8-sig")
-            except OSError as e:
-                raise SystemExit(f"Could not read {args.draft}: {e.strerror}.")
-            except UnicodeDecodeError:
-                raise SystemExit(f"{args.draft} is not saved as UTF-8 text. Save it as UTF-8, or pass the page's URL.")
-        c = build.check(text, b, cfg)
-        print(build.check_text(c, b))
-        return 0 if c["passed"] else 2
-    if args.cmd == "run":
-        only = _engines(args.engines)
-        judge = _judge(args, cfg)
-        n, est = scan.estimate(cfg, only, args.sample, judge=judge, conn=conn)
-        if n:
-            _need_local(cfg, only)
-            if _treg_needed(cfg, only, judge):
-                _need_key()
-        print(_price(cfg, n, est, only or cfg.engines))
-        try:
-            scan.run(cfg, conn, only, judge, n=args.sample, progress=_progress(sys.stdout))
-        except engines.TregError as e:
-            print(e, file=sys.stderr)
-            return 1
-        _audit_if_stale(cfg, conn)
-        out = research.write_plan(conn, cfg)
-        path, m = _write_report(cfg, conn, 30)
-        print(f"Plan: {out['proposed']} actions ({out['new']} new).\n" + _saved(cfg, root, path))
-        print(metrics.digest(m))
-        if notify.webhooks() and not args.no_slack:     # the scan is paid for and stored: a channel's trouble must not fail the run
-            sent = notify.post_all(m, research.plan(conn), cfg.report_url, log=lambda s_: print(s_, file=sys.stderr))
-            if sent:
-                print("Posted to " + ", ".join(notify.LABELS[k] for k in sent) + ".")
-        return 2 if args.fail_on_alert and m["alerts"] else 0
-    if args.cmd in ("slack", "notify"):
-        kinds = ["slack"] if args.cmd == "slack" else (list(notify.webhooks()) or list(notify.ENVS)) if args.print else list(notify.webhooks())
-        if not kinds:
-            raise SystemExit("No webhook is set. Put one or more of " + ", ".join(f"{v}=https://..." for v in notify.ENVS.values())
-                             + f" in .env here. Guide: {DOCS}slack.md")
-        if args.cmd == "slack" and not notify.webhook() and not args.print:
-            raise SystemExit(f"{notify.ENV} is not set. Create an incoming webhook in Slack and put {notify.ENV}=https://hooks.slack.com/... in .env here. Guide: {DOCS}slack.md")
-        if not args.test and not args.print and not metrics.last_scan(conn):
-            raise SystemExit(f"Nothing to report yet. Run a scan first, or use `marmalade {args.cmd} --test` to check the webhook.")
-        m, acts = (None, None) if args.test else (metrics.compute(conn, cfg, 30), research.plan(conn))
-        for kind in kinds:
-            body = notify.test_payload(cfg.brand.name, kind) if args.test else notify.message(kind, m, acts, cfg.report_url)
-            if args.print:
-                print((f"{notify.LABELS[kind]}:\n" if args.cmd == "notify" else "") + json.dumps(body, indent=1))     # `slack --print` stays bare JSON
-                continue
-            notify.post(notify.webhook(kind), body, kind=kind)
-            print(f"Posted to {notify.LABELS[kind]}.")
-        return 0
-    if args.cmd == "schedule":
-        try:
-            hour, minute = (int(x) for x in args.at.split(":"))
-            assert 0 <= hour < 24 and 0 <= minute < 60
-        except (ValueError, AssertionError):
-            raise SystemExit("--at takes a 24-hour time such as 08:00.")
-        daily = not args.weekly
-        n, est = scan.estimate(cfg)
-        print(f"{'Every day' if daily else 'Every Monday'} at {hour:02d}:{minute:02d}: `marmalade run`. One scan is about ${est:.2f}, so about ${est * (30 if daily else 4.3):.2f} a month.")
-        if args.github:
-            path = Path(root) / ".github" / "workflows" / "marmalade.yml"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(schedule.github_workflow(daily, hour, minute), encoding="utf-8")
-            print(f"Wrote {path}. GitHub reads the time as UTC.")
-            print("To switch it on with the GitHub CLI (https://cli.github.com), from this folder:")
-            if not (Path(root) / ".git").exists():
-                print('  git init -b main && git add -A && git commit -m "Marmalade project"')
-            print("  gh repo create YOUR-REPO-NAME --private --source . --push")
-            print("  gh secret set -f .env      # every line of .env becomes a secret: TREG_TOKEN, and MARMALADE_SLACK_WEBHOOK if you have one")
-            print("Or push this folder to a private repo yourself and add the secret TREG_TOKEN in its settings. .env stays out of git.")
-        elif args.launchd:
-            if sys.platform != "darwin":
-                raise SystemExit("launchd is macOS only. Use --cron or --github here.")
-            label = schedule.launchd_label(root)
-            path = Path(root) / f"{label}.plist"
-            path.write_text(schedule.launchd_plist(root, daily, hour, minute), encoding="utf-8")
-            print(f"Wrote {path}.")
-            print(f"To switch it on: cp {shlex.quote(str(path))} ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/{label}.plist")
-            print("Keep TREG_TOKEN (and a webhook for Slack, Discord or Teams) in .env in this folder. Output goes to marmalade.log.")
-        elif args.windows:
-            create, delete = schedule.schtasks_lines(root, daily, hour, minute)
-            print("In a Windows terminal, in this folder, this creates the task:\n  " + create)
-            print(f"Keep TREG_TOKEN (and a webhook for Slack, Discord or Teams) in .env in this folder. Output goes to marmalade.log.\nTo remove it:\n  {delete}")
-        else:
-            print(schedule.cron_line(root, daily, hour, minute))
-            if sys.platform == "win32":
-                print("Windows has no cron. Use --github, or have Task Scheduler run `marmalade run` in this folder at that time.")
-            else:
-                print("To switch it on: run `crontab -e` and paste that line. Keep TREG_TOKEN (and a webhook for Slack, Discord or Teams) in .env in this folder.")
-        return 0
-    if args.cmd == "scan":
-        only = _engines(args.engines)
-        judge = _judge(args, cfg)
-        n, est = scan.estimate(cfg, only, args.sample, args.repeats, judge=judge, conn=conn)
-        if args.dry_run:
-            a = scan.asks(cfg, only, args.sample, args.repeats, conn=conn)
-            _say(args, dict(a, answers=n, estimate=round(est, 4), cap=cfg.max_cost, over_cap=est > cfg.max_cost, asked=False),
-                 f"Would ask for {_answers(n)}, about {_usd(est)} through Treg (cap ${cfg.max_cost:.2f}). Nothing was asked."
-                 + _local_note(only or cfg.engines)
-                 + (("\n" + _asks_text(a, cfg)) if n else ""))
-            return 0
-        if n:
-            _need_local(cfg, only)
-            if _treg_needed(cfg, only, judge):
-                _need_key()
-        err = sys.stderr if args.json else sys.stdout    # with --json, only the result goes to stdout
-        print(_price(cfg, n, est, only or cfg.engines), file=err, flush=True)
-        try:
-            out = scan.run(cfg, conn, only, judge, n=args.sample, repeats=args.repeats, log=lambda s_: print(s_, file=err, flush=True), progress=_progress(err))
-        except engines.TregError as e:
-            print(e, file=sys.stderr)
-            print(f"Whatever was answered before that is saved in {(Path(cfg.root).resolve() / config.DB).as_posix()}. "
-                  "The same scan later asks only what is missing.", file=sys.stderr)
-            return 1
-        research.write_plan(conn, cfg)          # free: the plan and the report are ready the moment the answers are in
-        path, _ = _write_report(cfg, conn, 30)
-        print(_saved(cfg, root, path), file=err)
-        if args.json:
-            print(json.dumps(dict(out, db=(Path(cfg.root).resolve() / config.DB).as_posix(), report=path.resolve().as_posix()), indent=1))
-        return 0
-    if args.cmd == "add-prompt":
-        if bool(args.text) == bool(args.from_file):
-            raise SystemExit("Give one question in quotes, or --from FILE for a list.")
-        if args.from_file:
-            rows = config.read_questions(args.from_file)
-            added, skipped = config.add_prompts(root, rows, topic=args.topic, persona=args.persona, intent=args.intent, audience=args.audience,
-                                                country=args.country, language=args.language)
-            print(f"Now tracking {_plural(added, 'new question')} from {args.from_file}." + (f" {_plural(len(skipped), 'question')} skipped (blank, too long or already tracked)." if skipped else ""))
-            if added:
-                print("Next: `marmalade doctor` to see what a scan of them costs.")
-            return 0
-        added = config.add_prompt(root, args.text, args.topic, args.persona, args.intent, args.audience, country=args.country, language=args.language)
-        print(f"Now tracking: {args.text}" + (f" (asked in {args.country.upper()})" if args.country else "") if added else "Already tracked, nothing added.")
-        return 0
-    if args.cmd == "add-competitor":
-        if not config.add_competitor(root, args.name, args.domain or "", args.alias, path=args.path):
-            print(f"{args.name} is already tracked, nothing added.")
-            return 0
-        changed = scan.rescore(conn, config.load(root))
-        print(f"Now tracking {args.name}. Re-read every stored answer with {args.name} tracked: {changed} changed. Nothing was asked.")
-        return 0
-    if args.cmd == "suggest":
-        print(suggest_brief(cfg, read_notes(args.from_files) if args.from_files else None))
-        return 0
-    if args.cmd == "audit":
-        if not cfg.brand.domain:
-            raise SystemExit("Set [brand] domain in marmalade.toml first.")
-        res = research.audit_site(cfg.brand.domain)
-        research.save_audit(conn, res)
-        _price_check(cfg, conn, res)
-        found = _cited_check(cfg, conn, res)
-        pages = lambda k: found.get(k) if found else None       # None: the cited pages were not checked this time
-        lines = _cited_text(found)
-        _say(args, {"site": cfg.brand.domain, "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
-                    "dead_pages": pages("dead"), "noindex_pages": pages("noindex"), "canonical_pages": pages("canonical")},
-             _audit_text(cfg.brand.domain, res, project=True) + ("\n" + lines if lines else ""))
-        return 0
-    if args.cmd == "analyse":
-        out = research.write_plan(conn, cfg, args.days)
-        print(f"Plan written: {_plural(out['proposed'], 'action')} ({out['new']} new, {out['stale']} no longer proposed). See `marmalade plan`.")
-        return 0
-    if args.cmd == "plan":
-        rows = research.plan(conn, args.status, args.kind, hidden=args.all)
-        if args.json:
-            print(json.dumps([{k: a[k] for k in ("id", "kind", "status", "score", "title", "why", "target", "prompts", "handoff")} for a in rows], indent=1))
-            return 0
-        if not rows:
-            print("The plan is empty. Run `marmalade scan`, then `marmalade analyse`.")
-        for i, a in enumerate(rows, 1):
-            print(f"{i:>3}. [{research.KIND_LABEL[a['kind']]:<9}] {a['title']}  ({a['id']}, {a['status']})\n       {a['why']}")
-        return 0
-    if args.cmd == "action":
-        try:
-            a = research.set_status(conn, cfg, args.id, args.status, url=args.url) if args.status else config.rows(conn, "select * from actions where id = ?", (args.id,))[0]
-        except (KeyError, IndexError):
-            raise SystemExit(f"No action {args.id}. See `marmalade plan`.")
-        print(f"{a['title']}\n{research.KIND_LABEL[a['kind']]} | {a['status']} | {a['id']}\n\nWhy: {a['why']}\n\nInstructions for your agent:\n{a['handoff']}")
-        return 0
-    if args.cmd == "rescore":
-        print(f"Re-read every stored answer with the competitors and aliases you track now: {scan.rescore(conn, cfg)} changed. Nothing was asked.")
-        return 0
-    if args.cmd == "changes":
-        m = metrics.compute(conn, cfg, 30)
-        text = metrics.digest(m)
-        print(text)
-        if args.slack_webhook:                  # reading never posts on its own: `marmalade slack` uses the webhook in .env
-            notify.post(args.slack_webhook, notify.payload(m, research.plan(conn), cfg.report_url))
-            print("Posted to Slack.")
-        return 2 if args.fail_on_alert and m["alerts"] else 0
-    if args.cmd == "why":
-        hit = config.rows(conn, "select prompts from actions where id = ?", (args.target,))
-        prompt = hit[0]["prompts"][0] if hit and hit[0]["prompts"] else args.target
-        try:
-            print(research.why_text(research.why(conn, cfg, prompt, args.days), cfg))
-        except KeyError as e:
-            raise SystemExit(f"{e.args[0]}. Give an action id from `marmalade plan` or a question you track.")
-        return 0
-    if args.cmd == "discover":
-        found = metrics.untracked(metrics.window(conn, args.days), cfg)
-        if not found:
-            print("Nothing new: every name the answers list repeatedly is already tracked.")
-            return 0
-        for u in found:
-            print(f"{u['name']:<28} named in {_plural(u['answers'], 'answer'):<12} on {_plural(u['engines'], 'engine'):<10} {u['site']}")
-        if args.add:
-            added = [u["name"] for u in found if config.add_competitor(root, u["name"], u["site"] or "")]
-            changed = scan.rescore(conn, config.load(root))
-            print(f"\nNow tracking {', '.join(added) if added else 'nothing new'}. Re-read every stored answer: {changed} changed. Nothing was asked. "
-                  f"Cut any that is not a real competitor from {config.CONFIG}.")
-            return 0
-        print("\nEach count is every answer that names the brand, counted the way tracking will count it. Tracking one is free: "
-              "it re-reads your stored answers and asks nothing. To track one, or all of them with `marmalade discover --add`:")
-        for u in found[:3]:
-            print(f"  marmalade add-competitor {shlex.quote(u['name'])}" + (f" --domain {shlex.quote(u['site'])}" if u["site"] else ""))
-        return 0
-    if args.cmd == "verify":
-        res = research.verify(conn, cfg)
-        if not res:
-            print("Nothing to verify. Mark an action shipped first: `marmalade action ID --status shipped`.")
-        for v in res:
-            if v["result"] == "waiting":
-                print(f"waiting     {v['title']} ({_plural(v['answers_since'], 'answer')} since you shipped it, 3 needed)")
-            else:
-                print(f"{v['result']:<11} {v['title']}: {v['before'] * 100:.0f}% -> {v['after'] * 100:.0f}% of answers" + (f", page cited {_plural(v['cited_since'], 'time')}" if v.get("cited_since") else ""))
-        return 0
-    if args.cmd == "card":
-        m = metrics.compute(conn, cfg, args.days)
-        if not m["answers"]:
-            raise SystemExit("There are no answers to draw yet. Run `marmalade scan` first.")
-        title = args.title or card.TITLE
-        out = (args.out or "").strip()
-        for ext in (".svg", ".html", ".png"):
-            if out.lower().endswith(ext):
-                out = out[:-len(ext)]
-        if not out or Path(out).name in ("", ".", ".."):
-            raise SystemExit("--out needs a file name, such as `--out my-card`.")
-        svg_text, alt = card.svg(m, cfg, title=args.title, about=args.about, rows=args.rows, highlight=not args.no_highlight)
-        stem = Path(cfg.root) / out
-        stem.parent.mkdir(parents=True, exist_ok=True)
-        svg_path, page_path = stem.with_name(stem.name + ".svg"), stem.with_name(stem.name + ".html")
-        svg_path.write_text(svg_text, encoding="utf-8")
-        page_path.write_text(card.page(svg_text, alt, title, name=stem.name), encoding="utf-8")
-        print(svg_path)
-        print(page_path)
-        print(f"Open {page_path.name} and press Download PNG to post it.")
-        if args.open:
-            webbrowser.open(page_path.resolve().as_uri())
-        return 0
-    if args.cmd == "summary":
-        m = metrics.compute(conn, cfg, args.days)
-        if not m["answers"]:
-            raise SystemExit("There are no answers to sum up yet. Run `marmalade scan` first.")
-        lines = report.summary_lines(m, research.plan(conn))
-        _say(args, {"brand": m["brand"], "days": args.days, "lines": lines}, "\n".join(lines))
-        return 0
-    if args.cmd == "badge":
-        m = metrics.compute(conn, cfg, args.days)
-        if not m["answers"]:
-            raise SystemExit("There are no answers to count yet. Run `marmalade scan` first.")
-        out = Path(cfg.root) / (args.out or badge.FILE)
-        if out.suffix.lower() != ".json" or out.name in ("", ".json"):
-            raise SystemExit("--out needs a .json file name, such as `--out marmalade-badge.json`.")
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(badge.endpoint(m, args.label), indent=2) + "\n", encoding="utf-8")
-        print(f"{out}: {args.label} | {badge.message(m)} ({_plural(m['answers'], 'answer')} in the last {_plural(args.days, 'day')})")
-        for what, md in badge.snippets(m, args.label, args.link, cfg.report_url):
-            print(f"\n{what}:\n  {md}")
-        if not cfg.report_url:
-            print(f"\nFor the live badge, put {out.name} at a public address (the scheduled scan's publish job serves it next to the report "
-                  "on GitHub Pages) and replace the placeholder in the address above. Set `url` under [report] in marmalade.toml to have it filled in.")
-        return 0
-    if args.cmd == "report":
-        path, m = _write_report(cfg, conn, args.days)
-        err = sys.stderr if args.json else sys.stdout    # with --json, only the card goes to stdout
-        print(f"{_green(path.resolve().as_posix())}: {_answers(m['answers'])}, visibility {m['me']['visibility'] * 100:.0f}%.", file=err)
-        if args.md:
-            md = Path(cfg.root) / "marmalade-report.md"
-            config.write_private(md, report.markdown(m, research.plan(conn)))
-            print(f"{md}: the headline numbers, the leaderboard and the plan as Markdown.", file=err)
-        if args.json:
-            print(json.dumps(report_card(cfg, conn, args.days, path, m), indent=1, default=str))
-        if args.open:
-            webbrowser.open(path.resolve().as_uri())
-        return 0
-    if args.cmd == "export":
-        m = metrics.compute(conn, cfg, args.days)
-        files = report.export_csv(m, research.plan(conn, hidden=True), os.path.join(root, args.out))
-        files += report.export_answers(conn, os.path.join(root, args.out), args.days)
-        print(f"Wrote {', '.join(files)} to {args.out}/.")
-        return 0
-    return 0
+    ctx.cfg, ctx.conn = cfg, conn
+    handler = _COMMANDS.get(args.cmd)
+    return handler(ctx) if handler else 0
 
 
 if __name__ == "__main__":

@@ -19,7 +19,8 @@ plan are defined in [glossary.md](glossary.md).
 
 | Module | What lives there |
 | - | - |
-| `cli.py` | Every command is declared once in `COMMANDS`. The parser, `--help` and `docs/commands.md` are generated from it |
+| `cli.py` | Every command is declared once in `COMMANDS`. The parser, `--help` and `docs/commands.md` are generated from it; `_main` is the short dispatcher and each command is one `_cmd_` handler |
+| `services.py` | What the command line and the MCP server share: the report and its card, the status and doctor data, the site audit text and the site argument, so the two never drift |
 | `config.py` | The config dataclass, the `.env` reader, the SQLite schema, its migrations and the schema version (`pragma user_version`); the file is opened in write-ahead mode with a ten-second wait for a second writer |
 | `engines.py` | One entry per engine in `ENGINES`; `request` builds the call, `extract` reads the reply, `judge` grades an answer |
 | `scan.py` | What to ask, the spend cap, one retry for failures, storing answers, `rescore` |
@@ -111,3 +112,22 @@ Every test builds its own project in a temporary folder, usually from the demo.
 connections, config mistakes, hostile pages. To add an engine, add
 an entry to `ENGINES`, a branch in `request` and `extract`, and its reply shape in
 `tests/test_marmalade.py`.
+
+## Measured on 10,000 answers
+
+Measured on 2 December 2026 on a Mac14,9 (Apple M2 Pro, arm64), Python 3.13.0. The project is the demo with
+its answers replaced by 10,000 made-up ones over 120 days. Each step is the median of three runs.
+
+| Step | Median |
+|---|---|
+| `metrics.compute(conn, cfg, 90)` | 899 ms |
+| `report.render(m, research.plan(conn), None)` | 10 ms |
+| `metrics.changes(conn, cfg)` | 30 ms |
+| `research.find(conn, cfg, 90)` | 842 ms |
+| `config.db(folder)`, opening the database | 0.2 ms |
+
+Every query the report, `changes` and a resumed scan run on `answers` starts with `day`, so each one uses the
+unique index on `(day, prompt, country, engine, rep)`. None reads the whole table. The time goes to scoring
+and counting in Python, not to SQLite.
+
+Run it again with `python3 scripts/bench.py`.

@@ -11,7 +11,7 @@ import json
 import math
 import sys
 
-from . import __version__, build, config, metrics, research, scan
+from . import __version__, build, config, metrics, research, scan, services
 
 TOOLS = {
     "get_overview": ("Visibility, citation share, average position, the leaderboard, engines (each with where its citations come from, by kind of site), topics and the closest misses (questions nearly won) for the last N days.",
@@ -112,9 +112,8 @@ def _call(name, args, cfg, conn):
         m = metrics.compute(conn, cfg, days)
         return {k: m[k] for k in ("brand", "days", "from", "to", "answers", "me", "before", "board", "engines", "topics", "misses", "accuracy", "alerts", "stability", "cost")}
     if name == "get_report":
-        from . import cli
-        path, m = cli._write_report(cfg, conn, days)
-        card = cli.report_card(cfg, conn, days, path, m)
+        path, m = services.write_report(cfg, conn, days)
+        card = services.report_card(cfg, conn, days, path, m)
         if args.get("html") is not False:
             card["html"] = path.read_text(encoding="utf-8")
         return card
@@ -181,8 +180,7 @@ def _call(name, args, cfg, conn):
     if name == "verify_actions":
         return research.verify(conn, cfg)
     if name == "get_status":
-        from . import cli
-        return dict(cli.doctor_data(cfg, conn), status=cli.status_data(cfg, conn))
+        return dict(services.doctor_data(cfg, conn), status=services.status_data(cfg, conn))
     if name == "price_scan":
         only = args.get("engines")
         if only is not None and not isinstance(only, str) and not (isinstance(only, list) and all(isinstance(e, str) for e in only)):
@@ -208,12 +206,11 @@ def _call(name, args, cfg, conn):
         fresh = config.load(cfg.root)
         return {"added": added, "competitors": len(fresh.competitors), "rescored": scan.rescore(conn, fresh) if added else 0}
     if name == "draft_llms_txt":
-        from . import cli
         site = (args.get("site") or "").strip()
         if not site and not cfg.brand.domain:
             raise ValueError("set [brand] domain in marmalade.toml first, or pass site")
         try:
-            site = cli._site_arg(site, "llms-txt") if site else cfg.brand.domain
+            site = services.site_arg(site, "llms-txt") if site else cfg.brand.domain
         except SystemExit as e:
             raise ValueError(str(e)) from None
         text, info = research.llms_txt_draft(site, pages=_int(args, "pages", 40, 5, 200))
