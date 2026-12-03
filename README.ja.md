@@ -59,7 +59,7 @@ pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 pipxは初めてですか。[先にインストールしてください](https://pipx.pypa.io)。uv を使う場合は `uv tool install marmalade-ai` です。アップグレードは `pipx upgrade marmalade-ai`、削除は `pipx uninstall marmalade-ai` です。Windowsに関する注意点は[FAQ](docs/faq.md)にあります。
 
 1. **サイトを無料でチェックします。** `marmalade audit yoursite.com` を実行すると、AIボットがサイトを読み取れるかどうかがわかります。キーもプロジェクトも不要です。
-2. **Tregのキーを取得します。** Marmaladeは[Treg](https://treg.to)を通じてすべてのエンジンにアクセスします。Tregは、すべてのエンジンを1つのキーと1つの請求にまとめるサービスです。登録も支払いもTregで行い、回答ごとの課金です。Marmaladeのアカウントはありません。26 November 2026時点では、認証済みの新規Tregアカウントに$1.00分の無料クレジットが付き、最初の確認なら約20回分になります。
+2. **Tregのキーを取得します。** Marmaladeは[Treg](https://treg.to)を通じてすべてのエンジンにアクセスします。Tregは、すべてのエンジンを1つのキーと1つの請求にまとめるサービスです。登録も支払いもTregで行い、回答ごとの課金です。Marmaladeのアカウントはありません。26 November 2026時点では、認証済みの新規Tregアカウントに$1.00分の無料クレジットが付き、最初の確認なら約20回分になります。すでにOpenRouterのキーや、Claude Codeのようなコーディングエージェントをお持ちの場合は、Tregのキーなしで[それらを通じて質問できます](docs/own-key.md)。
 3. **設定して、最初の確認をします。** `marmalade start yoursite.com` は、入力を表示せずにキーを尋ね、プロジェクトの `.env` ファイルに保存します。確認に同意すると、トップページから競合と約25個の質問の案を作成します。費用は1セント未満です。続いて最初の確認を提案します。ChatGPT、Google AI Overviews、Perplexityで10個の質問を実行し、費用は約5セントです。費用がかかる各ステップの前に確認が入り、最後にレポートが開きます。
 4. **案を確認してから、すべてをスキャンします。** `start` はプロジェクトフォルダ `marmalade-yoursite-com` を作ります。その中の `marmalade.toml` を読んでください。ブランド、競合、質問を一覧にしたファイルです。競合の誤りは直し、購入者が尋ねそうにない質問は削除してください。そのうえで、次を実行します。
 

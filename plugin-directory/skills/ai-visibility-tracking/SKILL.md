@@ -18,6 +18,11 @@ A first look is a small first scan: 10 questions on ChatGPT, Google AI Overviews
 5 cents. A scan asks every question on every engine once. The plan is the work the answers point to, the most
 useful first. A brief is the outline and requirements for one page.
 
+A user with an OpenRouter key can also name a model in `engines` as `api:MODEL` and ask it on that key, and a
+coding agent on their machine (`claude_code`, `codex`, `gemini_cli`) can be an engine: neither needs a Treg key.
+Those are API and agent answers, which differ from what the apps show, and the report lists them apart. The
+price line before a scan names who bills.
+
 ## The money rule
 
 Only four commands cost money: `marmalade scan`, `marmalade run`, `marmalade volume`, and

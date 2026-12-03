@@ -62,7 +62,7 @@ pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 没用过 pipx？[先安装它](https://pipx.pypa.io)。如果用 uv：`uv tool install marmalade-ai`。之后用 `pipx upgrade marmalade-ai` 升级，用 `pipx uninstall marmalade-ai` 卸载。Windows 的说明见 [FAQ](docs/faq.md)。
 
 1. **免费检查你的网站。** `marmalade audit yoursite.com` 会检查 AI 爬虫能否读取你的网站。无需密钥，无需项目。
-2. **获取 Treg 密钥。** Marmalade 通过 [Treg](https://treg.to) 接入每个引擎，一个密钥、一份账单覆盖全部引擎。你在那里注册并按回答付费。Marmalade 没有账户。2026 年 11 月 26 日，新的已验证 Treg 账户会获得 $1.00 的免费额度，足够做大约二十次初步查看。
+2. **获取 Treg 密钥。** Marmalade 通过 [Treg](https://treg.to) 接入每个引擎，一个密钥、一份账单覆盖全部引擎。你在那里注册并按回答付费。Marmalade 没有账户。2026 年 11 月 26 日，新的已验证 Treg 账户会获得 $1.00 的免费额度，足够做大约二十次初步查看。已经有 OpenRouter 密钥，或 Claude Code 这样的编程智能体？Marmalade 可以不用 Treg 密钥，[通过它们提问](docs/own-key.md)。
 3. **设置并做一次初步查看。** `marmalade start yoursite.com` 会要求你输入密钥，输入内容不会显示，并把密钥保存在项目的 `.env` 文件中。你确认后，它会根据你的首页起草竞争对手和约 25 个问题，花费不到一美分。然后它会提供一次初步查看：在 ChatGPT、Google AI Overviews 和 Perplexity 上问 10 个问题，约 5 美分。每个付费步骤之前它都会先询问你，最后会打开你的报告。
 4. **检查草稿，然后扫描全部。** `start` 会创建一个项目文件夹 `marmalade-yoursite-com`。阅读其中的 `marmalade.toml`，这个文件列出你的品牌、竞争对手和问题。改掉它判断错的竞争对手，删掉没有买家会问的问题。然后：
 

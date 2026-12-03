@@ -75,6 +75,8 @@ remove it with `pipx uninstall marmalade-ai`. Windows notes are in the [FAQ](doc
    you one key and one bill for all of them. You sign up and pay there, per answer. There is no Marmalade
    account. On 26 November 2026, a new verified Treg account came with $1.00 of free credit, enough for
    about twenty first looks.
+   Already have an OpenRouter key, or a coding agent such as Claude Code? Marmalade can
+   [ask through those](docs/own-key.md) with no Treg key.
 3. **Set up and take a first look.** `marmalade start yoursite.com` asks for your key with the typing
    hidden and saves it in the project's `.env` file. After you say yes, it drafts your competitors and about
    25 questions from your home page, for under a cent. Then it offers a first look: 10 questions on
@@ -409,7 +411,7 @@ If you build growth systems too, I'd like to hear what you track. You can find m
 
 ## What leaves your machine
 
-Marmalade has no server of its own, no account and no telemetry. It makes nine kinds of call, all
+Marmalade has no server of its own, no account and no telemetry. By default it makes nine kinds of call, all
 through [Treg's catalog](https://treg.to/catalog) with one key: the seven engines, grading and AI search
 volume.
 

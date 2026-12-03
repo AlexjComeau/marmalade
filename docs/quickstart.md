@@ -36,6 +36,9 @@ is no Marmalade account. You paste the key into `marmalade start` in the next st
 an AI. On 26 November 2026 Treg gave a new verified account $1.00 of free credit, which covers this
 walk-through. To add more later, use the billing page in your Treg account.
 
+Already have an OpenRouter key, or a coding agent such as Claude Code? Marmalade can ask through those with no
+Treg key. [Your own key](own-key.md) shows how, and what an answer asked that way does and does not measure.
+
 ## 3. Start your project and take a first look (about 5 cents)
 
 A first look is a small first scan: 10 questions on ChatGPT, Google AI Overviews and Perplexity.

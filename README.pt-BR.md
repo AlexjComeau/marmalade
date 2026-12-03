@@ -76,6 +76,8 @@ remova com `pipx uninstall marmalade-ai`. As notas sobre Windows estão no [FAQ]
    a você uma chave e uma fatura para todos eles. Você se cadastra e paga lá, por resposta. Não há conta do
    Marmalade. Em 26 November 2026, uma conta nova verificada do Treg vinha com $1.00 de crédito grátis, o suficiente para
    cerca de vinte primeiras olhadas.
+   Já tem uma chave do OpenRouter, ou um agente de código como o Claude Code? O Marmalade pode
+   [perguntar por eles](docs/own-key.md) sem chave do Treg.
 3. **Configure e dê uma primeira olhada.** `marmalade start yoursite.com` pede a sua chave com a digitação
    oculta e a salva no arquivo `.env` do projeto. Depois que você disser sim, ele monta um rascunho com os seus concorrentes e cerca de
    25 perguntas a partir da sua página inicial, por menos de um centavo. Em seguida oferece uma primeira olhada: 10 perguntas no

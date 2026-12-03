@@ -78,6 +78,8 @@ Neu bei pipx? [Installiere es zuerst](https://pipx.pypa.io). Mit uv stattdessen:
    dir einen Key und eine Rechnung für alle gibt. Du meldest dich dort an und bezahlst dort, pro Antwort.
    Es gibt kein Marmalade-Konto. Am 26 November 2026 bekam ein neues, verifiziertes Treg-Konto $1.00
    Gratisguthaben, genug für etwa zwanzig erste Blicke.
+   Du hast schon einen OpenRouter-Key oder einen Coding-Agenten wie Claude Code? Marmalade kann auch
+   [darüber fragen](docs/own-key.md), ganz ohne Treg-Key.
 3. **Richte alles ein und wirf einen ersten Blick darauf.** `marmalade start yoursite.com` fragt nach deinem
    Key, die Eingabe bleibt verdeckt, und speichert ihn in der `.env`-Datei des Projekts. Nachdem du
    zugestimmt hast, entwirft es aus deiner Startseite deine Wettbewerber und etwa 25 Fragen, für unter einen
@@ -248,8 +250,8 @@ ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
   genannt wirst, und der geplante Scan hält es aktuell. Es ist kostenlos.
 - **Deine eigenen Coding-Agenten als Engines.** Füge `claude_code`, `codex` oder `gemini_cli` zu `engines` hinzu, und dieselben
   Fragen gehen an diesen Agenten auf deinem Rechner, damit ein Entwickler-Tool sieht, ob Coding-Agenten es empfehlen. Jeder nutzt deinen eigenen Plan, nicht Treg.
-- **Dein eigener Router-Schlüssel als Engines.** Mit einem OpenRouter-Schlüssel oder jeder OpenAI-kompatiblen Adresse fügst du `api:` und
-  den Namen eines Modells zu `engines` hinzu, und die Fragen gehen über dein Konto an dieses Modell, ohne Treg-Schlüssel. Das sind
+- **Dein eigener Router-Key als Engines.** Mit einem OpenRouter-Key oder jeder OpenAI-kompatiblen Adresse fügst du `api:` und
+  den Namen eines Modells zu `engines` hinzu, und die Fragen gehen über dein Konto an dieses Modell, ohne Treg-Key. Das sind
   API-Antworten, die sich von dem unterscheiden, was die Apps zeigen, deshalb führt der Bericht sie getrennt auf. [So geht es](docs/own-key.md).
 - **Deine Daten als Dateien.** `marmalade export` schreibt die Kennzahlen, den Plan und jede gespeicherte
   Antwort als CSV, und `marmalade report --md` schreibt eine kurze Markdown-Fassung für einen Pull Request

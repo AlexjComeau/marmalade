@@ -152,4 +152,4 @@ Your project folders are not touched by either. Delete a folder to remove its hi
 
 ## Does it work on Windows?
 
-Marmalade is plain Python, so it installs on Windows. The `.env` file and scheduling work differently. See [the Windows notes](troubleshooting.md#on-windows).
+Marmalade is plain Python, so it installs on Windows, and every change is tested there on Python 3.12 to 3.15. The `.env` file and scheduling work differently. See [the Windows notes](troubleshooting.md#on-windows).

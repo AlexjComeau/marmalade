@@ -1,10 +1,9 @@
 # Engines
 
-Every engine but the last three is one tool in the catalog of [Treg](https://treg.to), the service Marmalade
-uses to ask each AI engine. One Treg key calls them all, and Marmalade does not talk to a provider directly or
-need another account. The last three are the coding agents on your own machine, asked through their own commands.
-A model on a router of your own, such as OpenRouter, can be an engine too, with no Treg key:
-[your own key](own-key.md).
+The seven engines a buyer uses are each one tool in the catalog of [Treg](https://treg.to), the service Marmalade
+uses to ask them. One Treg key calls them all, with no provider account to open. Two more kinds of engine need no
+Treg key: the coding agents on your own machine, asked through their own commands, and any model on a router of
+your own, such as OpenRouter ([your own key](own-key.md)).
 
 | Engine | In `marmalade.toml` | Treg tool | Estimate used | Measured per answer |
 | - | - | - | - | - |

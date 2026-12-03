@@ -76,6 +76,8 @@ désinstallez avec `pipx uninstall marmalade-ai`. Les notes pour Windows sont da
    une clé et une facture pour tous. Vous vous inscrivez et payez là-bas, par réponse. Il n'y a pas de compte
    Marmalade. Le 26 November 2026, un nouveau compte Treg vérifié recevait $1.00 de crédit gratuit, de quoi faire
    environ vingt premiers aperçus.
+   Vous avez déjà une clé OpenRouter, ou un agent de code comme Claude Code ? Marmalade peut
+   [interroger par ce biais](docs/own-key.md) sans clé Treg.
 3. **Configurez et jetez un premier coup d'œil.** `marmalade start yoursite.com` demande votre clé avec la saisie
    masquée et l'enregistre dans le fichier `.env` du projet. Une fois votre accord donné, il rédige vos concurrents
    et environ 25 questions à partir de votre page d'accueil, pour moins d'un cent. Il propose ensuite un premier

@@ -76,6 +76,8 @@ las [FAQ](docs/faq.md).
    que te da una clave y una factura para todos. Te registras y pagas allí, por respuesta. No hay cuenta de
    Marmalade. El 26 de noviembre de 2026, una cuenta nueva verificada de Treg venía con $1.00 de crédito
    gratis, suficiente para unas veinte primeras miradas.
+   ¿Ya tienes una clave de OpenRouter, o un agente de código como Claude Code? Marmalade puede
+   [preguntar a través de ellos](docs/own-key.md) sin clave de Treg.
 3. **Configura y echa una primera mirada.** `marmalade start yoursite.com` te pide la clave sin mostrar lo que
    escribes y la guarda en el archivo `.env` del proyecto. Cuando dices que sí, redacta tus competidores y
    unas 25 preguntas a partir de tu página de inicio, por menos de un céntimo. Luego ofrece una primera
