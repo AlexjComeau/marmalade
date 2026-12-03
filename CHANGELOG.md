@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - New: ask any model through a router of your own, with no Treg key. Put `OPENROUTER_API_KEY=...` in `.env`, name
   a model in `engines` as `api:` and its name at the router, such as `"api:perplexity/sonar"`, and its questions go
