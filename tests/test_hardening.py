@@ -287,6 +287,13 @@ class HostileInput(unittest.TestCase):
             research.page_facts("https://x.example/", self.cfg, get=lambda url, page=page: (200, page))
             self.assertLess(time.time() - start, 2, page[:12])
 
+    def test_a_repository_pages_frame_is_not_a_section_to_copy(self):
+        repo = ("<h2>Navigation Menu</h2><h2><span>About</span></h2><h2>History</h2><h2>Folders and files</h2><h2>Repository files navigation</h2>"
+                "<h1>Widgetry</h1><h2><a href='#install'>Install</a></h2><h2><span>Releases</span></h2><h2><span>Used by</span></h2>"
+                "<h2><span>Contributors</span></h2><h2><span>Languages</span></h2><h2>Footer</h2>")
+        facts = research.page_facts("https://code.example/acme/widgetry", self.cfg, get=lambda url: (200, repo))
+        self.assertEqual(facts["headings"], ["Widgetry", "Install"])
+
     def test_the_site_check_does_not_guess(self):
         shell = "<!doctype html><html><body><div id=app></div></body></html>"
         spa = research.audit_site("x.example", get=lambda url: (200, shell))

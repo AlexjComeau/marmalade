@@ -30,8 +30,8 @@ https://github.com/user-attachments/assets/89be7be2-8307-465d-964a-f535dbd8c31f
 
 ## Stop paying hundreds for AEO / GEO.
 
-**Marmalade asks ChatGPT, Gemini, Perplexity and four other AI engines the questions your buyers ask, and
-shows you which brands they recommend.** Then it gives you a ranked plan of pages to write or fix, so they
+**Marmalade is an open source AI visibility tracker. It asks ChatGPT, Gemini, Perplexity and four other AI
+engines the questions your buyers ask, and shows you which brands they recommend.** Then it gives you a ranked plan of pages to write or fix, so they
 name you too.
 
 How to set it up in Claude Code, start to finish (1:37):
@@ -445,6 +445,14 @@ More about Treg:
 **Is there a free, open source alternative to the paid AI visibility trackers?** Yes. Marmalade is MIT
 licensed and runs on your machine with no subscription. You pay only for the API calls. For a single audit
 with no API key, try OpenAEO by Jam. More open source tools are in [docs/alternatives.md](docs/alternatives.md).
+
+**How much does it cost to track brand visibility in AI search?** With Marmalade, about $1.12 a scan for
+50 questions on six engines: about $4.80 a month weekly, about $34 daily. There is no subscription; the cost
+is the API calls, and each scan's price shows before it runs.
+
+**Which competitors does ChatGPT recommend instead of us?** Marmalade's report shows, for each question,
+which brands each engine named. `marmalade discover` lists names the engines keep giving that you do not track
+yet, and `marmalade why ID` shows what the pages the engines cite have that yours does not.
 
 **How does the cost compare at a larger scale?** The gap narrows as volume grows. At 1,000 questions a day,
 the API bill is real money. Every plan, the method, and what the paid trackers' prices buy that Marmalade

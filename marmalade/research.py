@@ -1189,7 +1189,10 @@ def _find_listings_and_threads(ctx):
 # headings that belong to the site around the article, not to the article
 _CHROME = {"navigation menu", "repository navigation", "table of contents", "in this article", "breadcrumbs", "footer", "menu", "search",
            "related articles", "related posts", "related", "share", "share this article", "comments", "latest commit", "files expand file tree",
-           "footer navigation", "site navigation", "contents", "on this page", "newsletter", "subscribe", "recent posts", "categories", "tags"}
+           "footer navigation", "site navigation", "contents", "on this page", "newsletter", "subscribe", "recent posts", "categories", "tags",
+           # the frame of a code host's repository page, around its README
+           "about", "history", "folders and files", "repository files navigation", "releases", "packages", "contributors", "languages",
+           "used by", "sponsor this project", "deployments", "environments"}
 
 def page_facts(url, cfg, get=None, home=None):
     """What a cited page is made of -> dict. Plain HTTP, no key, no spend. With `home`, the home page of the same

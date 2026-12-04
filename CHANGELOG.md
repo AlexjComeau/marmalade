@@ -8,6 +8,8 @@
   agent settings were a second copy, and the Claude plugin directory turned 0.9.0 down because its skills had the
   agent run a command that writes them. The directory copy also no longer gives the install command for the fuller
   plugin, and its check now catches both.
+- A brief no longer lists the frame of a code host's repository page, such as "History" or "Folders and files", as
+  a section the cited pages have.
 
 ## 0.9.0
 
