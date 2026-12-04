@@ -90,14 +90,18 @@ def run(paths, yes=False, limit=None, reverse=False, router=None, out=print):
     if not yes and input("Ask now? [y/N] ").strip().lower() not in ("y", "yes"):
         out("Nothing was asked.")
         return 0
-    spent = 0.0
+    spent, failed = 0.0, 0
     for n, (path, case, asked, key) in enumerate(todo, 1):
         raw, cost = engines.judge_send(asked, "marmalade-eval", router)
+        if engines.judge_read(raw, key) is None:    # a call that failed on the way is not a reply: it is left out and asked again next time
+            failed += 1
+            continue
         row = {"id": case["id"], "stamp": stamp(asked), "at": datetime.date.today().isoformat(), "key": key, "raw": raw, "cost": cost}
         if reverse:                             # the same case with the names in the opposite order: does "recommended" follow the order?
             back, back_key, _ = request(case, reverse=True)
             raw2, cost2 = engines.judge_send(back, "marmalade-eval", router)
-            row["reversed"] = {"key": back_key, "raw": raw2}
+            if engines.judge_read(raw2, back_key) is not None:
+                row["reversed"] = {"key": back_key, "raw": raw2}
             cost += cost2
         spent += cost
         have = kept(path)
@@ -105,7 +109,8 @@ def run(paths, yes=False, limit=None, reverse=False, router=None, out=print):
         replies_path(path).write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in have.values()) + "\n", encoding="utf-8")
         if n % 20 == 0 or n == len(todo):
             out(f"  {n} of {len(todo)} asked, ${spent:.4f} so far")
-    out(f"Asked {len(todo)} cases for ${spent:.4f}. Replies kept beside each set.")
+    out(f"Asked {len(todo)} cases for ${spent:.4f}. Replies kept beside each set."
+        + (f" {failed} calls failed and were not kept: run the same command again for them." if failed else ""))
     return 0
 
 
@@ -132,10 +137,10 @@ def rows(paths):
                 mentions.append({"id": case["id"], "kind": case.get("kind", ""), "brand": b, "truth": bool(meant), "matched": b in named,
                                  "p": (grade.get("mention") or {}).get(b), "note": case.get("note", "")})
             if case.get("facts") and "wrong_facts" in truth:
-                wrong = {w["line"]: w["p"] for w in grade.get("wrong_lines") or []}
-                lines = engines.fact_lines("\n".join(case["facts"]))
-                for k, line in enumerate(lines):
-                    facts.append({"id": case["id"], "line": k, "truth": k in truth["wrong_facts"], "p": wrong.get(line, 0.0 if grade.get("facts_asked") else None)})
+                said = json.loads(old["raw"]).get("answers") or {} if old else {}      # every line's score, not only the ones the grade keeps
+                for k, _ in enumerate(engines.fact_lines("\n".join(case["facts"]))):
+                    p = (said.get(f"fact_{k}") or {}).get("noul")
+                    facts.append({"id": case["id"], "line": k, "truth": k in truth["wrong_facts"], "p": p if isinstance(p, (int, float)) else None})
                 facts.append({"id": case["id"], "line": None, "truth": bool(truth["wrong_facts"]), "p": grade.get("wrong_fact")})
             if "recommended" in truth and named:
                 row = {"id": case["id"], "truth": truth["recommended"], "said": grade.get("recommended")}
@@ -188,7 +193,7 @@ def card(paths, target=TARGET):
                     "name_match_only": tally([(r["matched"], r["truth"]) for r in mentions]),
                     "missed_by_name_match": sum(1 for r in mentions if r["truth"] and not r["matched"]),
                     "table": [dict(t, cut=cut) for cut, t in table], "lowest": lowest(table, target),
-                    "unsure": sum(1 for r in scored if lo < r["p"] < hi), "scored": len(scored), "calibration": bins,
+                    "unsure": sum(1 for r in scored if lo < r["p"] < now), "scored": len(scored), "calibration": bins,
                     "by_kind": {k: tally([(counted(r, now), r["truth"]) for r in mentions if r["kind"] == k]) for k in sorted({r["kind"] for r in mentions})},
                     "disagreements": [dict(r, counted=counted(r, now)) for r in mentions if counted(r, now) != r["truth"]]},
         "facts": {"lines": len(lines), "contradicted": sum(r["truth"] for r in lines), "cut": engines.FACT_MIN,
@@ -221,8 +226,8 @@ def text(c, md=False):
             out.append(row(f"{t['cut']:.2f}" + (" (now)" if t["cut"] == m["cut"] else ""), t["right"], t["wrong"], t["missed"], pct(t["precision"]), pct(t["recall"])))
     out += ["", (f"The lowest cut-off where at least {pct(c['target'])} of counted names are right: {m['lowest']:.2f}." if m["lowest"] is not None
                  else f"No cut-off reaches {pct(c['target'])} precision on these cases."),
-            f"{m['unsure']} of {m['scored']} scores fall in the unsure band ({engines.UNSURE[0]:.2f} to {engines.UNSURE[1]:.2f}). "
-            f"The name match missed {m['missed_by_name_match']} names that were meant (another spelling), which no cut-off can win back."]
+            f"{m['unsure']} of {m['scored']} scores fall in the unsure band ({engines.UNSURE[0]:.2f} to {m['cut']:.2f}). "
+            f"Names that were meant and that the name match never found (another spelling), which no cut-off can win back: {m['missed_by_name_match']}."]
     out += ["", "Does a score mean what it says? (of the names scored in each range, how many were really meant)", ""]
     out += [row("Score", "Names", "Really meant")] + ([row("-", "-", "-")] if md else [])
     out += [row(f"{b['from']:.1f} to {b['to']:.1f}", b["names"], f"{b['meant']} ({pct(b['meant'] / b['names']) if b['names'] else 'n/a'})") for b in m["calibration"]]

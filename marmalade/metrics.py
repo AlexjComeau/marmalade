@@ -527,18 +527,18 @@ def competitor_map(by_topic, scored_, cfg, others, rivals=8, extra=5):
 
 def jev(answers):
     """Which answers Jev graded, and with which model -> {"graded", "model", "namesakes": {brand: answers},
-    "unsure": {brand: answers}}. Unsure is a name whose score fell inside the band: it is counted or not by the
-    cut-off as always, and the report says how many there were."""
+    "unsure": {brand: answers}}. A namesake scored a clear no. Unsure is a name whose score fell inside the band: it
+    is not counted either, and the report says how many there were so they can be read."""
     models, namesakes, unsure = Counter(), Counter(), Counter()
     for a in answers:
         g = a.get("grade") or {}
         if g.get("model") or g.get("tones") or "mention" in g or "others" in g:
             models[g.get("model") or "typesafe/jev-1.13"] += 1       # grades from before the model was stored were Jev 1.13
         for b, p in (g.get("mention") or {}).items():
-            if isinstance(p, (int, float)) and p < engines_.MENTION_MIN:
-                namesakes[b] += 1
             if _unsure(p):
                 unsure[b] += 1
+            elif isinstance(p, (int, float)) and p < engines_.MENTION_MIN:
+                namesakes[b] += 1
     return {"graded": sum(models.values()), "model": models.most_common(1)[0][0] if models else None, "namesakes": dict(namesakes), "unsure": dict(unsure)}
 
 

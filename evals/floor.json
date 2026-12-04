@@ -1,0 +1,10 @@
+{
+ "mention": {
+  "precision": 0.89,
+  "recall": 1.0
+ },
+ "facts": {
+  "precision": 1.0,
+  "recall": 1.0
+ }
+}

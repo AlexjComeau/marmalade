@@ -110,12 +110,13 @@ class TheNumbers(unittest.TestCase):
         self.assertEqual(metrics.said_about(ANSWER, "Lumen costs $12 per user per month."), "It costs $15 per user per month and comes with a 14-day free trial.")
         self.assertEqual(metrics.said_about("Harborline is fine. Pipewell too.", "Lumen costs $12 per user per month."), "")
 
-    def test_names_jev_was_unsure_about_are_counted_by_the_cut_off_and_reported(self):
+    def test_names_jev_was_unsure_about_are_not_counted_and_are_reported_apart_from_namesakes(self):
         answers = [{"grade": {"model": "typesafe/jev-1.14", "mention": {"Lumen": 0.62, "Harborline": 0.98}}},
                    {"grade": {"model": "typesafe/jev-1.14", "mention": {"Lumen": 0.41}}},
                    {"grade": {"model": "typesafe/jev-1.14", "mention": {"Lumen": 0.05}}}]
         j = metrics.jev(answers)
-        self.assertEqual((j["unsure"], j["namesakes"]), ({"Lumen": 2}, {"Lumen": 2}))       # 0.41 is both: unsure, and under the cut-off of 0.50
+        self.assertEqual((j["unsure"], j["namesakes"]), ({"Lumen": 2}, {"Lumen": 1}))       # 0.62 and 0.41 are unsure; 0.05 is a clear namesake
+        self.assertEqual(engines.MENTION_MIN, engines.UNSURE[1])            # a name counts from the top of the band, so unsure is never counted
 
 
 class TheReport(unittest.TestCase):
@@ -146,7 +147,7 @@ class TheReport(unittest.TestCase):
         self.assertIn("Contradicts this line of facts.md: Lumen costs $12 per user per month.", page)
         self.assertIn("Closest sentence in the answer:", page)
         self.assertIn("may contradict facts.md: Jev was unsure (a score between 0.30 and 0.70)", page)
-        self.assertIn("It was unsure about 1 name (a score between 0.30 and 0.70): Lumen (1). A name counts from 0.50 up.", page)
+        self.assertIn("It was unsure about 1 name (a score between 0.30 and 0.70), and those are not counted either: Lumen (1).", page)
 
     def test_the_plan_names_the_line_to_correct(self):
         research.write_plan(self.conn, self.cfg)
@@ -233,7 +234,7 @@ class TheReportCard(unittest.TestCase):
     def test_the_card_prints_as_text_and_as_markdown(self):
         c = ev.card([self.set])
         said = ev.text(c)
-        for words in ("3 labelled cases, 6 tracked names in them, 5 of them really meant.", "no grader", "0.50 (now)", "The lowest cut-off where at least 95% of counted names are right: 0.40.",
+        for words in ("3 labelled cases, 6 tracked names in them, 5 of them really meant.", "no grader", "0.70 (now)", "The lowest cut-off where at least 95% of counted names are right: 0.40.",
                       "Which fact is wrong? 3 lines of facts in the cases, 1 of them contradicted", "Recommended: right in 2 of 2 cases."):
             self.assertIn(words, said)
         self.assertIn("| Cut-off | Counted right | Counted wrong | Missed | Precision | Recall |", ev.text(c, md=True))
@@ -277,6 +278,16 @@ class ThePublicSample(unittest.TestCase):
             if c.get("facts"):
                 self.assertLessEqual(set(c["truth"]["wrong_facts"]), set(range(len(engines.fact_lines("\n".join(c["facts"]))))), c["id"])
         self.assertGreaterEqual(reached, 20)                                # names that are not meant, written so the name match passes them on
+
+    def test_the_kept_replies_score_at_or_above_the_floor(self):
+        """Jev's real replies to the sample are kept beside it. Re-scored with today's parsing and cut-offs, the
+        counts must not fall under evals/floor.json, and every case must have a reply to the wording asked today."""
+        card = ev.card([self.path])
+        self.assertEqual((card["missing"], card["stale"]), (0, 0), "run `python3 scripts/eval.py run evals/sample.jsonl` and commit the replies")
+        floor = json.loads((ROOT / "evals" / "floor.json").read_text(encoding="utf-8"))
+        self.assertEqual(ev.check(card, floor), [])
+        self.assertEqual(card["mention"]["cut"], engines.MENTION_MIN)
+        self.assertGreater(card["mention"]["at_cut"]["precision"], card["mention"]["name_match_only"]["precision"])      # the grader earns its place
 
     def test_it_covers_every_kind_of_hard_case(self):
         kinds = {c["kind"] for c in self.cases}

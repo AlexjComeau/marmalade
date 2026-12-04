@@ -716,8 +716,8 @@ def render(m, actions, site, demo=False, title="", lang="en"):
                  + (L("It found {answers} where a tracked name meant something else, a common word or another company, and those are not counted: {list}.",
                       answers=L.n(sum(odd.values()), "answer"), list=", ".join(f"{e(b)} ({v})" for b, v in sorted(odd.items(), key=lambda kv: -kv[1]))) if odd
                     else L("Every tracked name it checked meant that brand."))
-                 + (L.sp + L("It was unsure about {names} (a score between {lo} and {hi}): {list}. A name counts from {min} up.",
-                             names=L.n(sum(jv["unsure"].values()), "name"), lo=f"{engines.UNSURE[0]:.2f}", hi=f"{engines.UNSURE[1]:.2f}", min=f"{engines.MENTION_MIN:.2f}",
+                 + (L.sp + L("It was unsure about {names} (a score between {lo} and {hi}), and those are not counted either: {list}.",
+                             names=L.n(sum(jv["unsure"].values()), "name"), lo=f"{engines.UNSURE[0]:.2f}", hi=f"{engines.MENTION_MIN:.2f}",
                              list=", ".join(f"{e(b)} ({v})" for b, v in sorted(jv["unsure"].items(), key=lambda kv: -kv[1]))) if jv.get("unsure") else "") + "</p>")
     if not acc["graded"]:
         h.append(f'<p class="note">{L("No answers graded yet. Scans grade each answer with Jev, a model from TypeSafe, for about $0.0001 an answer, unless marmalade.toml says <code>judge = false</code>. With a facts.md, graded answers that name you are also checked against it.")}</p>')

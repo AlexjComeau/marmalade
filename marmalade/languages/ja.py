@@ -305,7 +305,7 @@ TABLE = {
     "{engine} ran into the length limit in {n} of {answers}, so those answers stop early.": "{engine}は{answers}のうち{n}件で長さの上限に達したため、その回答は途中で終わっています。",
     "{n} name": "{n}件の名前",
     "{n} names": "{n}件の名前",
-    "It was unsure about {names} (a score between {lo} and {hi}): {list}. A name counts from {min} up.": "{names}については判断が分かれました（スコアが{lo}から{hi}の間）: {list}。名前は{min}以上で数えられます。",
+    "It was unsure about {names} (a score between {lo} and {hi}), and those are not counted either: {list}.": "{names}については判断が分かれ（スコアが{lo}から{hi}の間）、これらも数えていません: {list}。",
     "Contradicts this line of facts.md:": "facts.mdのこの行と矛盾:",
     "Closest sentence in the answer:": "回答内で最も近い文:",
     "{n} more answer may contradict facts.md: Jev was unsure (a score between {lo} and {hi}), so it is not flagged.": "ほかに{n}件の回答がfacts.mdと矛盾している可能性があります。Jevの判断が分かれたため（スコアが{lo}から{hi}の間）、フラグは付いていません。",

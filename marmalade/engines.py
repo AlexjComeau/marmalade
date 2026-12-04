@@ -90,9 +90,10 @@ JUDGE_CHARS = 6000        # how much of an answer Jev reads; names that first ap
 QUERIES_EST = 0.0008      # extra per ChatGPT answer when search_queries is on
 JUDGE_TOOL = "openrouter.ai-judge.decide"
 JUDGE_MODEL = "typesafe/jev-1.14"   # Jev, TypeSafe's decision model: typed answers with probabilities, never text
-MENTION_MIN = 0.5         # below this chance that an answer means a brand, its name is a namesake there and is not counted.
-                          # Checked live on 27 Nov 2026: 255 real mentions all scored 0.8 or more. Six made-up namesakes scored 0.2 or less then,
-                          # and 0.05 to 0.81 in a second check on 2 Dec 2026, so one would have counted (docs/judging.md)
+MENTION_MIN = 0.7         # from this chance up that an answer means a brand, its name counts. Set from the report card on 3 Dec 2026
+                          # (docs/judging.md): no real mention measured scored under 0.78, and of 110 names written to mislead,
+                          # 25 still score this high, against 34 at the earlier 0.5. Under UNSURE's lower end it is a namesake;
+                          # between the two it is unsure, which the report says, and not counted.
 KINDS = ("rival", "partner", "other")     # what Jev may call a name that is listed in an answer but not tracked; "rival" is stored as it is
 
 
@@ -688,7 +689,7 @@ TONES = {"positive": "recommends {b} or describes it favourably", "neutral": "li
          "mixed": "favourable and unfavourable points, or doubts and caveats", "negative": "tells the reader to avoid {b}"}
 
 
-UNSURE = (0.3, 0.7)       # a score between these is "unsure", the band TypeSafe advises: the report says so instead of taking a side quietly
+UNSURE = (0.3, 0.7)       # a score between these is "unsure", the band TypeSafe advises: the report says so instead of passing it off as a clear yes or no
 FACT_MIN = 0.7            # from this chance up, an answer is flagged as contradicting facts.md
 FACT_LINES = 12           # how many lines of facts.md get a question of their own
 

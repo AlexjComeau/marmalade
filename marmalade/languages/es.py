@@ -305,7 +305,7 @@ TABLE = {
     "{engine} ran into the length limit in {n} of {answers}, so those answers stop early.": "{engine} llegó al límite de longitud en {n} de {answers}, así que esas respuestas se cortan antes de tiempo.",
     "{n} name": "{n} nombre",
     "{n} names": "{n} nombres",
-    "It was unsure about {names} (a score between {lo} and {hi}): {list}. A name counts from {min} up.": "Tuvo dudas sobre {names} (una puntuación entre {lo} y {hi}): {list}. Un nombre cuenta a partir de {min}.",
+    "It was unsure about {names} (a score between {lo} and {hi}), and those are not counted either: {list}.": "Tuvo dudas sobre {names} (una puntuación entre {lo} y {hi}), y esos tampoco se cuentan: {list}.",
     "Contradicts this line of facts.md:": "Contradice esta línea de facts.md:",
     "Closest sentence in the answer:": "Frase más cercana de la respuesta:",
     "{n} more answer may contradict facts.md: Jev was unsure (a score between {lo} and {hi}), so it is not flagged.": "{n} respuesta más podría contradecir facts.md: Jev tuvo dudas (una puntuación entre {lo} y {hi}), así que no está marcada.",

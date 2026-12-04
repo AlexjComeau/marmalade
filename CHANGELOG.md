@@ -5,16 +5,20 @@
 - Which fact is wrong. With a `facts.md`, Jev is now asked about each of its first 12 lines, in the same call.
   When an answer contradicts one, the report names the line and shows the closest sentence of the answer, and the
   task to correct it names the line too. Before, the flag said only that something contradicted your facts.
-- An honest "unsure". A score between 0.30 and 0.70 is now reported as unsure. The report says how many names Jev
-  was unsure about and for which brands, and how many answers may contradict `facts.md` without being flagged.
-  No count changes: a name still counts from 0.50 up, and a fact is still flagged from 0.70 up.
+- A name now counts from a score of 0.70 up, where it was 0.50, and a score between 0.30 and 0.70 is reported as
+  unsure. The report says how many names Jev was unsure about and for which brands, and how many answers may
+  contradict `facts.md` without being flagged. The cut-off moved because it was measured: on 110 names written to
+  mislead, 0.70 lets 25 through where 0.50 let 34, and no real mention we have measured scored under 0.78. Stored
+  answers keep the count they were given; `marmalade rescore` applies the new cut-off to them.
 - Every probability is kept. Jev gives a probability for each option of each label it picks (tone, the
   recommended product, what an untracked name is). Marmalade used to store the winning label alone. It now stores
   them all with the answer, so a cut-off can move later without asking again.
 - The grader's report card. `scripts/eval.py` scores labelled answers through the whole chain a scan uses (the
   name match, Jev and the cut-off) and prints precision and recall at every cut-off, whether a score means what
-  it says, and every disagreement. `evals/` holds a public sample of hard cases with made-up brands and the
-  method ([evals/README.md](evals/README.md)).
+  it says, and every disagreement. `evals/` holds a public sample of hard cases with made-up brands, the replies
+  Jev gave to them and the method ([evals/README.md](evals/README.md)), and the tests re-score it on every change.
+  The first full run, on 208 cases, is in [docs/judging.md](docs/judging.md): with the grader 94% of counted names
+  are right on cases built to mislead, against 79% without it, and it is confidently wrong on some of them.
 
 ## 0.8.0
 

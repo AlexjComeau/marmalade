@@ -54,6 +54,11 @@ little (`fact`). A few plain cases keep the set honest.
 A larger set, with real brands and real stored answers, is kept outside this repository, because its answers
 name real companies. The numbers in [docs/judging.md](../docs/judging.md) come from both sets together.
 
+`sample.replies.jsonl` holds what Jev answered for each case on the day it was asked, and `floor.json` the
+precision and recall the sample must keep. The tests re-score the replies on every change, so a change to the
+parsing or to a cut-off that hurts accuracy fails, and so does a reworded question until its cases are asked
+again.
+
 ## Adding a case
 
 Add a line to `sample.jsonl` with made-up brands, run `eval.py run` on the file, and commit the set and its

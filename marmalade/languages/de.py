@@ -305,7 +305,7 @@ TABLE = {
     "{engine} ran into the length limit in {n} of {answers}, so those answers stop early.": "{engine} ist bei {n} von {answers} an die Längengrenze gestoßen, diese Antworten brechen also vorzeitig ab.",
     "{n} name": "{n} Name",
     "{n} names": "{n} Namen",
-    "It was unsure about {names} (a score between {lo} and {hi}): {list}. A name counts from {min} up.": "Bei {names} war es unsicher (ein Wert zwischen {lo} und {hi}): {list}. Ein Name zählt ab {min}.",
+    "It was unsure about {names} (a score between {lo} and {hi}), and those are not counted either: {list}.": "Bei {names} war es unsicher (ein Wert zwischen {lo} und {hi}), und auch die werden nicht gezählt: {list}.",
     "Contradicts this line of facts.md:": "Widerspricht dieser Zeile von facts.md:",
     "Closest sentence in the answer:": "Nächstliegender Satz in der Antwort:",
     "{n} more answer may contradict facts.md: Jev was unsure (a score between {lo} and {hi}), so it is not flagged.": "{n} weitere Antwort widerspricht facts.md möglicherweise: Jev war unsicher (ein Wert zwischen {lo} und {hi}), daher ist sie nicht markiert.",

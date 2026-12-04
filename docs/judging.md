@@ -20,23 +20,79 @@ see [glossary.md](glossary.md) for the product words used here. The tool is
 
 ## How well it works
 
-The mention check was tuned once, on 69 real answers about CRMs and product analytics, on 27 November
-2026. It has not been measured on other topics or languages, so treat a mention count as a good estimate,
-not a guarantee. Open a close call in the report and read the answer yourself before you act on it.
-If your brand is also an ordinary word, read the lookalike results below first.
+Measured on 3 December 2026 with the report card ([evals/README.md](../evals/README.md)): 208 labelled answers
+holding 516 tracked names, graded live by Jev 1.14 for about 3 cents. It measures the whole chain a scan uses:
+the name match, then Jev, then the cut-off.
 
-What that one check showed, for about a cent:
+The cases are hard on purpose. 42 are real stored answers. The rest were written to mislead: 110 of the names
+are traps, such as a brand name used as an ordinary word at the start of a sentence, another company with the
+same name, or a name inside a heading. Real answers hold far fewer traps than this, so read the table as a
+stress test, not as the accuracy of an ordinary scan.
 
-- 255 real mentions in those 69 answers: every one scored 0.8 or more, so none was dropped. That includes a sibling product ("Bigin by Zoho" for Zoho CRM) and a brand named only in
-  a follow-up question.
-- Six made-up lookalike names ("Close the deal", "Folk music", "Linear regression", "Copper prices", "Box up the
-  samples", "the Apollo program") gave mixed results. In that first check each scored 0.2 or less, so none would
-  count. A second check on 2 December 2026, with shorter test sentences, scored the same six 0.05, 0.06, 0.32,
-  0.41, 0.43 and 0.81. The last, "Copper prices", is over the 50% line and would have counted as the brand. A
-  name that is also an ordinary word can slip through, and how often has not been measured.
-- Of the other names those answers list, it kept real competitors (Bugsnag, Rollbar, New Relic, Insightly). It
-  set aside tools used alongside (Slack, Outlook, PagerDuty) and words that are not products (Admin, SMB,
-  Feature Flags).
+| Cut-off | Counted right | Counted wrong | Missed | Precision | Recall |
+| - | - | - | - | - | - |
+| no grader | 403 | 110 | 1 | 79% | 100% |
+| 0.30 | 403 | 55 | 1 | 88% | 100% |
+| 0.50 | 403 | 34 | 1 | 92% | 100% |
+| 0.60 | 403 | 28 | 1 | 94% | 100% |
+| 0.70 (now) | 402 | 25 | 2 | 94% | 100% |
+| 0.80 | 400 | 21 | 4 | 95% | 99% |
+| 0.90 | 397 | 9 | 7 | 98% | 98% |
+
+Precision is the share of counted names that were really meant. Recall is the share of real mentions that were
+counted.
+
+- **Without the grader**, the name match alone would count every trap: 79% of counted names right.
+- **At 0.70**, where the cut-off sits from 0.9.0, 94% are right and 2 of 404 real mentions are missed. The
+  earlier cut-off of 0.50 let 34 traps through where 0.70 lets 25.
+- **Real mentions score high.** The 139 real mentions in the stored answers all scored 0.95 or more. In 120
+  scores stored by real scans the lowest was 0.78, and in an earlier check of 255 real mentions it was 0.8. So
+  0.70 has not cost a real mention we have measured.
+- **Jev can be confidently wrong.** 21 traps scored 0.80 or more, and 9 scored 0.90 or more. They look like
+  "Square one", "Bear with the learning curve" or "an Apollo-programme budget", in an answer about payroll, note
+  apps or sales data. If your brand is also an ordinary word, some answers that only use the word will be
+  counted, and no cut-off fixes that without losing real mentions. Open the answers and read them.
+- **A low score can be trusted.** No name that scored under 0.60 was really meant.
+
+| Score | Names | Really meant |
+| - | - | - |
+| 0.0 to 0.6 | 82 | 0 |
+| 0.6 to 0.8 | 10 | 3 |
+| 0.8 to 1.0 | 421 | 400 (95%) |
+
+By kind of case, at 0.70:
+
+| Kind of case | Precision | Recall |
+| - | - | - |
+| A plain answer | 100% | 99% |
+| A brand named in order to warn against it | 96% | 100% |
+| An answer that contradicts a fact | 97% | 99% |
+| Another language (es, de, fr, pt, ja, zh) | 88% | 100% |
+| A name that is also an ordinary word | 87% | 100% |
+| A long answer | 85% | 100% |
+| A tool used alongside, not instead | 84% | 100% |
+| Another company or thing with the same name | 83% | 100% |
+
+**Which fact is wrong.** The cases hold 149 lines of facts, 25 of them contradicted by the answer, some by a
+little ("$15 a user" against "$12 per user"). The question about each line flagged all 25 and nothing else, at
+every cut-off from 0.20 to 0.90: contradicted lines scored 0.96 or more and the rest 0.17 or less. These answers
+were written for the test. Real ones are messier: of 240 scores stored by real scans from the older question
+about the whole file, 13% fell in the unsure band.
+
+**Recommended.** Jev's pick matched the label in 175 of 206 answers. In 29 of the rest it named a tracked brand
+where the label says the answer recommends none of them. Asked again with the names in the opposite order, the
+pick changed in 4 of 206, so the order the names are listed in matters little. Treat Recommended as an
+estimate.
+
+What this does not show:
+
+- The cases and their labels were written by an AI model, and every disagreement between a label and Jev was
+  read again against the answer. A person's review of those disagreements and of a random sample is still to
+  come, so a few labels may move.
+- Six languages are covered by a few cases each.
+- It is one version of Jev. The run is repeated when the version changes.
+
+To score the public sample yourself, for free: `python3 scripts/eval.py score evals/sample.jsonl`.
 
 ## What it is asked
 
@@ -56,7 +112,7 @@ each untracked name, and the line question once for each line of `facts.md`. The
 
 | Question | Kind | What it changes |
 | - | - | - |
-| Where the answer uses the brand's name, does it mean that company or product? | Probability of yes | Under 50%, the name is not counted as a mention, unless the answer cites that brand's own site |
+| Where the answer uses the brand's name, does it mean that company or product? | Probability of yes | Under 70%, the name is not counted as a mention, unless the answer cites that brand's own site |
 | How does the answer present the brand to someone deciding what to use: positive, neutral, mixed or negative? | Label | Favourable on the leaderboard, and the tone mix |
 | Which product does the answer recommend first: one of the tracked brands, another product, or none? | Label | Recommended on the leaderboard |
 | What is this name you do not track, for someone asking the question: a competitor, a partner (an integration, add-on, data source, marketplace or sales channel), or other? | Label | Only competitors reach the competitor map and "Also named" |
@@ -74,8 +130,10 @@ The exact wording is in `judge_request` in [`marmalade/engines.py`](../marmalade
 Jev answers with a probability, and a probability near the middle is not a verdict. Marmalade treats a score
 between 0.30 and 0.70 as unsure, the band TypeSafe advises:
 
-- **A name.** It still counts from 0.50 up, as before, so no number changes. The report now says how many names
-  Jev was unsure about and which brands they were, so you know when to open the answers and read them.
+- **A name.** It counts from 0.70 up. At 0.30 or under it is a namesake: an ordinary word, or another company.
+  Between the two Jev was unsure: the name is not counted, and the report says how many there were and for which
+  brands, so you know when to open the answers and read them. Until 0.9.0 a name counted from 0.50 up; the
+  report card below is why that moved.
 - **A fact.** An answer is flagged at 0.70 or more. One that scored between 0.30 and 0.70 is not flagged, and the
   report says how many of those there were instead of passing them off as correct.
 

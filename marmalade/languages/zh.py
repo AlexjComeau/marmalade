@@ -305,7 +305,7 @@ TABLE = {
     "{engine} ran into the length limit in {n} of {answers}, so those answers stop early.": "{engine} 在{answers}中有 {n} 条达到了长度上限，这些回答提前结束。",
     "{n} name": "{n} 个名称",
     "{n} names": "{n} 个名称",
-    "It was unsure about {names} (a score between {lo} and {hi}): {list}. A name counts from {min} up.": "它对{names}拿不准（分数在 {lo} 到 {hi} 之间）：{list}。分数达到 {min} 的名称才计入。",
+    "It was unsure about {names} (a score between {lo} and {hi}), and those are not counted either: {list}.": "它对{names}拿不准（分数在 {lo} 到 {hi} 之间），这些也不计入：{list}。",
     "Contradicts this line of facts.md:": "与 facts.md 的这一行矛盾：",
     "Closest sentence in the answer:": "回答中最接近的句子：",
     "{n} more answer may contradict facts.md: Jev was unsure (a score between {lo} and {hi}), so it is not flagged.": "另有 {n} 条回答可能与 facts.md 矛盾：Jev 拿不准（分数在 {lo} 到 {hi} 之间），所以没有标记。",

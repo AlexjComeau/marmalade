@@ -26,6 +26,7 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 - [Command reference](commands.md): every command and argument.
 - [Configuration reference](configuration.md): every key in `marmalade.toml`, every file, every variable.
 - [How the numbers are computed](scoring.md)
+- [How answers are graded, and how well](judging.md), with [the grader's report card](../evals/README.md): the labelled cases and the script that scores them.
 - [Engines and what each costs](engines.md)
 - [What the paid trackers cost](compare.md)
 - [Other open source tools](alternatives.md): OpenAEO by Jam, and the trackers you can host yourself.
