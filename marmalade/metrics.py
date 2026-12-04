@@ -43,9 +43,15 @@ def scored(answers, cfg):
 
 
 def margin(p, n):
-    """Half-width of a 95% interval on a share measured over n answers. A guide to run-to-run noise:
-    a move smaller than this is not evidence of a change."""
-    return 1.96 * math.sqrt(p * (1 - p) / n) if n else None
+    """How far a share measured over n answers could move by chance: the farther edge of its 95% Wilson
+    interval from the share. A move smaller than this is not evidence of a change. Unlike the plain
+    1.96 * sqrt(p * (1 - p) / n), it is not zero when no answer, or every answer, named the brand."""
+    if not n:
+        return None
+    z2 = 1.96 ** 2
+    centre = (p + z2 / (2 * n)) / (1 + z2 / n)
+    half = 1.96 * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / (1 + z2 / n)
+    return max(p - (centre - half), centre + half - p)
 
 
 def _clip(text, limit=6000):

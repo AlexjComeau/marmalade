@@ -5,6 +5,7 @@ except ImportError:                     # run as tests.test_x from the top folde
 import datetime
 import io
 import json
+import math
 import sqlite3
 import tempfile
 import unittest
@@ -171,6 +172,14 @@ class Insights(unittest.TestCase):
         self.assertIn("within the normal swing", report._delta(0.42, 0.40, noise=0.05))
         self.assertNotIn("within noise", report._delta(0.52, 0.40, noise=0.05))
         self.assertIsNone(metrics.margin(0.5, 0))
+
+    def test_the_noise_band_is_never_zero_and_keeps_a_fall_to_zero_honest(self):
+        self.assertAlmostEqual(metrics.margin(0, 12), 0.243, places=3)       # none of 12 is not proof of never
+        self.assertAlmostEqual(metrics.margin(1, 12), metrics.margin(0, 12))
+        self.assertGreater(metrics.margin(0, 118), 0)
+        self.assertAlmostEqual(metrics.margin(0.43, 118), 0.090, places=3)  # the documented example holds
+        fall = 4 / 12                                                       # 4 of 12 answers, then 0 of 12: Fisher's p is about 0.09
+        self.assertLess(fall, math.hypot(metrics.margin(4 / 12, 12), metrics.margin(0, 12)))
         m = metrics.compute(self.conn, self.cfg, 30)
         self.assertIn("plus or minus", report.render(m, [], []))
         self.assertGreater(m["changes"]["noise"], 0)

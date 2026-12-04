@@ -8,6 +8,11 @@
   agent settings were a second copy, and the Claude plugin directory turned 0.9.0 down because its skills had the
   agent run a command that writes them. The directory copy also no longer gives the install command for the fuller
   plugin, and its check now catches both.
+- The noise band no longer reads zero at a share of 0% or 100%. It is now the farther edge of a 95% Wilson
+  interval, so a fall to 0% over a few answers is no longer called a real move when it is within chance. Bands
+  in the middle barely change (43% over 118 answers is still plus or minus 9).
+- docs/architecture.md lists every command that can spend: `scan`, `run`, `start`, `init --site`, `volume` and
+  `draft`.
 - A brief no longer lists the frame of a code host's repository page, such as "History" or "Folders and files", as
   a section the cited pages have.
 

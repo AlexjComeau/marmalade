@@ -46,7 +46,8 @@ When you have a facts file, the same pass also checks what the answer says about
 
 The same question gets a different answer from one run to the next. Next to visibility the report
 shows a band, such as plus or minus 9 points. It is the 95% interval for a share measured over that many
-answers. When two periods or two scans are compared, a change smaller than their combined band is
+answers (a Wilson interval, read from the share to its farther edge). So 0% still carries a band: no answer
+naming you in 12 is not proof that none would, and over 12 answers the band is plus or minus 24 points. When two periods or two scans are compared, a change smaller than their combined band is
 labelled "within noise". Read it as no change.
 
 <p align="center">

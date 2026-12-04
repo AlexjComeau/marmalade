@@ -83,8 +83,9 @@ a log replaces the days it covers, so reading the same file twice never double c
 
 ## Rules the code keeps
 
-- **An agent cannot spend money.** No MCP tool starts a scan. Paid calls happen only from `scan`, `run`
-  and `init --site`, on the command line, where the cost is printed first.
+- **An agent cannot spend money.** No MCP tool makes a paid call. Paid calls happen only on the command
+  line, from `scan`, `run`, `start` (after a yes), `init --site`, `volume` and `draft`, and each prints its
+  cost first.
 - **A scan stays inside `max_cost`.** A call starts only when the spend so far, the estimates of the
   calls under way and its own estimate all fit under the cap. Treg is also told that no single call may
   cost more than the cap.
