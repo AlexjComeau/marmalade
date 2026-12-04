@@ -91,8 +91,8 @@ QUERIES_EST = 0.0008      # extra per ChatGPT answer when search_queries is on
 JUDGE_TOOL = "openrouter.ai-judge.decide"
 JUDGE_MODEL = "typesafe/jev-1.14"   # Jev, TypeSafe's decision model: typed answers with probabilities, never text
 MENTION_MIN = 0.7         # from this chance up that an answer means a brand, its name counts. Set from the report card on 3 Dec 2026
-                          # (docs/judging.md): no real mention measured scored under 0.78, and of 110 names written to mislead,
-                          # 25 still score this high, against 34 at the earlier 0.5. Under UNSURE's lower end it is a namesake;
+                          # (docs/judging.md): 1 of 404 meant names scored under it, and of 109 names written to mislead, 24
+                          # still score this high, against 33 at the earlier 0.5. Under UNSURE's lower end it is a namesake;
                           # between the two it is unsure, which the report says, and not counted.
 KINDS = ("rival", "partner", "other")     # what Jev may call a name that is listed in an answer but not tracked; "rival" is stored as it is
 

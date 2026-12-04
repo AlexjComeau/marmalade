@@ -21,21 +21,21 @@ see [glossary.md](glossary.md) for the product words used here. The tool is
 ## How well it works
 
 Measured on 3 December 2026 with the report card ([evals/README.md](../evals/README.md)): 208 labelled answers
-holding 516 tracked names, graded live by Jev 1.14 for about 3 cents. It measures the whole chain a scan uses:
+holding 515 tracked names, graded live by Jev 1.14 for about 3 cents. It measures the whole chain a scan uses:
 the name match, then Jev, then the cut-off.
 
-The cases are hard on purpose. 42 are real stored answers. The rest were written to mislead: 110 of the names
+The cases are hard on purpose. 42 are real stored answers. The rest were written to mislead: 109 of the names
 are traps, such as a brand name used as an ordinary word at the start of a sentence, another company with the
 same name, or a name inside a heading. Real answers hold far fewer traps than this, so read the table as a
 stress test, not as the accuracy of an ordinary scan.
 
 | Cut-off | Counted right | Counted wrong | Missed | Precision | Recall |
 | - | - | - | - | - | - |
-| no grader | 403 | 110 | 1 | 79% | 100% |
-| 0.30 | 403 | 55 | 1 | 88% | 100% |
-| 0.50 | 403 | 34 | 1 | 92% | 100% |
-| 0.60 | 403 | 28 | 1 | 94% | 100% |
-| 0.70 (now) | 402 | 25 | 2 | 94% | 100% |
+| no grader | 404 | 109 | 0 | 79% | 100% |
+| 0.30 | 404 | 54 | 0 | 88% | 100% |
+| 0.50 | 404 | 33 | 0 | 92% | 100% |
+| 0.60 | 404 | 27 | 0 | 94% | 100% |
+| 0.70 (now) | 403 | 24 | 1 | 94% | 100% |
 | 0.80 | 400 | 21 | 4 | 95% | 99% |
 | 0.90 | 397 | 9 | 7 | 98% | 98% |
 
@@ -43,11 +43,11 @@ Precision is the share of counted names that were really meant. Recall is the sh
 counted.
 
 - **Without the grader**, the name match alone would count every trap: 79% of counted names right.
-- **At 0.70**, where the cut-off sits from 0.9.0, 94% are right and 2 of 404 real mentions are missed. The
-  earlier cut-off of 0.50 let 34 traps through where 0.70 lets 25.
-- **Real mentions score high.** The 139 real mentions in the stored answers all scored 0.95 or more. In 120
-  scores stored by real scans the lowest was 0.78, and in an earlier check of 255 real mentions it was 0.8. So
-  0.70 has not cost a real mention we have measured.
+- **At 0.70**, where the cut-off sits from 0.9.0, 94% are right and 1 of 404 meant names is missed. The
+  earlier cut-off of 0.50 let 33 traps through where 0.70 lets 24.
+- **Real mentions score high.** The 139 mentions in the real stored answers all scored 0.95 or more. In 120
+  scores stored by real scans the lowest was 0.78, and in an earlier check of 255 real mentions it was 0.8. The
+  one meant name under 0.70 is in a case written for the test, at 0.68.
 - **Jev can be confidently wrong.** 21 traps scored 0.80 or more, and 9 scored 0.90 or more. They look like
   "Square one", "Bear with the learning curve" or "an Apollo-programme budget", in an answer about payroll, note
   apps or sales data. If your brand is also an ordinary word, some answers that only use the word will be
@@ -57,21 +57,21 @@ counted.
 | Score | Names | Really meant |
 | - | - | - |
 | 0.0 to 0.6 | 82 | 0 |
-| 0.6 to 0.8 | 10 | 3 |
+| 0.6 to 0.8 | 10 | 4 |
 | 0.8 to 1.0 | 421 | 400 (95%) |
 
 By kind of case, at 0.70:
 
 | Kind of case | Precision | Recall |
 | - | - | - |
-| A plain answer | 100% | 99% |
+| A plain answer | 100% | 100% |
 | A brand named in order to warn against it | 96% | 100% |
 | An answer that contradicts a fact | 97% | 99% |
 | Another language (es, de, fr, pt, ja, zh) | 88% | 100% |
 | A name that is also an ordinary word | 87% | 100% |
 | A long answer | 85% | 100% |
 | A tool used alongside, not instead | 84% | 100% |
-| Another company or thing with the same name | 83% | 100% |
+| Another company or thing with the same name | 87% | 100% |
 
 **Which fact is wrong.** The cases hold 149 lines of facts, 25 of them contradicted by the answer, some by a
 little ("$15 a user" against "$12 per user"). The question about each line flagged all 25 and nothing else, at
@@ -79,16 +79,19 @@ every cut-off from 0.20 to 0.90: contradicted lines scored 0.96 or more and the 
 were written for the test. Real ones are messier: of 240 scores stored by real scans from the older question
 about the whole file, 13% fell in the unsure band.
 
-**Recommended.** Jev's pick matched the label in 175 of 206 answers. In 29 of the rest it named a tracked brand
-where the label says the answer recommends none of them. Asked again with the names in the opposite order, the
-pick changed in 4 of 206, so the order the names are listed in matters little. Treat Recommended as an
-estimate.
+**Recommended.** Jev's pick matched the label in 193 of 202 answers. In 8 of the rest it named a tracked
+brand where the label says the answer recommends none of them. Asked again with the names in the opposite order,
+the pick changed in 4 of 202, so the order the names are listed in matters little. Treat Recommended as an
+estimate: these labels were the weakest part of the set (see below).
 
 What this does not show:
 
-- The cases and their labels were written by an AI model, and every disagreement between a label and Jev was
-  read again against the answer. A person's review of those disagreements and of a random sample is still to
-  come, so a few labels may move.
+- The cases and their labels were written by an AI model. Then a second model, which saw neither the labels nor
+  Jev's scores, judged every case where a label and Jev disagreed, and 20 where they agreed. On names it agreed
+  with the label in 44 of 47 cases: one label was wrong and was changed, and the two it found unclear were read
+  again and kept or removed. On Recommended it sided with Jev in 21 of 31 disagreements: 18 labels it was sure of
+  were changed, and 4 it was unsure of were taken out of the count. That correction moves Recommended from 175 of
+  206 to 193 of 202, so read that number with care. No person has reviewed the labels.
 - Six languages are covered by a few cases each.
 - It is one version of Jev. The run is repeated when the version changes.
 

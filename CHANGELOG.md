@@ -7,8 +7,8 @@
   task to correct it names the line too. Before, the flag said only that something contradicted your facts.
 - A name now counts from a score of 0.70 up, where it was 0.50, and a score between 0.30 and 0.70 is reported as
   unsure. The report says how many names Jev was unsure about and for which brands, and how many answers may
-  contradict `facts.md` without being flagged. The cut-off moved because it was measured: on 110 names written to
-  mislead, 0.70 lets 25 through where 0.50 let 34, and no real mention we have measured scored under 0.78. Stored
+  contradict `facts.md` without being flagged. The cut-off moved because it was measured: on 109 names written to
+  mislead, 0.70 lets 24 through where 0.50 let 33, and of 404 names that were meant, 1 scored under 0.70. Stored
   answers keep the count they were given; `marmalade rescore` applies the new cut-off to them.
 - Every probability is kept. Jev gives a probability for each option of each label it picks (tone, the
   recommended product, what an untracked name is). Marmalade used to store the winning label alone. It now stores
