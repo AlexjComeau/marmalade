@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
 - Which fact is wrong. With a `facts.md`, Jev is now asked about each of its first 12 lines, in the same call.
   When an answer contradicts one, the report names the line and shows the closest sentence of the answer, and the
