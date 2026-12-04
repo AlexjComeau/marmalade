@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.1
 
 - `marmalade start` takes `--no-agents`, as `init` does: it writes no agent settings or AGENTS.md, and every command
   it prints carries the flag, so the next step writes none either.

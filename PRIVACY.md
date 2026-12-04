@@ -3,7 +3,7 @@
 Marmalade is a command-line program that runs on your machine. There is no Marmalade server, no account
 with the authors and no telemetry: it sends nothing about you or your use of it to anyone. What it does
 send, and when, is listed here. Keys and security reports are covered in [SECURITY.md](SECURITY.md).
-Last reviewed 4 December 2026, for version 0.9.0.
+Last reviewed 4 December 2026, for version 0.9.1.
 
 ## What leaves your machine, and when
 
