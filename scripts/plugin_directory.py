@@ -1,7 +1,8 @@
 """Keep plugin-directory/ in step with plugin/: the Claude Code plugin as the Claude plugin directory takes it.
 
 The directory accepts a bundled local MCP server only from verified organizations, and refuses plugin text that
-tells Claude or the user to add one. So the copy has no .mcp.json and its four commands drive the `marmalade`
+tells Claude or the user to add one, directly or through a command that writes one into the project (`init` and
+`start` without --no-agents), or that gives the install command or address of the fuller plugin that has one. So the copy has no .mcp.json and its four commands drive the `marmalade`
 command line instead of MCP tools; they live in plugin-directory/commands/ and are written by hand. Everything
 else is derived from plugin/ by this script: the manifest (with its own description and no "mcp" keyword), the
 four skills, the logo and a README. A test fails when the derived files are out of step, when the commands do not
@@ -21,16 +22,15 @@ TARGET = ROOT / "plugin-directory"
 OWN = "commands/"                                     # written by hand in plugin-directory/, not derived
 NOTE = " This copy, for the Claude plugin directory, works through the marmalade command line alone."
 # "server logs" and "server-side rendering" in the skills are fine; a server to add, or MCP in any form, is not
-FORBIDDEN = re.compile(r"(?i)\bmcp\b|\.mcp\.json|\bmcpServers\b|marmalade connect|\blocal server\b|\badds? (?:a|an|the) [a-z ]*server\b")
+FORBIDDEN = re.compile(r"(?i)\bmcp\b|\.mcp\.json|\bmcpServers\b|marmalade connect|\blocal server\b|\badds? (?:a|an|the) [a-z ]*server\b"
+                       r"|agent settings|/plugin install|--marketplace|\.\./plugin")
+# `init` and `start` write agent settings, which name a server, unless they are told not to
+SETUP = re.compile(r"marmalade(?: -C \S+)? (?:init|start)\b[^`\n]*")
 README = """# Marmalade for the Claude plugin directory
 
-The same four skills as [`../plugin/`](../plugin/), and four commands that work through the `marmalade`
-command line alone: they run it in the project folder and read its `--json` output. Install the command with
-`pipx install marmalade-ai`. `../plugin/` is the fuller plugin for this repository's own marketplace:
-
-```
-/plugin install marmalade --marketplace AlexjComeau/marmalade
-```
+The same four skills as the `plugin/` folder of this repository, and four commands that work through the
+`marmalade` command line alone: they run it in the project folder and read its `--json` output. Install the
+command with `pipx install marmalade-ai`.
 
 The commands in `commands/` are written by hand. Everything else here is derived from `plugin/` by
 `scripts/plugin_directory.py`: edit `plugin/`, then run the script.
@@ -69,6 +69,9 @@ def problems():
     for rel, text in sorted(have.items()):
         if (m := FORBIDDEN.search(text)):
             out.append(f"{rel} mentions {m.group(0)!r}: the directory refuses plugin text that adds a server")
+        for m in SETUP.finditer(text):
+            if "--no-agents" not in m.group(0):
+                out.append(f"{rel} runs {m.group(0).strip()!r} without --no-agents: it would write agent settings, which add a server")
     return out
 
 

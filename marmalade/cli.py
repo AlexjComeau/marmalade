@@ -554,7 +554,8 @@ def _start(args, db):
               "In your own terminal, `marmalade start` asks as it goes.\n")
     pre = "marmalade" + ("" if here else f" -C {shlex.quote(folder.as_posix())}")
     human = "marmalade " + ("" if args.dir == "." else f"-C {shlex.quote(args.dir)} ") + "start" + (f" {site}" if args.site else "")
-    again = human + (" --no-input" if args.no_input else "")
+    agents = " --no-agents" if args.no_agents else ""      # carried into every command it prints, so the next step writes no agent settings either
+    again = human + (" --no-input" if args.no_input else "") + agents
     env = config.ENV_FILE if here else f"{folder.as_posix()}/{config.ENV_FILE}"
     conn = db(folder) if cfg else None
     if conn is not None and _has_answers(conn):
@@ -599,18 +600,18 @@ def _start(args, db):
         if not live:
             if cfg:
                 print(f"\n{config.CONFIG} still has the template's placeholder question{'' if cfg.competitors else ' and no competitors'}. "
-                      f"Next, one paid call drafts {what} from your home page, in its place. It costs under a cent:\n  {pre} init --site {shlex.quote(site)}\n"
+                      f"Next, one paid call drafts {what} from your home page, in its place. It costs under a cent:\n  {pre} init --site {shlex.quote(site)}{agents}\n"
                       f"Or for free: write the questions yourself (`{pre} suggest` prints a brief for your agent) and delete the placeholder question.\n"
                       f"Then run `{again}` again for step 3.")
             else:
                 print(f"\nNext, one paid call drafts {what} from your home page. It costs under a cent:\n"
-                      f"  {pre} init --site {shlex.quote(site)}\n"
+                      f"  {pre} init --site {shlex.quote(site)}{agents}\n"
                       f"Or for free: add --no-draft and write them yourself (`{pre} suggest` prints a brief for your agent).\n"
                       f"Then run `{again}` again for step 3.")
             return 0
         page = _read_home(site)
         if not _yes(f"Draft {what}, from your home page? One Perplexity call through Treg, under a cent."):
-            print(f"Nothing was written. Run `{again}` again when you want the draft, or set it up by hand for free: `{pre} init --site {shlex.quote(site)} --no-draft`."
+            print(f"Nothing was written. Run `{again}` again when you want the draft, or set it up by hand for free: `{pre} init --site {shlex.quote(site)}{agents} --no-draft`."
                   if not cfg else f"Nothing was changed. Run `{again}` again when you want the draft, or write the questions yourself: `{pre} suggest` prints a brief for your agent.")
             return 0
         drafted, cost = _draft_now(page, env, again, from_shell)
@@ -626,14 +627,15 @@ def _start(args, db):
             _ignore_env(folder)
             print(f"Drafted {_plural(len(drafted['rivals']), 'competitor')} and {_plural(len(drafted['prompts']), 'question')} for ${cost:.4f}. "
                   f"They are in {config.CONFIG}, with your facts in facts.md. Read both when you can and fix anything wrong.")
-            _connect(folder, quiet=True)
+            if not args.no_agents:
+                _connect(folder, quiet=True)
         cfg, conn = config.load(folder), conn or db(folder)
     elif not cfg.competitors and not os.environ.get("TREG_TOKEN"):      # the draft is a Treg call, so here they are added by hand
         print(f"\nNo competitors tracked yet. Add them yourself: `{pre} add-competitor \"NAME\" --domain THEIR-SITE`. "
               "Without competitors, the first report still lists who else the answers name.")
     elif not cfg.competitors:                   # your own questions, and no competitors yet: drafting them is optional
         if not live:
-            print(f"\nNo competitors tracked yet. `{pre} init --site {shlex.quote(site)}` drafts them from your home page and leaves your questions as they are. "
+            print(f"\nNo competitors tracked yet. `{pre} init --site {shlex.quote(site)}{agents}` drafts them from your home page and leaves your questions as they are. "
                   f"That is one paid call, under a cent. Or add them yourself: `{pre} add-competitor \"NAME\" --domain THEIR-SITE`. "
                   "Without competitors, the first report still lists who else the answers name.")
         elif _yes("\nYou track no competitors yet. Draft up to 8 from your home page? One Perplexity call through Treg, under a cent. Your questions stay as they are."):
@@ -846,7 +848,8 @@ COMMANDS = [
             F("site", nargs="?", metavar="SITE", help="your site, such as yoursite.com; leave it out inside a project"),
             F("--no-open", action="store_true", help="do not open the report in your browser at the end"),
             F("--no-input", action="store_true", help="ask nothing and spend nothing. It does the free steps and prints the next command and its price. "
-              "For agents and scripts. It is on by itself when there is no terminal")]),
+              "For agents and scripts. It is on by itself when there is no terminal"),
+            F("--no-agents", action="store_true", help="do not write the agent settings and AGENTS.md, here or in the commands it prints (`marmalade connect` writes them later)")]),
         ("demo", "build a made-up project and its report, with no key and no network", [F("--open", action="store_true", help="open the report in your browser")]),
         ("overview", "one page across several project folders: each client's visibility, its move since the last scan, who leads it, alerts and the next step", [
             F("folders", nargs="*", metavar="FOLDER", help="project folders; by default every subfolder here that holds marmalade.toml"),

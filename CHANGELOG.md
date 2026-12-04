@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `marmalade start` takes `--no-agents`, as `init` does: it writes no agent settings or AGENTS.md, and every command
+  it prints carries the flag, so the next step writes none either.
+- The plugin's skills set up a project with `--no-agents`. The plugin already brings Marmalade to the agent, so the
+  agent settings were a second copy, and the Claude plugin directory turned 0.9.0 down because its skills had the
+  agent run a command that writes them. The directory copy also no longer gives the install command for the fuller
+  plugin, and its check now catches both.
+
 ## 0.9.0
 
 - Which fact is wrong. With a `facts.md`, Jev is now asked about each of its first 12 lines, in the same call.

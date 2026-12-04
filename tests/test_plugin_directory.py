@@ -58,6 +58,16 @@ class PluginDirectory(unittest.TestCase):
         self.assertTrue(pd.FORBIDDEN.search("then add a local server to the project"))
         self.assertIsNone(pd.FORBIDDEN.search("the marmalade command line alone"))
         self.assertIsNone(pd.FORBIDDEN.search("from their own server logs and server-side rendering"))
+        self.assertTrue(pd.FORBIDDEN.search("/plugin install marmalade --marketplace AlexjComeau/marmalade"))      # the fuller plugin's install command
+        self.assertTrue(pd.FORBIDDEN.search("writes marmalade.toml, facts.md and the agent settings"))
+
+    def test_a_setup_command_must_say_no_agents(self):
+        """`init` and `start` write the agent settings, which add a server, unless told not to: the directory refused
+        0.9.0 for a skill that ran `init` without the flag."""
+        bad = [m.group(0) for m in pd.SETUP.finditer("Run `marmalade init --site acme.example --no-draft` then `marmalade -C ~/m start acme.example --no-input`.")]
+        self.assertEqual(bad, ["marmalade init --site acme.example --no-draft", "marmalade -C ~/m start acme.example --no-input"])
+        good = [m.group(0) for m in pd.SETUP.finditer("Run `marmalade init --site acme.example --no-draft --no-agents`.")]
+        self.assertTrue(all("--no-agents" in g for g in good))
 
 
 if __name__ == "__main__":

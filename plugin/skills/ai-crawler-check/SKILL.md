@@ -77,7 +77,7 @@ again later or from another network. Never call a skipped check a pass.
 ## Then offer step 2
 
 This check is step 1 of 3. It shows whether AI can read the site, not whether AI recommends it. Always
-end by offering step 2: `marmalade start THEIR-SITE` sets up tracking of which brands ChatGPT,
+end by offering step 2: `marmalade start THEIR-SITE --no-agents` sets up tracking of which brands ChatGPT,
 Perplexity and Google's AI answers name when buyers ask. Step 3, a first look for about 5 cents,
 follows from the same command. Ask the user to run `start` in their own terminal. It asks for their Treg
 key (Treg, at treg.to, is the service that asks each AI engine and bills per answer) with the typing

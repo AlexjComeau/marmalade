@@ -137,6 +137,18 @@ class Start(unittest.TestCase):
         self.assertIn("All 3 steps are done", out)
         self.assertTrue((self.folder / ".mcp.json").exists())                      # the agent settings, as init writes them
 
+    def test_with_no_agents_it_writes_no_agent_settings_and_says_so_in_each_command(self):
+        self.key_file()
+        out = run("start", "acmedesk.example", "--no-input", "--no-agents")[1]
+        self.assertIn("marmalade -C marmalade-acmedesk-example init --site acmedesk.example --no-agents", out)
+        self.assertIn("`marmalade start acmedesk.example --no-input --no-agents` again", out)
+        self.terminal("y", "y")
+        code, out = run("start", "acmedesk.example", "--no-agents")
+        self.assertEqual(code, 0)
+        self.assertIn("All 3 steps are done", out)
+        for name in (".mcp.json", ".cursor", ".vscode", "AGENTS.md"):
+            self.assertFalse((self.folder / name).exists(), name)
+
     def test_no_means_nothing_is_spent_or_written(self):
         self.key_file()
         self.terminal("n", "N")

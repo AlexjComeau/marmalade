@@ -26,11 +26,11 @@ price line before a scan names who bills.
 ## The money rule
 
 Only four commands cost money: `marmalade scan`, `marmalade run`, `marmalade volume`, and
-`marmalade init --site` without `--no-draft`. Switching on `marmalade schedule` starts paid scans too.
+`init --site` unless it has `--no-draft`. Switching on `marmalade schedule` starts paid scans too.
 Before any of them, tell the user the exact command and its
 price, and wait for a yes. Get the price from that exact command with `--dry-run` (scan, volume) or from
-`marmalade doctor --json`. `marmalade start` asks the user y/N in their terminal before each paid step.
-When you run it, add `--no-input`: it then asks nothing, spends nothing, and prints the next command
+`marmalade doctor --json`. `marmalade start --no-agents` asks the user y/N in their terminal before each paid
+step. When you run it, add `--no-input` as well: it then asks nothing, spends nothing, and prints the next command
 and its price. Never answer its questions for the user. Every other command is free.
 `max_cost` in `marmalade.toml` caps every scan.
 
@@ -46,14 +46,14 @@ Never ask the user to paste a key into the chat. The key goes in a `.env` file i
    it (see the ai-crawler-check skill). For a look with no key, `marmalade demo` builds a made-up project
    and its report.
 3. **Steps 2 and 3: set up tracking and take a first look.** Pick one route.
-   - **A. The user runs `start`.** This is the quickest. The user runs `marmalade start THEIR-SITE` in
-     their own terminal. It asks for the Treg key with the typing hidden and saves it in the project's
+   - **A. The user runs `start`.** This is the quickest. The user runs `marmalade start THEIR-SITE --no-agents`
+     in their own terminal. It asks for the Treg key with the typing hidden and saves it in the project's
      `.env`. After a yes it drafts competitors and about 25 questions (under a cent), then offers a first
      look and opens the report. Run again, it picks up where it stopped. If you can open a terminal on
      their machine, open one there with that command, in the project folder, so they type the key and
      answer the y/N questions themselves. Do not hand the command back if you can open it for them. While
      they get a key, change nothing in the folder.
-   - **B. You run `start --no-input`.** Run `marmalade -C ~/marmalade-NAME start THEIR-SITE --no-input`
+   - **B. You run `start --no-input`.** Run `marmalade -C ~/marmalade-NAME start THEIR-SITE --no-input --no-agents`
      yourself, in a folder outside their website's code, and tell the user that folder's full path: their
      questions and answers live there. It makes no paid call. It does what is free and prints the next
      command and its price. Show the user both, run that command only after a yes, then run the same
@@ -64,11 +64,11 @@ Never ask the user to paste a key into the chat. The key goes in a `.env` file i
    questions the scan asks (the `start` output and `scan --dry-run` list them) before the first look, and
    let them change any. Do this even when they told you to go ahead. A first look with the wrong
    competitors or questions costs the same and says less.
-4. **Set up by hand.** In a new, empty folder: `marmalade init --site THEIR-DOMAIN --no-draft`. It reads the home
-   page, makes no paid call, and writes `marmalade.toml`, `facts.md` and the agent settings. With a key,
-   `marmalade init --site THEIR-DOMAIN` also drafts competitors and 25 questions for under a cent: ask first.
+4. **Set up by hand.** In a new, empty folder: `marmalade init --site THEIR-DOMAIN --no-draft --no-agents`. It reads
+   the home page, makes no paid call, and writes `marmalade.toml` and `facts.md`. With a key,
+   `marmalade init --site THEIR-DOMAIN --no-agents` also drafts competitors and 25 questions for under a cent: ask first.
    Run later in a project set up this way, the same command drafts only what is still missing (competitors
-   when there are none, questions in place of the placeholder) and changes nothing else. `marmalade start`
+   when there are none, questions in place of the placeholder) and changes nothing else. `start`
    offers it too.
 5. **Agree the questions and competitors with the user.** Propose five competitors and five topics, with
    five wordings per topic in this order: names their niche (the platform, ecosystem, place or kind of customer
@@ -101,7 +101,7 @@ Never ask the user to paste a key into the chat. The key goes in a `.env` file i
    The `--dry-run` price includes it; `--no-judge` leaves it out. Every scan saves its answers in the project's `marmalade.db`, writes
    the plan and `marmalade-report.html`, and prints the full paths: tell the user where they are.
 8. **Read the results.** `marmalade audit` runs the free site check, and `marmalade report --open` rewrites
-   the report with it and opens it (`marmalade start`, run again after a scan, does both). `marmalade report --json`
+   the report with it and opens it (`start`, run again after a scan, does both). `marmalade report --json`
    writes the page and prints its card: the headline, the numbers, the next steps and the file's path. If your
    interface can show an interactive page (an artifact, a canvas, a preview pane), show the report file there: it is
    one self-contained file that loads nothing from the network. Otherwise open it with `--open`, or tell the user the
