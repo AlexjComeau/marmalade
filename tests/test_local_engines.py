@@ -139,5 +139,30 @@ class LocalEngines(unittest.TestCase):
         self.assertEqual(len(self.calls), 2)
 
 
+    def test_a_coding_agent_can_draft_the_project_and_says_why_when_it_cannot(self):
+        from marmalade import draft
+        site = {"domain": "acmedesk.example", "name": "Acmedesk", "description": "Help desk software for small teams", "ok": True}
+        reply = json.dumps({"description": "Help desk software.", "rivals": [["Harborline", "harborline.example"]],
+                            "topics": [["inbox", [["which help desk for a team of five", "shortlist"], ["best shared inbox for support", "choosing"]]]]})
+        seen = []
+        ask = lambda prompt, engine: seen.append((prompt, engine)) or (json.dumps({"is_error": False, "result": reply}), 0.0)
+        drafted, cost = draft.draft(site, agent="claude_code", ask_local=ask)
+        self.assertEqual((cost, seen[0][1]), (0.0, "claude_code"))
+        self.assertIn("its home page, which says: Help desk software for small teams", seen[0][0])
+        self.assertEqual([r.name for r in drafted["rivals"]], ["Harborline"])
+        self.assertEqual(len(drafted["prompts"]), 2)
+        for raw in (json.dumps({"error": "claude exited with 1: Not logged in"}), json.dumps({"is_error": True, "result": "Not logged in"})):
+            with self.assertRaises(draft.AgentFailed) as no:
+                draft.draft(site, agent="claude_code", ask_local=lambda prompt, engine, raw=raw: (raw, 0.0))
+            self.assertIn("Not logged in", str(no.exception))
+        self.assertIsNone(engines.local_failure(json.dumps({"result": ANSWER})))
+        self.assertIsNone(engines.local_failure("not json"))
+
+    def test_a_scan_of_coding_agents_alone_is_not_billed_through_treg(self):
+        self.assertEqual(engines.paid_through(["claude_code"]), "your own plan, not Treg")
+        self.assertEqual(engines.paid_through(["claude_code", "chatgpt"]), "Treg")
+        self.assertEqual(engines.paid_through(["chatgpt"]), "Treg")
+
+
 if __name__ == "__main__":
     unittest.main()

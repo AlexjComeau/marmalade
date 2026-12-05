@@ -5,7 +5,7 @@ Every command takes `-C DIR` before its name to work on a project in another fol
 
 ## Start
 
-### `marmalade start [--no-open] [--no-input] [--no-agents] [SITE]`
+### `marmalade start [--no-open] [--no-input] [--no-agents] [--engine {claude_code,codex,gemini_cli}] [SITE]`
 
 The guided setup: your Treg key, your project, then a first look at who AI names. It asks before it spends anything and picks up where it stopped. Run by an agent or a script, it spends nothing and prints the next command.
 
@@ -15,6 +15,7 @@ The guided setup: your Treg key, your project, then a first look at who AI names
 | `--no-open` | do not open the report in your browser at the end |
 | `--no-input` | ask nothing and spend nothing. It does the free steps and prints the next command and its price. For agents and scripts. It is on by itself when there is no terminal |
 | `--no-agents` | do not write the agent settings and AGENTS.md, here or in the commands it prints (`marmalade connect` writes them later) |
+| `--engine` | no Treg key: a coding agent on this machine drafts the project and answers the questions, on the plan you have with it. Its answers are kept apart from the apps' answers |
 
 ### `marmalade demo [--open]`
 

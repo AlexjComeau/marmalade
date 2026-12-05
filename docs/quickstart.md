@@ -36,8 +36,12 @@ is no Marmalade account. You paste the key into `marmalade start` in the next st
 an AI. On 26 November 2026 Treg gave a new verified account $1.00 of free credit, which covers this
 walk-through. To add more later, use the billing page in your Treg account.
 
-Already have an OpenRouter key, or a coding agent such as Claude Code? Marmalade can ask through those with no
-Treg key. [Your own key](own-key.md) shows how, and what an answer asked that way does and does not measure.
+No Treg key, but Claude Code, Codex or Gemini CLI on this machine? `marmalade start yoursite.com --engine claude_code`
+(or `codex`, `gemini_cli`) sets up the whole project with that agent instead, on the plan you already have with it:
+it drafts your competitors and questions and answers them, with no key and no Treg cost. Run in a terminal with no
+key, `start` offers this itself. A coding agent answers from what it knows, not as the ChatGPT or Gemini app does, so
+the report keeps its answers apart. An OpenRouter key works too. [Your own key](own-key.md) covers both, and what an
+answer asked that way does and does not measure.
 
 ## 3. Start your project and take a first look (about 5 cents)
 

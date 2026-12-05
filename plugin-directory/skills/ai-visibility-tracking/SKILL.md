@@ -49,7 +49,10 @@ Never ask the user to paste a key into the chat. The key goes in a `.env` file i
    - **A. The user runs `start`.** This is the quickest. The user runs `marmalade start THEIR-SITE --no-agents`
      in their own terminal. It asks for the Treg key with the typing hidden and saves it in the project's
      `.env`. After a yes it drafts competitors and about 25 questions (under a cent), then offers a first
-     look and opens the report. Run again, it picks up where it stopped. If you can open a terminal on
+     look and opens the report. Run again, it picks up where it stopped. With no Treg key but Claude Code, Codex
+     or Gemini CLI on their machine, `marmalade start THEIR-SITE --no-agents --engine claude_code` (or `codex`,
+     `gemini_cli`) does both steps through that agent on their own plan, with no key; at a terminal with no key,
+     `start` offers this itself. If you can open a terminal on
      their machine, open one there with that command, in the project folder, so they type the key and
      answer the y/N questions themselves. Do not hand the command back if you can open it for them. While
      they get a key, change nothing in the folder.

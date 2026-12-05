@@ -16,6 +16,9 @@ from unittest import mock
 
 from marmalade import build, cli, config, draft, engines, research, scan
 
+draft._real_draft = draft.draft            # the real ones, for the tests that run them with a stubbed command under them
+scan._real_run = scan.run
+
 SITE = {"domain": "acmedesk.example", "name": "Acmedesk", "description": "Help desk software for small teams", "ok": True}
 DRAFTED = {"description": "Help desk software for small teams.",
            "rivals": [config.Brand("Harborline", "harborline.example"), config.Brand("Pipewell", "pipewell.example")],
@@ -45,7 +48,7 @@ class Start(unittest.TestCase):
         for name in ("TREG_TOKEN",) + cli.AGENT_MARKERS:       # these tests may run inside an agent's or CI's shell
             os.environ.pop(name, None)
         self.folder = self.home / "marmalade-acmedesk-example"
-        self.scans, self.opened = [], []
+        self.scans, self.opened, self.agents_here = [], [], set()      # no coding agent on this machine unless a test puts one here
         real_run = scan.run
 
         def ask(engine, prompt, country, tag, **kw):
@@ -61,7 +64,8 @@ class Start(unittest.TestCase):
         for target, name, value in ((research, "_resolve", lambda host, port, **kw: [(2, 1, 6, "", ("93.184.215.14", port))]),
                                     (research, "audit_site", lambda domain: {"llms_txt": (False, "not found")}),
                                     (draft, "read_site", self.read), (draft, "draft", self.draft), (scan, "run", fake_run),
-                                    (cli, "_open_report", lambda path: self.opened.append(path) or True)):
+                                    (cli, "_open_report", lambda path: self.opened.append(path) or True),
+                                    (engines, "local_ready", lambda engine="claude_code": engine in self.agents_here)):
             patch = mock.patch.object(target, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -148,6 +152,81 @@ class Start(unittest.TestCase):
         self.assertIn("All 3 steps are done", out)
         for name in (".mcp.json", ".cursor", ".vscode", "AGENTS.md"):
             self.assertFalse((self.folder / name).exists(), name)
+
+    # ---- no Treg key, and a coding agent on this machine
+    def agent_answers(self, reply=None):
+        """Claude Code here: its draft reply, then an answer to each question, all through the stubbed command."""
+        self.agents_here.add("claude_code")
+        drafted = json.dumps({"description": "Help desk software for small teams.", "rivals": [["Harborline", "harborline.example"]],
+                              "topics": [["inbox", [[f"which help desk for a team of {n}", "shortlist"] for n in range(2, 14)]]]})
+        calls = []
+
+        def fake(cmd, **kw):
+            calls.append(cmd)
+            if len(calls) == 1:
+                body = reply if reply is not None else json.dumps({"type": "result", "is_error": False, "result": drafted})
+                return mock.Mock(returncode=0 if reply is None or "is_error\": false" in reply else 1, stdout=body, stderr="")
+            return mock.Mock(returncode=0, stdout=json.dumps({"result": "Teams pick Harborline or Acmedesk; both are quick to set up for small teams."}), stderr="")
+        self.draft.side_effect = lambda page, agent=None: draft.__dict__["_real_draft"](page, agent=agent) if agent else (DRAFTED, 0.0042)
+        for target, name, value in ((engines, "_RUNNER", fake), (scan, "run", scan.__dict__["_real_run"])):
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        return calls
+
+    def test_an_agent_is_offered_the_coding_agent_here_in_place_of_a_key(self):
+        self.agents_here.add("claude_code")
+        out = run("start", "acmedesk.example", "--no-agents")[1]
+        self.assertIn("No key yet? Run `marmalade start acmedesk.example --no-agents --engine claude_code` in your own terminal.", out)
+        self.assertIn("no key and no Treg cost", out)
+        self.assertFalse((self.folder / config.CONFIG).exists())
+        out = run("start", "acmedesk.example", "--engine", "claude_code", "--no-input")[1]     # an agent's run never asks a coding agent either
+        self.assertIn("Run `marmalade start acmedesk.example --engine claude_code` in your own terminal", out)
+        self.assertFalse((self.folder / config.CONFIG).exists())
+        self.assertFalse(self.draft.called)
+
+    def test_at_a_terminal_a_coding_agent_drafts_and_asks_with_no_key(self):
+        calls = self.agent_answers()
+        self.terminal("y", "y", "y")                    # use Claude Code, draft, ask
+        code, out = run("start", "acmedesk.example")
+        self.assertEqual(code, 0, out)
+        asked = [c.args[0] for c in self.questions.call_args_list]
+        self.assertIn("Claude Code is on this machine", asked[0])
+        self.assertIn("on your own plan", asked[1])
+        self.assertIn("Ask them now? It takes a few minutes.", asked[2])
+        toml = (self.folder / config.CONFIG).read_text(encoding="utf-8")
+        self.assertIn('engines = ["claude_code"]', toml)
+        self.assertIn("judge = false", toml)
+        self.assertIn("Harborline", toml)
+        self.assertFalse((self.folder / ".env").exists())                        # no key was asked for or saved
+        self.assertIn("with no Treg cost", out)
+        self.assertNotIn("through Treg", out)
+        self.assertIn("not from the ChatGPT, Gemini or Google apps", out)
+        self.assertEqual(calls[0][:2], ["claude", "-p"])
+        self.assertIn("Help desk software for small teams", calls[0][2])          # it is told what the home page says
+        self.assertGreater(len(calls), 1)
+        self.assertTrue((self.folder / cli.REPORT).exists())
+
+    def test_a_coding_agent_that_is_not_signed_in_writes_nothing_and_says_how_to_fix_it(self):
+        self.agent_answers(reply=json.dumps({"type": "result", "is_error": True, "result": "Not logged in · Please run /login"}))
+        self.terminal("y", "y")
+        code, out = run("start", "acmedesk.example")
+        self.assertEqual(code, 1)
+        self.assertIn("Claude Code gave no answer: claude exited with 1: Not logged in · Please run /login\n", out)
+        self.assertIn("is signed in", out)
+        self.assertIn("`marmalade start acmedesk.example --engine claude_code` again", out)
+        self.assertFalse((self.folder / config.CONFIG).exists())
+
+    def test_engine_needs_its_command_here_and_fits_the_project(self):
+        with self.assertRaises(SystemExit) as no:
+            run("start", "acmedesk.example", "--engine", "codex")
+        self.assertIn("The `codex` command is not on this machine", str(no.exception))
+        self.agents_here.add("codex")
+        self.folder.mkdir()
+        draft.write_project(self.folder, SITE, DRAFTED)
+        with self.assertRaises(SystemExit) as other:
+            run("start", "acmedesk.example", "--engine", "codex")
+        self.assertIn('add "codex" to engines', str(other.exception))
 
     def test_no_means_nothing_is_spent_or_written(self):
         self.key_file()

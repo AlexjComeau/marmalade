@@ -49,7 +49,9 @@ Perplexity and Claude through Treg are also API answers, and the report says so 
 3. Run `marmalade doctor`. It shows the router, whether its key is set, whether web search is on, and the price of
    a scan. Then `marmalade scan --sample 10` for a first look.
 
-With only `api:` engines and coding agents in the list, nothing in a scan needs a Treg key. Mix them with the Treg
+With only `api:` engines and coding agents in the list, nothing in a scan needs a Treg key. To start a new project
+that way, `marmalade start yoursite.com --engine claude_code` (or `codex`, `gemini_cli`): the agent drafts your
+competitors and questions from your home page, then answers them, and grading stays off until you add a Treg key. Mix them with the Treg
 engines whenever you like: `engines = ["chatgpt", "perplexity", "api:openai/gpt-5.2"]` asks two through Treg and one
 through the router, and each bill goes to its own account.
 

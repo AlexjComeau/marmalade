@@ -75,8 +75,9 @@ remove it with `pipx uninstall marmalade-ai`. Windows notes are in the [FAQ](doc
    you one key and one bill for all of them. You sign up and pay there, per answer. There is no Marmalade
    account. On 26 November 2026, a new verified Treg account came with $1.00 of free credit, enough for
    about twenty first looks.
-   Already have an OpenRouter key, or a coding agent such as Claude Code? Marmalade can
-   [ask through those](docs/own-key.md) with no Treg key.
+   No key yet, but Claude Code, Codex or Gemini CLI on your machine? `marmalade start yoursite.com --engine claude_code`
+   sets up and takes a first look through that agent, on your own plan, with no key. Its answers are a coding
+   agent's, not the ChatGPT app's, and the report keeps them apart ([more](docs/own-key.md)).
 3. **Set up and take a first look.** `marmalade start yoursite.com` asks for your key with the typing
    hidden and saves it in the project's `.env` file. After you say yes, it drafts your competitors and about
    25 questions from your home page, for under a cent. Then it offers a first look: 10 questions on

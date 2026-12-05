@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- No Treg key needed to start. `marmalade start yoursite.com --engine claude_code` (or `codex`, `gemini_cli`) has the
+  coding agent on your machine draft your competitors and questions and answer them, on the plan you already have,
+  with no key and no Treg cost. Run in a terminal with no key, `start` offers it when one of those agents is there; run
+  by an agent or a script, it prints the command instead. Grading stays off until you add a key, and the report says
+  these are a coding agent's answers, not the ChatGPT or Gemini app's.
+- A scan of coding agents alone no longer says it is billed through Treg.
+
 ## 0.9.1
 
 - `marmalade start` takes `--no-agents`, as `init` does: it writes no agent settings or AGENTS.md, and every command

@@ -555,7 +555,14 @@ def _start(args, db):
     pre = "marmalade" + ("" if here else f" -C {shlex.quote(folder.as_posix())}")
     human = "marmalade " + ("" if args.dir == "." else f"-C {shlex.quote(args.dir)} ") + "start" + (f" {site}" if args.site else "")
     agents = " --no-agents" if args.no_agents else ""      # carried into every command it prints, so the next step writes no agent settings either
-    again = human + (" --no-input" if args.no_input else "") + agents
+    agent = getattr(args, "engine", None)                  # a coding agent here asks in place of Treg
+    if agent and not engines.local_ready(agent):
+        raise SystemExit(f"The `{engines.LOCAL[agent]['exe']}` command is not on this machine, so {engines.ENGINES[agent]['label']} cannot be asked. "
+                         "Install it, or leave out --engine and use a Treg key.")
+    if agent and cfg and agent not in cfg.engines:
+        raise SystemExit(f"The project in {shown} already asks {', '.join(cfg.engines)}. To ask {engines.ENGINES[agent]['label']} too, "
+                         f"add \"{agent}\" to engines under [scan] in {config.CONFIG}.")
+    again = human + (" --no-input" if args.no_input else "") + agents + (f" --engine {agent}" if agent else "")
     env = config.ENV_FILE if here else f"{folder.as_posix()}/{config.ENV_FILE}"
     conn = db(folder) if cfg else None
     if conn is not None and _has_answers(conn):
@@ -563,7 +570,9 @@ def _start(args, db):
 
     placeholder = bool(cfg) and _has_placeholders(cfg)       # set up by hand (`init --no-draft`) and not filled in yet
     keyless = bool(cfg) and not engines.needs_treg(cfg.engines, cfg.judge, cfg.router)    # nothing this project asks needs Treg: no key is asked for
-    need_key = not os.environ.get("TREG_TOKEN") and not keyless
+    if keyless and not agent:                                # a project of coding agents drafts with the first of them
+        agent = next(iter(engines.local_engines(cfg.engines)), None)
+    need_key = not os.environ.get("TREG_TOKEN") and not keyless and not agent
     if need_key or not cfg or placeholder:
         print(f"Step 2 of 3: set up tracking for {site}, in {'this folder' if here else f'the folder {shown}'}. "
               f"(Step 1 is the free site check, `marmalade audit {site}`. Step 3 is a first look at who AI names.)")
@@ -572,15 +581,22 @@ def _start(args, db):
         _ignore_env(folder)                     # .env is kept out of git before there is a key in it
         print("\nYour Treg key. Marmalade uses Treg to ask each AI engine your questions. One Treg key covers all of them, "
               "and you pay per answer. Most answers cost under a cent. Get a key at https://treg.to.")
+        ready = [e for e in engines.LOCAL if engines.local_ready(e)] if not cfg else []     # a new project can start on a coding agent instead
         also = _own_route()
-        if also:
+        if also and not (live and ready):
             print(also)
         if not live:
             print(f"To add it, one of two ways:\n"
-                  f"  1. Run `{human}` in your own terminal. It asks for the key with the typing hidden.\n"
+                  f"  1. Run `{human}{agents}` in your own terminal. It asks for the key with the typing hidden.\n"
                   f"  2. Or put the line TREG_TOKEN=your-key in {env} yourself, in an editor.\n"
                   f"Never paste the key into a chat. Then run `{again}` again: it carries on from here.")
+            if ready:
+                print(f"No key yet? Run `{human}{agents} --engine {ready[0]}` in your own terminal. {_agent_offer(ready[0])}")
             return 0
+        if ready and _yes(f"\nNo key yet? {engines.ENGINES[ready[0]]['label']} is on this machine. {_agent_offer(ready[0])} Use it?"):
+            agent, need_key = ready[0], False
+            again += f" --engine {agent}"
+    if need_key:
         print(f"Paste it here, not into a chat. The typing stays hidden, and the key is saved to {env} on this machine. "
               "Marmalade sends it only to Treg.")
         key = _read_key()
@@ -590,13 +606,17 @@ def _start(args, db):
         _save_key(folder, key)
         print(f"Saved to {env}, kept out of git.")
 
-    if placeholder and not os.environ.get("TREG_TOKEN"):     # your own engines and no Treg key: the paid draft is not on offer
+    if placeholder and not os.environ.get("TREG_TOKEN") and not agent:     # your own engines and no Treg key: the paid draft is not on offer
         print(f"\n{config.CONFIG} still has the template's placeholder question. Write the questions your buyers ask in its place "
               f"(`{pre} suggest` prints a brief for your agent), then run `{again}` again for step 3.")
         return 0
     if not cfg or placeholder:                  # a new project, or one still holding the template's placeholder question
         rivals_too = not cfg or not cfg.competitors
         what = ("your competitors and " if rivals_too else "") + "about 25 questions buyers ask"
+        if agent and not live:                  # a coding agent's draft runs on the person's plan: only with their yes, at a terminal
+            print(f"\nNext, {engines.ENGINES[agent]['label']} drafts {what} from your home page, on your own plan. "
+                  f"Run `{human}{agents} --engine {agent}` in your own terminal: it asks before each step.")
+            return 0
         if not live:
             if cfg:
                 print(f"\n{config.CONFIG} still has the template's placeholder question{'' if cfg.competitors else ' and no competitors'}. "
@@ -610,22 +630,25 @@ def _start(args, db):
                       f"Then run `{again}` again for step 3.")
             return 0
         page = _read_home(site)
-        if not _yes(f"Draft {what}, from your home page? One Perplexity call through Treg, under a cent."):
+        how = (f"{engines.ENGINES[agent]['label']} writes it on this machine, on your own plan, in a minute or two." if agent
+               else "One Perplexity call through Treg, under a cent.")
+        if not _yes(f"Draft {what}, from your home page? {how}"):
             print(f"Nothing was written. Run `{again}` again when you want the draft, or set it up by hand for free: `{pre} init --site {shlex.quote(site)}{agents} --no-draft`."
                   if not cfg else f"Nothing was changed. Run `{again}` again when you want the draft, or write the questions yourself: `{pre} suggest` prints a brief for your agent.")
             return 0
-        drafted, cost = _draft_now(page, env, again, from_shell)
+        drafted, cost = _draft_now(page, env, again, from_shell, agent)
         if drafted is None:
             return cost
+        paid = f"with {engines.ENGINES[agent]['label']}" if agent else f"for ${cost:.4f}"
         if cfg:
             r, q = draft.fill(folder, drafted, rivals=rivals_too)
-            print(f"Drafted for ${cost:.4f}: added {_plural(r, 'competitor')} and {_plural(q, 'question')} to {config.CONFIG}, in place of the placeholder question. "
+            print(f"Drafted {paid}: added {_plural(r, 'competitor')} and {_plural(q, 'question')} to {config.CONFIG}, in place of the placeholder question. "
                   "Read it when you can and fix anything wrong.")
         else:
             folder.mkdir(parents=True, exist_ok=True)
-            draft.write_project(folder, page, drafted)
+            draft.write_project(folder, page, drafted, engines_=[agent] if agent else None)
             _ignore_env(folder)
-            print(f"Drafted {_plural(len(drafted['rivals']), 'competitor')} and {_plural(len(drafted['prompts']), 'question')} for ${cost:.4f}. "
+            print(f"Drafted {_plural(len(drafted['rivals']), 'competitor')} and {_plural(len(drafted['prompts']), 'question')} {paid}. "
                   f"They are in {config.CONFIG}, with your facts in facts.md. Read both when you can and fix anything wrong.")
             if not args.no_agents:
                 _connect(folder, quiet=True)
@@ -660,8 +683,9 @@ def _start(args, db):
         return 0
     asked = len({job[0]["text"] for job in scan.planned(cfg, look, 10)})
     names = [engines.ENGINES[e]["label"] for e in look]
+    on_plan = not est and engines.local_engines(look) == list(look)      # coding agents only: nothing is billed
     print(f"A first look asks {_plural(asked, 'question')} on {' and '.join(filter(None, [', '.join(names[:-1]), names[-1]]))}: {_answers(n)}, "
-          f"about {_usd(est)} through {_through(cfg, look, cfg.judge)}.{_router_note(cfg, look)}")
+          + ("on this machine and your own plan, with no Treg cost." if on_plan else f"about {_usd(est)} through {_through(cfg, look, cfg.judge)}.{_router_note(cfg, look)}"))
     print(_asks_text(scan.asks(cfg, look, 10, conn=conn), cfg))
     if not live:
         print(f"To run it:\n  {pre}{build.first_look_command(cfg).removeprefix('marmalade')}\nThen run `{again}` again: it writes your report.")
@@ -670,10 +694,10 @@ def _start(args, db):
     graded = _keys(cfg, look, cfg.judge)
     if cfg.judge and not graded:
         print(NOT_GRADED)
-    if not _yes(f"Run it for about {_usd(est)}?"):
+    if not _yes("Ask them now? It takes a few minutes." if on_plan else f"Run it for about {_usd(est)}?"):
         print(f"Nothing was asked. When you are ready, run `{again}` again.")
         return 0
-    print("Asking now. This takes a minute or two.", flush=True)
+    print("Asking now. This takes " + ("a few minutes." if on_plan else "a minute or two."), flush=True)
     try:
         scan.run(cfg, conn, look, graded, n=10, progress=_progress(sys.stdout))
     except engines.TregError as e:
@@ -719,15 +743,29 @@ def _bad_draft(cost):
     return f"The reply could not be read as competitors and questions (billed ${cost:.4f})."
 
 
-def _draft_now(page, env, again, from_shell):
-    """The one paid draft call `start` makes -> (drafted, cost), or (None, exit status) when it did not work."""
-    print("Drafting...")
+def _agent_offer(agent):
+    """What asking a coding agent here instead of Treg means, in two sentences."""
+    label = engines.ENGINES[agent]["label"]
+    return (f"It can draft your project and answer the questions on the plan you already have with it: no key and no Treg cost. "
+            f"A coding agent answers from what it knows, not as the ChatGPT or Gemini app does, so the report keeps {label}'s answers apart.")
+
+
+def _draft_now(page, env, again, from_shell, agent=None):
+    """The one draft call `start` makes -> (drafted, cost), or (None, exit status) when it did not work. With `agent`, the
+    coding agent on this machine writes it."""
+    print(f"Drafting with {engines.ENGINES[agent]['label']}..." if agent else "Drafting...")
     try:
-        drafted, cost = draft.draft(page)
+        drafted, cost = draft.draft(page, agent=agent) if agent else draft.draft(page)
+    except draft.AgentFailed as e:
+        label = engines.ENGINES[agent]["label"]
+        print(f"{label} gave no answer: {e}\nNothing was written. Check that `{engines.LOCAL[agent]['exe']}` works and is signed in "
+              f"(run it once on its own), then run `{again}` again.")
+        return None, 1
     except engines.TregError as e:
         return None, _start_failed(e, env, again, from_shell)
     if not drafted:
-        print(f"{_bad_draft(cost)} Nothing was written. Run `{again}` again to try once more.")
+        said = "The reply could not be read as competitors and questions." if agent else _bad_draft(cost)
+        print(f"{said} Nothing was written. Run `{again}` again to try once more.")
         return None, 1
     return drafted, cost
 
@@ -827,6 +865,11 @@ def _start_done(cfg, conn, folder, live, args):
     path, m = _write_report(cfg, conn, 30)
     print(f"\nYour report: {_green(path.as_posix())}")
     print(metrics.digest(m))
+    own = engines.local_engines(cfg.engines)
+    if own and own == list(cfg.engines):        # every answer came from a coding agent here: say what that is not
+        label = " and ".join(engines.ENGINES[e]["label"] for e in own)
+        print(f"These answers come from {label} on this machine, not from the ChatGPT, Gemini or Google apps your buyers use. "
+              f"To ask those too, put a Treg key in .env (https://treg.to) and add chatgpt, overview and perplexity to engines in {config.CONFIG}.")
     if live and not args.no_open and _open_report(path):
         print("Opened it in your browser.")
     print("\nAll 3 steps are done. " + ("Next: `marmalade next` shows what to do about it." if str(folder) == "." else
@@ -849,7 +892,9 @@ COMMANDS = [
             F("--no-open", action="store_true", help="do not open the report in your browser at the end"),
             F("--no-input", action="store_true", help="ask nothing and spend nothing. It does the free steps and prints the next command and its price. "
               "For agents and scripts. It is on by itself when there is no terminal"),
-            F("--no-agents", action="store_true", help="do not write the agent settings and AGENTS.md, here or in the commands it prints (`marmalade connect` writes them later)")]),
+            F("--no-agents", action="store_true", help="do not write the agent settings and AGENTS.md, here or in the commands it prints (`marmalade connect` writes them later)"),
+            F("--engine", choices=list(engines.LOCAL), help="no Treg key: a coding agent on this machine drafts the project and answers the questions, "
+              "on the plan you have with it. Its answers are kept apart from the apps' answers")]),
         ("demo", "build a made-up project and its report, with no key and no network", [F("--open", action="store_true", help="open the report in your browser")]),
         ("overview", "one page across several project folders: each client's visibility, its move since the last scan, who leads it, alerts and the next step", [
             F("folders", nargs="*", metavar="FOLDER", help="project folders; by default every subfolder here that holds marmalade.toml"),

@@ -292,6 +292,8 @@ def paid_through(names, judge=False, router=None):
     own = (any(ENGINES[e].get("router") for e in names if e in ENGINES) and not router_local(router)) or route == "router"
     if own:
         return f"Treg and {router_host(router)}" if treg else router_host(router)
+    if not treg and local_engines(names):
+        return "your own plan, not Treg"
     return "Treg"
 
 
@@ -506,6 +508,22 @@ def local_ready(engine="claude_code"):
     return shutil.which(LOCAL[engine]["exe"]) is not None
 
 
+def local_failure(raw):
+    """Why a coding agent on this machine gave no answer, in its own words (such as not being signed in), or None
+    when it answered."""
+    try:
+        d = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(d, dict):
+        return None
+    if d.get("error"):
+        return str(d["error"])[:300]
+    if d.get("is_error"):
+        return str(d.get("result") or "it reported an error")[:300]
+    return None
+
+
 def local_missing(names):
     """The local engines in `names` whose command is not on this machine."""
     return [e for e in local_engines(names) if not local_ready(e)]
@@ -553,7 +571,13 @@ def ask_local(prompt, engine="claude_code", run=None):
         written = open(out_file, encoding="utf-8", errors="replace").read().strip() if os.path.exists(out_file) else ""
     out = (r.stdout or "").strip()
     if r.returncode:
-        return json.dumps({"error": f"{exe} exited with {r.returncode}: {(r.stderr or out).strip()[-300:]}"}), 0.0
+        said = (r.stderr or "").strip()
+        try:                                    # Claude Code says why in its JSON, such as not being signed in
+            d_ = json.loads(out)
+            said = str(d_.get("result") or d_.get("error") or said) if isinstance(d_, dict) else said
+        except ValueError:
+            pass
+        return json.dumps({"error": f"{exe} exited with {r.returncode}: {(said or out).strip()[-300:]}"}), 0.0
     if engine == "codex":
         return json.dumps({"engine": engine, "result": written or out}), 0.0
     if out.startswith("{"):

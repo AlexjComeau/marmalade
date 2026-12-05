@@ -164,12 +164,30 @@ def _pair(item, keys):
     return [str(item).strip()] + [""] * len(keys)
 
 
-def draft(site, call=engines.call, tag="marmalade"):
-    """One paid call -> ({"description", "rivals", "niche", "audiences", "prompts"} or None, dollars billed). "rivals" holds the
-    competitors as Brand objects, and None means the reply held no usable questions."""
-    payload = {"preset": "low", "input": ASK.format(**site), "max_steps": 3, "max_output_tokens": 1024}     # 3 and 1,024 are the tool's limits
-    raw, cost = call(engines.ENGINES["perplexity"]["tool"], payload, "POST", tag, max_cost=DRAFT_MAX_COST)
-    d = _json_in(engines.extract("perplexity", raw)[1])
+class AgentFailed(RuntimeError):
+    """The coding agent asked to write the draft gave no answer: its own words say why."""
+
+
+# A coding agent may not be allowed to open pages when it is asked from a script, so it gets what the home page says.
+AGENT_NOTE = "\nIf you cannot open the site, work from what you know and its home page, which says: {home}"
+
+
+def draft(site, call=engines.call, tag="marmalade", agent=None, ask_local=None):
+    """One call -> ({"description", "rivals", "niche", "audiences", "prompts"} or None, dollars billed). "rivals" holds the
+    competitors as Brand objects, and None means the reply held no usable questions. By default it is one paid
+    Perplexity call through Treg. With `agent` (claude_code, codex or gemini_cli) the coding agent on this machine
+    writes it, on the person's own plan, for 0.0 dollars, and AgentFailed says why when it gives no answer."""
+    if agent:
+        home = re.sub(r"\s+", " ", site.get("description") or "").strip()[:400]
+        raw, cost = (ask_local or engines.ask_local)(ASK.format(**site) + (AGENT_NOTE.format(home=home) if home else ""), agent)
+        why = engines.local_failure(raw)
+        if why:
+            raise AgentFailed(why)
+        d = _json_in(engines.extract(agent, raw)[1])
+    else:
+        payload = {"preset": "low", "input": ASK.format(**site), "max_steps": 3, "max_output_tokens": 1024}     # 3 and 1,024 are the tool's limits
+        raw, cost = call(engines.ENGINES["perplexity"]["tool"], payload, "POST", tag, max_cost=DRAFT_MAX_COST)
+        d = _json_in(engines.extract("perplexity", raw)[1])
     if not d:
         return None, cost
     rivals, seen = [], {site["name"].lower()}
@@ -202,8 +220,9 @@ def draft(site, call=engines.call, tag="marmalade"):
             "audiences": [str(a)[:60] for a in d.get("audiences") or []][:5], "prompts": prompts[:50]}, cost
 
 
-def write_project(root, site, drafted=None):
-    """Write marmalade.toml and facts.md for this site. Returns the two paths."""
+def write_project(root, site, drafted=None, engines_=None):
+    """Write marmalade.toml and facts.md for this site. Returns the two paths. With `engines_`, the project asks only
+    those engines (coding agents on this machine) and grading is off, since Jev needs a Treg key."""
     from pathlib import Path
     q = config.quote
     rivals = (drafted or {}).get("rivals") or []
@@ -226,6 +245,11 @@ def write_project(root, site, drafted=None):
             out += (f"intent = {q(p['intent'])}\n" if p.get("intent") else "") + (f"audience = {q(p['audience'])}\n" if p.get("audience") else "") + "\n"
     else:
         out += '[[prompt]]\ntext = "best tool for the job you do"\ntopic = "General"\npersona = "shopper"\nintent = "shortlist"\n'
+    if engines_:
+        names = ", ".join(q(e) for e in engines_)
+        out = re.sub(r"^engines = \[.*$", f"engines = [{names}]   # on this machine, on your own plan. With a Treg key, add \"chatgpt\", \"gemini\", "
+                     "\"perplexity\", \"aimode\", \"overview\" or \"copilot\" for the answers buyers get in those apps", out, count=1, flags=re.M)
+        out = re.sub(r"^judge = true .*$", "judge = false                # grading answers with Jev needs a Treg key: set true once you have one", out, count=1, flags=re.M)
     root = Path(root)
     desc = (drafted or {}).get("description") or site.get("description") or "What it is, in one sentence."
     facts = config.FACTS_TEMPLATE.replace("- What it is, in one sentence.", f"- {desc}")
