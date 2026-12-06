@@ -508,6 +508,25 @@ def local_ready(engine="claude_code"):
     return shutil.which(LOCAL[engine]["exe"]) is not None
 
 
+SIGN_IN_CHECK = {"claude_code": ["auth", "status"]}     # a free check that asks no model; the others have none to call
+
+
+def local_signed_in(engine, run=None):
+    """Is the coding agent signed in? True or False where a free check can tell (Claude Code), None where it cannot,
+    and then it is taken to be ready. An API key in the shell counts as signed in for Claude Code."""
+    if engine not in SIGN_IN_CHECK or not local_ready(engine):
+        return None
+    if engine == "claude_code" and os.environ.get("ANTHROPIC_API_KEY"):
+        return True
+    try:
+        r = (run or _RUNNER)([LOCAL[engine]["exe"]] + SIGN_IN_CHECK[engine], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                             timeout=15, env=local_env())
+        d = json.loads(r.stdout or "")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    return d["loggedIn"] if isinstance(d, dict) and isinstance(d.get("loggedIn"), bool) else None
+
+
 def local_failure(raw):
     """Why a coding agent on this machine gave no answer, in its own words (such as not being signed in), or None
     when it answered."""

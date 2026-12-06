@@ -559,6 +559,9 @@ def _start(args, db):
     if agent and not engines.local_ready(agent):
         raise SystemExit(f"The `{engines.LOCAL[agent]['exe']}` command is not on this machine, so {engines.ENGINES[agent]['label']} cannot be asked. "
                          "Install it, or leave out --engine and use a Treg key.")
+    if agent and engines.local_signed_in(agent) is False:
+        raise SystemExit(f"{engines.ENGINES[agent]['label']} is on this machine but not signed in. Run `{engines.LOCAL[agent]['exe']}` once "
+                         f"and sign in, then run this again.")
     if agent and cfg and agent not in cfg.engines:
         raise SystemExit(f"The project in {shown} already asks {', '.join(cfg.engines)}. To ask {engines.ENGINES[agent]['label']} too, "
                          f"add \"{agent}\" to engines under [scan] in {config.CONFIG}.")
@@ -582,9 +585,15 @@ def _start(args, db):
         print("\nYour Treg key. Marmalade uses Treg to ask each AI engine your questions. One Treg key covers all of them, "
               "and you pay per answer. Most answers cost under a cent. Get a key at https://treg.to.")
         ready = [e for e in engines.LOCAL if engines.local_ready(e)] if not cfg else []     # a new project can start on a coding agent instead
+        signed_out = [e for e in ready if engines.local_signed_in(e) is False]
+        ready = [e for e in ready if e not in signed_out]
         also = _own_route()
         if also and not (live and ready):
             print(also)
+        if signed_out and not ready:
+            e = signed_out[0]
+            print(f"{engines.ENGINES[e]['label']} is on this machine but not signed in. Run `{engines.LOCAL[e]['exe']}` once and sign in, "
+                  f"then `{human}{agents} --engine {e}` sets up your project through it, with no key.")
         if not live:
             print(f"To add it, one of two ways:\n"
                   f"  1. Run `{human}{agents}` in your own terminal. It asks for the key with the typing hidden.\n"

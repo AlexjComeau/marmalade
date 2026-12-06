@@ -48,7 +48,7 @@ class Start(unittest.TestCase):
         for name in ("TREG_TOKEN",) + cli.AGENT_MARKERS:       # these tests may run inside an agent's or CI's shell
             os.environ.pop(name, None)
         self.folder = self.home / "marmalade-acmedesk-example"
-        self.scans, self.opened, self.agents_here = [], [], set()      # no coding agent on this machine unless a test puts one here
+        self.scans, self.opened, self.agents_here, self.signed_out = [], [], set(), set()   # no coding agent here unless a test puts one here
         real_run = scan.run
 
         def ask(engine, prompt, country, tag, **kw):
@@ -65,7 +65,8 @@ class Start(unittest.TestCase):
                                     (research, "audit_site", lambda domain: {"llms_txt": (False, "not found")}),
                                     (draft, "read_site", self.read), (draft, "draft", self.draft), (scan, "run", fake_run),
                                     (cli, "_open_report", lambda path: self.opened.append(path) or True),
-                                    (engines, "local_ready", lambda engine="claude_code": engine in self.agents_here)):
+                                    (engines, "local_ready", lambda engine="claude_code": engine in self.agents_here),
+                                    (engines, "local_signed_in", lambda engine, run=None: False if engine in self.signed_out else None)):
             patch = mock.patch.object(target, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -216,6 +217,18 @@ class Start(unittest.TestCase):
         self.assertIn("is signed in", out)
         self.assertIn("`marmalade start acmedesk.example --engine claude_code` again", out)
         self.assertFalse((self.folder / config.CONFIG).exists())
+
+    def test_a_coding_agent_that_is_not_signed_in_is_not_offered(self):
+        self.agents_here.add("claude_code")
+        self.signed_out.add("claude_code")
+        self.terminal(key="")                           # no y/N question about Claude Code: it would only fail
+        out = run("start", "acmedesk.example")[1]
+        self.assertEqual(self.questions.call_count, 0)
+        self.assertIn("Claude Code is on this machine but not signed in. Run `claude` once and sign in", out)
+        self.assertIn("`marmalade start acmedesk.example --engine claude_code` sets up your project", out)
+        with self.assertRaises(SystemExit) as no:
+            run("start", "acmedesk.example", "--engine", "claude_code")
+        self.assertIn("not signed in", str(no.exception))
 
     def test_engine_needs_its_command_here_and_fits_the_project(self):
         with self.assertRaises(SystemExit) as no:

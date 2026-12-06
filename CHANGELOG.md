@@ -6,7 +6,8 @@
   coding agent on your machine draft your competitors and questions and answer them, on the plan you already have,
   with no key and no Treg cost. Run in a terminal with no key, `start` offers it when one of those agents is there; run
   by an agent or a script, it prints the command instead. Grading stays off until you add a key, and the report says
-  these are a coding agent's answers, not the ChatGPT or Gemini app's.
+  these are a coding agent's answers, not the ChatGPT or Gemini app's. Claude Code is offered only when it is signed in
+  (a free `claude auth status` check); when it is not, `start` says to sign in first.
 - A scan of coding agents alone no longer says it is billed through Treg.
 
 ## 0.9.1

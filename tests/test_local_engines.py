@@ -164,5 +164,17 @@ class LocalEngines(unittest.TestCase):
         self.assertEqual(engines.paid_through(["chatgpt"]), "Treg")
 
 
+    def test_signed_in_is_read_from_claude_codes_free_check(self):
+        out = lambda body: (lambda cmd, **kw: mock.Mock(returncode=0, stdout=body, stderr=""))
+        with mock.patch.object(engines, "local_ready", return_value=True), mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("ANTHROPIC_API_KEY", None)
+            self.assertIs(engines.local_signed_in("claude_code", run=out('{"loggedIn": false, "authMethod": "none"}')), False)
+            self.assertIs(engines.local_signed_in("claude_code", run=out('{"loggedIn": true}')), True)
+            self.assertIsNone(engines.local_signed_in("claude_code", run=out("Usage: claude [options]")))     # an older claude: assume ready
+            self.assertIsNone(engines.local_signed_in("codex", run=out('{"loggedIn": false}')))               # no free check to call
+            os.environ["ANTHROPIC_API_KEY"] = "sk-test"
+            self.assertIs(engines.local_signed_in("claude_code", run=out('{"loggedIn": false}')), True)
+
+
 if __name__ == "__main__":
     unittest.main()
