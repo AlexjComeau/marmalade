@@ -111,7 +111,7 @@ désinstallez avec `pipx uninstall marmalade-ai`. Les notes pour Windows sont da
    marmalade run       # every question on every engine, then the plan and the report
    ```
 
-   `marmalade run` affiche son prix et demande avant de dépenser. `marmalade schedule` le met sur un minuteur : une ligne
+   `marmalade run` affiche son prix d'abord et s'arrête à `max_cost` dans marmalade.toml. `marmalade schedule` le met sur un minuteur : une ligne
    cron, une tâche launchd de macOS, une tâche planifiée Windows, ou un [workflow GitHub Actions](examples/scheduled-scan/marmalade.yml)
    qui tourne même quand votre ordinateur est éteint. Ajoutez un webhook Slack, Discord ou Teams à `.env` et chaque exécution
    y publie les chiffres clés ([deux minutes de configuration](docs/slack.md)).
@@ -265,9 +265,9 @@ si les réponses ont bougé ou si la nouvelle page a été citée. La boucle com
   diffèrent de ce que montrent les applications, donc le rapport les liste à part. [Comment faire](docs/own-key.md).
 - **Vos données en fichiers.** `marmalade export` écrit les chiffres, le plan et chaque réponse stockée en CSV, et
   `marmalade report --md` écrit une version courte en Markdown pour une pull request ou un wiki.
-- **Plusieurs clients.** `marmalade overview` lit le dossier de projet de chaque client et écrit une seule page : la
-  visibilité de chaque client, son mouvement depuis le dernier scan, qui le devance, les alertes et la prochaine étape.
-  `[report] title` met le nom du client sur chaque rapport ([pour les agences](docs/agencies.md)).
+- **Plusieurs clients.** Agency Mode (`marmalade agency`) gère tout le portefeuille d'une agence depuis un dossier :
+  ajout des clients, une page pour chaque prospect, des rapports à votre marque et HQ, la page qui dit quels clients ont
+  besoin de vous et pourquoi ([le guide, en anglais](docs/agencies.md)). Sans lui, `marmalade overview` écrit une seule page pour tous les clients.
 - **Un rapport que vous pouvez resserrer.** Le tableau des questions se filtre lui-même par thème, persona et moteur,
   et un champ de recherche trouve un mot dans les questions et dans les réponses en dessous.
 - **Le rapport dans votre langue.** Ses libellés et ses phrases existent aussi en français, espagnol, allemand,

@@ -59,7 +59,11 @@ def _pattern(term, loose=False):
     in parts matches however an answer joins them: OtterlyAI is also Otterly.AI, Otterly AI and otterly-ai."""
     edge = lambda body, flags=0: re.compile(r"(?<![A-Za-z0-9])(?:" + body + r")(?![A-Za-z0-9])", flags)
     parts = _parts(term)
-    body = r"[\s.\-_/]?".join(map(re.escape, parts)) if len(parts) >= 2 and sum(map(len, parts)) >= 5 else re.escape(term)
+    sep = r"[\s.\-_/]?"
+    if re.search(r"&|\s(?:and)\s", term, re.I):        # Harbor & Hearth is also Harbor and Hearth, and HTML's Harbor &amp; Hearth
+        parts = [x for i, x in enumerate(parts) if not (0 < i < len(parts) - 1 and x.lower() == "and")]
+        sep = r"(?:\s*(?:&amp;|&|and)\s*|[\s.\-_/])?"
+    body = sep.join(map(re.escape, parts)) if len(parts) >= 2 and sum(map(len, parts)) >= 5 else re.escape(term)
     if loose and len(term) > 3:              # a buyer's typed question: all lower case is normal there
         return edge(body, re.I)
     if len(term) <= 3 or term.isupper():

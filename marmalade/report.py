@@ -75,7 +75,9 @@ mark{background:var(--chip);color:inherit;border-radius:3px;padding:0 3px;font-w
 .first{margin-top:12px}.first ol{margin:8px 0 6px;padding-left:22px}.first li{margin:4px 0;overflow-wrap:anywhere}.first a{color:var(--accent-text);font-size:13px}
 a{color:inherit}footer{margin-top:48px;color:var(--muted);font-size:13px}.wrap{word-break:break-word}
 .client{font-size:15px;color:var(--ink2);margin:-8px 0 12px}.filters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:0 0 8px}.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.lbl{font-size:12px;color:var(--muted)}.tog{font:inherit;font-size:11.5px;background:var(--chip);color:var(--ink2);border:1px solid var(--grid);border-radius:999px;padding:1px 9px;cursor:pointer}.tog[aria-pressed="false"]{opacity:.45;text-decoration:line-through}.tog:focus-visible,.find:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.find{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--grid);border-radius:8px;background:var(--surface);color:var(--ink);min-width:230px}.hide{display:none}#count{font-size:12.5px;color:var(--muted);margin:0 0 8px;min-height:1.2em}.quote{margin:0 0 14px;padding:0 0 0 14px;border-left:3px solid var(--s1)}.quote:last-child{margin-bottom:0}.quote p{margin:0 0 3px}.quote cite{font-style:normal;font-size:12.5px;color:var(--muted)}
-""" % (*LIGHT, *DARK)
+.brand.agency{color:var(--ink);font-size:17px;font-weight:700;letter-spacing:-.2px}.brand.agency img{display:block;max-height:36px;max-width:220px}
+@media print{:root{--page:#fff;--surface:#fff;--ink:#09090b;--ink2:#52525b;--muted:#71717a;--grid:#e4e4e7;--axis:#d4d4d8;--accent-text:#c2410c;--bar:#82828c;--s1:%s;--s2:%s;--s3:%s;--s4:%s;--good:#15803d;--bad:#dc2626;--good-bg:#dcfce7;--bad-bg:#fee2e2;--chip:#f4f4f5;--shadow:none}body{font-size:12.5px}main{max-width:none;padding:0}#tip,.filters,#count,.find{display:none}.card,.tile,tr,figure,svg,.quote,li{break-inside:avoid}h2,h3,h2+.note{break-after:avoid}.scroll{overflow:visible}a{color:inherit;text-decoration:none}}
+""" % (*LIGHT, *DARK, *LIGHT)
 
 e = html.escape
 pct = lambda v: "-" if v is None else f"{v * 100:.0f}%"
@@ -466,19 +468,22 @@ SITE_CHECKS = {"robots": "robots.txt", "bots": "CDN or firewall", "llms_txt": "l
                "schema": "Structured data", "thin": "Pages with text of their own", "pricing": "Prices without JavaScript", "agent_docs": "Docs for coding agents"}
 
 
-def render(m, actions, site, demo=False, title="", lang="en"):
+def render(m, actions, site, demo=False, title="", lang="en", brand=None):
     """The whole report as one HTML page -> str. `m` is metrics.compute, `actions` is the plan, `site` is the site
     check (or None to leave that section out), `demo` adds a "Demo data" label, `title` is the line under the
-    heading from `[report] title`, such as a client's name, and `lang` is the language of every label and sentence."""
+    heading from `[report] title`, such as a client's name, and `lang` is the language of every label and sentence.
+    `brand` is an agency's (workspace.brand_for): its logo or name takes Marmalade's place at the top, its colour the
+    accent, its contact the footer, and the call cost leaves the footer; white-label drops the "Made with" line too."""
     L = Lang(lang)
+    brand = brand or {}
     me, before = m["me"], m["before"] or {}
     demand_ = m.get("demand")
     several = len(m.get("countries") or []) > 1          # questions in more than one country: the report says which is which
     flag = lambda code: f' <span class="chip" title="{e(L("Asked in {country}", country=L.country(code)))}">{e(code)}</span>' if several and code else ""
     top = max((s["visibility"] for s in m["board"]), default=0) or 1
     page_title = L("{brand} on the AI shortlist", brand=e(m["brand"]))
-    h = [f'<!doctype html><html lang="{L.code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title}</title><style>{CSS}</style></head><body><main><div id="tip"></div>']
-    h.append(f'<a class="brand" href="{REPO}">{LOGO}</a>')
+    h = [f'<!doctype html><html lang="{L.code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title}</title><style>{CSS}{_accent(brand)}</style></head><body><main><div id="tip"></div>']
+    h.append(_brand_mark(brand))
     h.append(f'<h1>{page_title}</h1>' + (f'<p class="client">{e(title)}</p>' if title else "") + '<p class="sub">'
              + L("{answers} to {questions} across {engines}, {when}.", answers=L.n(m["answers"], "answer"), questions=L.n(m["prompts_n"], "question"),
                  engines=L.n(m["engines_n"], "engine"), when=e(_when(m, L)))
@@ -789,11 +794,44 @@ def render(m, actions, site, demo=False, title="", lang="en"):
                      f'<details><summary>{L("Instructions for your agent")} <span class="note">({e(a["id"])})</span></summary><pre>{e(a["handoff"])}</pre></details></td>'
                      f'<td><span class="chip">{e(L(research.KIND_LABEL[a["kind"]]))}</span></td><td>{e(L(a["status"].replace("_", " ")))}</td></tr>')
         h.append("</table></div>")
-    graded_by = L.sp + L("Answers are graded by {jev}.", jev=jev) if (m.get("jev") or {}).get("graded") else ""
-    h.append('<footer>' + L('Every question goes to the engines through <a href="https://treg.to">Treg</a>, one key for every engine.') + graded_by + L.sp
-             + L("This period cost ${cost} in calls.", cost=f"{m['cost']:.2f}") + L.sp
-             + L('Made with <a href="{repo}">Marmalade</a>, the open source AI visibility tracker.', repo=REPO) + '</footer></main></body></html>')
+    said = []
+    if through_treg(m):
+        said.append(L('Every question goes to the engines through <a href="https://treg.to">Treg</a>, one key for every engine.'))
+    if (m.get("jev") or {}).get("graded"):
+        said.append(L("Answers are graded by {jev}.", jev=jev))
+    if not brand:                                       # an agency's client sees the agency's report, not its call costs
+        said.append(L("This period cost ${cost} in calls.", cost=f"{m['cost']:.2f}"))
+    if not brand.get("whitelabel"):
+        said.append(L('Made with <a href="{repo}">Marmalade</a>, the open source AI visibility tracker.', repo=REPO))
+    if brand.get("contact"):
+        said.append(f'<b>{e(brand["name"])}</b>: {e(brand["contact"])}')
+    h.append('<footer>' + L.sp.join(said) + '</footer></main></body></html>')
     return "".join(h)
+
+
+def through_treg(m):
+    """Did any answer in this period come through Treg (not a coding agent on this machine, not a router of your own)?"""
+    for s in m.get("engines") or []:
+        try:
+            spec = ENGINES[s["engine"]]
+        except KeyError:
+            continue
+        if not spec.get("local") and not spec.get("router"):
+            return True
+    return False
+
+
+def _accent(brand):
+    return f":root{{--accent:{brand['colour']}}}" if brand.get("colour") else ""
+
+
+def _brand_mark(brand):
+    """The top of the page: the agency's logo or name when the report goes out under an agency, else Marmalade's."""
+    if brand.get("logo"):
+        return f'<div class="brand agency"><img src="{brand["logo"]}" alt="{e(brand.get("name") or "")}"></div>'
+    if brand.get("name"):
+        return f'<div class="brand agency">{e(brand["name"])}</div>'
+    return f'<a class="brand" href="{REPO}">{LOGO}</a>'
 
 
 _MD = re.compile(r"([\\`\[\]<>|])")
@@ -906,7 +944,8 @@ def markdown(m, actions):
     else:
         out += ["", "## The plan", "", "Nothing on the plan yet. " + research.empty_reason(m["prompts"], m["brand"])]
     graded_by = f" Answers are graded by {_jev((m.get('jev') or {}).get('model'))}." if (m.get("jev") or {}).get("graded") else ""
-    out += ["", f"Every question goes to the engines through [Treg](https://treg.to).{graded_by} This period cost ${m['cost']:.2f} in calls. Made with Marmalade.", ""]
+    via = "Every question goes to the engines through [Treg](https://treg.to)." if through_treg(m) else ""
+    out += ["", f"{via}{graded_by} This period cost ${m['cost']:.2f} in calls. Made with Marmalade.".strip(), ""]
     return "\n".join(out)
 
 

@@ -26,7 +26,9 @@ def write_report(cfg, conn, days, is_demo=False):
     m = metrics.compute(conn, cfg, days)
     site = config.rows(conn, "select * from site order by ok, key")
     path = Path(cfg.root) / REPORT
-    config.write_private(path, report.render(m, research.plan(conn), site, demo=is_demo, title=cfg.report_title, lang=cfg.report_language))
+    from .agency import workspace  # a client folder inside an agency workspace carries the agency's brand
+    config.write_private(path, report.render(m, research.plan(conn), site, demo=is_demo, title=cfg.report_title, lang=cfg.report_language,
+                                             brand=workspace.brand_for(cfg.root)))
     return path, m
 
 

@@ -19,7 +19,7 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 - [Your own key](own-key.md): start with the coding agent you already have (Claude Code, Codex, Gemini CLI), or ask models through OpenRouter or another router of your own, with no Treg key, and what each kind of answer does and does not measure.
 - [AI on your site](traffic.md): AI bots and visits from AI answers, read from your server logs.
 - [Did it work?](impact.md): the scans, your server logs and your analytics side by side, with an "AI assistants" channel for GA4.
-- [For agencies](agencies.md): one folder per client, one overview page across all of them, the client's name on each report.
+- [Agency Mode](agencies.md): every client, a snapshot for each prospect, reports under your brand and HQ, from one folder.
 
 **Reference**
 

@@ -109,7 +109,7 @@ remove it with `pipx uninstall marmalade-ai`. Windows notes are in the [FAQ](doc
    marmalade run       # every question on every engine, then the plan and the report
    ```
 
-   `marmalade run` prints its price and asks before it spends. `marmalade schedule` puts it on a timer: a
+   `marmalade run` prints its price first and stops at `max_cost` in marmalade.toml. `marmalade schedule` puts it on a timer: a
    cron line, a macOS launchd job, a Windows scheduled task, or a [GitHub Actions workflow](examples/scheduled-scan/marmalade.yml)
    that runs while your computer is off. Add a Slack, Discord or Teams webhook to `.env` and every run posts
    the headline numbers there ([two minutes of setup](docs/slack.md)).
@@ -261,9 +261,8 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
   differ from what the apps show, so the report lists them apart. [How](docs/own-key.md).
 - **Your data as files.** `marmalade export` writes the numbers, the plan and every stored answer as CSV, and
   `marmalade report --md` writes a short Markdown version for a pull request or a wiki.
-- **Several clients.** `marmalade overview` reads every client's project folder and writes one page: each
-  client's visibility, its move since the last scan, who leads it, alerts and the next step. `[report] title`
-  puts the client's name on each report ([for agencies](docs/agencies.md)).
+- **Several clients.** [Agency Mode](#agency-mode) runs a whole book of clients from one folder. Without it,
+  `marmalade overview` reads every client's project folder and writes one page across them.
 - **A report you can narrow.** The Questions table filters itself by topic, persona and engine, and a search
   box finds a word in the questions and in the answers under them.
 - **The report in your language.** Its labels and sentences come in Spanish, French, German, Portuguese,
@@ -274,6 +273,27 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
 - **Your existing questions.** `marmalade add-prompt --from export.csv` imports a list from another tracker
   or a spreadsheet. `marmalade suggest --from calls.txt` hands sales call notes or support tickets to your
   agent, which pulls out the questions your buyers ask in their own words.
+
+## Agency Mode
+
+Run an AI search practice for your clients from one folder. `marmalade agency init` sets up the workspace;
+`agency add` sets up each client from its home page (one site, or a CSV of your book); `agency pitch prospect.com`
+makes a one-page snapshot for a sales call: how often AI names them, who it names instead, and the three pieces of
+work that would change it. `agency run` scans every active client inside the monthly and per-client spend caps you
+set, and asks before it spends. Client reports carry your logo, colour and contact, and print to PDF; set
+`whitelabel = true` and the "Made with Marmalade" line goes too.
+
+`agency hq` writes HQ, the page for Monday morning: which clients need you and the rule that put each one there
+(a real drop, a wrong fact, a stale scan, nothing shipped, a renewal coming with no rise), the portfolio, and
+retainers against API spend. `marmalade agency demo --open` builds a made-up agency with 8 clients, free.
+[The guide](docs/agencies.md).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/agency-hq-dark.png">
+    <img src="docs/agency-hq-light.png" width="900" alt="HQ for a demo agency: active clients, monthly revenue, API spend against the cap, the clients that need attention with the reason for each, and the portfolio table">
+  </picture>
+</p>
 
 ## Use it from your agent
 

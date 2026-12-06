@@ -1,75 +1,135 @@
-# Marmalade for agencies
+# Agency Mode
 
-One project folder per client, one page across all of them, and the client's name on each report. Nothing
-here makes a paid call: the overview reads what each project already holds.
+Agency Mode turns one folder into an agency's AI search practice: every client's tracking, a one-page snapshot
+for each prospect, reports under your own brand, and HQ, one page that tells you on Monday which clients need
+you and why. It runs on your machine, and the client data stays there.
 
-## One folder per client
-
-```
-clients/
-  acme/      marmalade.toml, facts.md, marmalade.db, marmalade-report.html
-  bravo/
-  cobalt/
+```bash
+pipx install marmalade-ai
+marmalade agency demo --open        # a made-up agency with 8 clients: HQ, branded reports and a pitch, free
 ```
 
-Set each one up as usual (`marmalade start acme.com` inside `clients/acme`, or `marmalade init --site`),
-with its own key or a shared one in each `.env`. The questions, competitors and facts are the client's own,
-so nothing leaks between folders.
+## Set up the agency
 
-## The client's name on the report
+```bash
+mkdir bright-agency && cd bright-agency
+marmalade agency init "Bright Agency"
+```
 
-In each `marmalade.toml`:
+That writes:
+
+```
+agency.toml     your agency, its brand, its spend caps and its clients
+AGENTS.md       the routine and the money rules for the agent that works here
+clients/        one ordinary Marmalade project per client
+pitches/        one snapshot per prospect
+```
+
+Put your brand in `agency.toml`. It goes on every client report and snapshot:
 
 ```toml
-[report]
-title = "Acme Co, prepared by Bright Agency"
+[agency]
+name = "Bright Agency"
+logo = "logo.png"             # PNG, JPG, SVG or WebP in this folder, under 512 KB
+colour = "#d9480f"
+contact = "hello@bright.example"
+whitelabel = false            # true drops the small "Made with Marmalade" line
+
+[budget]
+monthly_cap = 100.00          # dollars a month across every client
+per_client_cap = 10.00        # dollars a month for any one client
 ```
 
-The line appears under the report's heading, and the overview uses it as the client's label. Leave it empty
-and the report shows the brand name alone.
-
-## One page across every client
+## Add clients
 
 ```bash
-cd clients
-marmalade overview                # every subfolder here that holds marmalade.toml
-marmalade overview acme bravo     # or name the folders
-marmalade overview --days 7 --open
-marmalade overview --json         # one row per client, for a script or an agent
+marmalade agency add acme.com --owner maya --retainer 4000 --renews 2027-03-01
+marmalade agency add clients.csv    # columns: domain, name, owner, retainer, renews
 ```
 
-`marmalade-overview.html` lists each client's visibility with its noise band, the move since the last scan
-(marked when it is within the normal swing), citation share, the competitor named most often and how far
-ahead it is, alerts, the last scan date and the next open action. Clients that need attention come first:
-alerts, then real drops, then the lowest visibility. Each name links to that client's own report, or to the
-published report when `[report] url` is set. A folder whose `marmalade.toml` cannot be read gets a row that
-says so, and the page still comes out for the others.
+Each client gets its own folder under `clients/` with its competitors and about 25 questions drafted from its home
+page. Drafting goes through your Treg key (under a cent a client), or through a coding agent you already have with
+`--engine claude_code` (or `codex`, `gemini_cli`) at no Treg cost. With neither, each client is set up from its home
+page with one placeholder question to replace. Read each client's `marmalade.toml` before the first scan: you know
+their buyers better than a draft does.
 
-## Scanning every client
+Retainers and renewal dates are only for HQ's economics and renewal flags. They never leave the machine.
 
-Each folder has its own schedule (`marmalade schedule` inside it), or one timer runs them in turn:
+## Win a client: the snapshot
 
 ```bash
-for d in clients/*/; do (cd "$d" && marmalade run); done && (cd clients && marmalade overview)
+marmalade agency pitch prospect.com
+marmalade agency pitch prospect.com --vs their-rival.com --open
 ```
 
-`marmalade run` posts each client's report message to the webhook in that folder's `.env`, so a client's
-channel gets only that client's numbers. The overview itself posts nothing.
+One page for the sales call: how often AI names the prospect, which competitors it names instead, the questions
+asked and who won each, whether AI bots can read their site, and the three pieces of work that would change it,
+under your logo with your contact at the bottom. It asks 10 of the prospect's questions on ChatGPT, Google AI
+Overviews and Perplexity: about the price of a first look through Treg, or on your own plan with `--engine`.
+Running it again rebuilds the page from the stored answers, free.
 
-## A client who reads another language
+## Run every client
 
-Set `[report] language` in that client's `marmalade.toml` (`es`, `fr`, `de`, `pt`, `ja` or `zh`) and their report's
-labels and sentences come in that language, whatever language the questions are asked in. The overview page itself
-stays in English.
+```bash
+marmalade agency run
+```
 
-## A client who sells in several countries
+It lists each active client with what its scan would ask and cost, the total, and the caps, then asks before it
+spends. A client past `per_client_cap` for the month, or a scan that would pass `monthly_cap`, is skipped and the
+list says why. Paused and churned clients are left alone. When it finishes, each client's report and HQ are
+rewritten.
 
-One folder still. Give the questions for the second market their own `country` (and `language`) in that
-client's `marmalade.toml`, or add them with `marmalade add-prompt "..." --country DE --language de`. Their report
-gets a "By country" table and a country toggle above the Questions table; the overview shows the client's
-numbers across all of them. See [Several countries](configuration.md#several-countries).
+Each client's report carries your logo or name, your colour and your contact, and leaves out the API cost line,
+since that is your cost, not theirs. With `whitelabel = true` the "Made with Marmalade" line goes too. The report
+prints cleanly to PDF from the browser.
 
-## Handing a client the report
+## HQ
 
-`marmalade report --md` writes a short Markdown version, and `marmalade summary` prints six plain lines for
-an email. Both carry the brand, not the agency, so they read as the client's own numbers.
+```bash
+marmalade agency hq --open
+marmalade agency hq --json          # the same numbers for your agent
+```
+
+HQ reads what each client folder already holds, so it costs nothing. At the top: active clients, monthly
+revenue from retainers, API spend against the cap, and how many clients need attention. Then:
+
+- **Needs attention this week.** Each client listed with the rule that put it there, so anyone can check it: no
+  scan yet or none in 14 days, a drop bigger than chance, an alert from its report (lost questions, wrong facts,
+  a failing engine), nothing shipped in 30 days with actions open, a renewal within 45 days with no rise, or its
+  monthly cap spent.
+- **Portfolio.** Every client with its owner, visibility and noise band, the move since the last scan, the top
+  rival, work shipped in 30 days and the next action, each linked to the client's report.
+- **Economics.** Retainer, API spend and margin per client, and the totals.
+- **Pitches.** Every snapshot, with how often AI named the prospect and who it named most.
+
+## Your agent
+
+`AGENTS.md` in the workspace gives the agent its job: the agency's AEO analyst. On Monday it reads
+`marmalade agency hq --json`, opens the plan of each client that needs attention (`marmalade -C clients/NAME next
+--json`), and proposes the week's work. Every paid command needs your yes and `--yes`; run by an agent or a script
+without it, `add`, `pitch` and `run` print the price and the command and spend nothing. The agent never raises a
+cap and never sends anything to a client without your yes.
+
+## Check the workspace
+
+```bash
+marmalade agency doctor
+```
+
+Folders that are missing or cannot be read, clients still on the placeholder question, a logo that cannot be
+used, spend this month against the cap, and whether a Treg key is set.
+
+## Without Agency Mode
+
+Every client folder is an ordinary Marmalade project, so everything below still works on its own.
+
+- `marmalade overview` in a folder of client projects writes one page across them: visibility, the move since
+  the last scan, the leader, alerts and the next step.
+- `[report] title = "Acme Co, prepared by Bright Agency"` in a client's `marmalade.toml` puts a line under the
+  report's heading.
+- `[report] language` (`es`, `fr`, `de`, `pt`, `ja` or `zh`) gives a client their report in their language.
+- Questions for a second market take their own `country` and `language`. See
+  [Several countries](configuration.md#several-countries).
+- `marmalade run` inside a client folder posts to the webhook in that folder's `.env`, so a client's channel gets
+  only that client's numbers.
+- `marmalade report --md` and `marmalade summary` give a short Markdown version and six plain lines for an email.

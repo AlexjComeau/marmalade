@@ -89,7 +89,7 @@ pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
    marmalade run       # every question on every engine, then the plan and the report
    ```
 
-   `marmalade run` 会先打印价格，花钱之前先询问你。`marmalade schedule` 把它放到定时器上：一行 cron、一个 macOS launchd 任务、一个 Windows 计划任务，或者一个 [GitHub Actions 工作流](examples/scheduled-scan/marmalade.yml)，后者在你的电脑关机时也能运行。在 `.env` 中加入 Slack、Discord 或 Teams 的 webhook，每次运行都会把核心数字发到那里（[两分钟设置](docs/slack.md)）。
+   `marmalade run` 会先打印价格，并在 marmalade.toml 的 `max_cost` 处停下。`marmalade schedule` 把它放到定时器上：一行 cron、一个 macOS launchd 任务、一个 Windows 计划任务，或者一个 [GitHub Actions 工作流](examples/scheduled-scan/marmalade.yml)，后者在你的电脑关机时也能运行。在 `.env` 中加入 Slack、Discord 或 Teams 的 webhook，每次运行都会把核心数字发到那里（[两分钟设置](docs/slack.md)）。
 
 <p align="center">
   <picture>
@@ -193,7 +193,7 @@ Marmalade 按你选择的方式提出每个问题，并把完整回答存储在�
 - **把你自己的编程智能体当作引擎。** 在 `engines` 里加上 `claude_code`、`codex` 或 `gemini_cli`，同样的问题就会发给你机器上的那个智能体，开发者工具由此能看到编程智能体是否推荐它。各自用你自己的套餐，不走 Treg。
 - **把你自己的路由密钥当作引擎。** 有 OpenRouter 密钥，或任何兼容 OpenAI 的地址，就在 `engines` 里加上 `api:` 和模型名，问题会用你的账户发给那个模型，不需要 Treg 密钥。这些是 API 回答，和应用里显示的不同，所以报告把它们分开列出。[怎么做](docs/own-key.md)。
 - **你的数据就是文件。** `marmalade export` 会把数字、计划和每条已存的回答写成 CSV，`marmalade report --md` 会写出一份简短的 Markdown 版本，可用于拉取请求或 wiki。
-- **多个客户。** `marmalade overview` 会读取每个客户的项目文件夹，写出一个页面：每个客户的可见度、自上次扫描以来的变化、谁领先、警报和下一步。`[report] title` 会把客户名字放到每份报告上（[面向代理机构](docs/agencies.md)）。
+- **多个客户。** Agency Mode（`marmalade agency`）在一个文件夹里运营代理机构的全部客户：添加客户、为每个潜在客户做一页快照、带你自己品牌的报告，以及 HQ，告诉你哪些客户需要你、为什么（[指南，英文](docs/agencies.md)）。不用它时，`marmalade overview` 也会把所有客户写成一个页面。
 - **可以筛选的报告。** 问题表可以按主题、角色和引擎自行筛选，搜索框能在问题和它们下面的回答里找到某个词。
 - **用你的语言写的报告。** 报告的标签和句子也有中文、西班牙语、法语、德语、葡萄牙语和日语版本，依据 marmalade.toml 中的 `language` 或 `[report] language`。
 - **一个项目覆盖多个国家。** 给某个问题设置自己的 `country`（和 `language`），它就会以该国买家的身份提问；报告按国家拆分数据，问题表也可以按国家筛选。同样的措辞在两个国家是两个问题。

@@ -109,7 +109,7 @@ las [FAQ](docs/faq.md).
    marmalade run       # every question on every engine, then the plan and the report
    ```
 
-   `marmalade run` muestra su precio y pregunta antes de gastar. `marmalade schedule` lo pone en un
+   `marmalade run` muestra su precio primero y se detiene en `max_cost` de marmalade.toml. `marmalade schedule` lo pone en un
    temporizador: una línea de cron, una tarea de launchd en macOS, una tarea programada de Windows o un [flujo de trabajo de GitHub Actions](examples/scheduled-scan/marmalade.yml)
    que se ejecuta aunque tu computadora esté apagada. Añade un webhook de Slack, Discord o Teams a `.env` y cada
    ejecución publica allí las cifras principales ([dos minutos de configuración](docs/slack.md)).
@@ -263,9 +263,9 @@ dice si las respuestas cambiaron o si la página nueva fue citada. El ciclo comp
   difieren de lo que muestran las apps, así que el informe las lista aparte. [Cómo](docs/own-key.md).
 - **Tus datos como archivos.** `marmalade export` escribe las cifras, el plan y cada respuesta guardada como CSV, y
   `marmalade report --md` escribe una versión corta en Markdown para un pull request o una wiki.
-- **Varios clientes.** `marmalade overview` lee la carpeta de proyecto de cada cliente y escribe una sola página: la
-  visibilidad de cada cliente, su movimiento desde el último escaneo, quién lo lidera, las alertas y el siguiente paso.
-  `[report] title` pone el nombre del cliente en cada informe ([para agencias](docs/agencies.md)).
+- **Varios clientes.** Agency Mode (`marmalade agency`) lleva toda la cartera de una agencia desde una carpeta: alta de
+  clientes, una página para cada prospecto, informes con tu marca y HQ, la página que dice qué clientes te necesitan y por
+  qué ([la guía, en inglés](docs/agencies.md)). Sin él, `marmalade overview` escribe una sola página con todos los clientes.
 - **Un informe que puedes acotar.** La tabla de preguntas se filtra sola por tema, persona y motor, y un cuadro de
   búsqueda encuentra una palabra en las preguntas y en las respuestas que hay debajo.
 - **El informe en tu idioma.** Sus etiquetas y frases están también en español, francés, alemán, portugués,

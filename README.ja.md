@@ -86,7 +86,7 @@ pipxは初めてですか。[先にインストールしてください](https:/
    marmalade run       # every question on every engine, then the plan and the report
    ```
 
-   `marmalade run` は費用を表示し、使う前に確認します。`marmalade schedule` はこれをタイマーに登録します。cronの1行、macOSのlaunchdジョブ、Windowsのタスクスケジューラ、またはお使いのマシンの電源が切れていても動く[GitHub Actionsワークフロー](examples/scheduled-scan/marmalade.yml)から選べます。`.env` にSlack、Discord、またはTeamsのwebhookを追加すると、実行のたびに主要な数値がそこに投稿されます([設定は2分](docs/slack.md))。
+   `marmalade run` は最初に費用を表示し、marmalade.toml の `max_cost` で止まります。`marmalade schedule` はこれをタイマーに登録します。cronの1行、macOSのlaunchdジョブ、Windowsのタスクスケジューラ、またはお使いのマシンの電源が切れていても動く[GitHub Actionsワークフロー](examples/scheduled-scan/marmalade.yml)から選べます。`.env` にSlack、Discord、またはTeamsのwebhookを追加すると、実行のたびに主要な数値がそこに投稿されます([設定は2分](docs/slack.md))。
 
 <p align="center">
   <picture>
@@ -190,7 +190,7 @@ Marmaladeは選んだ方法で各質問を投げ、完全な回答をお使い�
 - **自分のコーディングエージェントをエンジンに。** `engines` に `claude_code`、`codex`、`gemini_cli` を加えると、同じ質問があなたのマシン上のそのエージェントにも送られ、開発者向けツールはコーディングエージェントに推奨されているかを確認できます。それぞれあなた自身のプランを使い、Treg は通りません。
 - **自分のルーターのキーをエンジンに。** OpenRouter のキー、または OpenAI 互換のアドレスがあれば、`engines` に `api:` とモデル名を加えるだけで、質問はあなたのアカウントでそのモデルに送られます。Treg のキーは要りません。これは API の回答で、アプリが見せる回答とは異なるため、レポートでは分けて表示します。[設定方法](docs/own-key.md)
 - **データをファイルで。** `marmalade export` は、数値、プラン、保存済みのすべての回答をCSVで書き出します。`marmalade report --md` は、プルリクエストやwikiに使える短縮版をMarkdownで書き出します。
-- **複数のクライアント。** `marmalade overview` は各クライアントのプロジェクトフォルダを読み、1枚のページを書き出します。各クライアントの可視性、前回のスキャンからの動き、誰がリードしているか、アラート、次の一手が載ります。`[report] title` を設定すると、各レポートにクライアント名が入ります([代理店向け](docs/agencies.md))。
+- **複数のクライアント。** Agency Mode(`marmalade agency`)は、代理店の全クライアントを1つのフォルダで運用します。クライアントの登録、見込み客ごとの1ページ、自社ブランドのレポート、そしてどのクライアントに手当てが必要か、その理由を示すHQ([ガイド、英語](docs/agencies.md))。使わない場合も、`marmalade overview` が全クライアントを1枚のページにまとめます。
 - **絞り込めるレポート。** 質問の表は、トピック、ペルソナ、エンジンで自分で絞り込めます。検索ボックスは、質問とその下の回答から語を探します。
 - **あなたの言語のレポート。** ラベルと文章は、日本語、スペイン語、フランス語、ドイツ語、ポルトガル語、中国語でも用意されています。marmalade.tomlの `language`、または `[report] language` に従います。
 - **1つのプロジェクトで複数の国。** 質問に独自の `country`（と `language`）を付けると、その国の買い手として質問されます。レポートは数値を国別に分け、質問の表は国で絞り込めます。同じ言葉でも国が違えば別の質問です。

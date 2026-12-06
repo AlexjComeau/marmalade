@@ -50,7 +50,7 @@ class Look(unittest.TestCase):
         self.assertIn('class="brand"', page)
         self.assertIn('aria-label="Marmalade"', page)
         self.assertIn("--s1:#e26f00", page)                                   # you are Marmalade orange in both themes
-        self.assertEqual(page.count("--s1:#e26f00"), 2)
+        self.assertEqual(page.count("--s1:#e26f00"), 3)                         # light, dark, and print (always light)
         light = page[page.index(":root{"):page.index("@media (prefers-color-scheme:dark)")]
         for token in ("s1", "s2", "s3", "s4", "bar"):                          # every chart line and bar is at least 3:1 on the page
             colour = light.split(f"--{token}:")[1][:7]

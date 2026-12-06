@@ -893,6 +893,18 @@ ENGINE_LIST = ("a comma-separated list: chatgpt, gemini, perplexity, aimode (Goo
 DAYS = F("--days", type=_whole(1, 3650), default=30, metavar="N", help="how many days of answers to read (default 30)")
 
 # (section, [(command, what it does, [arguments])]) in the order a new user meets them
+AGENCY_TASKS = ("init", "add", "pitch", "run", "hq", "doctor", "demo")
+
+
+def _day(v):
+    """A YYYY-MM-DD flag value -> date."""
+    import datetime
+    try:
+        return datetime.date.fromisoformat(v)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{v!r} is not a date: write it as YYYY-MM-DD") from None
+
+
 COMMANDS = [
     ("Start", [
         ("start", "the guided setup: your Treg key, your project, then a first look at who AI names. It asks before it spends anything "
@@ -1045,6 +1057,23 @@ COMMANDS = [
             F("--print", action="store_true", help="show the message and send nothing")]),
         ("mcp", "let Claude, Cursor and other agents run Marmalade commands directly (an MCP server). The agent starts it, not you", []),
     ]),
+    ("Agency", [
+        ("agency", "one folder for an agency's whole AI search practice (Agency Mode). `init` sets up the workspace, `add` sets up "
+                   "clients, `pitch` makes a prospect snapshot for a sales call, `run` scans every client inside the spend caps, "
+                   "`hq` writes the agency dashboard, `doctor` checks the workspace and `demo` builds a made-up agency, free", [
+            F("task", choices=AGENCY_TASKS, metavar="TASK", help="init, add, pitch, run, hq, doctor or demo"),
+            F("target", nargs="?", metavar="TARGET", help="init: the agency's name. add: a site, or a CSV of sites. pitch: the prospect's site"),
+            F("--name", help="init: the agency's name. add: the client's name, when it is not the site's"),
+            F("--owner", help="add: who at the agency looks after the client"),
+            F("--retainer", type=float, help="add: what the client pays a month, for HQ's economics (it stays on this machine)"),
+            F("--renews", type=_day, metavar="YYYY-MM-DD", help="add: the client's renewal date; HQ flags it 45 days out"),
+            F("--engine", choices=list(engines.LOCAL), help="add, pitch: no Treg key, a coding agent on this machine drafts and asks, on your plan with it"),
+            F("--vs", metavar="RIVAL", help="pitch: a rival's site to put next to the prospect"),
+            F("--yes", action="store_true", help="add, pitch, run: the person paying has agreed to the price it prints"),
+            F("--no-input", action="store_true", help="ask nothing and spend nothing; print the command to run instead. For agents and scripts"),
+            F("--open", action="store_true", help="hq, pitch, demo: open the page in your browser"),
+            F("--json", action="store_true", help="hq, doctor: print JSON for an agent")]),
+    ]),
 ]
 
 
@@ -1089,6 +1118,7 @@ SHORT = {
     "notify": "post the latest report to Slack, Discord or Teams",
     "slack": "post the latest report to Slack",
     "mcp": "the MCP server your agent starts",
+    "agency": "Agency Mode: every client, pitch and HQ in one folder",
 }
 ASKS = ("Marmalade asks AI engines your buyers' questions through a coding agent you already have\n"
         "(Claude Code, Codex or Gemini CLI, no key), a Treg key for the apps buyers use (ChatGPT,\n"
@@ -1919,6 +1949,11 @@ def _cmd_export(ctx):
     return 0
 
 
+def _cmd_agency(ctx):
+    from .agency import commands as agency      # here, not at the top: Agency Mode imports this module
+    return agency.handle(ctx)
+
+
 _COMMANDS = {
     "init": _cmd_init,
     "demo": _cmd_demo,
@@ -1957,9 +1992,10 @@ _COMMANDS = {
     "badge": _cmd_badge,
     "report": _cmd_report,
     "export": _cmd_export,
+    "agency": _cmd_agency,
 }
 # These commands run before the project loads. `audit` joins them when `_audit_without_project` says so.
-_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt"}
+_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "agency"}
 
 
 

@@ -109,7 +109,7 @@ remova com `pipx uninstall marmalade-ai`. As notas sobre Windows estão no [FAQ]
    marmalade run       # every question on every engine, then the plan and the report
    ```
 
-   O `marmalade run` mostra o preço e pergunta antes de gastar. O `marmalade schedule` o coloca em um agendamento: uma
+   O `marmalade run` mostra o preço antes e para em `max_cost` do marmalade.toml. O `marmalade schedule` o coloca em um agendamento: uma
    linha de cron, um job launchd do macOS, uma tarefa agendada do Windows ou um [workflow do GitHub Actions](examples/scheduled-scan/marmalade.yml)
    que roda com o seu computador desligado. Coloque um webhook do Slack, do Discord ou do Teams no `.env` e cada execução
    publica ali os números principais ([dois minutos de configuração](docs/slack.md)).
@@ -263,9 +263,9 @@ se as respostas mudaram ou se a nova página foi citada. O ciclo completo, passo
   que diferem do que os apps mostram, por isso o relatório as lista à parte. [Como fazer](docs/own-key.md).
 - **Seus dados em arquivos.** `marmalade export` grava os números, o plano e todas as respostas guardadas em CSV, e
   `marmalade report --md` grava uma versão curta em Markdown para um pull request ou uma wiki.
-- **Vários clientes.** `marmalade overview` lê a pasta de projeto de cada cliente e grava uma única página: a
-  visibilidade de cada cliente, o movimento desde o último scan, quem lidera, os alertas e o próximo passo.
-  `[report] title` põe o nome do cliente em cada relatório ([para agências](docs/agencies.md)).
+- **Vários clientes.** O Agency Mode (`marmalade agency`) cuida da carteira inteira de uma agência a partir de uma pasta:
+  cadastro de clientes, uma página para cada prospect, relatórios com a sua marca e o HQ, a página que diz quais clientes
+  precisam de você e por quê ([o guia, em inglês](docs/agencies.md)). Sem ele, `marmalade overview` grava uma página com todos os clientes.
 - **Um relatório que você pode afunilar.** A tabela de perguntas se filtra sozinha por tema, persona e mecanismo, e
   uma caixa de busca encontra uma palavra nas perguntas e nas respostas logo abaixo.
 - **O relatório no seu idioma.** Os rótulos e as frases dele também existem em português, espanhol, francês,

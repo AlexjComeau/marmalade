@@ -115,7 +115,7 @@ Neu bei pipx? [Installiere es zuerst](https://pipx.pypa.io). Mit uv stattdessen:
    marmalade run       # every question on every engine, then the plan and the report
    ```
 
-   `marmalade run` nennt seinen Preis und fragt nach, bevor es Geld ausgibt. `marmalade schedule` legt es auf
+   `marmalade run` nennt zuerst seinen Preis und hält bei `max_cost` aus marmalade.toml an. `marmalade schedule` legt es auf
    einen Timer: eine Cron-Zeile, einen macOS-launchd-Job, eine geplante Windows-Aufgabe oder einen
    [GitHub-Actions-Workflow](examples/scheduled-scan/marmalade.yml), der läuft, während dein Rechner aus ist.
    Trage einen Webhook für Slack, Discord oder Teams in `.env` ein, und jeder Lauf postet die wichtigsten Kennzahlen dorthin
@@ -277,9 +277,9 @@ ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
 - **Deine Daten als Dateien.** `marmalade export` schreibt die Kennzahlen, den Plan und jede gespeicherte
   Antwort als CSV, und `marmalade report --md` schreibt eine kurze Markdown-Fassung für einen Pull Request
   oder ein Wiki.
-- **Mehrere Kunden.** `marmalade overview` liest den Projektordner jedes Kunden und schreibt eine einzige Seite:
-  die Sichtbarkeit jedes Kunden, seine Bewegung seit dem letzten Scan, wer vorn liegt, Warnungen und den nächsten
-  Schritt. `[report] title` setzt den Namen des Kunden auf jeden Report ([für Agenturen](docs/agencies.md)).
+- **Mehrere Kunden.** Agency Mode (`marmalade agency`) führt den ganzen Kundenstamm einer Agentur aus einem Ordner:
+  Kunden anlegen, eine Seite für jeden Interessenten, Reports mit Ihrer Marke und HQ, die Seite, die sagt, welche Kunden
+  Sie brauchen und warum ([die Anleitung, auf Englisch](docs/agencies.md)). Ohne ihn schreibt `marmalade overview` eine Seite für alle Kunden.
 - **Ein Report, den du eingrenzen kannst.** Die Fragen-Tabelle filtert sich selbst nach Thema, Persona und Engine,
   und ein Suchfeld findet ein Wort in den Fragen und in den Antworten darunter.
 - **Der Report in deiner Sprache.** Seine Beschriftungen und Sätze gibt es auch auf Deutsch, Spanisch, Französisch,

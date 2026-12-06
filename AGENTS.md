@@ -44,7 +44,8 @@ Jev, first look, the plan, brief) are defined in [docs/glossary.md](docs/glossar
 ## Money
 
 Only these commands can spend: `marmalade scan`, `marmalade run`, `marmalade volume`, `marmalade init --site`
-without `--no-draft`, `marmalade draft`, and the runs a `marmalade schedule` timer starts. Who bills depends on the
+without `--no-draft`, `marmalade draft`, `marmalade agency add`, `agency pitch` and `agency run`, and the runs a
+`marmalade schedule` timer starts. Who bills depends on the
 engine: Treg for the app engines, the user's own router for an engine named `api:MODEL`, and the user's own plan
 for a coding agent (`claude_code`, `codex`, `gemini_cli`), which costs no Treg money. The price line names who
 bills ([docs/own-key.md](docs/own-key.md)). Before each one that costs money, tell the user the command and its
@@ -56,6 +57,9 @@ price, and wait for a yes. A scan through their coding agent uses their plan: as
 - `marmalade draft ID` has Claude write a first draft through Treg for about 3 cents. You are an agent: write
   the page yourself from `marmalade brief ID` unless the user asks for that draft.
 - `max_cost` in `marmalade.toml` caps one scan.
+- In an agency workspace (`agency.toml`, see [docs/agencies.md](docs/agencies.md)), `agency add`, `agency pitch` and
+  `agency run` print their price and spend nothing without `--yes`; add it only after the user's yes. `agency run`
+  keeps the caps in `agency.toml`: never raise one to make a run fit. `agency hq --json` is free.
 
 Every other command and every MCP tool is free.
 

@@ -381,3 +381,24 @@ Post the latest report to Slack (`marmalade notify` does every channel).
 
 Let Claude, Cursor and other agents run Marmalade commands directly (an MCP server). The agent starts it, not you.
 
+## Agency
+
+### `marmalade agency [--name NAME] [--owner OWNER] [--retainer RETAINER] [--renews YYYY-MM-DD] [--engine {claude_code,codex,gemini_cli}] [--vs RIVAL] [--yes] [--no-input] [--open] [--json] TASK [TARGET]`
+
+One folder for an agency's whole AI search practice (Agency Mode). `init` sets up the workspace, `add` sets up clients, `pitch` makes a prospect snapshot for a sales call, `run` scans every client inside the spend caps, `hq` writes the agency dashboard, `doctor` checks the workspace and `demo` builds a made-up agency, free.
+
+| Argument | Meaning |
+| - | - |
+| `task` | init, add, pitch, run, hq, doctor or demo |
+| `target` | init: the agency's name. add: a site, or a CSV of sites. pitch: the prospect's site |
+| `--name` | init: the agency's name. add: the client's name, when it is not the site's |
+| `--owner` | add: who at the agency looks after the client |
+| `--retainer` | add: what the client pays a month, for HQ's economics (it stays on this machine) |
+| `--renews` `YYYY-MM-DD` | add: the client's renewal date; HQ flags it 45 days out |
+| `--engine` | add, pitch: no Treg key, a coding agent on this machine drafts and asks, on your plan with it |
+| `--vs` `RIVAL` | pitch: a rival's site to put next to the prospect |
+| `--yes` | add, pitch, run: the person paying has agreed to the price it prints |
+| `--no-input` | ask nothing and spend nothing; print the command to run instead. For agents and scripts |
+| `--open` | hq, pitch, demo: open the page in your browser |
+| `--json` | hq, doctor: print JSON for an agent |
+

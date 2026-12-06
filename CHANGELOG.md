@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Agency Mode: `marmalade agency` runs an agency's AI search practice from one folder. `init` writes the workspace
+  (`agency.toml` with your brand, spend caps and clients, and an AGENTS.md for your agent); `add` sets up clients from
+  a site or a CSV; `pitch` makes a one-page prospect snapshot from 10 questions; `run` scans every active client inside
+  the monthly and per-client caps; `hq` writes HQ, the agency dashboard, with the clients that need attention and why,
+  the portfolio and the economics (`--json` for an agent); `doctor` checks the workspace; `demo` builds a made-up
+  agency with 8 clients, free.
+- Client reports inside an agency workspace carry the agency's logo, colour and contact and leave out the call cost;
+  `whitelabel = true` drops the "Made with Marmalade" line. Every report now prints cleanly to PDF.
+- The report footer says questions went through Treg only when some did, so a coding-agent project no longer says so.
+- Brand names with "&" or "and" in them (Harbor & Hearth) are now found in answers however they are written, including
+  "Harbor and Hearth" and "Harbor &amp; Hearth". Before, they were never found.
 - No terminal needed: [marmalade-template](https://github.com/AlexjComeau/marmalade-template) is a GitHub template that sets Marmalade up from the browser
   (Actions, "1. Set up" with your site) and runs the weekly report on GitHub's machines.
 
