@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
 - Agency Mode: `marmalade agency` runs an agency's AI search practice from one folder. `init` writes the workspace
   (`agency.toml` with your brand, spend caps and clients, and an AGENTS.md for your agent); `add` sets up clients from
