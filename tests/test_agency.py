@@ -218,7 +218,9 @@ class HQ(unittest.TestCase):
         page = path.read_text(encoding="utf-8")
         self.assertIn("Northlight Growth", page)
         self.assertIn("Needs attention", page)
-        self.assertIn('href="clients/northpine-example/marmalade-report.html"', page)
+        self.assertIn('href="clients/northpine-example/marmalade-report.html"', page)     # forward slashes on Windows too
+        self.assertIn('href="pitches/fernhollowcycles-example/snapshot.html"', page)
+        self.assertNotIn("\\", "".join(c["report_link"] for c in self.data["clients"]))
         self.assertNotIn("—", page)
         back = json.loads((self.root / "hq.json").read_text(encoding="utf-8"))
         self.assertEqual(back["totals"]["need_attention"], len(back["attention"]))

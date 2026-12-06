@@ -80,7 +80,7 @@ def collect(agency, days=30, today=None):
             finally:
                 conn.close()
         rep = c.path / "marmalade-report.html"
-        r["report_link"] = os.path.relpath(rep, agency.root) if rep.exists() else ""
+        r["report_link"] = Path(os.path.relpath(rep, agency.root)).as_posix() if rep.exists() else ""     # a link, so / on Windows too
         r["reasons"] = reasons(r, agency, today) if c.status == "active" else []
         r["weight"] = sum(WEIGHT[x["kind"]] for x in r["reasons"])
         clients.append(r)
@@ -107,7 +107,7 @@ def pitches(agency):
             d = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        d["link"] = os.path.relpath(p.with_name("snapshot.html"), agency.root)
+        d["link"] = Path(os.path.relpath(p.with_name("snapshot.html"), agency.root)).as_posix()
         out.append(d)
     return sorted(out, key=lambda d: d.get("day") or "", reverse=True)
 
