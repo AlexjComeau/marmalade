@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 
 - No Treg key needed to start. `marmalade start yoursite.com --engine claude_code` (or `codex`, `gemini_cli`) has the
   coding agent on your machine draft your competitors and questions and answer them, on the plan you already have,
