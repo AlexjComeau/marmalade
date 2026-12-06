@@ -55,6 +55,8 @@ https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
 
 想让 AI 智能体帮你安装？把这个仓库的链接发给它。[AGENTS.md](AGENTS.md) 里有它要遵循的步骤。
 
+不用终端？[这个模板](https://github.com/AlexjComeau/marmalade-template)在 GitHub 的服务器上每周运行 Marmalade，全程在浏览器里设置。
+
 ```bash
 pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 ```

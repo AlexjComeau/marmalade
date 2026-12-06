@@ -7,6 +7,8 @@ This walks from nothing to a first real report. Through a coding agent you alrea
   <img src="commands-light.svg" width="1100" alt="The five steps and their commands: set up, scan, read, fix, repeat.">
 </picture>
 
+No terminal? [The template](https://github.com/AlexjComeau/marmalade-template) sets Marmalade up from your browser and runs it every week on GitHub.
+
 ## 1. Install and look at a made-up project (free)
 
 ```bash

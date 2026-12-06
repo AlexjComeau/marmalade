@@ -52,6 +52,8 @@ TregまたはOpenRouterのキーがあれば、すべての回答を、TypeSafe�
 
 AIエージェントにセットアップを任せる場合は、このリポジトリのリンクを渡してください。エージェントが従う手順は[AGENTS.md](AGENTS.md)にあります。
 
+ターミナルを使わない場合は、[テンプレート](https://github.com/AlexjComeau/marmalade-template)で GitHub のマシン上で毎週 Marmalade を実行できます。設定はブラウザだけで完了します。
+
 ```bash
 pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 ```

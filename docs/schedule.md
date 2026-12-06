@@ -7,6 +7,10 @@ step that you do yourself.
 
 ## On GitHub, for free
 
+No terminal at all? [marmalade-template](https://github.com/AlexjComeau/marmalade-template) is a ready repo: click "Use this template", add your key as a
+secret, run "1. Set up" with your site from the Actions tab, and "2. Weekly report" runs every Monday. The rest
+of this section is for adding the workflow to a repo you already have.
+
 [`examples/scheduled-scan/marmalade.yml`](../examples/scheduled-scan/marmalade.yml) is a GitHub Actions
 workflow that scans every Monday at 07:17 UTC, commits the database and the report back to your repo,
 and writes the report to the run summary. `marmalade schedule --github` writes the same workflow into

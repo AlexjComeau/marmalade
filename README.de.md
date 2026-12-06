@@ -67,6 +67,8 @@ der 118 Antworten von fünf Engines enthält und 20 Cent gekostet hat. Dazu gibt
 
 Einrichtung mit einem KI-Agenten? Gib ihm den Link zu diesem Repo. In [AGENTS.md](AGENTS.md) stehen die Schritte, denen er folgt.
 
+Kein Terminal? [Die Vorlage](https://github.com/AlexjComeau/marmalade-template) führt Marmalade jede Woche auf den Rechnern von GitHub aus, eingerichtet im Browser.
+
 ```bash
 pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 ```

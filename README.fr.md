@@ -66,6 +66,8 @@ qui a rassemblé 118 réponses de cinq moteurs pour 20 cents. Il y a aussi des c
 
 Vous l'installez avec un agent IA ? Donnez-lui le lien de ce dépôt. [AGENTS.md](AGENTS.md) contient les étapes qu'il suit.
 
+Pas de terminal ? [Le modèle](https://github.com/AlexjComeau/marmalade-template) exécute Marmalade chaque semaine sur les machines de GitHub, configuré depuis le navigateur.
+
 ```bash
 pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 ```

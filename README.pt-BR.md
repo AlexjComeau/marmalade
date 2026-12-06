@@ -65,6 +65,8 @@ que reuniu 118 respostas de cinco mecanismos e custou 20 centavos. Há também c
 
 Vai configurar com um agente de IA? Passe o link deste repositório. O [AGENTS.md](AGENTS.md) tem os passos que ele segue.
 
+Sem terminal? [O template](https://github.com/AlexjComeau/marmalade-template) roda o Marmalade toda semana nas máquinas do GitHub, configurado pelo navegador.
+
 ```bash
 pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 ```

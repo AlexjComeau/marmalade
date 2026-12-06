@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- No terminal needed: [marmalade-template](https://github.com/AlexjComeau/marmalade-template) is a GitHub template that sets Marmalade up from the browser
+  (Actions, "1. Set up" with your site) and runs the weekly report on GitHub's machines.
+
 ## 0.10.1
 
 - The README, the docs, the help and the setup text now present three ways to ask on an equal footing: the

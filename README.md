@@ -64,6 +64,8 @@ which took 118 answers from five engines and cost 20 cents. There are also cards
 
 Setting up with an AI agent? Give it this repo's link. [AGENTS.md](AGENTS.md) has the steps it follows.
 
+No terminal? [The template](https://github.com/AlexjComeau/marmalade-template) runs Marmalade every week on GitHub's machines, set up from your browser.
+
 ```bash
 pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 ```
