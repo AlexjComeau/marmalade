@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.1
 
 - The README, the docs, the help and the setup text now present three ways to ask on an equal footing: the
   coding agent you already have (no key), a Treg key for the apps buyers use, and a router key of your own.
