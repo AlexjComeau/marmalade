@@ -32,15 +32,15 @@ https://github.com/user-attachments/assets/89be7be2-8307-465d-964a-f535dbd8c31f
 
 ## 别再为 AEO / GEO 花几百美元了。
 
-**Marmalade 会把买家会问的问题抛给 ChatGPT、Gemini、Perplexity 和另外四个 AI 引擎，让你看到它们推荐了哪些品牌。** 然后它给你一份按优先级排序的计划，列出要写或要修的页面，让这些引擎也点名你。
+**Marmalade 会把买家会问的问题抛给 ChatGPT、Gemini、Perplexity 和另外四个 AI 引擎，让你看到它们推荐了哪些品牌。** 然后它给你一份按优先级排序的计划，列出要写或要修的页面，让这些引擎也点名你。不用密钥也能开始：通过你已有的编程智能体（Claude Code、Codex 或 Gemini CLI）提问，想要各应用自己的回答时再加上密钥。
 
 在 Claude Code 里从头到尾完成设置（1:37）：
 
 https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
 
-在 AEO（答案引擎优化）方面，它是 Profound、Peec AI 和 Jam 的开源替代品。它在你自己的机器上运行，保存每一条回答。你只需为 API 调用付费：每周在六个引擎上各问 50 个问题，每月约 **$4.80**。Jam 的入门套餐为同样的追踪标价每月 $144（[所有套餐对比](docs/compare.md)）。
+在 AEO（答案引擎优化）方面，它是 Profound、Peec AI 和 Jam 的开源替代品。它在你自己的机器上运行，保存每一条回答。通过你的编程智能体做第一次查看，除了你已有的套餐外不花任何钱。要追踪买家使用的应用，你只需为 API 调用付费：每周在六个引擎上各问 50 个问题，每月约 **$4.80**。Jam 的入门套餐为同样的追踪标价每月 $144（[所有套餐对比](docs/compare.md)）。
 
-每条回答都由 [Jev](docs/judging.md) 评分，每条约 $0.0001。Jev 是 TypeSafe 的决策模型。它判断回答真正指的是哪些品牌，以免常用词或与你同名的其他公司被算作你的。它还会评分回答如何描述每个品牌、推荐了哪一个，以及是否说对了你的事实。Jev 只返回标签和概率，从不写文字。
+使用 Treg 或 OpenRouter 密钥时，每条回答都由 [Jev](docs/judging.md) 评分，每条约 $0.0001。Jev 是 TypeSafe 的决策模型。它判断回答真正指的是哪些品牌，以免常用词或与你同名的其他公司被算作你的。它还会评分回答如何描述每个品牌、推荐了哪一个，以及是否说对了你的事实。Jev 只返回标签和概率，从不写文字。
 
 <p align="center">
   <img src="docs/demo.gif" width="800" alt="一条命令生成示例项目，然后打开报告：得分、趋势线和排行榜">
@@ -62,8 +62,24 @@ pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 没用过 pipx？[先安装它](https://pipx.pypa.io)。如果用 uv：`uv tool install marmalade-ai`。之后用 `pipx upgrade marmalade-ai` 升级，用 `pipx uninstall marmalade-ai` 卸载。Windows 的说明见 [FAQ](docs/faq.md)。
 
 1. **免费检查你的网站。** `marmalade audit yoursite.com` 会检查 AI 爬虫能否读取你的网站。无需密钥，无需项目。
-2. **获取 Treg 密钥。** Marmalade 通过 [Treg](https://treg.to) 接入每个引擎，一个密钥、一份账单覆盖全部引擎。你在那里注册并按回答付费。Marmalade 没有账户。2026 年 11 月 26 日，新的已验证 Treg 账户会获得 $1.00 的免费额度，足够做大约二十次初步查看。已经有 OpenRouter 密钥，或 Claude Code 这样的编程智能体？Marmalade 可以不用 Treg 密钥，[通过它们提问](docs/own-key.md)。
-3. **设置并做一次初步查看。** `marmalade start yoursite.com` 会要求你输入密钥，输入内容不会显示，并把密钥保存在项目的 `.env` 文件中。你确认后，它会根据你的首页起草竞争对手和约 25 个问题，花费不到一美分。然后它会提供一次初步查看：在 ChatGPT、Google AI Overviews 和 Perplexity 上问 10 个问题，约 5 美分。每个付费步骤之前它都会先询问你，最后会打开你的报告。
+2. **选择 Marmalade 怎么提问。** 没有 Marmalade 账户，三种方式可以在同一个项目里混用。
+
+   | | 回答来自 | 费用 |
+   | - | - | - |
+   | **你的编程智能体**：Claude Code、Codex 或 Gemini CLI | 智能体自己的模型，依据它所掌握的知识 | 除你的套餐外没有其他费用，无需密钥 |
+   | **一个 [Treg](https://treg.to) 密钥** | 买家使用的应用：ChatGPT、Gemini、Perplexity、Google AI Mode 和 AI Overviews、Copilot、Claude | 按回答计费，多数不到一美分 |
+   | **你自己的路由密钥**：OpenRouter 或你自己的 | 通过 API 调用任意模型 | 按你的路由服务的价格 |
+
+   编程智能体的回答不是 ChatGPT 应用的回答，所以报告把它们分开列出。只有 Treg 密钥能触达应用本身（[每种方式测的是什么](docs/own-key.md)）。
+3. **设置并做一次初步查看。** `marmalade start yoursite.com` 会查看你有什么。已登录 Claude Code、Codex 或 Gemini CLI 但没有密钥时，它会提议使用该智能体（也可以用 `--engine claude_code`、`codex` 或 `gemini_cli` 直接指定）；有 Treg 密钥时，它会要求你输入密钥，输入内容不会显示，并把密钥保存在项目的 `.env` 文件中。你确认后，它会根据你的首页起草竞争对手和约 25 个问题。然后它会提供一次初步查看：用你的智能体问 10 个问题，或者有密钥时在 ChatGPT、Google AI Overviews 和 Perplexity 上问 10 个问题，约 5 美分。每个花钱的步骤之前它都会先询问你，最后会打开你的报告。
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/no-key-dark.svg">
+    <img src="docs/no-key-light.svg" width="1100" alt="没有 Treg 密钥、机器上有 Claude Code 时运行 marmalade start：它提议使用 Claude Code，用它起草 5 个竞争对手和 25 个问题，在你自己的套餐上问 10 个问题，不产生 Treg 费用，并写出你的报告。Codex 和 Gemini CLI 的做法相同。">
+  </picture>
+</p>
+
 4. **检查草稿，然后扫描全部。** `start` 会创建一个项目文件夹 `marmalade-yoursite-com`。阅读其中的 `marmalade.toml`，这个文件列出你的品牌、竞争对手和问题。改掉它判断错的竞争对手，删掉没有买家会问的问题。然后：
 
    ```bash
@@ -87,11 +103,11 @@ pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.svg">
-    <img src="docs/how-it-works-light.svg" width="1100" alt="你的问题通过 Treg 发往七个 AI 引擎。每条回答都存储在你的机器上。根据这些回答，你会得到报告、计划和一个供你的智能体使用的 MCP 服务器。">
+    <img src="docs/how-it-works-light.svg" width="1100" alt="你的问题有三种提问方式：你已有的编程智能体，无需密钥；Treg 密钥，用于买家使用的应用，例如 ChatGPT、Gemini 和 Google；或你自己的路由密钥，通过 API 调用任意模型。每条回答都存储在你的机器上。根据这些回答，你会得到报告、计划和一个供你的智能体使用的 MCP 服务器。">
   </picture>
 </p>
 
-Marmalade 通过 Treg 发出每个问题，并把完整回答存储在你的机器上。从得分到计划，其余一切都由这些已存的回答得出。每条回答只由 Jev 评分一次，通过同一个 Treg 密钥，模型的版本会和评分一起存储（[它被问了什么，逐字列出](docs/judging.md)）。
+Marmalade 按你选择的方式提出每个问题，并把完整回答存储在你的机器上。从得分到计划，其余一切都由这些已存的回答得出，报告会说明每条回答是怎么问的：应用（App）、API 或编程智能体（Coding agent）。使用 Treg 或 OpenRouter 密钥时，每条回答只由 Jev 评分一次，模型的版本会和评分一起存储（[它被问了什么，逐字列出](docs/judging.md)）。
 
 <p align="center">
   <picture>
@@ -217,7 +233,7 @@ claude mcp add marmalade -- marmalade -C /path/to/project mcp
 
 ## 费用
 
-你只需为调用向 Treg 付费，没有其他费用。下面是 `marmalade doctor`（设置检查）和 `--dry-run` 使用的每条回答的估算价：
+使用编程智能体，除了你已有的套餐，不花任何钱。要追踪买家使用的应用，你只需为调用向 Treg 付费，没有其他费用。下面是 `marmalade doctor`（设置检查）和 `--dry-run` 使用的每条回答的估算价：
 
 | 引擎 | 每条回答 |
 | - | - |
@@ -230,12 +246,12 @@ claude mcp add marmalade -- marmalade -C /path/to/project mcp
 
 前六个引擎各问 50 个问题，共 300 条回答，每次扫描约 $1.12。每周一次，每月约 $4.80；每天一次，每月约 $34。Claude 默认关闭，因为一条 Claude 回答的费用比其他六个引擎加起来还多。Treg 会报告每次调用的实际费用，Marmalade 按每条回答存储。`marmalade.toml` 中的 `max_cost` 为一次扫描设上限：只有估算价仍在上限之内，才会发起调用。2026 年 11 月 26 日用真实调用测得的价格，以及每个引擎对应的 Treg 工具，见 [docs/engines.md](docs/engines.md)。
 
-有四条命令会花钱，每一条在发起任何调用之前都会说明费用：
+有五条命令可能会花钱，每一条在发起任何调用之前都会说明费用，以及由谁收费：
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/costs-dark.svg">
-    <img src="docs/costs-light.svg" width="900" alt="scan、run、volume 和 init --site 通过 Treg 付费，并会先说明费用；其他所有命令和所有 MCP 工具都是免费的，max_cost 为每次扫描设上限。">
+    <img src="docs/costs-light.svg" width="900" alt="scan、run、volume、init --site 和 draft 可能会花钱，并会先说明费用以及由谁收费。编程智能体不产生 Treg 费用：它用你自己的套餐。其他所有命令和所有 MCP 工具都是免费的，max_cost 为每次扫描设上限。">
   </picture>
 </p>
 
@@ -298,9 +314,10 @@ Marmalade 从这里接手：同样的问题每周在七个引擎上问一遍，�
 
 ## 哪些内容会离开你的机器
 
-Marmalade 没有自己的服务器，没有账户，也没有遥测。它发起九种调用，全部通过 [Treg 的目录](https://treg.to/catalog)，用一个密钥：七个引擎、评分和 AI 搜索量。
+Marmalade 没有自己的服务器，没有账户，也没有遥测。你的问题发往哪里，取决于你怎么提问：
 
-- 你的问题、国家和语言会发给 Treg，由 Treg 转给每个引擎。
+- 你机器上的编程智能体会把它们发给它的厂商（Anthropic、OpenAI 或 Google），使用的是你在该智能体上的账户。不会附带 Marmalade 的任何密钥。
+- 使用 Treg 密钥时，你的问题、国家和语言会发给 Treg，由 Treg 转给每个引擎。
 - 评分会把问题、回答、品牌名称和你的事实文件通过 Treg 发给 Jev。
 - `init --site` 会读取你的首页，`volume` 会发送你的主题和品牌名称，只有在你设置了 webhook 时，Slack、Discord 或 Teams 才会收到消息。
 - `draft` 会把页面简报和你的事实文件通过 Treg 发给 Claude，或发给你电脑上的编码智能体，而且只在你运行它时。
@@ -310,11 +327,11 @@ Marmalade 没有自己的服务器，没有账户，也没有遥测。它发起�
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/data-flow-dark.svg">
-    <img src="docs/data-flow-light.svg" width="900" alt="你的问题只通过 Treg 到达七个 AI 回答引擎，回答再回到本地数据库。评分、搜索量和 init --site 会多发送一点内容，Slack、公开网页和服务器日志是可选的，并且没有 Marmalade 服务器、账户或遥测。">
+    <img src="docs/data-flow-light.svg" width="900" alt="你的问题有三种提问方式：通过你的编程智能体发给它的厂商（用你的账户），通过 Treg 发给买家使用的应用，或通过你自己的路由服务。回答再回到本地数据库。评分、搜索量和 init --site 会多发送一点内容，Slack、公开网页和服务器日志是可选的，并且没有 Marmalade 服务器、账户或遥测。">
   </picture>
 </p>
 
-更多关于 Treg：
+更多关于 Treg，针对各应用自己的回答：
 
 - [treg.to/pricing](https://treg.to/pricing) - 每次调用的费用
 - [treg.to/docs](https://treg.to/docs) - 密钥和调用如何运作
@@ -347,6 +364,6 @@ Marmalade 提供计划、简报、给你的智能体的说明、你要求时的�
 
 ## 项目中的文件
 
-`marmalade.toml` 列出你的品牌、竞争对手、引擎和问题，每个问题是一个 `[[prompt]]` 条目。`facts.md` 保存关于你产品的真实情况，这样错误的回答才能被发现。`marmalade.db` 保存所有被问过和被回答过的内容，`marmalade export` 会把它导出为 CSV。你的 Treg 密钥保存在 `.env` 中。
+`marmalade.toml` 列出你的品牌、竞争对手、引擎和问题，每个问题是一个 `[[prompt]]` 条目。`facts.md` 保存关于你产品的真实情况，这样错误的回答才能被发现。`marmalade.db` 保存所有被问过和被回答过的内容，`marmalade export` 会把它导出为 CSV。你加入的任何密钥，无论是 Treg 的还是你的路由服务的，都保存在 `.env` 中。
 
 [快速开始](docs/quickstart.md) - [故障排查](docs/troubleshooting.md) - [更新日志](CHANGELOG.md) - [参与贡献](CONTRIBUTING.md) - [安全](SECURITY.md) - [隐私](PRIVACY.md) - MIT 许可。

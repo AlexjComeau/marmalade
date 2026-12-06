@@ -471,5 +471,13 @@ class NoKey(unittest.TestCase):
             self.assertIn("Would ask for", run("-C", d, "scan", "--sample", "2", "--dry-run")[1])   # pricing needs no key
 
 
+    def test_the_command_list_fits_a_screen(self):
+        names = [name for _, commands in cli.COMMANDS for name, _, _ in commands]
+        self.assertEqual(sorted(cli.SHORT), sorted(names))                      # every command has its one line, and no stale ones
+        self.assertTrue(all(len(line) <= 60 for line in cli.SHORT.values()), [n for n, line in cli.SHORT.items() if len(line) > 60])
+        self.assertTrue(all(len(line) <= 100 for line in cli.overview().splitlines() if "https://" not in line))
+        self.assertIn("coding agent you already have", cli.overview())
+
+
 if __name__ == "__main__":
     unittest.main()

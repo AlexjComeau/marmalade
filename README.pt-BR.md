@@ -34,17 +34,19 @@ https://github.com/user-attachments/assets/89be7be2-8307-465d-964a-f535dbd8c31f
 
 **O Marmalade faz ao ChatGPT, ao Gemini, ao Perplexity e a outros quatro mecanismos de IA as perguntas que os seus
 compradores fazem e mostra quais marcas eles recomendam.** Depois entrega um plano ranqueado de páginas para
-escrever ou corrigir, para que eles citem você também.
+escrever ou corrigir, para que eles citem você também. Comece sem chave, pelo agente de código que você já tem,
+Claude Code, Codex ou Gemini CLI, e adicione uma chave quando quiser as respostas dos próprios apps.
 
 Como configurar no Claude Code, do início ao fim (1:37):
 
 https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
 
 Para AEO (otimização para mecanismos de resposta), é uma alternativa open source ao Profound, ao Peec AI e ao Jam. Ele roda na sua máquina e guarda todas as
-respostas. Você paga só pelas chamadas de API: cerca de **$4.80 por mês** para 50 perguntas em seis mecanismos toda semana.
+respostas. Uma primeira olhada pelo seu agente de código não custa nada além do plano que você já tem. Para rastrear
+os apps que os compradores usam, você paga só pelas chamadas de API: cerca de **$4.80 por mês** para 50 perguntas em seis mecanismos toda semana.
 O plano de entrada do Jam lista o mesmo rastreamento a $144 por mês ([todos os planos comparados](docs/compare.md)).
 
-Cada resposta é avaliada pelo [Jev](docs/judging.md), um modelo de decisão da TypeSafe, por cerca de $0.0001 a
+Com uma chave do Treg ou do OpenRouter, cada resposta é avaliada pelo [Jev](docs/judging.md), um modelo de decisão da TypeSafe, por cerca de $0.0001 a
 resposta. O Jev decide a quais marcas uma resposta realmente se refere, para que uma palavra comum, ou outra empresa com o seu
 nome, não conte como sua. Ele também avalia como a resposta descreve cada marca, qual delas ela
 recomenda e se ela acerta os seus fatos. O Jev devolve rótulos e probabilidades, nunca texto
@@ -72,17 +74,30 @@ remova com `pipx uninstall marmalade-ai`. As notas sobre Windows estão no [FAQ]
 
 1. **Confira seu site, de graça.** `marmalade audit yoursite.com` mostra se os bots de IA conseguem ler o seu site.
    Não precisa de chave nem de projeto.
-2. **Pegue uma chave do Treg.** O Marmalade acessa cada mecanismo pelo [Treg](https://treg.to), um serviço que dá
-   a você uma chave e uma fatura para todos eles. Você se cadastra e paga lá, por resposta. Não há conta do
-   Marmalade. Em 26 November 2026, uma conta nova verificada do Treg vinha com $1.00 de crédito grátis, o suficiente para
-   cerca de vinte primeiras olhadas.
-   Já tem uma chave do OpenRouter, ou um agente de código como o Claude Code? O Marmalade pode
-   [perguntar por eles](docs/own-key.md) sem chave do Treg.
-3. **Configure e dê uma primeira olhada.** `marmalade start yoursite.com` pede a sua chave com a digitação
-   oculta e a salva no arquivo `.env` do projeto. Depois que você disser sim, ele monta um rascunho com os seus concorrentes e cerca de
-   25 perguntas a partir da sua página inicial, por menos de um centavo. Em seguida oferece uma primeira olhada: 10 perguntas no
-   ChatGPT, no Google AI Overviews e no Perplexity, por cerca de 5 centavos. Ele pergunta antes de cada etapa paga e
-   abre o seu relatório no final.
+2. **Escolha como o Marmalade pergunta.** Não há conta do Marmalade, e você pode misturar as três formas em um mesmo projeto.
+
+   | | O que responde | Quanto custa |
+   | - | - | - |
+   | **Seu agente de código**: Claude Code, Codex ou Gemini CLI | o modelo do próprio agente, a partir do que ele sabe | nada além do seu plano, sem chave |
+   | **Uma chave do [Treg](https://treg.to)** | os apps que os compradores usam: ChatGPT, Gemini, Perplexity, Google AI Mode e AI Overviews, Copilot, Claude | por resposta, a maioria por menos de um centavo |
+   | **Sua chave de roteador**: OpenRouter ou a sua | qualquer modelo por API | os preços do seu roteador |
+
+   As respostas de um agente de código não são as do app do ChatGPT, então o relatório as mantém separadas.
+   Só uma chave do Treg chega aos apps em si ([o que cada forma mede](docs/own-key.md)).
+3. **Configure e dê uma primeira olhada.** `marmalade start yoursite.com` descobre o que você tem. Com o Claude
+   Code, o Codex ou o Gemini CLI conectado e sem chave, ele oferece usar o agente (`--engine claude_code`, `codex` ou `gemini_cli` o escolhe); com uma chave do Treg, pede a
+   chave com a digitação oculta e a salva no arquivo `.env` do projeto. Depois que você disser sim, ele monta um
+   rascunho com os seus concorrentes e cerca de 25 perguntas a partir da sua página inicial. Em seguida oferece
+   uma primeira olhada: 10 perguntas no seu agente, ou no ChatGPT, no Google AI Overviews e no Perplexity por
+   cerca de 5 centavos com uma chave. Ele pergunta antes de cada etapa que gasta e abre o seu relatório no final.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/no-key-dark.svg">
+    <img src="docs/no-key-light.svg" width="1100" alt="marmalade start sem chave do Treg e com o Claude Code na máquina: ele oferece o Claude Code, monta com ele 5 concorrentes e 25 perguntas, faz 10 perguntas no seu próprio plano sem custo do Treg e escreve o seu relatório. O Codex e o Gemini CLI funcionam do mesmo jeito.">
+  </picture>
+</p>
+
 4. **Revise o rascunho e depois escaneie tudo.** O `start` cria uma pasta de projeto, `marmalade-yoursite-com`. Leia
    o `marmalade.toml` dela, o arquivo que lista a sua marca, os concorrentes e as perguntas. Corrija qualquer concorrente que ele tenha
    errado e corte as perguntas que nenhum comprador faria. Depois:
@@ -114,13 +129,14 @@ olhada, plano e briefing, estão definidas no [glossário](docs/glossary.md).
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.svg">
-    <img src="docs/how-it-works-light.svg" width="1100" alt="Suas perguntas passam pelo Treg até sete mecanismos de IA. Cada resposta fica guardada na sua máquina. A partir das respostas você recebe o relatório, o plano e um servidor MCP para o seu agente.">
+    <img src="docs/how-it-works-light.svg" width="1100" alt="Suas perguntas são feitas de uma de três formas: por um agente de código que você já tem, sem chave; com uma chave do Treg, para os apps que os compradores usam, como ChatGPT, Gemini e Google; ou com uma chave de roteador sua, para qualquer modelo por API. Cada resposta fica guardada na sua máquina. A partir das respostas você recebe o relatório, o plano e um servidor MCP para o seu agente.">
   </picture>
 </p>
 
-O Marmalade envia cada pergunta pelo Treg e guarda a resposta completa na sua máquina. Todo o resto,
-das notas ao plano, é calculado a partir dessas respostas guardadas. Cada resposta é avaliada uma vez pelo Jev,
-pela mesma chave do Treg, e a versão do modelo é guardada junto com a nota
+O Marmalade faz cada pergunta da forma que você escolheu e guarda a resposta completa na sua máquina. Todo o resto,
+das notas ao plano, é calculado a partir dessas respostas guardadas, e o relatório diz de que forma cada resposta
+foi feita: App, API ou Coding agent. Com uma chave do Treg ou do OpenRouter, cada resposta é avaliada uma vez pelo
+Jev, e a versão do modelo é guardada junto com a nota
 ([o que o Jev recebe, palavra por palavra](docs/judging.md)).
 
 <p align="center">
@@ -306,7 +322,8 @@ e a lista completa de ferramentas: [docs/agent.md](docs/agent.md).
 
 ## Quanto custa
 
-Você paga ao Treg pelas chamadas e mais nada. Estas são as estimativas por resposta que a verificação de configuração
+Um agente de código não custa nada além do plano que você tem com ele. Para os apps que os compradores usam, você
+paga ao Treg pelas chamadas e mais nada. Estas são as estimativas por resposta que a verificação de configuração
 (`marmalade doctor`) e `--dry-run` usam:
 
 | Mecanismo | Por resposta |
@@ -325,12 +342,12 @@ seis mecanismos juntos. O Treg informa o custo real de cada chamada, e o Marmala
 Os preços medidos, de chamadas reais em 26 November 2026, e a ferramenta do Treg de cada mecanismo estão em
 [docs/engines.md](docs/engines.md).
 
-Quatro comandos gastam dinheiro, e cada um diz quanto custa antes de chamar qualquer coisa:
+Cinco comandos podem gastar dinheiro, e cada um diz quanto custa, e quem cobra, antes de chamar qualquer coisa:
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/costs-dark.svg">
-    <img src="docs/costs-light.svg" width="900" alt="scan, run, volume e init --site são pagos pelo Treg e dizem primeiro quanto custam; todos os outros comandos e todas as ferramentas MCP são grátis, e max_cost limita todo scan.">
+    <img src="docs/costs-light.svg" width="900" alt="scan, run, volume, init --site e draft podem custar dinheiro e dizem primeiro quanto custam e quem cobra. Um agente de código não custa nada do Treg: roda no seu próprio plano. Todos os outros comandos e todas as ferramentas MCP são grátis, e max_cost limita todo scan.">
   </picture>
 </p>
 
@@ -414,11 +431,11 @@ Se você também constrói sistemas de crescimento, quero saber o que você rast
 
 ## O que sai da sua máquina
 
-O Marmalade não tem servidor próprio, nem conta, nem telemetria. Ele faz nove tipos de chamada, todas
-pelo [catálogo do Treg](https://treg.to/catalog) com uma única chave: os sete mecanismos, a avaliação e o volume de busca
-em IA.
+O Marmalade não tem servidor próprio, nem conta, nem telemetria. Para onde vão as suas perguntas depende de como você pergunta:
 
-- Suas perguntas, país e idioma vão para o Treg, que os repassa a cada mecanismo.
+- Um agente de código na sua máquina as envia ao seu criador (Anthropic, OpenAI ou Google), na sua própria conta
+  desse agente. Nenhuma chave do Marmalade vai junto.
+- Com uma chave do Treg, suas perguntas, país e idioma vão para o Treg, que os repassa a cada mecanismo.
 - A avaliação envia a pergunta, a resposta, os nomes das marcas e o seu arquivo de fatos ao Jev, pelo Treg.
 - `init --site` lê a sua página inicial, `volume` envia os seus temas e nomes de marcas, e o Slack, o Discord ou o Teams
   recebem uma mensagem só se você definir um webhook.
@@ -430,11 +447,11 @@ Todo o resto fica na pasta do projeto. A lista completa está em [SECURITY.md](S
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/data-flow-dark.svg">
-    <img src="docs/data-flow-light.svg" width="900" alt="Suas perguntas chegam a sete mecanismos de resposta de IA somente pelo Treg, e as respostas voltam para um banco de dados local. A avaliação, o volume e o init --site enviam um pouco mais, o Slack, páginas públicas da web e logs de servidor são opcionais, e não há servidor, conta nem telemetria do Marmalade.">
+    <img src="docs/data-flow-light.svg" width="900" alt="Suas perguntas são feitas de uma de três formas: pelo seu agente de código até o criador dele, na sua conta; pelo Treg até os apps que os compradores usam; ou pelo seu próprio roteador. As respostas voltam para um banco de dados local. A avaliação, o volume e o init --site enviam um pouco mais, o Slack, páginas públicas da web e logs de servidor são opcionais, e não há servidor, conta nem telemetria do Marmalade.">
   </picture>
 </p>
 
-Mais sobre o Treg:
+Mais sobre o Treg, para as respostas dos próprios apps:
 
 - [treg.to/pricing](https://treg.to/pricing) - quanto custa cada chamada
 - [treg.to/docs](https://treg.to/docs) - como funcionam as chaves e as chamadas
@@ -446,6 +463,11 @@ Mais sobre o Treg:
 **Existe uma alternativa gratuita e open source aos rastreadores de visibilidade em IA pagos?** Sim. O Marmalade tem
 licença MIT e roda na sua máquina, sem assinatura. Você paga só pelas chamadas de API. Para uma única auditoria
 sem chave de API, experimente o OpenAEO do Jam. Mais ferramentas open source estão em [docs/alternatives.md](docs/alternatives.md).
+
+**Quanto custa rastrear a visibilidade de uma marca na busca com IA?** Com o Marmalade, nada além do seu plano, por
+um agente de código que você já tem. Para os apps que os compradores usam, cerca de $1.12 por scan de 50 perguntas
+em seis mecanismos: cerca de $4.80 por mês toda semana, cerca de $34 todo dia. Não há assinatura; o custo são as
+chamadas de API, e o preço de cada scan aparece antes de ele rodar.
 
 **Como fica o custo em uma escala maior?** A diferença diminui conforme o volume cresce. Com 1,000 perguntas por dia,
 a conta de API é dinheiro de verdade. Todos os planos, o método e o que os preços dos rastreadores pagos compram e o Marmalade
@@ -478,7 +500,7 @@ Agendador de Tarefas do Windows ou uma GitHub Action.
 
 `marmalade.toml` lista a sua marca, os concorrentes, os mecanismos e as perguntas; cada pergunta é uma entrada
 `[[prompt]]`. `facts.md` guarda o que é verdade sobre o seu produto, para que uma resposta errada possa ser detectada. `marmalade.db`
-guarda tudo o que foi perguntado e respondido, e `marmalade export` o grava em CSV. A sua chave do Treg fica no
-`.env`.
+guarda tudo o que foi perguntado e respondido, e `marmalade export` o grava em CSV. Qualquer chave que você adicionar, do Treg ou do seu
+roteador, fica no `.env`.
 
 [Início rápido](docs/quickstart.md) - [Solução de problemas](docs/troubleshooting.md) - [Changelog](CHANGELOG.md) - [Contribuindo](CONTRIBUTING.md) - [Segurança](SECURITY.md) - [Privacidade](PRIVACY.md) - Licença MIT.

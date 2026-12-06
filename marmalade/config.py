@@ -46,7 +46,7 @@ url = ""                     # where you publish the report, if anywhere: the Sl
 title = ""                   # a line under the report's heading, such as "Prepared for Acme by Bright Agency"; `marmalade overview` shows it too
 language = ""                # the report's own language: en, es, fr, de, pt, ja or zh. Empty means the [scan] language above
 
-# Treg (treg.to) is the service that asks the AI engines for you. Your key goes in .env, not here.
+# For the engines asked through Treg (treg.to): the apps buyers use. Your key goes in .env, not here.
 [treg]
 tag = "marmalade"            # shows up in your Treg usage report
 

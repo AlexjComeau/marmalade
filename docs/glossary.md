@@ -2,7 +2,9 @@
 
 Each entry is one or two sentences. The guides link here the first time they use one of these words.
 
-**Treg.** The service ([treg.to](https://treg.to)) Marmalade uses to ask each AI engine. You sign up there, make one key and pay per answer, and there is no Marmalade account.
+**Treg.** The service ([treg.to](https://treg.to)) Marmalade uses to ask the apps buyers use: ChatGPT, Gemini, Perplexity, Google AI Mode and AI Overviews, Copilot and Claude. You sign up there, make one key and pay per answer, and there is no Marmalade account.
+
+**Coding agent.** Claude Code, Codex or Gemini CLI on your own machine, asked through its own command on the plan you already have, with no key and no Treg cost. It answers from what its model knows, so the report labels its answers "Coding agent" and keeps them apart from the apps' answers. `marmalade start yoursite.com --engine claude_code` sets up a project this way.
 
 **Jev.** The model that grades each answer: which brand it really means, how it describes each one, which one it recommends and whether it gets your facts right. TypeSafe makes it, Marmalade reaches it through Treg, it costs about $0.0001 an answer and it is on by default ([how it works](judging.md)).
 

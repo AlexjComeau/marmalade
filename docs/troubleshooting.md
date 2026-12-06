@@ -18,8 +18,19 @@ written as text where a list is expected (`aliases = ["Acme CRM"]`). Fix the lin
 
 ## "TREG_TOKEN is not set"
 
+No key is needed to start if Claude Code, Codex or Gemini CLI is on this machine:
+`marmalade start yoursite.com --engine claude_code`. For the apps buyers use, a Treg key is needed.
+
 Marmalade looks for the key in the environment, then in a `.env` file in the project folder. Put
 `TREG_TOKEN=your-key` in `.env` next to `marmalade.toml`. `marmalade doctor` says whether it was found.
+
+## "Claude Code is on this machine but not signed in", or "gave no answer"
+
+The coding agent is installed but cannot answer. Run it once on its own (`claude`, `codex` or `gemini`) and sign
+in, then run `marmalade start yoursite.com --engine claude_code` (or `codex`, `gemini_cli`) again. Claude Code
+signs in apart from the Claude desktop app, so being signed in there does not sign in the `claude` command.
+Marmalade checks Claude Code's sign-in for free before it offers it; for Codex and Gemini CLI the first call
+shows the agent's own reason when it fails, such as "Not logged in".
 
 ## "OPENROUTER_API_KEY is not set", or a router refused the key
 

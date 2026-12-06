@@ -412,16 +412,16 @@ def _first_look_price():
     return 10 * sum(engines.ENGINES[e]["est"] for e in build.FIRST_LOOK)
 
 
+
 def start_screen():
     """What plain `marmalade` shows outside a project: three steps, not the whole command list."""
     rows = [("1. Check your site, free", "marmalade audit yoursite.com"),
-            ("2. Set up tracking, under a cent", "marmalade start yoursite.com"),
-            (f"3. See who AI names, about {_usd(_first_look_price())}", "the same command offers it, then opens your report")]
+            ("2. Set up tracking", "marmalade start yoursite.com"),
+            ("3. See who AI names", f"the same command offers it: on your coding agent's plan, or about {_usd(_first_look_price())} with a Treg key")]
     width = max(len(a) for a, _ in rows) + 3
     return "\n".join(["Marmalade: find out which brands AI recommends to your buyers.", "", "Start in 3 steps:"]
                      + [f"  {a:<{width}}{b}" for a, b in rows]
-                     + ["", "Treg (treg.to) is the service that asks the AI engines for you. You pay it per answer, usually under a cent.",
-                        "`marmalade start` asks before it spends anything. To look around with no key: marmalade demo",
+                     + ["", ASKS, "To look around first, with nothing to set up: marmalade demo",
                         "Every command: marmalade --help"])
 
 
@@ -582,11 +582,15 @@ def _start(args, db):
     if need_key:
         folder.mkdir(parents=True, exist_ok=True)
         _ignore_env(folder)                     # .env is kept out of git before there is a key in it
-        print("\nYour Treg key. Marmalade uses Treg to ask each AI engine your questions. One Treg key covers all of them, "
-              "and you pay per answer. Most answers cost under a cent. Get a key at https://treg.to.")
         ready = [e for e in engines.LOCAL if engines.local_ready(e)] if not cfg else []     # a new project can start on a coding agent instead
         signed_out = [e for e in ready if engines.local_signed_in(e) is False]
         ready = [e for e in ready if e not in signed_out]
+        if live and ready and _yes(f"\n{engines.ENGINES[ready[0]]['label']} is on this machine. {_agent_offer(ready[0])} Use it?"):
+            agent, need_key = ready[0], False   # no key: the coding agent here drafts and answers
+            again += f" --engine {agent}"
+    if need_key:
+        print("\nYour Treg key. A Treg key asks the apps your buyers use, ChatGPT, Gemini, Perplexity, Google's AI answers and Copilot, "
+              "with one key and one bill. You pay per answer, most under a cent. Get a key at https://treg.to.")
         also = _own_route()
         if also and not (live and ready):
             print(also)
@@ -602,10 +606,6 @@ def _start(args, db):
             if ready:
                 print(f"No key yet? Run `{human}{agents} --engine {ready[0]}` in your own terminal. {_agent_offer(ready[0])}")
             return 0
-        if ready and _yes(f"\nNo key yet? {engines.ENGINES[ready[0]]['label']} is on this machine. {_agent_offer(ready[0])} Use it?"):
-            agent, need_key = ready[0], False
-            again += f" --engine {agent}"
-    if need_key:
         print(f"Paste it here, not into a chat. The typing stays hidden, and the key is saved to {env} on this machine. "
               "Marmalade sends it only to Treg.")
         key = _read_key()
@@ -1048,10 +1048,56 @@ COMMANDS = [
 ]
 
 
+# One line per command for `marmalade --help`, so the whole list fits on a screen. The full description is in
+# `marmalade COMMAND --help` and docs/commands.md.
+SHORT = {
+    "start": "the guided setup: your project, a first look, your report",
+    "demo": "a made-up project and its report, free, no network",
+    "overview": "one page across several project folders",
+    "init": "write marmalade.toml and facts.md here",
+    "connect": "set up Claude Code, Cursor and VS Code for this project",
+    "doctor": "check the setup and price a scan",
+    "cost": "price any setup, no project needed",
+    "scan": "ask every question on every engine and keep the answers",
+    "run": "scan, check the site, write the plan and the report",
+    "volume": "how often people ask AI about your topics (paid)",
+    "traffic": "AI bots and AI visitors in your server logs, free",
+    "audit": "can AI bots read your site? Free, no key",
+    "llms-txt": "draft an llms.txt for your site, free",
+    "rescore": "re-read stored answers after a config change",
+    "status": "where the project stands and what to run next",
+    "card": "a shareable image of who AI names",
+    "summary": "six plain lines for someone who skips the report",
+    "badge": "a README badge: how often AI names you",
+    "report": "write marmalade-report.html",
+    "changes": "what moved since the last scan",
+    "discover": "brands the answers name that you do not track yet",
+    "export": "everything as CSV files",
+    "analyse": "read the stored answers and write the plan",
+    "next": "the few things worth doing now",
+    "plan": "what to fix, most important first",
+    "action": "one action, with instructions for your agent",
+    "brief": "a page brief for one action",
+    "draft": "a first draft of the page for one action",
+    "check": "compare a draft with its brief",
+    "why": "what the cited pages have that yours lacks",
+    "verify": "did the work you shipped change the answers?",
+    "suggest": "a brief for your agent to draft questions",
+    "add-prompt": "track one more question, or a list of them",
+    "add-competitor": "track one more competitor",
+    "schedule": "put `marmalade run` on a timer",
+    "notify": "post the latest report to Slack, Discord or Teams",
+    "slack": "post the latest report to Slack",
+    "mcp": "the MCP server your agent starts",
+}
+ASKS = ("Marmalade asks AI engines your buyers' questions through a coding agent you already have\n"
+        "(Claude Code, Codex or Gemini CLI, no key), a Treg key for the apps buyers use (ChatGPT,\n"
+        "Gemini, Perplexity, Google, Copilot), or a router key of your own. It asks before it spends.")
+
+
 def overview():
     """The grouped command list shown by `marmalade --help`."""
-    lines = ["Marmalade: find out which brands AI recommends to your buyers.", "",
-             "Treg (treg.to) is the service that asks the AI engines for you. You pay it per answer, usually under a cent.", "",
+    lines = ["Marmalade: find out which brands AI recommends to your buyers.", "", ASKS, "",
              "New here? Four commands cover most days:",
              "  marmalade demo                 look around a made-up project, free",
              "  marmalade start yoursite.com   set up your own; it asks before it spends",
@@ -1059,7 +1105,7 @@ def overview():
              "  marmalade next                 the few things worth doing now", ""]
     for section, commands in COMMANDS:
         lines.append(section + ":")
-        lines += [f"  {name:<11} {what}" for name, what, _ in commands]
+        lines += [f"  {name:<15}{SHORT.get(name, what)}" for name, what, _ in commands]
         lines.append("")
     lines.append(f"`marmalade COMMAND --help` explains one command. Guides: {DOCS}quickstart.md")
     return "\n".join(lines)

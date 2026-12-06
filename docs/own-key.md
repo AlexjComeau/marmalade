@@ -1,13 +1,14 @@
 # Your own key: a router or a coding agent, with no Treg key
 
-Marmalade asks seven engines through [Treg](https://treg.to) by default. There are two more ways to ask, and
-neither needs a Treg key:
+Marmalade asks AI engines one of three ways. A [Treg](https://treg.to) key reaches the apps buyers use. The other
+two need no Treg key:
 
+- **A coding agent on your machine.** Claude Code, Codex and Gemini CLI answer on the plan you already pay for.
+  `marmalade start yoursite.com --engine claude_code` sets up a whole project this way, and `start` offers it
+  when it finds a signed-in agent and no key. [Engines](engines.md) covers them.
 - **A router of your own.** If you have a key for [OpenRouter](https://openrouter.ai), or any address that speaks
   the OpenAI chat format (LiteLLM, a gateway at work, Ollama or LM Studio on your machine), Marmalade can ask any
   model there. You pay the router, on the account you already have.
-- **A coding agent on your machine.** Claude Code, Codex and Gemini CLI answer on the plan you already pay for.
-  [Engines](engines.md) covers them.
 
 All three can sit in one project. The report keeps them apart, so the numbers never mix without saying so.
 

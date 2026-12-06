@@ -15,7 +15,8 @@ Nothing leaves until you run a command that needs it. Each line names the comman
   competitor names and domains, and your facts file go to Treg's judge tool.
 - **Demand** (`volume`): your topics, brand names and questions, to DataForSEO through Treg.
 - **Setup from a website** (`init --site`, `start`): your domain and product name, in one Perplexity call
-  through Treg.
+  through Treg. With `start --engine` (no key), your domain, product name and home page description go to
+  that coding agent on your machine instead, and so to its maker under your own plan.
 - **A first draft** (`draft`): the page brief and your facts file, to Claude through Treg. With `--engine
   claude_code`, `codex` or `gemini_cli` they go instead to that program on your machine, which uses your own
   account with its maker.

@@ -15,7 +15,7 @@ from .i18n import COUNTRY_NAMES, EN, Lang
 # and #131316 in dark) for neighbouring slots. Slot 1 is always you; competitors get blue, teal and violet. Blue and violet
 # are hard to tell apart for some colour-blind readers, so the fourth line is dashed and its swatch hollow: no line
 # relies on colour alone, and every line is also labelled at its end.
-LIGHT = ["#e26f00", "#3b82f6", "#14b8a6", "#8b5cf6"]
+LIGHT = ["#e26f00", "#3b82f6", "#0d9488", "#8b5cf6"]      # you stay Marmalade orange; every line is at least 3:1 on the light page
 DARK = ["#e26f00", "#3987e5", "#199e70", "#9085e9"]
 REPO = "https://github.com/AlexjComeau/marmalade"
 # brand/logo-mono.svg: the jar and the wordmark in one colour (currentColor), drawn as shapes so no font is needed.
@@ -35,7 +35,7 @@ LOGO_PATHS = ('<path fill="currentColor" fill-rule="evenodd" transform="translat
 LOGO = f'<svg viewBox="0 0 {LOGO_W} 148" role="img" aria-label="Marmalade">{LOGO_PATHS}</svg>'
 
 CSS = """
-:root{--page:#fafafa;--surface:#ffffff;--ink:#09090b;--ink2:#52525b;--muted:#71717a;--grid:#e4e4e7;--axis:#d4d4d8;--accent:#e26f00;--accent-text:#c2410c;--bar:#909099;
+:root{--page:#fafafa;--surface:#ffffff;--ink:#09090b;--ink2:#52525b;--muted:#71717a;--grid:#e4e4e7;--axis:#d4d4d8;--accent:#e26f00;--accent-text:#c2410c;--bar:#82828c;
 --s1:%s;--s2:%s;--s3:%s;--s4:%s;--good:#15803d;--bad:#dc2626;--good-bg:#dcfce7;--bad-bg:#fee2e2;--chip:#f4f4f5;--shadow:0 1px 2px rgba(9,9,11,.05)}
 @media (prefers-color-scheme:dark){:root{--page:#09090b;--surface:#131316;--ink:#fafafa;--ink2:#a1a1aa;--muted:#8b8b94;--grid:#27272a;--axis:#3f3f46;--accent-text:#fb923c;--bar:#62626c;
 --s1:%s;--s2:%s;--s3:%s;--s4:%s;--good:#4ade80;--bad:#f87171;--good-bg:rgba(74,222,128,.13);--bad-bg:rgba(248,113,113,.15);--chip:#1f1f23;--shadow:none}}
@@ -50,7 +50,7 @@ main{max-width:1040px;margin:0 auto;padding:32px 16px 64px}h1{font-size:30px;fon
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%%;font-size:14px}th{text-align:left;color:var(--ink2);font-weight:500;font-size:12.5px;padding:6px 10px 6px 0;border-bottom:1px solid var(--axis);white-space:nowrap}
 td{padding:7px 10px 7px 0;border-bottom:1px solid var(--grid);vertical-align:top}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bar{display:inline-block;height:8px;border-radius:0 4px 4px 0;background:var(--bar);vertical-align:middle;min-width:2px}.bar.me{background:var(--s1)}
-.barcell{width:28%%;min-width:100px}.you{font-size:11px;background:var(--chip);border:1px solid var(--grid);border-radius:999px;padding:0 7px;margin-left:6px;color:var(--ink2)}
+.barcell{width:28%%;min-width:100px}svg[tabindex]:focus-visible{outline:2px solid var(--s2);outline-offset:4px;border-radius:4px}.you{font-size:12px;background:var(--chip);border:1px solid var(--grid);border-radius:999px;padding:0 7px;margin-left:6px;color:var(--ink2)}
 .chip{display:inline-block;font-size:11.5px;background:var(--chip);color:var(--ink2);border:1px solid var(--grid);border-radius:999px;padding:0 8px;white-space:nowrap}.chip.good{background:var(--good-bg);color:var(--good);border-color:transparent}.chip.bad{background:var(--bad-bg);color:var(--bad);border-color:transparent}td.topic{min-width:10em}.nw{white-space:nowrap}.chart{overflow-x:auto}.chart svg{min-width:600px}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--ink2);margin:0 0 6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%%;margin-right:6px}
 i.ring{background:transparent!important;box-shadow:inset 0 0 0 2px var(--s4)}
@@ -117,7 +117,7 @@ def _trend(m, L=EN, key="trend", id_="trend", label="Share of answers naming eac
     top = min(1.0, (int(top * 10) + 1) / 10)
     x = lambda i: L_ + (W - L_ - R) * i / (len(rows) - 1)
     y = lambda v: T + (H - T - B) * (1 - v / top)
-    out = [f'<svg id="{id_}" viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{e(L(label))}">']
+    out = [f'<svg id="{id_}" viewBox="0 0 {W} {H}" width="100%" role="img" tabindex="0" aria-label="{e(L(label))}">']
     for k in range(0, int(top * 10) + 1, max(1, int(top * 10) // 4)):
         v = k / 10
         out.append(f'<line x1="{L_}" x2="{W - R}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="var(--grid)"/><text x="{L_ - 8}" y="{y(v) + 4:.1f}" text-anchor="end">{k * 10}%</text>')
@@ -152,12 +152,19 @@ def _trend(m, L=EN, key="trend", id_="trend", label="Share of answers naming eac
     legend = "".join(f'<span><i{" class=\"ring\"" if s == 3 else ""} style="background:var(--s{s + 1})"></i>{e(n)}</span>' for s, n in enumerate(names))
     data = json.dumps({"rows": rows, "names": names, "L": L_, "R": R, "W": W, "id": id_}).replace("<", "\\u003c")     # a name with </script> in it stays inside the script
     js = """<script>(function(){var d=%s,svg=document.getElementById(d.id),tip=document.getElementById('tip'),cross=document.getElementById(d.id+'-cross');
-svg.addEventListener('mousemove',function(ev){var b=svg.getBoundingClientRect(),px=(ev.clientX-b.left)/b.width*d.W,n=d.rows.length-1,
-i=Math.max(0,Math.min(n,Math.round((px-d.L)/(d.W-d.L-d.R)*n))),r=d.rows[i],cx=d.L+(d.W-d.L-d.R)*i/n;
+var n=d.rows.length-1,at=n;
+function show(i,x,y){var r=d.rows[i],cx=d.L+(d.W-d.L-d.R)*i/Math.max(n,1);at=i;
 cross.setAttribute('x1',cx);cross.setAttribute('x2',cx);cross.style.display='';
 tip.innerHTML='<b>'+r.day+'</b>'+d.names.map(function(n,s){return '<div><i'+(s===3?' class="ring"':'')+' style="background:var(--s'+(s+1)+')"></i>'+n.replace(/</g,'&lt;')+': '+(r[n]==null?'-':Math.round(r[n]*100)+'%%')+'</div>'}).join('');
-tip.style.display='block';tip.style.left=(ev.pageX+14)+'px';tip.style.top=(ev.pageY-10)+'px'});
-svg.addEventListener('mouseleave',function(){tip.style.display='none';cross.style.display='none'})})();</script>""" % data
+tip.style.display='block';tip.style.left=(x+14)+'px';tip.style.top=(y-10)+'px'}
+function hide(){tip.style.display='none';cross.style.display='none'}
+svg.addEventListener('mousemove',function(ev){var b=svg.getBoundingClientRect(),px=(ev.clientX-b.left)/b.width*d.W;
+show(Math.max(0,Math.min(n,Math.round((px-d.L)/(d.W-d.L-d.R)*n))),ev.pageX,ev.pageY)});
+svg.addEventListener('mouseleave',hide);svg.addEventListener('blur',hide);
+function key(i){var b=svg.getBoundingClientRect();show(i,window.scrollX+b.left+b.width*(d.L+(d.W-d.L-d.R)*i/Math.max(n,1))/d.W,window.scrollY+b.top+b.height/3)}
+svg.addEventListener('focus',function(){key(at)});
+svg.addEventListener('keydown',function(ev){var k={ArrowLeft:at-1,ArrowRight:at+1,Home:0,End:n}[ev.key];
+if(ev.key==='Escape'){hide();return}if(k===undefined)return;ev.preventDefault();key(Math.max(0,Math.min(n,k)))})})();</script>""" % data
     return f'<div class="legend">{legend}</div>' + "".join(out) + js
 
 

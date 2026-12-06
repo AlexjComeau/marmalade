@@ -36,11 +36,13 @@ https://github.com/AlexjComeau/marmalade
 
 ## Money
 
-Treg (treg.to) is the service that sends each question to the AI engines. The user pays it per answer
-with one key, and there is no Marmalade account. These commands make paid calls through Treg:
-`marmalade scan`, `marmalade run`, `marmalade volume`, and `marmalade init --site` without
-`--no-draft`. An engine named `api:MODEL` in `marmalade.toml` is asked through the user's own router instead, on
-that router's key and bill; the price line names who bills. Switching on `marmalade schedule` starts recurring paid scans too. Before running one, tell the user the command and its
+Marmalade asks each engine in `marmalade.toml` one of three ways, and there is no Marmalade account. The apps
+buyers use (ChatGPT, Gemini, Perplexity, Google's AI answers, Copilot, Claude) are asked through Treg (treg.to),
+paid per answer with one key. An engine named `api:MODEL` is asked through the user's own router, on that
+router's key and bill. `claude_code`, `codex` and `gemini_cli` are coding agents on this machine, on the user's
+own plan with them, with no key and no Treg cost. These commands can spend: `marmalade scan`, `marmalade run`,
+`marmalade volume`, `marmalade draft`, and `marmalade init --site` without `--no-draft`; the price line names
+who bills. Switching on `marmalade schedule` starts recurring paid scans too. Before running one, tell the user the command and its
 price (`marmalade scan --dry-run --json` or `marmalade doctor --json` prints it) and wait for a yes.
 `marmalade start` asks the user y/N in their terminal before each paid step. When you run it, add
 `--no-input`: it then asks nothing, spends nothing, and prints the next command and its price. Never

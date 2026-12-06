@@ -12,10 +12,16 @@ Jev, first look, the plan, brief) are defined in [docs/glossary.md](docs/glossar
    their site for free with the site audit: `marmalade audit THEIR-DOMAIN`. When it finds no llms.txt,
    `marmalade llms-txt THEIR-DOMAIN` drafts one from the sitemap, also free.
 3. The quickest setup is `marmalade start THEIR-DOMAIN`, and it is theirs to run, in their own terminal.
-   - It asks for their Treg key with the typing hidden and saves it in the project's `.env`. Treg
-     (treg.to) is the service that asks each AI engine; one key covers them all, paid per answer.
-   - After a yes, it drafts their competitors and about 25 questions for under a cent, then offers a
-     first look (10 questions on three engines, about 5 cents) and opens the report.
+   - Marmalade asks AI engines one of three ways: a coding agent on their machine (Claude Code, Codex or
+     Gemini CLI, on their own plan, no key), a Treg key (treg.to) for the apps buyers use, paid per answer,
+     or a router key of their own.
+   - With no key and a signed-in coding agent, `start` offers the agent; `marmalade start THEIR-DOMAIN --engine claude_code`
+     (or `codex`, `gemini_cli`) picks it without asking. A coding agent's answers are its model's, not the
+     ChatGPT app's, and the report keeps them apart. Say so when you show the results.
+   - Otherwise it asks for their Treg key with the typing hidden and saves it in the project's `.env`.
+   - After a yes, it drafts their competitors and about 25 questions (on the agent, or under a cent through
+     Treg), then offers a first look (10 questions on the agent, or on three engines for about 5 cents) and
+     opens the report.
    - If you can open a terminal on their machine, start it there rather than handing the command back.
    - If you run it yourself, add `--no-input`. It then asks nothing, makes no paid call, and prints the
      next command with its price. Never answer its questions for the user.
@@ -37,12 +43,12 @@ Jev, first look, the plan, brief) are defined in [docs/glossary.md](docs/glossar
 
 ## Money
 
-Paid calls go through Treg, and only these commands make them: `marmalade scan`, `marmalade run`,
-`marmalade volume`, `marmalade init --site` without `--no-draft`, `marmalade draft` unless `--engine` names a
-coding agent on this machine, and the runs a `marmalade schedule` timer starts. An engine named `api:MODEL` in
-`marmalade.toml` is asked through the user's own router instead, on that router's key and bill, and the price line
-names who bills ([docs/own-key.md](docs/own-key.md)). Before each one, tell the user the command and its price, and
-wait for a yes.
+Only these commands can spend: `marmalade scan`, `marmalade run`, `marmalade volume`, `marmalade init --site`
+without `--no-draft`, `marmalade draft`, and the runs a `marmalade schedule` timer starts. Who bills depends on the
+engine: Treg for the app engines, the user's own router for an engine named `api:MODEL`, and the user's own plan
+for a coding agent (`claude_code`, `codex`, `gemini_cli`), which costs no Treg money. The price line names who
+bills ([docs/own-key.md](docs/own-key.md)). Before each one that costs money, tell the user the command and its
+price, and wait for a yes. A scan through their coding agent uses their plan: ask before that too.
 
 - `marmalade scan --dry-run` prices a scan, and `run` costs what its scan costs.
 - `marmalade volume --dry-run` prices a volume refresh. Drafting with `init --site` costs under a cent.

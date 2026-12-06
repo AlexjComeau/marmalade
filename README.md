@@ -32,19 +32,21 @@ https://github.com/user-attachments/assets/89be7be2-8307-465d-964a-f535dbd8c31f
 
 **Marmalade is an open source AI visibility tracker. It asks ChatGPT, Gemini, Perplexity and four other AI
 engines the questions your buyers ask, and shows you which brands they recommend.** Then it gives you a ranked plan of pages to write or fix, so they
-name you too.
+name you too. Start with no key through the coding agent you already have, Claude Code, Codex or Gemini CLI,
+and add a key when you want the apps' own answers.
 
 How to set it up in Claude Code, start to finish (1:37):
 
 https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
 
 For AEO (answer engine optimization), it is an open source alternative to Profound, Peec AI and Jam. It
-runs on your machine and keeps every answer. You pay only for the API calls: about **$4.80 a month** for 50
-questions on six engines every week. Jam's entry plan lists the same tracking at $144 a month
+runs on your machine and keeps every answer. A first look through your coding agent costs nothing beyond the
+plan you already have. To track the apps buyers use, you pay only for the API calls: about **$4.80 a month**
+for 50 questions on six engines every week. Jam's entry plan lists the same tracking at $144 a month
 ([every plan compared](docs/compare.md)).
 
-Every answer is graded by [Jev](docs/judging.md), a decision model made by TypeSafe, for about $0.0001 an
-answer. Jev decides which brands an answer really means, to keep a common word, or another company with your
+With a Treg or OpenRouter key, every answer is graded by [Jev](docs/judging.md), a decision model made by
+TypeSafe, for about $0.0001 an answer. Jev decides which brands an answer really means, to keep a common word, or another company with your
 name, from being counted as yours. It also grades how the answer describes each brand, which one it
 recommends, and whether it gets your facts right. Jev returns labels and probabilities, never text of its
 own.
@@ -71,18 +73,31 @@ remove it with `pipx uninstall marmalade-ai`. Windows notes are in the [FAQ](doc
 
 1. **Audit your site for free.** `marmalade audit yoursite.com` checks whether AI bots can read your site.
    It needs no key and no project.
-2. **Get a Treg key.** Marmalade reaches every engine through [Treg](https://treg.to), a service that gives
-   you one key and one bill for all of them. You sign up and pay there, per answer. There is no Marmalade
-   account. On 26 November 2026, a new verified Treg account came with $1.00 of free credit, enough for
-   about twenty first looks.
-   No key yet, but Claude Code, Codex or Gemini CLI on your machine? `marmalade start yoursite.com --engine claude_code`
-   sets up and takes a first look through that agent, on your own plan, with no key. Its answers are a coding
-   agent's, not the ChatGPT app's, and the report keeps them apart ([more](docs/own-key.md)).
-3. **Set up and take a first look.** `marmalade start yoursite.com` asks for your key with the typing
-   hidden and saves it in the project's `.env` file. After you say yes, it drafts your competitors and about
-   25 questions from your home page, for under a cent. Then it offers a first look: 10 questions on
-   ChatGPT, Google AI Overviews and Perplexity, for about 5 cents. It asks before each paid step, and it
-   opens your report at the end.
+2. **Pick how Marmalade asks.** There is no Marmalade account, and you can mix all three in one project.
+
+   | | What answers | What it costs |
+   | - | - | - |
+   | **Your coding agent**: Claude Code, Codex or Gemini CLI | the agent's own model, from what it knows | nothing beyond your plan, no key |
+   | **A [Treg](https://treg.to) key** | the apps buyers use: ChatGPT, Gemini, Perplexity, Google AI Mode and AI Overviews, Copilot, Claude | per answer, most under a cent |
+   | **Your router key**: OpenRouter or your own | any model by API | your router's prices |
+
+   A coding agent's answers are not the ChatGPT app's, so the report keeps them apart. Only a Treg key reaches
+   the apps themselves ([what each way measures](docs/own-key.md)).
+3. **Set up and take a first look.** `marmalade start yoursite.com` finds what you have. With Claude Code,
+   Codex or Gemini CLI signed in and no key, it offers to use the agent (`--engine claude_code`, `codex` or
+   `gemini_cli` picks it without asking); with a Treg key, it asks for it with the typing hidden and saves it
+   in the project's `.env` file. After you say yes, it drafts your competitors
+   and about 25 questions from your home page. Then it offers a first look: 10 questions on your agent, or on
+   ChatGPT, Google AI Overviews and Perplexity for about 5 cents with a key. It asks before each step that
+   spends, and it opens your report at the end.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/no-key-dark.svg">
+    <img src="docs/no-key-light.svg" width="1100" alt="marmalade start with no Treg key and Claude Code on the machine: it offers Claude Code, drafts 5 competitors and 25 questions with it, asks 10 questions on your own plan with no Treg cost, and writes your report. Codex and Gemini CLI work the same way.">
+  </picture>
+</p>
+
 4. **Check the draft, then scan everything.** `start` makes a project folder, `marmalade-yoursite-com`. Read
    its `marmalade.toml`, the file that lists your brand, competitors and questions. Fix any competitor it got
    wrong, and cut the questions no buyer would ask. Then:
@@ -114,14 +129,14 @@ look, the plan and brief, are defined in the [glossary](docs/glossary.md).
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.svg">
-    <img src="docs/how-it-works-light.svg" width="1100" alt="Your questions go through Treg to seven AI engines. Every answer is stored on your machine. From the answers you get the report, the plan and an MCP server for your agent.">
+    <img src="docs/how-it-works-light.svg" width="1100" alt="Your questions are asked one of three ways: a coding agent you already have, with no key; a Treg key, for the apps buyers use such as ChatGPT, Gemini and Google; or a router key of your own, for any model by API. Every answer is stored on your machine. From the answers you get the report, the plan and an MCP server for your agent.">
   </picture>
 </p>
 
-Marmalade sends each question through Treg and stores the full answer on your machine. Everything else,
-from the scores to the plan, is worked out from those stored answers. Each answer is graded once by Jev,
-through the same Treg key, and the model's version is stored with the grade
-([what Jev is asked, word for word](docs/judging.md)).
+Marmalade asks each question the way you chose and stores the full answer on your machine. Everything
+else, from the scores to the plan, is worked out from those stored answers, and the report says which way
+each answer was asked: App, API or Coding agent. With a Treg or OpenRouter key, each answer is graded once by
+Jev, and the model's version is stored with the grade ([what Jev is asked, word for word](docs/judging.md)).
 
 <p align="center">
   <picture>
@@ -305,8 +320,9 @@ an artifact, canvas or preview pane shows the report there. Setup for other clie
 
 ## What it costs
 
-You pay Treg for the calls and nothing else. These are the estimates per answer that the setup check
-(`marmalade doctor`) and `--dry-run` use:
+A coding agent costs nothing beyond the plan you have with it. For the apps buyers use, you pay Treg for
+the calls and nothing else. These are the estimates per answer that the setup check (`marmalade doctor`)
+and `--dry-run` use:
 
 | Engine | Per answer |
 | - | - |
@@ -324,12 +340,12 @@ six engines together. Treg reports the real cost of each call, and Marmalade sto
 The measured prices, from real calls on 26 November 2026, and each engine's Treg tool are in
 [docs/engines.md](docs/engines.md).
 
-Four commands spend money, and each one says what it costs before it calls anything:
+Five commands can spend money, and each one says what it costs, and who bills, before it calls anything:
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/costs-dark.svg">
-    <img src="docs/costs-light.svg" width="900" alt="scan, run, volume and init --site are paid through Treg and say what they cost first; every other command and every MCP tool is free, and max_cost caps every scan.">
+    <img src="docs/costs-light.svg" width="900" alt="scan, run, volume, init --site and draft can cost money and say what they cost, and who bills, first. A coding agent costs no Treg money: it runs on your own plan. Every other command and every MCP tool is free, and max_cost caps every scan.">
   </picture>
 </p>
 
@@ -412,11 +428,12 @@ If you build growth systems too, I'd like to hear what you track. You can find m
 
 ## What leaves your machine
 
-Marmalade has no server of its own, no account and no telemetry. By default it makes nine kinds of call, all
-through [Treg's catalog](https://treg.to/catalog) with one key: the seven engines, grading and AI search
-volume.
+Marmalade has no server of its own, no account and no telemetry. Where your questions go depends on how
+you ask:
 
-- Your questions, country and language go to Treg, which passes them to each engine.
+- A coding agent on your machine sends them to its maker (Anthropic, OpenAI or Google), on your own account
+  with that agent. No key of Marmalade's goes along.
+- With a Treg key, your questions, country and language go to Treg, which passes them to each engine.
 - Grading sends the question, the answer, the brand names and your facts file to Jev, through Treg.
 - `init --site` reads your home page, `volume` sends your topics and brand names, and Slack, Discord or
   Teams get a message only if you set a webhook.
@@ -430,11 +447,11 @@ Everything else stays in the project folder. The full list is in [SECURITY.md](S
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/data-flow-dark.svg">
-    <img src="docs/data-flow-light.svg" width="900" alt="Your questions reach seven AI answer engines only through Treg, and the answers come back into a local database. Grading, volume and init --site send a little more, Slack, public web pages and server logs are optional, and there is no Marmalade server, account or telemetry.">
+    <img src="docs/data-flow-light.svg" width="900" alt="Your questions are asked one of three ways: through your coding agent to its maker on your account, through Treg to the apps buyers use, or through your own router. The answers come back into a local database. Grading, volume and init --site send a little more, Slack, public web pages and server logs are optional, and there is no Marmalade server, account or telemetry.">
   </picture>
 </p>
 
-More about Treg:
+More about Treg, for the apps' own answers:
 
 - [treg.to/pricing](https://treg.to/pricing) - what each call costs
 - [treg.to/docs](https://treg.to/docs) - how keys and calls work
@@ -447,9 +464,10 @@ More about Treg:
 licensed and runs on your machine with no subscription. You pay only for the API calls. For a single audit
 with no API key, try OpenAEO by Jam. More open source tools are in [docs/alternatives.md](docs/alternatives.md).
 
-**How much does it cost to track brand visibility in AI search?** With Marmalade, about $1.12 a scan for
-50 questions on six engines: about $4.80 a month weekly, about $34 daily. There is no subscription; the cost
-is the API calls, and each scan's price shows before it runs.
+**How much does it cost to track brand visibility in AI search?** With Marmalade, nothing beyond your plan
+through a coding agent you already have. For the apps buyers use, about $1.12 a scan for 50 questions on six
+engines: about $4.80 a month weekly, about $34 daily. There is no subscription; the cost is the API calls, and
+each scan's price shows before it runs.
 
 **Which competitors does ChatGPT recommend instead of us?** Marmalade's report shows, for each question,
 which brands each engine named. `marmalade discover` lists names the engines keep giving that you do not track
@@ -486,7 +504,7 @@ Scheduler or a GitHub Action.
 
 `marmalade.toml` lists your brand, competitors, engines and questions; each question is a `[[prompt]]`
 entry. `facts.md` holds what is true about your product, so a wrong answer can be caught. `marmalade.db`
-keeps everything asked and answered, and `marmalade export` writes it out as CSV. Your Treg key lives in
-`.env`.
+keeps everything asked and answered, and `marmalade export` writes it out as CSV. Any key you add, Treg's or
+your router's, lives in `.env`.
 
 [Quick start](docs/quickstart.md) - [Troubleshooting](docs/troubleshooting.md) - [Changelog](CHANGELOG.md) - [Contributing](CONTRIBUTING.md) - [Security](SECURITY.md) - [Privacy](PRIVACY.md) - MIT licensed.

@@ -1,6 +1,6 @@
 # Your first ten minutes
 
-This walks from nothing to a first real report. The paid steps come to about 6 cents. Product words such as Treg, first look and the plan are explained where they first appear and in the [glossary](glossary.md).
+This walks from nothing to a first real report. Through a coding agent you already have, it costs nothing beyond your plan; with a Treg key, the paid steps come to about 6 cents. Product words such as Treg, first look and the plan are explained where they first appear and in the [glossary](glossary.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="commands-dark.svg">
@@ -28,43 +28,57 @@ lands in a new folder, `marmalade-demo`: `cd marmalade-demo`, then try `marmalad
 
 Then run the site audit on your own site, also free: `marmalade audit yoursite.com` shows whether AI bots can read it.
 
-## 2. Get a key
+## 2. Pick how Marmalade asks
 
-Marmalade asks ChatGPT, Gemini and the other engines through [Treg](https://treg.to), a service that sells
-access to them under one key. Sign in at treg.to and create an API key. Treg charges per call, and there
-is no Marmalade account. You paste the key into `marmalade start` in the next step, never into a chat with
-an AI. On 26 November 2026 Treg gave a new verified account $1.00 of free credit, which covers this
-walk-through. To add more later, use the billing page in your Treg account.
+There is no Marmalade account. Marmalade asks AI engines one of three ways, and one project can mix them:
 
-No Treg key, but Claude Code, Codex or Gemini CLI on this machine? `marmalade start yoursite.com --engine claude_code`
-(or `codex`, `gemini_cli`) sets up the whole project with that agent instead, on the plan you already have with it:
-it drafts your competitors and questions and answers them, with no key and no Treg cost. Run in a terminal with no
-key, `start` offers this itself. A coding agent answers from what it knows, not as the ChatGPT or Gemini app does, so
-the report keeps its answers apart. An OpenRouter key works too. [Your own key](own-key.md) covers both, and what an
-answer asked that way does and does not measure.
+- **Your coding agent, no key.** If Claude Code, Codex or Gemini CLI is on this machine and signed in,
+  Marmalade can ask through it, on the plan you already have. It answers from what its model knows, not as
+  the ChatGPT or Gemini app does, so the report keeps its answers apart. This is the quickest way to start.
+- **A Treg key, for the apps buyers use.** [Treg](https://treg.to) reaches ChatGPT, Gemini, Perplexity,
+  Google AI Mode and AI Overviews, Copilot and Claude under one key, and charges per call. Sign in at treg.to
+  and create an API key. You paste it into `marmalade start` in the next step, never into a chat with an AI.
+  On 26 November 2026 Treg gave a new verified account $1.00 of free credit, which covers this walk-through.
+- **Your router key.** An OpenRouter key, or any address that speaks the OpenAI chat format, asks any model
+  by API on your own bill.
 
-## 3. Start your project and take a first look (about 5 cents)
+[Your own key](own-key.md) covers the coding agents and routers, and what an answer asked that way does and
+does not measure.
 
-A first look is a small first scan: 10 questions on ChatGPT, Google AI Overviews and Perplexity.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="no-key-dark.svg">
+    <img src="no-key-light.svg" width="1100" alt="marmalade start with no Treg key and Claude Code on the machine: it offers Claude Code, drafts 5 competitors and 25 questions with it, asks 10 questions on your own plan with no Treg cost, and writes your report.">
+  </picture>
+</p>
+
+## 3. Start your project and take a first look
+
+A first look is a small first scan: 10 questions on your coding agent, or on ChatGPT, Google AI Overviews and
+Perplexity for about 5 cents with a Treg key.
 
 ```bash
 marmalade start yourdomain.com
 ```
 
-It goes through these steps and asks before each one that costs money:
+It goes through these steps and asks before each one that spends:
 
 1. **Makes a project folder,** `marmalade-yourdomain-com`, inside the folder you are in. If that folder is
    empty, it uses it instead.
-2. **Asks for your Treg key** with the typing hidden, and saves it to `.env` in the project folder, which
-   git leaves out.
+2. **Finds how to ask.** With no key and a signed-in coding agent here, it offers the agent. Otherwise it asks
+   for your Treg key with the typing hidden, and saves it to `.env` in the project folder, which git leaves
+   out. `marmalade start yourdomain.com --engine claude_code` (or `codex`, `gemini_cli`) picks the agent
+   without asking.
 3. **Reads your home page** for the name and description, and asks before it drafts five competitors and about
-   25 questions a buyer might ask, in one call (under a cent). It writes two files:
+   25 questions a buyer might ask, in one call (under a cent through Treg, or on your agent's plan). It
+   writes two files:
    - `marmalade.toml`: your brand, competitors, engines and questions. Each question is a `[[prompt]]` entry.
    - `facts.md`: what is true about your product, so [Jev](glossary.md), the model that grades each answer, can check answers against it.
 
    It also writes the settings that let Claude Code, Cursor and VS Code use Marmalade when you open the
    folder, and an `AGENTS.md` for any agent.
-4. **Prices a first look** and asks before it runs it. Ten questions on three engines is 30 answers.
+4. **Prices a first look** and asks before it runs it. Ten questions on three engines is 30 answers; on a
+   coding agent it is 10 answers and no Treg cost, and it takes a few minutes.
 5. **Writes the report and opens it,** after two free steps: a site audit that shows whether AI bots can read your
    site, and a first plan.
 
@@ -96,6 +110,11 @@ marmalade audit                           # the site audit, free: can AI bots re
 marmalade analyse                         # free: reads the answers and writes the plan
 marmalade report --open
 ```
+
+With a coding agent instead of a key, skip the `.env` line, run `marmalade init --site yourdomain.com --no-draft`,
+set `engines = ["claude_code"]` and `judge = false` in `marmalade.toml`, write your questions (`marmalade suggest`
+prints a brief for your agent), and run `marmalade scan --sample 10`. `marmalade start yourdomain.com --engine claude_code`
+does all of that for you.
 
 No site yet, or you would rather not spend the cent? `marmalade init --example saas --category "help desk software"`
 starts you from a ready list of 20 questions. `marmalade init --example list` shows the kinds of business covered.

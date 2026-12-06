@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- The README, the docs, the help and the setup text now present three ways to ask on an equal footing: the
+  coding agent you already have (no key), a Treg key for the apps buyers use, and a router key of your own.
+  New graphic of a no-key start; how-it-works, where-your-data-goes and what-costs-money are redrawn for the
+  three ways.
+- `marmalade --help` gives each command one short line, and `start` offers a signed-in coding agent before it
+  asks for a Treg key.
+- The report reads better for everyone: the light theme's chart colours are all at least 3:1 against the page,
+  the trend chart takes the keyboard (Tab to it, then the arrow keys, Home and End show each day's values), and
+  the smallest labels are larger.
+
 ## 0.10.0
 
 - No Treg key needed to start. `marmalade start yoursite.com --engine claude_code` (or `codex`, `gemini_cli`) has the

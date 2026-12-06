@@ -34,19 +34,22 @@ https://github.com/user-attachments/assets/89be7be2-8307-465d-964a-f535dbd8c31f
 
 **Marmalade stellt ChatGPT, Gemini, Perplexity und vier weiteren KI-Engines die Fragen, die deine Käufer
 stellen, und zeigt dir, welche Marken sie empfehlen.** Dann bekommst du einen nach Priorität geordneten Plan
-mit Seiten, die du schreiben oder korrigieren solltest, damit sie auch dich nennen.
+mit Seiten, die du schreiben oder korrigieren solltest, damit sie auch dich nennen. Starte ohne Key über den
+Coding-Agenten, den du schon hast, Claude Code, Codex oder Gemini CLI, und füge einen Key hinzu, wenn du die
+Antworten der Apps selbst willst.
 
 So richtest du es in Claude Code ein, von Anfang bis Ende (1:37):
 
 https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
 
 Für AEO (Answer Engine Optimization) ist es eine Open-Source-Alternative zu Profound, Peec AI und Jam. Es läuft auf deinem Rechner und speichert
-jede Antwort. Du bezahlst nur die API-Aufrufe: etwa **$4.80 im Monat** für 50 Fragen auf sechs Engines,
-jede Woche. Der Einstiegsplan von Jam listet dasselbe Tracking für $144 im Monat
+jede Antwort. Ein erster Blick über deinen Coding-Agenten kostet nichts über den Plan hinaus, den du schon hast.
+Um die Apps zu tracken, die Käufer nutzen, bezahlst du nur die API-Aufrufe: etwa **$4.80 im Monat** für
+50 Fragen auf sechs Engines, jede Woche. Der Einstiegsplan von Jam listet dasselbe Tracking für $144 im Monat
 ([alle Pläne im Vergleich](docs/compare.md)).
 
-Jede Antwort bewertet [Jev](docs/judging.md), ein Entscheidungsmodell von TypeSafe, für etwa $0.0001 pro
-Antwort. Jev entscheidet, welche Marken eine Antwort wirklich meint, damit ein gewöhnliches Wort oder eine
+Mit einem Treg- oder OpenRouter-Key bewertet [Jev](docs/judging.md), ein Entscheidungsmodell von TypeSafe, jede
+Antwort, für etwa $0.0001 pro Antwort. Jev entscheidet, welche Marken eine Antwort wirklich meint, damit ein gewöhnliches Wort oder eine
 andere Firma mit deinem Namen nicht als deine Nennung zählt. Es bewertet auch, wie die Antwort jede Marke
 darstellt, welche sie empfiehlt und ob sie deine Fakten richtig wiedergibt. Jev gibt Labels und
 Wahrscheinlichkeiten zurück, nie einen eigenen Text.
@@ -74,17 +77,32 @@ Neu bei pipx? [Installiere es zuerst](https://pipx.pypa.io). Mit uv stattdessen:
 
 1. **Prüfe deine Website kostenlos.** `marmalade audit yoursite.com` prüft, ob KI-Bots deine Website lesen
    können. Es braucht keinen Key und kein Projekt.
-2. **Hol dir einen Treg-Key.** Marmalade erreicht jede Engine über [Treg](https://treg.to), einen Dienst, der
-   dir einen Key und eine Rechnung für alle gibt. Du meldest dich dort an und bezahlst dort, pro Antwort.
-   Es gibt kein Marmalade-Konto. Am 26 November 2026 bekam ein neues, verifiziertes Treg-Konto $1.00
-   Gratisguthaben, genug für etwa zwanzig erste Blicke.
-   Du hast schon einen OpenRouter-Key oder einen Coding-Agenten wie Claude Code? Marmalade kann auch
-   [darüber fragen](docs/own-key.md), ganz ohne Treg-Key.
-3. **Richte alles ein und wirf einen ersten Blick darauf.** `marmalade start yoursite.com` fragt nach deinem
-   Key, die Eingabe bleibt verdeckt, und speichert ihn in der `.env`-Datei des Projekts. Nachdem du
-   zugestimmt hast, entwirft es aus deiner Startseite deine Wettbewerber und etwa 25 Fragen, für unter einen
-   Cent. Dann bietet es einen ersten Blick an: 10 Fragen an ChatGPT, Google AI Overviews und Perplexity, für
-   etwa 5 Cent. Vor jedem kostenpflichtigen Schritt fragt es nach, und am Ende öffnet es deinen Report.
+2. **Wähle, wie Marmalade fragt.** Es gibt kein Marmalade-Konto, und du kannst alle drei in einem Projekt
+   mischen.
+
+   | | Wer antwortet | Was es kostet |
+   | - | - | - |
+   | **Dein Coding-Agent**: Claude Code, Codex oder Gemini CLI | das eigene Modell des Agenten, aus seinem Wissen | nichts über deinen Plan hinaus, kein Key |
+   | **Ein [Treg](https://treg.to)-Key** | die Apps, die Käufer nutzen: ChatGPT, Gemini, Perplexity, Google AI Mode und AI Overviews, Copilot, Claude | pro Antwort, die meisten unter einem Cent |
+   | **Dein Router-Key**: OpenRouter oder dein eigener | jedes Modell per API | die Preise deines Routers |
+
+   Die Antworten eines Coding-Agenten sind nicht die der ChatGPT-App, deshalb führt der Report sie getrennt auf.
+   Nur ein Treg-Key erreicht die Apps selbst ([was jeder Weg misst](docs/own-key.md)).
+3. **Richte alles ein und wirf einen ersten Blick darauf.** `marmalade start yoursite.com` findet heraus, was du
+   hast. Ist Claude Code, Codex oder Gemini CLI angemeldet und kein Key vorhanden, bietet es an, den Agenten zu
+   nutzen (`--engine claude_code`, `codex` oder `gemini_cli` wählt ihn selbst); mit einem Treg-Key fragt es danach, die Eingabe bleibt verdeckt, und speichert ihn in der
+   `.env`-Datei des Projekts. Nachdem du zugestimmt hast, entwirft es aus deiner Startseite deine Wettbewerber
+   und etwa 25 Fragen. Dann bietet es einen ersten Blick an: 10 Fragen an deinen Agenten, oder mit einem Key an
+   ChatGPT, Google AI Overviews und Perplexity, für etwa 5 Cent. Vor jedem Schritt, der Geld kostet, fragt es
+   nach, und am Ende öffnet es deinen Report.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/no-key-dark.svg">
+    <img src="docs/no-key-light.svg" width="1100" alt="marmalade start ohne Treg-Key und mit Claude Code auf dem Rechner: Es bietet Claude Code an, entwirft damit 5 Wettbewerber und 25 Fragen, stellt 10 Fragen über deinen eigenen Plan ohne Treg-Kosten und schreibt deinen Report. Codex und Gemini CLI funktionieren genauso.">
+  </picture>
+</p>
+
 4. **Prüfe den Entwurf, dann scanne alles.** `start` legt einen Projektordner an, `marmalade-yoursite-com`.
    Lies seine `marmalade.toml`, die Datei, die deine Marke, Wettbewerber und Fragen auflistet. Korrigiere
    jeden Wettbewerber, den es falsch erkannt hat, und streiche die Fragen, die kein Käufer stellen würde.
@@ -119,13 +137,14 @@ davon von Hand machst. Die Begriffe des Produkts, etwa erster Blick, Plan und Br
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.svg">
-    <img src="docs/how-it-works-light.svg" width="1100" alt="Deine Fragen gehen über Treg an sieben KI-Engines. Jede Antwort wird auf deinem Rechner gespeichert. Aus den Antworten entstehen der Report, der Plan und ein MCP-Server für deinen Agenten.">
+    <img src="docs/how-it-works-light.svg" width="1100" alt="Deine Fragen werden auf einem von drei Wegen gestellt: über einen Coding-Agenten, den du schon hast, ohne Key; über einen Treg-Key, für die Apps, die Käufer nutzen, wie ChatGPT, Gemini und Google; oder über einen eigenen Router-Key, für jedes Modell per API. Jede Antwort wird auf deinem Rechner gespeichert. Aus den Antworten entstehen der Report, der Plan und ein MCP-Server für deinen Agenten.">
   </picture>
 </p>
 
-Marmalade schickt jede Frage über Treg und speichert die vollständige Antwort auf deinem Rechner. Alles
-andere, von den Scores bis zum Plan, wird aus diesen gespeicherten Antworten abgeleitet. Jede Antwort
-bewertet Jev einmal, über denselben Treg-Key, und die Version des Modells wird zusammen mit der Bewertung
+Marmalade stellt jede Frage auf dem Weg, den du gewählt hast, und speichert die vollständige Antwort auf
+deinem Rechner. Alles andere, von den Scores bis zum Plan, wird aus diesen gespeicherten Antworten abgeleitet,
+und der Report nennt zu jeder Antwort, wie sie gestellt wurde: App, API oder Coding-Agent. Mit einem Treg- oder
+OpenRouter-Key bewertet Jev jede Antwort einmal, und die Version des Modells wird zusammen mit der Bewertung
 gespeichert ([was Jev fragt, Wort für Wort](docs/judging.md)).
 
 <p align="center">
@@ -318,7 +337,8 @@ vollständige Tool-Liste: [docs/agent.md](docs/agent.md).
 
 ## Was es kostet
 
-Du bezahlst Treg für die Aufrufe und sonst nichts. Das sind die Schätzungen pro Antwort, die die
+Ein Coding-Agent kostet nichts über den Plan hinaus, den du bei ihm hast. Für die Apps, die Käufer nutzen,
+bezahlst du Treg für die Aufrufe und sonst nichts. Das sind die Schätzungen pro Antwort, die die
 Einrichtungsprüfung (`marmalade doctor`) und `--dry-run` verwenden:
 
 | Engine | Pro Antwort |
@@ -337,12 +357,12 @@ Marmalade speichert sie zu jeder Antwort. `max_cost` in `marmalade.toml` begrenz
 startet nur, wenn seine Schätzung noch unter die Grenze passt. Die gemessenen Preise aus echten Aufrufen
 vom 26 November 2026 und das Treg-Tool jeder Engine stehen in [docs/engines.md](docs/engines.md).
 
-Vier Befehle geben Geld aus, und jeder nennt seine Kosten, bevor er etwas aufruft:
+Fünf Befehle können Geld kosten, und jeder nennt seine Kosten und wer abrechnet, bevor er etwas aufruft:
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/costs-dark.svg">
-    <img src="docs/costs-light.svg" width="900" alt="scan, run, volume und init --site werden über Treg bezahlt und nennen vorher ihre Kosten; jeder andere Befehl und jedes MCP-Tool ist kostenlos, und max_cost begrenzt jeden Scan.">
+    <img src="docs/costs-light.svg" width="900" alt="scan, run, volume, init --site und draft können Geld kosten und nennen vorher ihre Kosten und wer abrechnet. Ein Coding-Agent kostet kein Treg-Geld: Er läuft über deinen eigenen Plan. Jeder andere Befehl und jedes MCP-Tool ist kostenlos, und max_cost begrenzt jeden Scan.">
   </picture>
 </p>
 
@@ -429,11 +449,12 @@ Wenn du ebenfalls Growth-Systeme baust, würde ich gern hören, was du trackst. 
 
 ## Was deinen Rechner verlässt
 
-Marmalade hat keinen eigenen Server, kein Konto und keine Telemetrie. Es macht neun Arten von Aufrufen,
-alle über [Tregs Katalog](https://treg.to/catalog) mit einem Key: die sieben Engines, die Bewertung und das
-KI-Suchvolumen.
+Marmalade hat keinen eigenen Server, kein Konto und keine Telemetrie. Wohin deine Fragen gehen, hängt davon
+ab, wie du fragst:
 
-- Deine Fragen, dein Land und deine Sprache gehen an Treg, das sie an jede Engine weitergibt.
+- Ein Coding-Agent auf deinem Rechner sendet sie an seinen Hersteller (Anthropic, OpenAI oder Google), über
+  dein eigenes Konto bei diesem Agenten. Kein Key von Marmalade geht mit.
+- Mit einem Treg-Key gehen deine Fragen, dein Land und deine Sprache an Treg, das sie an jede Engine weitergibt.
 - Die Bewertung sendet die Frage, die Antwort, die Markennamen und deine Fakten-Datei über Treg an Jev.
 - `init --site` liest deine Startseite, `volume` sendet deine Themen und Markennamen, und Slack, Discord oder
   Teams bekommen nur dann eine Nachricht, wenn du einen Webhook setzt.
@@ -445,11 +466,11 @@ Alles andere bleibt im Projektordner. Die vollständige Liste steht in [SECURITY
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/data-flow-dark.svg">
-    <img src="docs/data-flow-light.svg" width="900" alt="Deine Fragen erreichen die sieben KI-Antwort-Engines nur über Treg, und die Antworten kommen in eine lokale Datenbank zurück. Bewertung, Volumen und init --site senden etwas mehr, Slack, öffentliche Webseiten und Server-Logs sind optional, und es gibt keinen Marmalade-Server, kein Konto und keine Telemetrie.">
+    <img src="docs/data-flow-light.svg" width="900" alt="Deine Fragen werden auf einem von drei Wegen gestellt: über deinen Coding-Agenten an seinen Hersteller, über dein Konto, über Treg an die Apps, die Käufer nutzen, oder über deinen eigenen Router. Die Antworten kommen in eine lokale Datenbank zurück. Bewertung, Volumen und init --site senden etwas mehr, Slack, öffentliche Webseiten und Server-Logs sind optional, und es gibt keinen Marmalade-Server, kein Konto und keine Telemetrie.">
   </picture>
 </p>
 
-Mehr zu Treg:
+Mehr zu Treg, für die eigenen Antworten der Apps:
 
 - [treg.to/pricing](https://treg.to/pricing) - was jeder Aufruf kostet
 - [treg.to/docs](https://treg.to/docs) - wie Keys und Aufrufe funktionieren
@@ -495,6 +516,6 @@ launchd, die Windows-Aufgabenplanung oder eine GitHub Action.
 `marmalade.toml` listet deine Marke, Wettbewerber, Engines und Fragen auf; jede Frage ist ein
 `[[prompt]]`-Eintrag. `facts.md` enthält, was über dein Produkt stimmt, damit eine falsche Antwort auffällt.
 `marmalade.db` speichert alles, was gefragt und beantwortet wurde, und `marmalade export` schreibt es als CSV
-aus. Dein Treg-Key liegt in `.env`.
+aus. Jeder Key, den du hinzufügst, Tregs oder der deines Routers, liegt in `.env`.
 
 [Schnellstart](docs/quickstart.md) - [Fehlerbehebung](docs/troubleshooting.md) - [Changelog](CHANGELOG.md) - [Mitwirken](CONTRIBUTING.md) - [Sicherheit](SECURITY.md) - [Datenschutz](PRIVACY.md) - MIT-lizenziert.

@@ -17,6 +17,16 @@ from unittest import mock
 from marmalade import cli, config, demo, metrics, report, research, scan
 
 
+def _contrast(a, b):
+    """WCAG contrast ratio of two #rrggbb colours."""
+    def lum(x):
+        c = [int(x[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
 class Look(unittest.TestCase):
     def setUp(self):
         self.cfg, self.conn = demo.build(tempfile.mkdtemp())
@@ -41,6 +51,12 @@ class Look(unittest.TestCase):
         self.assertIn('aria-label="Marmalade"', page)
         self.assertIn("--s1:#e26f00", page)                                   # you are Marmalade orange in both themes
         self.assertEqual(page.count("--s1:#e26f00"), 2)
+        light = page[page.index(":root{"):page.index("@media (prefers-color-scheme:dark)")]
+        for token in ("s1", "s2", "s3", "s4", "bar"):                          # every chart line and bar is at least 3:1 on the page
+            colour = light.split(f"--{token}:")[1][:7]
+            self.assertGreaterEqual(_contrast(colour, "#fafafa"), 3.0, (token, colour))
+        self.assertIn('tabindex="0"', page)                                    # the trend chart takes the keyboard
+        self.assertIn("ArrowLeft", page)
         self.assertIn('class="bar me"', page)
         self.assertNotIn(chr(0x2014), page)                                    # house style: no em dashes
 

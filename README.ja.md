@@ -32,15 +32,15 @@ https://github.com/user-attachments/assets/89be7be2-8307-465d-964a-f535dbd8c31f
 
 ## AEO / GEO に何百ドルも払うのは、もうやめましょう。
 
-**Marmaladeは、購入者が尋ねる質問をChatGPT、Gemini、Perplexityなど7つのAIエンジンに投げかけ、どのブランドが推奨されるかを示します。** そのうえで、あなたの名前も挙がるようにするために、書くべきページや直すべきページを優先順位付きのプランにまとめます。
+**Marmaladeは、購入者が尋ねる質問をChatGPT、Gemini、Perplexityなど7つのAIエンジンに投げかけ、どのブランドが推奨されるかを示します。** そのうえで、あなたの名前も挙がるようにするために、書くべきページや直すべきページを優先順位付きのプランにまとめます。キーなしで、すでにお使いのコーディングエージェント(Claude Code、Codex、Gemini CLI)から始められます。アプリ自体の回答が欲しくなったら、キーを追加してください。
 
 Claude Code でのセットアップを最初から最後まで（1:37）：
 
 https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
 
-AEO（アンサーエンジン最適化）において、Profound、Peec AI、Jamのオープンソース代替です。お使いのマシンで動作し、すべての回答を保存します。支払うのはAPI呼び出しの料金だけです。50個の質問を6つのエンジンで毎週実行した場合、月約**$4.80**です。Jamのエントリープランでは、同じ内容のトラッキングが月$144です([全プランの比較](docs/compare.md))。
+AEO（アンサーエンジン最適化）において、Profound、Peec AI、Jamのオープンソース代替です。お使いのマシンで動作し、すべての回答を保存します。コーディングエージェント経由の最初の確認は、すでにお使いのプラン以外に費用がかかりません。購入者が使うアプリをトラッキングする場合に支払うのはAPI呼び出しの料金だけで、50個の質問を6つのエンジンで毎週実行した場合、月約**$4.80**です。Jamのエントリープランでは、同じ内容のトラッキングが月$144です([全プランの比較](docs/compare.md))。
 
-すべての回答は、TypeSafeの判定モデル[Jev](docs/judging.md)が採点します。費用は1回答あたり約$0.0001です。Jevは、回答が実際にどのブランドを指しているかを判定し、よくある単語や同名の別会社をあなたの言及として数えないようにします。さらに、各ブランドをどう紹介しているか、どれを勧めているか、あなたの事実を正しく述べているかも採点します。Jevはラベルと確率だけを返し、自分で文章を書くことはありません。
+TregまたはOpenRouterのキーがあれば、すべての回答を、TypeSafeの判定モデル[Jev](docs/judging.md)が採点します。費用は1回答あたり約$0.0001です。Jevは、回答が実際にどのブランドを指しているかを判定し、よくある単語や同名の別会社をあなたの言及として数えないようにします。さらに、各ブランドをどう紹介しているか、どれを勧めているか、あなたの事実を正しく述べているかも採点します。Jevはラベルと確率だけを返し、自分で文章を書くことはありません。
 
 <p align="center">
   <img src="docs/demo.gif" width="800" alt="1つのコマンドでサンプルプロジェクトを作成し、レポートが開きます。スコア、推移グラフ、リーダーボードが表示されます">
@@ -59,8 +59,24 @@ pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 pipxは初めてですか。[先にインストールしてください](https://pipx.pypa.io)。uv を使う場合は `uv tool install marmalade-ai` です。アップグレードは `pipx upgrade marmalade-ai`、削除は `pipx uninstall marmalade-ai` です。Windowsに関する注意点は[FAQ](docs/faq.md)にあります。
 
 1. **サイトを無料でチェックします。** `marmalade audit yoursite.com` を実行すると、AIボットがサイトを読み取れるかどうかがわかります。キーもプロジェクトも不要です。
-2. **Tregのキーを取得します。** Marmaladeは[Treg](https://treg.to)を通じてすべてのエンジンにアクセスします。Tregは、すべてのエンジンを1つのキーと1つの請求にまとめるサービスです。登録も支払いもTregで行い、回答ごとの課金です。Marmaladeのアカウントはありません。26 November 2026時点では、認証済みの新規Tregアカウントに$1.00分の無料クレジットが付き、最初の確認なら約20回分になります。すでにOpenRouterのキーや、Claude Codeのようなコーディングエージェントをお持ちの場合は、Tregのキーなしで[それらを通じて質問できます](docs/own-key.md)。
-3. **設定して、最初の確認をします。** `marmalade start yoursite.com` は、入力を表示せずにキーを尋ね、プロジェクトの `.env` ファイルに保存します。確認に同意すると、トップページから競合と約25個の質問の案を作成します。費用は1セント未満です。続いて最初の確認を提案します。ChatGPT、Google AI Overviews、Perplexityで10個の質問を実行し、費用は約5セントです。費用がかかる各ステップの前に確認が入り、最後にレポートが開きます。
+2. **Marmaladeの質問方法を選びます。** Marmaladeのアカウントはありません。3つの方法は、1つのプロジェクトで併用できます。
+
+   | | 回答するもの | 費用 |
+   | - | - | - |
+   | **お使いのコーディングエージェント**: Claude Code、Codex、Gemini CLI | エージェント自身のモデル。モデルが知っている範囲での回答 | お使いのプラン以外はかからず、キーは不要 |
+   | **[Treg](https://treg.to)のキー** | 購入者が使うアプリ: ChatGPT、Gemini、Perplexity、Google AI ModeとAI Overviews、Copilot、Claude | 回答ごとの課金で、ほとんどは1セント未満 |
+   | **ご自身のルーターのキー**: OpenRouterなど | APIで使える任意のモデル | ルーターの料金 |
+
+   コーディングエージェントの回答はChatGPTアプリの回答とは異なるため、レポートでは分けて表示します。アプリそのものに届くのはTregのキーだけです([各方法が測るもの](docs/own-key.md))。
+3. **設定して、最初の確認をします。** `marmalade start yoursite.com` は、お持ちのものを調べます。Claude Code、Codex、Gemini CLIにサインイン済みでキーがなければ、そのエージェントの利用を提案します(`--engine claude_code`、`codex`、`gemini_cli` で指定することもできます)。Tregのキーがあれば、入力を表示せずにキーを尋ね、プロジェクトの `.env` ファイルに保存します。確認に同意すると、トップページから競合と約25個の質問の案を作成します。続いて最初の確認を提案します。お使いのエージェントで10個の質問を実行するか、キーがあればChatGPT、Google AI Overviews、Perplexityで10個の質問を実行し、費用は約5セントです。費用がかかる各ステップの前に確認が入り、最後にレポートが開きます。
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/no-key-dark.svg">
+    <img src="docs/no-key-light.svg" width="1100" alt="Tregのキーがなく、マシンにClaude Codeがある状態で marmalade start を実行した例。Claude Codeの利用を提案し、それで競合5社と質問25個の案を作成し、ご自身のプランで10個の質問を実行します。Tregの費用はかかりません。そしてレポートを書き出します。CodexとGemini CLIも同じように動作します。">
+  </picture>
+</p>
+
 4. **案を確認してから、すべてをスキャンします。** `start` はプロジェクトフォルダ `marmalade-yoursite-com` を作ります。その中の `marmalade.toml` を読んでください。ブランド、競合、質問を一覧にしたファイルです。競合の誤りは直し、購入者が尋ねそうにない質問は削除してください。そのうえで、次を実行します。
 
    ```bash
@@ -84,11 +100,11 @@ pipxは初めてですか。[先にインストールしてください](https:/
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.svg">
-    <img src="docs/how-it-works-light.svg" width="1100" alt="質問はTregを通じて7つのAIエンジンに送られます。すべての回答はお使いのマシンに保存されます。回答からレポート、プラン、エージェント用のMCPサーバーが得られます。">
+    <img src="docs/how-it-works-light.svg" width="1100" alt="質問は3つの方法のいずれかで投げられます。すでにお持ちのコーディングエージェント(キー不要)、購入者が使うアプリ(ChatGPT、Gemini、Googleなど)向けのTregのキー、または任意のモデルをAPIで使えるご自身のルーターのキーです。すべての回答はお使いのマシンに保存されます。回答からレポート、プラン、エージェント用のMCPサーバーが得られます。">
   </picture>
 </p>
 
-Marmaladeは各質問をTreg経由で投げ、完全な回答をお使いのマシンに保存します。スコアからプランまで、それ以外の結果はすべて、保存した回答から導き出します。各回答は、同じTregキーを通じて、Jevが1回だけ採点します。モデルのバージョンは採点結果と一緒に保存されます([Jevに何を尋ねているか(原文のまま)](docs/judging.md))。
+Marmaladeは選んだ方法で各質問を投げ、完全な回答をお使いのマシンに保存します。スコアからプランまで、それ以外の結果はすべて、保存した回答から導き出します。レポートには、各回答がどの方法で尋ねられたか(App、API、Coding agent)が示されます。TregまたはOpenRouterのキーがあれば、各回答はJevが1回だけ採点します。モデルのバージョンは採点結果と一緒に保存されます([Jevに何を尋ねているか(原文のまま)](docs/judging.md))。
 
 <p align="center">
   <picture>
@@ -214,7 +230,7 @@ Node.js 22がありませんか。[plugin/skills](plugin/skills/)のフォルダ
 
 ## 費用
 
-支払うのはTregへの呼び出し料金だけです。ほかの費用はありません。次は、設定チェック(`marmalade doctor`)と `--dry-run` が使う、1回答あたりの見積もりです。
+コーディングエージェントは、お使いのプラン以外に費用がかかりません。購入者が使うアプリの場合、支払うのはTregへの呼び出し料金だけです。ほかの費用はありません。次は、設定チェック(`marmalade doctor`)と `--dry-run` が使う、1回答あたりの見積もりです。
 
 | エンジン | 1回答あたり |
 | - | - |
@@ -227,12 +243,12 @@ Node.js 22がありませんか。[plugin/skills](plugin/skills/)のフォルダ
 
 最初の6つのエンジンで50個の質問を実行すると、300回答で1回のスキャンあたり約$1.12です。毎週なら月約$4.80、毎日なら月約$34です。Claudeは初期設定ではオフです。Claudeの1回答の費用が、ほかの6つのエンジンの合計より高いためです。Tregは各呼び出しの実際の費用を報告し、Marmaladeはそれを回答ごとに保存します。`marmalade.toml` の `max_cost` で、1回のスキャンの上限を設定します。見積もりが上限に収まる場合にだけ、呼び出しが開始されます。26 November 2026の実際の呼び出しから測定した価格と、各エンジンのTregツールは、[docs/engines.md](docs/engines.md)にあります。
 
-お金を使うコマンドは4つだけです。どれも、何かを呼び出す前に費用を表示します。
+お金がかかる可能性のあるコマンドは5つあります。どれも、何かを呼び出す前に、費用と、誰が請求するかを表示します。
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/costs-dark.svg">
-    <img src="docs/costs-light.svg" width="900" alt="scan、run、volume、init --siteはTreg経由の有料コマンドで、先に費用を表示します。それ以外のコマンドとすべてのMCPツールは無料で、max_costがすべてのスキャンに上限を設けます。">
+    <img src="docs/costs-light.svg" width="900" alt="scan、run、volume、init --site、draftは費用がかかる場合があり、先に費用と請求元を表示します。コーディングエージェントにTregの費用はかかりません。お使いのプランで動くためです。それ以外のコマンドとすべてのMCPツールは無料で、max_costがすべてのスキャンに上限を設けます。">
   </picture>
 </p>
 
@@ -295,9 +311,10 @@ Marmaladeはそこから先を担います。同じ質問を毎週7つのエン�
 
 ## お使いのマシンから出ていくもの
 
-Marmaladeには、独自のサーバーもアカウントもテレメトリーもありません。呼び出しは9種類で、すべて1つのキーで[Tregのカタログ](https://treg.to/catalog)を通じて行われます。7つのエンジン、採点、AI検索ボリュームです。
+Marmaladeには、独自のサーバーもアカウントもテレメトリーもありません。質問の送り先は、どう尋ねるかによって変わります。
 
-- 質問、国、言語はTregに送られ、Tregが各エンジンに渡します。
+- お使いのマシン上のコーディングエージェントは、質問をその開発元(Anthropic、OpenAI、Google)に送ります。そのエージェントでのご自身のアカウントで行われ、Marmaladeのキーは一緒に送られません。
+- Tregのキーを使う場合、質問、国、言語はTregに送られ、Tregが各エンジンに渡します。
 - 採点では、質問、回答、ブランド名、事実ファイルがTreg経由でJevに送られます。
 - `init --site` はトップページを読みます。`volume` はトピックとブランド名を送ります。Slack、Discord、Teamsにメッセージが届くのは、webhookを設定した場合だけです。
 - `draft` は、ページのブリーフと事実ファイルをTreg経由でClaudeに、またはお使いのマシンのコーディングエージェントに送ります。実行したときだけです。
@@ -307,11 +324,11 @@ Marmaladeには、独自のサーバーもアカウントもテレメトリー�
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/data-flow-dark.svg">
-    <img src="docs/data-flow-light.svg" width="900" alt="質問は、Tregを通じてのみ7つのAI回答エンジンに届き、回答はローカルのデータベースに戻ります。採点、ボリューム、init --siteはもう少し多くのデータを送ります。Slack、公開Webページ、サーバーログは任意です。Marmaladeのサーバー、アカウント、テレメトリーはありません。">
+    <img src="docs/data-flow-light.svg" width="900" alt="質問は3つの方法のいずれかで尋ねられます。コーディングエージェント経由でご自身のアカウントのまま開発元へ、Treg経由で購入者が使うアプリへ、またはご自身のルーター経由です。回答はローカルのデータベースに戻ります。採点、ボリューム、init --siteはもう少し多くのデータを送ります。Slack、公開Webページ、サーバーログは任意です。Marmaladeのサーバー、アカウント、テレメトリーはありません。">
   </picture>
 </p>
 
-Tregについて詳しくは、次を参照してください。
+アプリ自体の回答に使うTregについて詳しくは、次を参照してください。
 
 - [treg.to/pricing](https://treg.to/pricing) - 各呼び出しの費用
 - [treg.to/docs](https://treg.to/docs) - キーと呼び出しの仕組み
@@ -344,6 +361,6 @@ Marmaladeが提供するのは、プラン、ブリーフ、エージェント�
 
 ## プロジェクト内のファイル
 
-`marmalade.toml` には、ブランド、競合、エンジン、質問を記録します。各質問は `[[prompt]]` エントリです。`facts.md` には、あなたの製品について正しい内容を記録します。これにより、誤った回答を見つけられます。`marmalade.db` には、尋ねたこととその回答のすべてが入っていて、`marmalade export` でCSVとして書き出せます。Tregのキーは `.env` に保存されます。
+`marmalade.toml` には、ブランド、競合、エンジン、質問を記録します。各質問は `[[prompt]]` エントリです。`facts.md` には、あなたの製品について正しい内容を記録します。これにより、誤った回答を見つけられます。`marmalade.db` には、尋ねたこととその回答のすべてが入っていて、`marmalade export` でCSVとして書き出せます。追加したキー(Tregのものも、ルーターのものも)は `.env` に保存されます。
 
 [クイックスタート](docs/quickstart.md) - [トラブルシューティング](docs/troubleshooting.md) - [変更履歴](CHANGELOG.md) - [コントリビューション](CONTRIBUTING.md) - [セキュリティ](SECURITY.md) - [プライバシー](PRIVACY.md) - MITライセンス。

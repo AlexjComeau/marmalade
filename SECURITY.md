@@ -17,10 +17,14 @@ machine, a call to it never follows a redirect, and the key is taken out of any 
 
 ## What leaves your machine
 
-- Each question, your country and language, to Treg, which passes them to the engine.
+- With an app engine: each question, your country and language, to Treg, which passes them to the engine.
+- With a coding agent as the engine (`claude_code`, `codex`, `gemini_cli`): each question, to that program on your
+  machine, which sends it to its maker on your own account. No key of yours goes along.
 - For grading (on by default, `judge = false` turns it off): the question, the answer, the brand names and domains, and your facts file, to Treg's judge tool, which runs Jev.
 - With an engine named `api:MODEL`: each question, the model's name, and your country when web search is on, to the router you set. With no Treg key and an OpenRouter key, grading sends its details to OpenRouter in place of Treg.
-- With `marmalade init --site`: your domain and product name, in one Perplexity call through Treg.
+- With `marmalade init --site`: your domain and product name, in one Perplexity call through Treg. With
+  `marmalade start --engine` and a coding agent, your domain, product name and home page description go to that
+  agent instead.
 - With `marmalade volume`: your topics, brand names and questions, to DataForSEO through Treg.
 - Plain web requests to your own site (`audit`, `init --site`) and to the public pages the engines cite
   (`why`, `brief`, and `check` when you give it a URL).

@@ -4,9 +4,10 @@
 
 Yes. Marmalade is MIT licensed and runs on your own machine. It does the core job of hosted trackers
 such as Jam, Profound, Peec AI and OtterlyAI: it asks the AI engines your buyers' questions, records who
-gets named and cited, and tells you what to fix. There is no subscription. You pay only for the API
-calls, through [Treg](https://treg.to), a service that sells access to the AI engines under one key. Words
-such as Treg and plan are in the [glossary](glossary.md).
+gets named and cited, and tells you what to fix. There is no subscription. Start with no key through a
+coding agent you already have (Claude Code, Codex or Gemini CLI). To track the apps buyers use, you pay only
+for the API calls, through [Treg](https://treg.to), which sells access to them under one key. Words such as
+Treg and plan are in the [glossary](glossary.md).
 
 On 26 November 2026 Jam's pricing page listed 50 questions tracked weekly on six engines at $144 a
 month. The same tracking costs about $4.80 a month here. Every plan, the method and the caveats are in
@@ -14,7 +15,8 @@ month. The same tracking costs about $4.80 a month here. Every plan, the method 
 
 ## How much does AI visibility tracking cost with Marmalade?
 
-About $4.80 a month for 50 questions on six engines once a week, and about $34 a month for the same
+Through a coding agent you already have, nothing beyond your plan with it. Through Treg, for the apps buyers
+use, about $4.80 a month for 50 questions on six engines once a week, and about $34 a month for the same
 set every day. A first look at 10 questions on three engines is about 5 cents. `marmalade doctor`
 prices your own setup, every scan prints its price before it asks anything, and `max_cost` caps what
 one scan can spend: no call starts unless its estimate still fits, no single call may cost more than 25 cents, and
@@ -29,7 +31,8 @@ marmalade scan --sample 10 --engines chatgpt
 marmalade report --open
 ```
 
-Say no when `start` offers its three-engine first look. The ChatGPT scan is about 3 cents: one call to draft your questions and ten ChatGPT answers. The report shows which
+Only a Treg key reaches the ChatGPT app's own answers; a coding agent answers from its model, which is a
+different measure. Say no when `start` offers its three-engine first look. The ChatGPT scan is about 3 cents: one call to draft your questions and ten ChatGPT answers. The report shows which
 questions name you, who is named when you are not, and the pages ChatGPT cited.
 
 ## Which AI engines does it track?
@@ -50,8 +53,10 @@ app engines still go through Treg. [Your own key](own-key.md) has the details.
 It is self-hosted by design. The answers, your history and your plan live in one SQLite file next to
 your config. There is no account with us and no telemetry. This is everything that leaves your machine:
 
-- Each question, with the country and language it is asked in, to Treg, which passes them to the engine.
-- For grading (on by default, `judge = false` turns it off): the question, the answer, the brand names and domains, and your facts file, to Treg's judge tool, which runs Jev, the grader that checks each answer against your facts file ([how it works](judging.md)).
+- With a coding agent as the engine: each question, to that agent on your machine, which sends it to its maker
+  (Anthropic, OpenAI or Google) on your own account. None of your keys go along.
+- With a Treg engine: each question, with the country and language it is asked in, to Treg, which passes them to the engine.
+- For grading (on by default with a Treg or OpenRouter key, `judge = false` turns it off): the question, the answer, the brand names and domains, and your facts file, to Treg's judge tool, which runs Jev, the grader that checks each answer against your facts file ([how it works](judging.md)).
 - With `marmalade init --site`: your domain and product name, in one Perplexity call through Treg.
 - With `marmalade volume`: your topics, brand names and questions, to DataForSEO through Treg.
 - Plain web requests to your own site, or any site you name (the site audit, `init --site`), and to the public pages the engines
@@ -128,12 +133,15 @@ and reports how often the engines agreed with themselves.
 No. It is a handful of commands, and your AI agent can run them for you. With the GitHub Actions
 template in `examples/scheduled-scan/` it runs every week with no machine of yours switched on.
 
-## What is Treg, and why does Marmalade need it?
+## Do I need a Treg key?
+
+No, not to start. A coding agent on your machine (Claude Code, Codex or Gemini CLI) and models on a
+[router of your own](own-key.md) need no Treg key. A Treg key is how Marmalade reaches the apps buyers use,
+which a coding agent cannot stand in for.
 
 Treg is a catalog of tools behind one key. You sign up and pay at [treg.to](https://treg.to), and there is
 no Marmalade account. Marmalade uses nine of its tools: the seven engines, grading with Jev and AI search
-volume. That is why there is no scraper to maintain and no seven vendor accounts to open. Models asked
-through a [router of your own](own-key.md) and the coding agents on your machine need no Treg key.
+volume. That is why there is no scraper to maintain and no seven vendor accounts to open.
 
 ## Why is it called Marmalade?
 

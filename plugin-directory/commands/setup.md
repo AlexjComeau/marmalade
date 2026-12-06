@@ -6,16 +6,19 @@ argument-hint: "[your domain]"
 Set up Marmalade here for the site `$ARGUMENTS` (ask me for the domain if none was given). Everything below
 runs the `marmalade` command in this folder.
 
-Terms: Treg (treg.to) is the service that sends each question to the AI engines. I sign up and pay there,
-and its key goes in `.env`. A first look is a small first scan: 10 questions on ChatGPT, Google AI
-Overviews and Perplexity, about 5 cents.
+Terms: Marmalade asks AI engines one of three ways: a coding agent on my machine (Claude Code, Codex or
+Gemini CLI, on my own plan, no key), Treg (treg.to) for the apps buyers use, paid per answer with its key in
+`.env`, or a router key of my own. A first look is a small first scan: 10 questions on my coding agent, or on
+ChatGPT, Google AI Overviews and Perplexity for about 5 cents with a Treg key.
 
 1. Run `marmalade --version`. If the command is missing, tell me the install line
    (`pipx install marmalade-ai`, which needs Python 3.12 or newer) and wait for me to run it.
 2. Run `marmalade init --site <domain> --no-draft --no-agents`. It makes no paid call: it reads my home page
-   and creates the project here, with `marmalade.toml` and `facts.md`. Never ask me to paste a Treg key into
-   this chat. Tell me to put `TREG_TOKEN=...` in a `.env` file in this folder myself; `init` has already added
-   `.env` to the project's `.gitignore`.
+   and creates the project here, with `marmalade.toml` and `facts.md`. With no key, I can ask through my
+   coding agent instead: set `engines = ["claude_code"]` (or `"codex"`, `"gemini_cli"`) and `judge = false` in
+   `marmalade.toml`. Never ask me to paste a Treg key into this chat. For the apps' own answers, tell me to put
+   `TREG_TOKEN=...` in a `.env` file in this folder myself; `init` has already added `.env` to the project's
+   `.gitignore`.
 3. If I already track questions somewhere else, ask me for the export and run `marmalade add-prompt --from
    FILE`. Each question is a `[[prompt]]` entry in `marmalade.toml`.
 4. Read `marmalade.toml` and `facts.md`. Propose five competitors and five topics, with five wordings per
