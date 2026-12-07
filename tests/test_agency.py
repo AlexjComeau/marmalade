@@ -229,6 +229,7 @@ class HQ(unittest.TestCase):
         self.assertTrue(self.data["renewals"][0]["at_risk"])
         self.assertIn("chatgpt", self.data["engines"])
         north = next(c for c in self.data["clients"] if c["name"] == "Northpine Outfitters")
+        self.assertEqual(len(north["series_days"]), len(north["series"]))
         self.assertGreater(len(north["series"]), 10)
         self.assertLess(north["series"][-1], north["series"][-2])                 # the drop shows on the trend line
         self.assertEqual(set(north["by_engine"]), set(demo.ENGINES6))
@@ -237,10 +238,11 @@ class HQ(unittest.TestCase):
         path = hq.write(self.agency, self.data)
         page = path.read_text(encoding="utf-8")
         self.assertIn("Northlight Growth", page)
-        for words in ("AI search command center", "Situation board", "Coverage by engine", "Budget", "Renewals", "Pipeline", "Team", "Portfolio",
-                      "Economics", '<svg class="spark"', 'class="sort"', 'data-f="attn"'):
+        for words in ("Visibility over time", "Against the top rival", "Needs attention", "Coverage by engine", "Budget", "Renewals", "Pipeline",
+                      "Team", "Portfolio", "Economics", '<svg class="spark"', 'class="sort"', 'data-f="attn"', '<polyline class="md"', 'class="pt urgent"'):
             self.assertIn(words, page)
-        self.assertIn("2 urgent", page)
+        self.assertIn("2 of them urgent", page)
+        self.assertNotIn('class="bar', page)                                       # the report's own .bar would hide HQ's meters
         self.assertIn("answers &quot;Easiest payroll app for restaurants&quot;", page)   # the drafted question, as a person writes it
         self.assertIn('href="clients/northpine-example/marmalade-report.html"', page)     # forward slashes on Windows too
         self.assertIn('href="pitches/fernhollowcycles-example/snapshot.html"', page)

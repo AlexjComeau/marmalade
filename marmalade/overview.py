@@ -61,6 +61,7 @@ def _numbers(conn, cfg, days):
             "alerts": list(m.get("alerts") or []), "last_scan": (m.get("last_scan") or {}).get("day"),
             "next": todo["title"] if todo else None, "next_id": todo["id"] if todo else None,
             "series": [round(row.get(cfg.brand.name) or 0, 4) for row in m["trend"]],          # visibility on each scan day, oldest first
+            "series_days": [row["day"] for row in m["trend"]],
             "by_engine": {s["engine"]: round(s["named"] / s["answers"], 4) for s in m["engines"] if s.get("answers")}}
 
 

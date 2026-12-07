@@ -283,15 +283,16 @@ work that would change it. `agency run` scans every active client inside the mon
 set, and asks before it spends. Client reports carry your logo, colour and contact, and print to PDF; set
 `whitelabel = true` and the "Made with Marmalade" line goes too.
 
-`agency hq` writes HQ, the agency's command center for Monday morning: which clients need you, urgent first, and the
-rule that put each one there (a real drop, a wrong fact, a stale scan, nothing shipped, a renewal coming with no rise),
-coverage on every engine, budget, renewals, the pipeline, each owner's book, and the portfolio with its trends. `marmalade agency demo --open` builds a made-up agency with 8 clients, free.
+`agency hq` writes HQ, the agency's dashboard for Monday morning: visibility over time across every client, each client
+against its top rival, which clients need you, urgent first, and the rule that put each one there (a real drop, a wrong
+fact, a stale scan, nothing shipped, a renewal coming with no rise), coverage on every engine, renewals, budget, and
+the portfolio with its trends. `marmalade agency demo --open` builds a made-up agency with 8 clients, free.
 [The guide](docs/agencies.md).
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/agency-hq-dark.png">
-    <img src="docs/agency-hq-light.png" width="900" alt="HQ for a demo agency: a one-line brief, status tiles, the situation board with urgent and watch clients, budget, renewals, the pipeline, team, and coverage by engine">
+    <img src="docs/agency-hq-light.png" width="900" alt="HQ for a demo agency: key numbers, visibility over time for every client, each client against its top rival, and the clients that need attention">
   </picture>
 </p>
 

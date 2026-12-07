@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- HQ has a cleaner, more analytical design: a chart of every client's visibility over time with the median across
+  clients, a chart of each client against its top rival, the clients that need attention as one table (urgent
+  first), coverage by engine with each engine's median, and renewals on a 90-day timeline. `hq --json` adds each
+  client's scan days next to its trend.
+
 ## 0.11.1
 
 - HQ is now a command center for an agency's AI search work: a one-line brief, status tiles, a situation board with

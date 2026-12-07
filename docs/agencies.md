@@ -90,25 +90,29 @@ marmalade agency hq --open
 marmalade agency hq --json          # the same numbers for your agent
 ```
 
-HQ is the agency's command center for its AI search work. It reads what each client folder already holds, so it
-costs nothing, and it works offline, in light and dark, on a phone, and on paper.
+HQ is the agency's dashboard for its AI search work. It reads what each client folder already holds, so it costs
+nothing, and it works offline, in light and dark, on a phone, and on paper.
 
-- **The brief.** One line at the top: how many clients need you, how many are urgent, and where to start.
-- **Status.** The book (active, paused), the median visibility across clients and how many moved for real since
-  the last scan, retainers a month and the margin after API spend, spend against the monthly cap, and how many
-  clients need you.
-- **Situation board.** Each client that needs you, urgent first, with the rule that put it there and the next
-  action. Urgent: a real drop, an alert from the client's report (lost questions, a wrong fact, a failing engine),
-  a renewal within 45 days with no rise, or a folder that cannot be read. Watch: no scan in 14 days, nothing
-  shipped in 30 days with actions open, or the monthly cap spent.
-- **Coverage by engine.** Every client against every engine, shaded by the share of answers that name them, so a
-  client who is invisible on one engine stands out.
-- **Budget, renewals, pipeline and team.** Spend per client against its cap; renewals in the next 90 days, flagged
-  when they are flat; every prospect snapshot; and each owner's clients, open actions and work shipped.
-- **Portfolio.** Every client with visibility and its noise band, a trend line over the period, the move since the
-  last scan (grey when it is within the normal swing), the top rival, work shipped and open, and the next action.
-  Sort by any column, or show only the clients that need you, or one owner's.
-- **Economics.** Retainer, API spend and margin per client, and the totals.
+- **Key numbers.** Active clients, median visibility with its trend and how many clients moved for real since the
+  last scan, retainers a month and the margin after API spend, spend against the monthly cap, and how many clients
+  need attention.
+- **Visibility over time.** Every active client's visibility on each scan day, with the median across clients on top
+  and urgent clients in red.
+- **Against the top rival.** Each client's visibility against its top rival's on the same scale. Clients above the
+  diagonal are named less often than their rival; the size of each point is the retainer.
+- **Needs attention.** Each client that needs you, urgent first, with the rule that put it there, the owner, the next
+  action and the command for it. Urgent: a real drop, an alert from the client's report (lost questions, a wrong
+  fact, a failing engine), a renewal within 45 days with no rise, or a folder that cannot be read. Watch: no scan in
+  14 days, nothing shipped in 30 days with actions open, or the monthly cap spent.
+- **Coverage by engine.** Every client against every engine, shaded by the share of answers that name them, with
+  the median for each engine, so a client who is invisible on one engine stands out.
+- **Renewals and budget.** Renewals in the next 90 days on one timeline, red when HQ flags them; spend per client
+  against its cap.
+- **Portfolio.** Every client with visibility and its noise band, a trend line, the move since the last scan (grey
+  when it is within the normal swing), the top rival, work shipped and open, and the next action. Sort by any
+  column, or show only the clients that need you, or one owner's.
+- **Team, pipeline and economics.** Each owner's clients and work, every prospect snapshot, and retainer, API spend
+  and margin per client.
 
 ## Your agent
 

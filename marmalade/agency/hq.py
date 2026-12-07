@@ -7,7 +7,9 @@ status, retainer, renewal) and ranks the clients that need attention, each with 
 import datetime
 import html
 import json
+import math
 import os
+import statistics
 from pathlib import Path
 
 from .. import config, engines, metrics, overview, report
@@ -167,65 +169,67 @@ def summary(d):
     return "\n".join(lines)
 
 
-MONO = 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace'
 EXTRA_CSS = """
-:root{--warn:#b45309;--warn-bg:#fef3c7;--ok:#15803d}
-@media (prefers-color-scheme:dark){:root{--warn:#fbbf24;--warn-bg:rgba(251,191,36,.13);--ok:#4ade80}}
-main.cc{max-width:1320px;padding:22px 20px 56px}
-.cc-bar{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;padding:0 0 14px;margin:0 0 18px;border-bottom:1px solid var(--grid)}
-.cc-id{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.cc-id img{display:block;max-height:34px;max-width:200px}
-.cc-name{font-size:18px;font-weight:700;letter-spacing:-.2px}
-.cc-tag,.ph h2,.kpi .k,.sev,.cmd,.cc-meta{font-family:MONO}
-.cc-tag{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);border:1px solid var(--grid);border-radius:6px;padding:5px 8px}
-.cc-meta{font-size:11.5px;color:var(--muted);text-align:right;line-height:1.5}
-.brief{font-size:19px;font-weight:600;letter-spacing:-.2px;line-height:1.4;margin:0 0 16px;max-width:980px}
-.brief .u{color:var(--bad)}.brief .w{color:var(--warn)}
-.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0 0 16px}
-.kpi{background:var(--surface);border:1px solid var(--grid);border-radius:12px;padding:13px 15px;box-shadow:var(--shadow)}
-.kpi .k{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.kpi .v{font-size:30px;font-weight:700;letter-spacing:-.8px;line-height:1.1;margin:7px 0 3px}
-.kpi .d{font-size:12.5px;color:var(--ink2)}.kpi .v small{font-size:14px;font-weight:600;color:var(--ink2);letter-spacing:0}
-.meter{height:6px;border-radius:99px;background:var(--chip);overflow:hidden;margin:8px 0 6px}.meter i{display:block;height:100%;background:var(--accent);border-radius:99px}
-.meter.over i{background:var(--bad)}
-.cc-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;align-items:start}.cc-grid>div{min-width:0}
-.panel{background:var(--surface);border:1px solid var(--grid);border-radius:14px;padding:14px 16px;margin:0 0 16px;box-shadow:var(--shadow)}
-.ph{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 10px}
-.ph h2{margin:0;font-size:11.5px;font-weight:650;letter-spacing:.09em;text-transform:uppercase;color:var(--ink2)}.ph .c{font-size:12px;color:var(--muted)}
-.sit{border:1px solid var(--grid);border-left:3px solid var(--warn);border-radius:10px;padding:10px 12px;margin:0 0 10px}.sit.urgent{border-left-color:var(--bad)}
-.sit-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sit-h a,.sit-h b{font-weight:650;color:var(--ink);text-decoration:none}.sit-h a:hover{text-decoration:underline}
-.sev{font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding:4px 7px;border-radius:5px;background:var(--warn-bg);color:var(--warn)}
-.sev.urgent{background:var(--bad-bg);color:var(--bad)}
-.sit ul{margin:7px 0 7px;padding-left:18px}.sit li{font-size:13.5px;margin:2px 0}
-.sit-next{font-size:12.5px;color:var(--ink2);display:flex;gap:6px 10px;flex-wrap:wrap;align-items:center}
-.cmd{font-size:11.5px;background:var(--chip);border:1px solid var(--grid);border-radius:6px;padding:2px 6px;color:var(--ink2);overflow-wrap:anywhere}
-.rows{margin:0;padding:0;list-style:none}.rows li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px;font-size:13px;padding:7px 0;border-bottom:1px solid var(--grid)}
-.rows li:last-child{border-bottom:0}.rows .meter{flex-basis:100%;height:4px;margin:5px 0 1px}.rows .rs{color:var(--muted);font-size:12px}
-.days{font-family:MONO;font-size:11.5px;font-weight:600;padding:2px 7px;border-radius:5px;background:var(--chip);color:var(--ink2)}.days.risk{background:var(--bad-bg);color:var(--bad)}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:var(--ok)}.dot.urgent{background:var(--bad)}.dot.watch{background:var(--warn)}.dot.off{background:var(--axis)}
-.cov{border-collapse:separate;border-spacing:3px;width:100%}.cov th{font-size:11.5px;font-weight:600;color:var(--ink2);text-align:center;padding:2px 4px;white-space:nowrap}
-.cov th:first-child{text-align:left}.cov td{border:0;padding:0}.cov td.cl{font-size:13px;padding-right:8px;white-space:nowrap;vertical-align:middle}
-.cov td.cell{text-align:center;vertical-align:middle;font-family:MONO;font-size:12px;border-radius:5px;height:28px;min-width:62px;color:var(--ink)}
-.cov td.none{color:var(--muted);background:transparent;border:1px dashed var(--grid)}
-.spark{display:block;width:104px;height:26px}.spark polyline{fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}.spark circle{fill:var(--accent)}
-.vis{display:flex;align-items:center;gap:8px;white-space:nowrap}.vis .meter{width:56px;margin:0}.vis .pm{color:var(--muted);font-size:12px}
-.mv{font-family:MONO;font-size:12px;white-space:nowrap}.mv.up{color:var(--good)}.mv.down{color:var(--bad)}.mv.q{color:var(--muted)}
-.fbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.fbar .tog{opacity:1;text-decoration:none;font-size:12px;padding:3px 11px}
-.fbar .tog[aria-pressed="true"]{border-color:var(--accent);color:var(--ink);background:color-mix(in srgb,var(--accent) 16%,transparent)}
-th .sort{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}th .sort:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-th[aria-sort] .sort::after{content:" \\2193"}th[aria-sort="ascending"] .sort::after{content:" \\2191"}
-.pt td{vertical-align:middle}.pt tr.hidden{display:none}
-@media (max-width:1020px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.cc-grid{grid-template-columns:1fr}}
-@media (max-width:640px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cc-meta{text-align:left}main.cc{padding:16px 16px 48px}}
-@media print{main.cc{max-width:none;padding:0}.fbar{display:none}.panel,.sit,.kpi{break-inside:avoid;box-shadow:none}.cc-grid{display:block}.pt tr.hidden{display:table-row}}
-""".replace("MONO", MONO)
+:root{--warn:#b45309;--ok:#15803d;--line:#e4e4e7;--faint:#d4d4d8}
+@media (prefers-color-scheme:dark){:root{--warn:#f59e0b;--ok:#4ade80;--line:#27272a;--faint:#3f3f46}}
+main.hq{max-width:1280px;padding:20px 24px 56px}
+.hq a{color:inherit}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px 24px;flex-wrap:wrap;padding:0 0 16px;margin:0 0 20px;border-bottom:1px solid var(--line)}
+.who{display:flex;align-items:center;gap:10px}.who img{display:block;max-height:28px;max-width:180px}.who b{font-size:15px;font-weight:650}
+.who .sep{width:1px;height:16px;background:var(--line)}.who span{font-size:14px;color:var(--ink2)}
+.asof{font-size:12.5px;color:var(--muted)}
+.head h1{font-size:22px;font-weight:650;letter-spacing:-.4px;margin:0 0 4px}.head p{margin:0 0 20px;color:var(--ink2);font-size:14.5px}
+.grid{display:grid;gap:16px;margin:0 0 16px}.g5{grid-template-columns:repeat(5,minmax(0,1fr))}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g32{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start}.grid>*{min-width:0}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.box h2{font-size:14px;font-weight:650;letter-spacing:-.1px;margin:0}.bh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 12px}
+.bh small{font-size:12.5px;color:var(--muted)}
+.kpi .l{font-size:12.5px;color:var(--ink2)}.kpi .v{font-size:26px;font-weight:650;letter-spacing:-.6px;line-height:1.15;margin:6px 0 2px}
+.kpi .s{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}.kpi .spark{margin-left:auto}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap}.st i{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.st.urgent i{background:var(--bad)}.st.watch i{background:var(--warn)}.st.clear i{background:var(--ok)}
+.st.urgent{color:var(--bad)}.st.watch{color:var(--warn)}
+.mtr{height:6px;border-radius:3px;background:var(--chip);overflow:hidden}.mtr i{display:block;height:100%;background:var(--accent)}.mtr.over i{background:var(--bad)}
+.chart{display:block;width:100%;height:auto;overflow:visible}.chart text{font-size:11px;fill:var(--muted)}.chart .lbl{fill:var(--ink2);font-size:11.5px}
+.chart .gl{stroke:var(--line);stroke-width:1}.chart .ax{stroke:var(--faint);stroke-width:1}
+.chart .cl{fill:none;stroke:var(--faint);stroke-width:1.3}.chart .cl.urgent{stroke:var(--bad);stroke-opacity:.55}
+.chart .md{fill:none;stroke:var(--accent);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
+.chart .dg{stroke:var(--faint);stroke-dasharray:4 4}.chart .zone{fill:var(--bad);fill-opacity:.05}
+.chart .pt{stroke:var(--surface);stroke-width:2}.chart .pt.urgent{fill:var(--bad)}.chart .pt.watch{fill:var(--warn)}.chart .pt.clear{fill:var(--ok)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin:10px 0 0}.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:14px;height:2px;background:var(--faint)}.legend i.md{height:3px;background:var(--accent)}.legend i.u{background:var(--bad)}
+.legend i.dot{width:8px;height:8px;border-radius:50%}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}.tbl th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;padding:0 10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}.tbl tr:last-child td{border-bottom:0}.tbl .n{text-align:right;font-variant-numeric:tabular-nums}
+.tbl th:first-child,.tbl td:first-child{padding-left:0}.tbl th:last-child,.tbl td:last-child{padding-right:0}
+.tbl .m{color:var(--muted);font-size:12.5px}.tbl .more{color:var(--muted);font-size:12.5px;margin-top:3px}
+.tbl code{font-size:11.5px;color:var(--ink2);background:var(--chip);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+.tbl td.c{vertical-align:middle}.tbl td.nw{white-space:nowrap}
+.hm{width:100%;border-collapse:separate;border-spacing:2px;font-size:12.5px}.hm th{font-size:12px;font-weight:500;color:var(--muted);padding:0 4px 6px;text-align:center;white-space:nowrap}
+.hm th:first-child,.hm td:first-child{text-align:left;padding-left:0;white-space:nowrap}.hm td{text-align:center;padding:7px 4px;border-radius:4px;font-variant-numeric:tabular-nums}
+.hm td.x{color:var(--muted)}.hm tr.md td{border-top:1px solid var(--line);color:var(--ink2);font-weight:600}
+.scale{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:10px 0 0}.scale i{flex:0 0 120px;height:8px;border-radius:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:0 0 10px}
+.seg button{font:inherit;font-size:12.5px;background:transparent;color:var(--ink2);border:0;border-right:1px solid var(--line);padding:5px 12px;cursor:pointer}
+.seg button:last-child{border-right:0}.seg button[aria-pressed="true"]{background:var(--chip);color:var(--ink);font-weight:600}
+.seg button:focus-visible,th .sort:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+th .sort{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}th[aria-sort] .sort::after{content:" \\2193"}th[aria-sort="ascending"] .sort::after{content:" \\2191"}
+.pf td{vertical-align:middle}.pf td:first-child{white-space:nowrap}.pf tr.hidden{display:none}.vis{display:flex;align-items:center;gap:8px;white-space:nowrap}.vis .mtr{width:52px}
+.mv{font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}.mv.up{color:var(--good)}.mv.down{color:var(--bad)}.mv.q{color:var(--muted)}
+.spark{display:block}.spark polyline{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}.spark circle{fill:var(--accent)}
+.note2{font-size:12.5px;color:var(--muted);margin:10px 0 0}
+.cmp{display:flex;align-items:baseline;justify-content:space-between;font-size:13px;margin:0 0 6px}.cmp b{font-size:20px;font-weight:650;letter-spacing:-.4px}
+@media (max-width:1060px){.g5{grid-template-columns:repeat(3,minmax(0,1fr))}.g32,.g2{grid-template-columns:1fr}}
+@media (max-width:620px){.g5{grid-template-columns:repeat(2,minmax(0,1fr))}main.hq{padding:16px 16px 48px}}
+@media print{main.hq{max-width:none;padding:0}.seg{display:none}.box{break-inside:avoid}.g32,.g2{grid-template-columns:1fr}.pf tr.hidden{display:table-row}}
+"""
 
 SCRIPT = """<script>
 (function(){
   document.querySelectorAll('th .sort').forEach(function(b){
     b.addEventListener('click',function(){
       var th=b.parentNode,t=th.closest('table'),body=t.tBodies[0],i=[].indexOf.call(th.parentNode.children,th);
-      var asc=th.getAttribute('aria-sort')!=='ascending';
-      var rows=[].slice.call(body.rows);
+      var asc=th.getAttribute('aria-sort')!=='ascending',rows=[].slice.call(body.rows);
       rows.sort(function(x,y){var a=x.cells[i].getAttribute('data-v'),c=y.cells[i].getAttribute('data-v'),na=parseFloat(a),nc=parseFloat(c);
         var r=(!isNaN(na)&&!isNaN(nc))?na-nc:String(a).localeCompare(String(c));return asc?r:-r;});
       rows.forEach(function(r){body.appendChild(r);});
@@ -233,12 +237,12 @@ SCRIPT = """<script>
       th.setAttribute('aria-sort',asc?'ascending':'descending');
     });
   });
-  var tabs=document.querySelectorAll('.fbar .tog');
+  var tabs=document.querySelectorAll('.seg button');
   tabs.forEach(function(b){
     b.addEventListener('click',function(){
       tabs.forEach(function(o){o.setAttribute('aria-pressed',o===b?'true':'false');});
       var want=b.getAttribute('data-f');
-      document.querySelectorAll('.pt tbody tr').forEach(function(r){
+      document.querySelectorAll('.pf tbody tr').forEach(function(r){
         var show=want==='all'||(want==='attn'?r.getAttribute('data-attn')==='1':r.getAttribute('data-owner')===want);
         r.classList.toggle('hidden',!show);
       });
@@ -256,22 +260,34 @@ def _pct(v):
     return "-" if v is None else f"{v * 100:.0f}%"
 
 
-def _meter(share, over=False):
+def _bar(share, over=False, width=None):
     share = max(0.0, min(1.0, share or 0))
-    return f'<div class="meter{" over" if over else ""}" aria-hidden="true"><i style="width:{share * 100:.1f}%"></i></div>'
+    style = f' style="width:{width}px"' if width else ""
+    return f'<div class="mtr{" over" if over else ""}"{style} aria-hidden="true"><i style="width:{share * 100:.1f}%"></i></div>'
 
 
-def spark(series, label):
+def _day(iso):
+    d = datetime.date.fromisoformat(iso)
+    return f"{d.day} {d:%b}"
+
+
+def _status(sev, active=True):
+    if not active:
+        return '<span class="st"><i></i>Paused</span>'
+    label = {"urgent": "Urgent", "watch": "Watch"}.get(sev, "On track")
+    return f'<span class="st {sev or "clear"}"><i></i>{label}</span>'
+
+
+def spark(series, label, w=96, h=24):
     """A small trend line of visibility per scan day -> inline SVG with a text alternative."""
     pts = [v for v in series or [] if v is not None]
     if len(pts) < 2:
-        return '<span class="note">-</span>'
-    w, h, pad = 104, 26, 3
-    top = max(max(pts), 0.05)
+        return '<span class="m">-</span>'
+    pad, top = 2.5, max(max(pts), 0.05)
     xy = [(pad + i * (w - 2 * pad) / (len(pts) - 1), h - pad - v / top * (h - 2 * pad)) for i, v in enumerate(pts)]
     line = " ".join(f"{x:.1f},{y:.1f}" for x, y in xy)
-    return (f'<svg class="spark" viewBox="0 0 {w} {h}" role="img" aria-label="{e(label)}: {_pct(pts[0])} to {_pct(pts[-1])} over {len(pts)} scans">'
-            f'<polyline points="{line}"/><circle cx="{xy[-1][0]:.1f}" cy="{xy[-1][1]:.1f}" r="2.4"/></svg>')
+    return (f'<svg class="spark" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="{e(label)}: {_pct(pts[0])} to {_pct(pts[-1])} over {len(pts)} scans">'
+            f'<polyline points="{line}"/><circle cx="{xy[-1][0]:.1f}" cy="{xy[-1][1]:.1f}" r="2.2"/></svg>')
 
 
 def _move(r):
@@ -287,172 +303,268 @@ def _label(engine):
     return engines.ENGINES.get(engine, {}).get("label", engine).replace("Google ", "").replace(" (Bing)", "")
 
 
+def _nice(top):
+    """A round upper bound for a share axis."""
+    for v in (0.25, 0.5, 0.75, 1.0):
+        if top <= v:
+            return v
+    return 1.0
+
+
+def trend_chart(d):
+    """Visibility per scan day: each active client as a faint line (urgent ones in red), the portfolio median on top."""
+    W, H, L, R, T, B = 640, 262, 36, 10, 10, 24
+    rows = [r for r in d["clients"] if r["status"] == "active" and len(r.get("series") or []) > 1 and r.get("series_days")]
+    days = sorted({x for r in rows for x in r["series_days"]})
+    if len(days) < 2:
+        return '<p class="m">The trend needs two scans or more.</p>'
+    top = _nice(max(max(r["series"]) for r in rows) * 1.08)
+    t0, t1 = datetime.date.fromisoformat(days[0]), datetime.date.fromisoformat(days[-1])
+    span = max((t1 - t0).days, 1)
+    X = lambda iso: L + (datetime.date.fromisoformat(iso) - t0).days / span * (W - L - R)
+    Y = lambda v: T + (1 - v / top) * (H - T - B)
+    g = [f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="Visibility on each scan day for every active client, with the median across clients">']
+    for k in range(5):
+        v = top * k / 4
+        g.append(f'<line class="gl" x1="{L}" x2="{W - R}" y1="{Y(v):.1f}" y2="{Y(v):.1f}"/><text x="{L - 6}" y="{Y(v) + 3.5:.1f}" text-anchor="end">{v * 100:.0f}%</text>')
+    for iso in (days[0], days[len(days) // 2], days[-1]):
+        g.append(f'<text x="{X(iso):.1f}" y="{H - 6}" text-anchor="middle">{_day(iso)}</text>')
+    for r in sorted(rows, key=lambda r: r.get("severity") == "urgent"):
+        line = " ".join(f"{X(x):.1f},{Y(v):.1f}" for x, v in zip(r["series_days"], r["series"]))
+        g.append(f'<polyline class="cl{" urgent" if r.get("severity") == "urgent" else ""}" points="{line}"><title>{e(r["name"])}</title></polyline>')
+    med = [(x, statistics.median(v for r in rows for dd, v in zip(r["series_days"], r["series"]) if dd == x)) for x in days]
+    g.append(f'<polyline class="md" points="{" ".join(f"{X(x):.1f},{Y(v):.1f}" for x, v in med)}"><title>Median across clients</title></polyline>')
+    g.append("</svg>")
+    return "".join(g) + ('<div class="legend"><span><i class="md"></i>Median across clients</span><span><i></i>Each client</span>'
+                         '<span><i class="u"></i>Urgent clients</span></div>')
+
+
+def position_chart(d):
+    """Each client's visibility against its top rival's, on the same scale. Above the diagonal, the rival is named more
+    often. Names sit in a column on the right, each joined to its point, so close points stay readable."""
+    W, H, L, T, B, PW = 440, 300, 38, 12, 34, 270                # PW: the plot's width; the names take the rest
+    rows = [r for r in d["clients"] if r["status"] == "active" and r.get("visibility") is not None and r.get("leader_visibility") is not None]
+    if not rows:
+        return '<p class="m">Needs a scan.</p>'
+    vals = [v for r in rows for v in (r["visibility"], r["leader_visibility"])]
+    lo = max(0.0, math.floor((min(vals) - 0.05) * 10) / 10)
+    hi = min(1.0, math.ceil((max(vals) + 0.05) * 10) / 10)
+    X = lambda v: L + (v - lo) / (hi - lo) * PW
+    Y = lambda v: T + (1 - (v - lo) / (hi - lo)) * (H - T - B)
+    retainers = [r["retainer"] for r in rows if r["retainer"]] or [1]
+    size = lambda r: 4 + 5 * ((r["retainer"] or 0) / max(retainers)) ** 0.5
+    g = [f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="Each active client: its visibility across, its top rival\'s visibility up">',
+         f'<polygon class="zone" points="{X(lo)},{Y(lo)} {X(hi)},{Y(hi)} {X(lo)},{Y(hi)}"/>']
+    steps = round((hi - lo) / 0.1)
+    for k in range(steps + 1):
+        v = lo + k * 0.1
+        g.append(f'<line class="gl" x1="{L}" x2="{L + PW}" y1="{Y(v):.1f}" y2="{Y(v):.1f}"/><text x="{L - 6}" y="{Y(v) + 3.5:.1f}" text-anchor="end">{v * 100:.0f}%</text>'
+                 f'<text x="{X(v):.1f}" y="{H - B + 15}" text-anchor="middle">{v * 100:.0f}%</text>')
+    g.append(f'<line class="dg" x1="{X(lo)}" y1="{Y(lo)}" x2="{X(hi)}" y2="{Y(hi)}"/>'
+             f'<text x="{X(lo) + 8}" y="{Y(hi) + 14}">Rival named more</text>'
+             f'<text x="{L + PW - 8}" y="{Y(lo) - 8}" text-anchor="end">Client named more</text>'
+             f'<text x="{L + PW / 2}" y="{H - 2}" text-anchor="middle">Client visibility (up: top rival)</text>')
+    pts = sorted(((X(r["visibility"]), Y(r["leader_visibility"]), r) for r in rows), key=lambda p_: p_[1])
+    ys, gap = [], 14                                              # spread the names so none overlap, keeping their order
+    for _, y, _ in pts:
+        ys.append(max(y, ys[-1] + gap) if ys else max(y, T + 6))
+    over = ys[-1] - (H - B) if ys else 0
+    if over > 0:
+        ys = [y - over for y in ys]
+    lx = L + PW + 18
+    for (x, y, r), ly in zip(pts, ys):
+        g.append(f'<polyline class="ax" fill="none" points="{x + size(r):.1f},{y:.1f} {lx - 10:.1f},{ly:.1f} {lx - 4:.1f},{ly:.1f}"/>')
+    for (x, y, r), ly in zip(pts, ys):
+        g.append(f'<circle class="pt {r.get("severity") or "clear"}" cx="{x:.1f}" cy="{y:.1f}" r="{size(r):.1f}">'
+                 f'<title>{e(r["name"])}: {_pct(r["visibility"])}; {e(r.get("leader") or "")} {_pct(r["leader_visibility"])}</title></circle>'
+                 f'<text class="lbl" x="{lx:.1f}" y="{ly + 4:.1f}">{e(r["name"])}</text>')
+    g.append("</svg>")
+    return "".join(g) + ('<div class="legend"><span><i class="dot" style="background:var(--bad)"></i>Urgent</span>'
+                         '<span><i class="dot" style="background:var(--warn)"></i>Watch</span><span><i class="dot" style="background:var(--ok)"></i>On track</span>'
+                         '<span>Size: retainer</span></div>')
+
+
+def renewals_chart(d):
+    """The next 90 days as one axis, with each renewal on it; the ones HQ flags in red."""
+    W, H, L, R = 420, 70, 10, 14
+    X = lambda days: L + days / 90 * (W - L - R)
+    g = [f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="Renewals in the next 90 days">',
+         f'<line class="ax" x1="{L}" x2="{W - R}" y1="40" y2="40"/>',
+         f'<rect x="{X(0)}" y="34" width="{X(45) - X(0):.1f}" height="12" rx="2" style="fill:var(--chip)"/>']
+    for k, lab in ((0, "Today"), (30, "30d"), (45, "45d"), (60, "60d"), (90, "90d")):
+        g.append(f'<line class="ax" x1="{X(k):.1f}" x2="{X(k):.1f}" y1="36" y2="44"/><text x="{X(k):.1f}" y="62" text-anchor="middle">{lab}</text>')
+    for i, x in enumerate(d["renewals"]):
+        cls = "urgent" if x["at_risk"] else "clear"
+        y = 22 if i % 2 == 0 else 12
+        g.append(f'<line class="ax" x1="{X(x["days"]):.1f}" x2="{X(x["days"]):.1f}" y1="{y + 3}" y2="40"/>'
+                 f'<circle class="pt {cls}" cx="{X(x["days"]):.1f}" cy="40" r="5"><title>{e(x["name"])}: {x["days"]} days</title></circle>'
+                 f'<text class="lbl" x="{X(x["days"]):.1f}" y="{y}" text-anchor="{"start" if x["days"] < 70 else "end"}">{e(x["name"])}</text>')
+    g.append("</svg>")
+    return "".join(g)
+
+
 def _brief(d):
     t, a = d["totals"], d["attention"]
     if not a:
-        return "No client needs you this week: no real drops, no alerts, work shipped everywhere and no flat renewal coming up."
+        return f"All {t['active']} active clients are on track: no real drops, no alerts, work shipped everywhere and no flat renewal coming up."
     first = a[0]
-    reason = first["reasons"][0]
-    parts = [f'<span class="u">{t["urgent"]} urgent</span>' if t["urgent"] else "", f'<span class="w">{t["watch"]} to watch</span>' if t["watch"] else ""]
-    return (f'{t["need_attention"]} client{"s" if t["need_attention"] != 1 else ""} need{"" if t["need_attention"] != 1 else "s"} you this week: '
-            + " and ".join(x for x in parts if x) + f'. Start with {e(first["name"])}: {e(reason[:1].lower() + reason[1:])}.')
+    return (f'{t["need_attention"]} of {t["active"]} active clients need attention, {t["urgent"]} of them urgent. '
+            f'Start with {e(first["name"])}: {e(first["reasons"][0][:1].lower() + first["reasons"][0][1:])}.')
+
+
+def _heat(v):
+    return f"background:color-mix(in srgb,var(--accent) {6 + v * 64:.0f}%,transparent)"
 
 
 def render(d, agency):
-    """HQ as one HTML page -> str: the agency's command center for its AI search work. It carries the agency's name,
-    logo and colour, reads in light and dark, sorts and filters without a network, and prints."""
+    """HQ as one HTML page -> str: the agency's dashboard for its AI search work. It carries the agency's name, logo and
+    colour, reads in light and dark, sorts and filters without a network, and prints."""
     t = d["totals"]
     logo = workspace.logo_uri(agency)
     day = datetime.date.fromisoformat(d["as_of"])
     active = [r for r in d["clients"] if r["status"] == "active"]
+    by_name = {r["name"]: r for r in d["clients"]}
     h = [f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-         f'<title>{e(agency.name)} HQ</title><style>{report.CSS}{EXTRA_CSS}{report._accent({"colour": agency.colour})}</style></head><body><main class="cc">']
-    ident = f'<img src="{logo}" alt="{e(agency.name)}">' if logo else f'<span class="cc-name">{e(agency.name)}</span>'
-    h.append(f'<header class="cc-bar"><div class="cc-id">{ident}<span class="cc-tag">HQ &middot; AI search command center</span></div>'
-             f'<div class="cc-meta">As of {day.day} {day:%B %Y} &middot; last {d["days"]} days<br>Built from stored answers. Nothing was spent.</div></header>')
-    h.append(f'<h1 class="brief">{_brief(d)}</h1>')
+         f'<title>{e(agency.name)} HQ</title><style>{report.CSS}{EXTRA_CSS}{report._accent({"colour": agency.colour})}</style></head><body><main class="hq">']
+    ident = f'<img src="{logo}" alt="{e(agency.name)}">' if logo else f"<b>{e(agency.name)}</b>"
+    h.append(f'<header class="top"><div class="who">{ident}<span class="sep"></span><span>HQ</span></div>'
+             f'<div class="asof">Last {d["days"]} days to {day.day} {day:%B %Y}. Built from stored answers; nothing was spent.</div></header>')
+    h.append(f'<div class="head"><h1>AI search across {t["active"]} active client{"s" if t["active"] != 1 else ""}</h1><p>{_brief(d)}</p></div>')
 
-    # Status tiles
-    vis = "-" if t["median_visibility"] is None else _pct(t["median_visibility"])
-    moves = f'{t["moved_up"]} up, {t["moved_down"]} down since the last scan' if t["scanned"] else "no scans yet"
+    # KPIs
+    med_series = []
+    rows = [r for r in active if r.get("series_days")]
+    for iso in sorted({x for r in rows for x in r["series_days"]}):
+        vals = [v for r in rows for dd, v in zip(r["series_days"], r["series"]) if dd == iso]
+        med_series.append(statistics.median(vals))
     over = t["spend_month"] > t["monthly_cap"] > 0
-    h.append('<section class="kpis" aria-label="Status">'
-             f'<div class="kpi"><div class="k">Book</div><div class="v">{t["active"]} <small>active</small></div>'
-             f'<div class="d">of {t["clients"]} clients{f", {t["paused"]} paused" if t["paused"] else ""}</div></div>'
-             f'<div class="kpi"><div class="k">Median visibility</div><div class="v">{vis}</div><div class="d">{moves}</div></div>'
-             f'<div class="kpi"><div class="k">Retainers a month</div><div class="v">{_money(t["revenue_month"])}</div>'
-             f'<div class="d">{_money(t["margin_month"]) if t["revenue_month"] else "-"} after API spend</div></div>'
-             f'<div class="kpi"><div class="k">API spend</div><div class="v">${t["spend_month"]:.2f}</div>'
-             + _meter(t["spend_month"] / t["monthly_cap"] if t["monthly_cap"] else 0, over)
-             + f'<div class="d">of the ${t["monthly_cap"]:.2f} monthly cap</div></div>'
-             f'<div class="kpi"><div class="k">Needs you</div><div class="v">{t["need_attention"]}</div>'
-             f'<div class="d">{t["urgent"]} urgent, {t["watch"]} to watch</div></div></section>')
+    h.append('<section class="grid g5" aria-label="Key numbers">'
+             f'<div class="box kpi"><div class="l">Active clients</div><div class="v">{t["active"]}</div>'
+             f'<div class="s">of {t["clients"]}{f", {t["paused"]} paused" if t["paused"] else ""}</div></div>'
+             f'<div class="box kpi"><div class="l">Median visibility</div><div class="v">{_pct(t["median_visibility"])}</div>'
+             f'<div class="s">{t["moved_up"]} up, {t["moved_down"]} down for real{spark(med_series, "Median visibility", 72, 20) if len(med_series) > 1 else ""}</div></div>'
+             f'<div class="box kpi"><div class="l">Retainers a month</div><div class="v">{_money(t["revenue_month"])}</div>'
+             f'<div class="s">{_money(t["margin_month"]) if t["revenue_month"] else "-"} after API spend</div></div>'
+             f'<div class="box kpi"><div class="l">API spend this month</div><div class="v">${t["spend_month"]:.2f}</div>'
+             f'<div class="s" style="display:block">{_bar(t["spend_month"] / t["monthly_cap"] if t["monthly_cap"] else 0, over)}'
+             f'<div style="margin-top:6px">of ${t["monthly_cap"]:.0f} cap</div></div></div>'
+             f'<div class="box kpi"><div class="l">Need attention</div><div class="v">{t["need_attention"]}</div>'
+             f'<div class="s">{_status("urgent")} {t["urgent"]} &nbsp; {_status("watch")} {t["watch"]}</div></div></section>')
 
-    # Situation board and the side panels
-    h.append('<div class="cc-grid"><div>')
-    h.append(f'<section class="panel"><div class="ph"><h2>Situation board</h2><span class="c">{t["need_attention"]} of {t["active"]} active</span></div>')
+    # Charts
+    h.append('<section class="grid g32">'
+             f'<div class="box"><div class="bh"><h2>Visibility over time</h2><small>share of answers that name each client, per scan</small></div>{trend_chart(d)}</div>'
+             f'<div class="box"><div class="bh"><h2>Against the top rival</h2><small>each active client</small></div>{position_chart(d)}</div></section>')
+
+    # Attention
+    h.append(f'<section class="box" style="margin:0 0 16px"><div class="bh"><h2>Needs attention</h2><small>{t["need_attention"]} of {t["active"]} active, urgent first</small></div>')
     if d["attention"]:
-        by_name = {r["name"]: r for r in d["clients"]}
+        h.append('<div class="scroll"><table class="tbl" style="min-width:780px"><thead><tr><th>Status</th><th>Client</th><th>Why</th><th>Owner</th><th>Next action</th></tr></thead><tbody>')
         for a in d["attention"]:
             r = by_name.get(a["name"], {})
-            name = f'<a href="{e(r["report_link"])}">{e(a["name"])}</a>' if r.get("report_link") else f'<b>{e(a["name"])}</b>'
-            owner = f'<span class="chip">{e(a["owner"])}</span>' if a["owner"] else ""
-            sev = a["severity"] or "watch"
-            nxt = (f'<span>Next: {e(report.as_written(a["next"]))}</span>' if a.get("next") else "") + f'<code class="cmd">marmalade -C {e(a["folder"])} next</code>'
-            h.append(f'<div class="sit {sev}"><div class="sit-h"><span class="sev {sev}">{"Urgent" if sev == "urgent" else "Watch"}</span>{name}{owner}</div>'
-                     '<ul>' + "".join(f"<li>{e(x)}</li>" for x in a["reasons"]) + f'</ul><div class="sit-next">{nxt}</div></div>')
+            name = f'<a href="{e(r["report_link"])}">{e(a["name"])}</a>' if r.get("report_link") else e(a["name"])
+            more = "".join(f'<div class="more">{e(x)}</div>' for x in a["reasons"][1:])
+            nxt = (e(report.as_written(a["next"])) if a.get("next") else '<span class="m">First scan</span>') + f'<div class="more"><code>marmalade -C {e(a["folder"])} next</code></div>'
+            h.append(f'<tr><td>{_status(a["severity"])}</td><td class="nw"><b style="font-weight:600">{name}</b></td><td>{e(a["reasons"][0])}{more}</td>'
+                     f'<td>{e(a["owner"]) or "-"}</td><td>{nxt}</td></tr>')
+        h.append("</tbody></table></div>")
     else:
-        h.append('<p class="note">Nothing needs you: no real drops, no alerts, work shipped everywhere, no flat renewal coming up.</p>')
-    h.append(f'<p class="note" style="margin:6px 0 0">Urgent: a real drop, an alert from the client\'s report, a renewal within {RENEW_DAYS} days with no rise, '
-             f'or a folder that cannot be read. Watch: no scan in {STALE_DAYS} days, nothing shipped in {SHIPPED_DAYS} days with actions open, or the monthly cap spent.</p></section>')
+        h.append('<p class="m">Every active client is on track.</p>')
+    h.append(f'<p class="note2">Urgent: a real drop, an alert from the client\'s report, a renewal within {RENEW_DAYS} days with no rise, or a folder that cannot be read. '
+             f'Watch: no scan in {STALE_DAYS} days, nothing shipped in {SHIPPED_DAYS} days with actions open, or the monthly cap spent.</p></section>')
 
-    # Coverage: each client's share of answers on each engine
+    # Coverage and the side column
+    h.append('<section class="grid g32"><div class="box"><div class="bh"><h2>Coverage by engine</h2><small>share of answers that name each client</small></div>')
     if d.get("engines") and any(r.get("by_engine") for r in active):
-        h.append('<section class="panel"><div class="ph"><h2>Coverage by engine</h2><span class="c">share of answers that name each client</span></div>'
-                 '<div class="scroll"><table class="cov"><thead><tr><th>Client</th>' + "".join(f"<th>{e(_label(x))}</th>" for x in d["engines"]) + "</tr></thead><tbody>")
+        h.append('<div class="scroll"><table class="hm"><thead><tr><th>Client</th>' + "".join(f"<th>{e(_label(x))}</th>" for x in d["engines"]) + "</tr></thead><tbody>")
         for r in active:
             if not r.get("by_engine"):
                 continue
-            cells = []
-            for x in d["engines"]:
-                v = r["by_engine"].get(x)
-                if v is None:
-                    cells.append('<td class="cell none" title="Not asked">&middot;</td>')
-                else:
-                    cells.append(f'<td class="cell" style="background:color-mix(in srgb,var(--accent) {8 + v * 62:.0f}%,transparent)" '
-                                 f'title="{e(r["name"])} on {e(_label(x))}: {_pct(v)}">{_pct(v)}</td>')
-            h.append(f'<tr><td class="cl">{e(r["name"])}</td>{"".join(cells)}</tr>')
-        h.append("</tbody></table></div></section>")
+            cells = "".join(f'<td style="{_heat(r["by_engine"][x])}" title="{e(r["name"])} on {e(_label(x))}">{_pct(r["by_engine"][x])}</td>'
+                            if x in r["by_engine"] else '<td class="x">-</td>' for x in d["engines"])
+            h.append(f"<tr><td>{e(r['name'])}</td>{cells}</tr>")
+        meds = [statistics.median([r["by_engine"][x] for r in active if x in (r.get("by_engine") or {})] or [0]) for x in d["engines"]]
+        h.append('<tr class="md"><td>Median</td>' + "".join(f"<td>{_pct(v)}</td>" for v in meds) + "</tr></tbody></table></div>"
+                 '<div class="scale">0%<i style="background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 6%,transparent),color-mix(in srgb,var(--accent) 70%,transparent))"></i>100%</div>')
+    else:
+        h.append('<p class="m">Needs a scan.</p>')
     h.append("</div><div>")
-
-    # Budget
-    h.append(f'<section class="panel"><div class="ph"><h2>Budget</h2><span class="c">${t["cap_left"]:.2f} left this month</span></div><ul class="rows">')
+    h.append('<div class="box" style="margin:0 0 16px"><div class="bh"><h2>Renewals</h2><small>next 90 days</small></div>'
+             + (renewals_chart(d) if d["renewals"] else '<p class="m">None in the next 90 days. Add <code>renews = "YYYY-MM-DD"</code> in agency.toml.</p>')
+             + "</div>")
     cap = t["per_client_cap"]
-    for r in sorted(active, key=lambda r: -r["spent"]):
-        h.append(f'<li><span>{e(r["name"])}</span><span class="rs">${r["spent"]:.2f} of ${cap:.2f}</span>' + _meter(r["spent"] / cap if cap else 0, cap and r["spent"] >= cap) + "</li>")
-    h.append("</ul></section>")
-
-    # Renewals
-    h.append('<section class="panel"><div class="ph"><h2>Renewals</h2><span class="c">next 90 days</span></div>')
-    if d["renewals"]:
-        h.append('<ul class="rows">' + "".join(
-            f'<li><span>{e(x["name"])} <span class="rs">{e(metrics.date_text(x["renews"]))}{f", {_money(x["retainer"])} a month" if x["retainer"] else ""}</span></span>'
-            f'<span class="days{" risk" if x["at_risk"] else ""}" title="{"Flat, and inside 45 days" if x["at_risk"] else "Days to renewal"}">{x["days"]}d</span></li>'
-            for x in d["renewals"]) + "</ul>")
-    else:
-        h.append('<p class="note">No renewal in the next 90 days. Add <code>renews = "YYYY-MM-DD"</code> to a client in agency.toml.</p>')
-    h.append("</section>")
-
-    # Pipeline
-    h.append(f'<section class="panel"><div class="ph"><h2>Pipeline</h2><span class="c">{len(d["pitches"])} snapshot{"s" if len(d["pitches"]) != 1 else ""}</span></div>')
-    if d["pitches"]:
-        h.append('<ul class="rows">' + "".join(
-            f'<li><span><a href="{e(p["link"])}">{e(p.get("name") or p.get("domain", ""))}</a> <span class="rs">'
-            f'{f"AI names {e(p['leader'])} most" if p.get("leader") else ""}</span></span>'
-            f'<span class="rs">{f"{p['named']} of {p['answers']}" if p.get("answers") else "-"}</span></li>' for p in d["pitches"]) + "</ul>")
-    else:
-        h.append('<p class="note"><code>marmalade agency pitch prospect.com</code> makes a one-page snapshot for a sales call.</p>')
-    h.append("</section>")
-
-    # Team
-    if d["owners"]:
-        h.append('<section class="panel"><div class="ph"><h2>Team</h2><span class="c">by owner</span></div><div class="scroll"><table>'
-                 '<tr><th>Owner</th><th class="n">Clients</th><th class="n">Need you</th><th class="n">Open</th><th class="n">Shipped</th></tr>'
-                 + "".join(f'<tr><td>{e(o["owner"])}</td><td class="n">{o["clients"]}</td><td class="n">{o["attention"]}</td>'
-                           f'<td class="n">{o["open_actions"]}</td><td class="n">{o["shipped_30d"]}</td></tr>' for o in d["owners"])
-                 + '</table></div><p class="note" style="margin:8px 0 0">Open actions now; shipped in the last 30 days.</p></section>')
-    h.append("</div></div>")
+    h.append(f'<div class="box"><div class="bh"><h2>Budget</h2><small>${t["cap_left"]:.2f} left this month</small></div>'
+             f'<div class="cmp"><span class="m">Spent</span><b>${t["spend_month"]:.2f} <span class="m" style="font-size:13px;font-weight:400">of ${t["monthly_cap"]:.0f}</span></b></div>'
+             + _bar(t["spend_month"] / t["monthly_cap"] if t["monthly_cap"] else 0, over)
+             + '<table class="tbl" style="margin-top:10px"><tbody>'
+             + "".join(f'<tr><td class="c">{e(r["name"])}</td><td class="c" style="width:90px">{_bar(r["spent"] / cap if cap else 0, cap and r["spent"] >= cap)}</td>'
+                       f'<td class="n c">${r["spent"]:.2f}</td></tr>' for r in sorted(active, key=lambda r: -r["spent"])[:6])
+             + f'</tbody></table><p class="note2">Per-client cap ${cap:.0f} a month.</p></div>')
+    h.append("</div></section>")
 
     # Portfolio
     owner_tabs = sorted({r["owner"] for r in d["clients"] if r["owner"]})
-    h.append('<section class="panel"><div class="ph"><h2>Portfolio</h2><span class="c">every client, sortable</span></div>'
-             '<div class="fbar" role="group" aria-label="Show"><button class="tog" type="button" data-f="all" aria-pressed="true">All</button>'
-             '<button class="tog" type="button" data-f="attn" aria-pressed="false">Needs you</button>'
-             + "".join(f'<button class="tog" type="button" data-f="{e(o)}" aria-pressed="false">{e(o)}</button>' for o in owner_tabs) + "</div>"
-             '<div class="scroll"><table class="pt"><thead><tr>'
+    h.append('<section class="box" style="margin:0 0 16px"><div class="bh"><h2>Portfolio</h2><small>every client; sort by any column</small></div>'
+             '<div class="seg" role="group" aria-label="Show"><button type="button" data-f="all" aria-pressed="true">All</button>'
+             '<button type="button" data-f="attn" aria-pressed="false">Needs attention</button>'
+             + "".join(f'<button type="button" data-f="{e(o)}" aria-pressed="false">{e(o)}</button>' for o in owner_tabs) + "</div>"
+             '<div class="scroll"><table class="tbl pf" style="min-width:980px"><thead><tr>'
              + "".join(f'<th{c}><button class="sort" type="button">{x}</button></th>' for x, c in [
-                 ("Client", ""), ("Owner", ""), ("Visibility", ""), ("Trend", ""), ("Since last scan", ""), ("Top rival", ""),
+                 ("Client", ""), ("Status", ""), ("Owner", ""), ("Visibility", ""), ("Trend", ""), ("Since last scan", ""), ("Top rival", ""),
                  ("Shipped", ' class="n"'), ("Open", ' class="n"'), ("Next action", "")])
              + "</tr></thead><tbody>")
     rank = {"urgent": 0, "watch": 1, None: 2}
     for r in d["clients"]:
-        name = e(r["name"])
-        dot = "off" if r["status"] != "active" else (r.get("severity") or "")
-        who = f'<span class="dot {dot}" aria-hidden="true"></span>' + (f'<a href="{e(r["report_link"])}">{name}</a>' if r.get("report_link") else name)
-        if r["status"] != "active":
-            who += f' <span class="chip">{e(r["status"])}</span>'
+        on = r["status"] == "active"
+        name = f'<a href="{e(r["report_link"])}">{e(r["name"])}</a>' if r.get("report_link") else e(r["name"])
         attrs = f' data-owner="{e(r["owner"])}" data-attn="{1 if r.get("reasons") else 0}"'
-        first = f'<td data-v="{rank[r.get("severity")] if r["status"] == "active" else 3}{e(r["name"])}">{who}</td><td data-v="{e(r["owner"])}">{e(r["owner"]) or "-"}</td>'
+        first = (f'<td data-v="{e(r["name"])}">{name}</td><td data-v="{rank[r.get("severity")] if on else 3}">{_status(r.get("severity"), on)}</td>'
+                 f'<td data-v="{e(r["owner"])}">{e(r["owner"]) or "-"}</td>')
         if r.get("error"):
-            h.append(f'<tr{attrs}>{first}<td colspan="7" class="wrap" data-v="">Could not read {e(r["folder"])}: {e(str(r["error"]))}</td></tr>')
+            h.append(f'<tr{attrs}>{first}<td colspan="7" data-v="">Could not read {e(r["folder"])}: {e(str(r["error"]))}</td></tr>')
             continue
         if r.get("visibility") is None:
-            h.append(f'<tr{attrs}>{first}<td colspan="7" class="note" data-v="-1">No scan yet. <code class="cmd">marmalade agency run</code></td></tr>')
+            h.append(f'<tr{attrs}>{first}<td colspan="7" class="m" data-v="-1">No scan yet: <code>marmalade agency run</code></td></tr>')
             continue
-        margin = f' <span class="pm">&plusmn;{r["margin"] * 100:.0f}</span>' if r.get("margin") else ""
+        margin = f' <span class="m">&plusmn;{r["margin"] * 100:.0f}</span>' if r.get("margin") else ""
         move, mv = _move(r)
-        lead = f'{e(r["leader"])} <span class="pm">{_pct(r["leader_visibility"])}</span>' if r.get("leader") else "-"
-        nxt = e(report.as_written(r["next"])) if r.get("next") else '<span class="note">-</span>'
+        lead = f'{e(r["leader"])} <span class="m">{_pct(r["leader_visibility"])}</span>' if r.get("leader") else "-"
+        nxt = e(report.as_written(r["next"])) if r.get("next") else '<span class="m">-</span>'
+        delta = (r["series"][-1] - r["series"][0]) if len(r.get("series") or []) > 1 else 0
         h.append(f'<tr{attrs}>{first}'
-                 f'<td data-v="{r["visibility"]:.4f}"><div class="vis">{_meter(r["visibility"])}<span>{_pct(r["visibility"])}{margin}</span></div></td>'
-                 f'<td data-v="{(r["series"] or [0])[-1] - (r["series"] or [0])[0] if r.get("series") else 0:.4f}">{spark(r.get("series"), r["name"])}</td>'
-                 f'<td data-v="{mv or 0}">{move}</td>'
-                 f'<td data-v="{e(r.get("leader") or "")}" class="wrap">{lead}</td>'
+                 f'<td data-v="{r["visibility"]:.4f}"><div class="vis">{_bar(r["visibility"])}<span>{_pct(r["visibility"])}{margin}</span></div></td>'
+                 f'<td data-v="{delta:.4f}">{spark(r.get("series"), r["name"])}</td><td data-v="{mv or 0}">{move}</td>'
+                 f'<td data-v="{e(r.get("leader") or "")}">{lead}</td>'
                  f'<td class="n" data-v="{r["shipped_30d"]}">{r["shipped_30d"]}</td><td class="n" data-v="{r["open_actions"]}">{r["open_actions"]}</td>'
-                 f'<td class="wrap" data-v="{e(r.get("next") or "")}">{nxt}</td></tr>')
-    h.append('</tbody></table></div><p class="note" style="margin:8px 0 0">A grey move is within the normal swing between two scans, so it is not '
-             'a real change. Trend is visibility on each scan day in the period.</p></section>')
+                 f'<td data-v="{e(r.get("next") or "")}">{nxt}</td></tr>')
+    h.append('</tbody></table></div><p class="note2">A grey move is within the normal swing between two scans, so it is not a real change. '
+             "Trend is visibility on each scan day in the period.</p></section>")
 
-    # Economics
-    h.append('<section class="panel"><div class="ph"><h2>Economics</h2><span class="c">this calendar month</span></div><div class="scroll"><table>'
-             '<tr><th>Client</th><th class="n">Retainer a month</th><th class="n">API spend</th><th class="n">Margin</th><th>Renews</th></tr>')
+    # Team, pipeline, economics
+    h.append('<section class="grid g2"><div class="box"><div class="bh"><h2>Team</h2><small>open now, shipped in 30 days</small></div>'
+             '<table class="tbl"><thead><tr><th>Owner</th><th class="n">Clients</th><th class="n">Need attention</th><th class="n">Open</th><th class="n">Shipped</th></tr></thead><tbody>'
+             + "".join(f'<tr><td>{e(o["owner"])}</td><td class="n">{o["clients"]}</td><td class="n">{o["attention"]}</td>'
+                       f'<td class="n">{o["open_actions"]}</td><td class="n">{o["shipped_30d"]}</td></tr>' for o in d["owners"])
+             + "</tbody></table></div>")
+    h.append(f'<div class="box"><div class="bh"><h2>Pipeline</h2><small>{len(d["pitches"])} prospect snapshot{"s" if len(d["pitches"]) != 1 else ""}</small></div>')
+    if d["pitches"]:
+        h.append('<table class="tbl"><thead><tr><th>Prospect</th><th>Date</th><th class="n">Named in</th><th>AI names most</th></tr></thead><tbody>'
+                 + "".join(f'<tr><td><a href="{e(p["link"])}">{e(p.get("name") or p.get("domain", ""))}</a></td>'
+                           f'<td class="m">{_day(p["day"]) if p.get("day") else "-"}</td>'
+                           f'<td class="n">{f"{p['named']} of {p['answers']}" if p.get("answers") else "-"}</td><td>{e(p.get("leader") or "-")}</td></tr>'
+                           for p in d["pitches"]) + "</tbody></table>")
+    else:
+        h.append('<p class="m"><code>marmalade agency pitch prospect.com</code> makes a one-page snapshot for a sales call.</p>')
+    h.append("</div></section>")
+    h.append('<section class="box"><div class="bh"><h2>Economics</h2><small>this calendar month</small></div><div class="scroll"><table class="tbl">'
+             '<thead><tr><th>Client</th><th class="n">Retainer a month</th><th class="n">API spend</th><th class="n">Margin</th><th>Renews</th></tr></thead><tbody>')
     for r in active:
-        renews = e(metrics.date_text(r["renews"])) if r.get("renews") else "-"
         h.append(f'<tr><td>{e(r["name"])}</td><td class="n">{_money(r["retainer"])}</td><td class="n">${r["spent"]:.2f}</td>'
-                 f'<td class="n">{_money(r["retainer"] - r["spent"]) if r["retainer"] else "-"}</td><td>{renews}</td></tr>')
+                 f'<td class="n">{_money(r["retainer"] - r["spent"]) if r["retainer"] else "-"}</td>'
+                 f'<td class="m">{e(metrics.date_text(r["renews"])) if r.get("renews") else "-"}</td></tr>')
     h.append(f'<tr><td><b>All active clients</b></td><td class="n"><b>{_money(t["revenue_month"])}</b></td><td class="n"><b>${t["spend_month"]:.2f}</b></td>'
-             f'<td class="n"><b>{_money(t["margin_month"]) if t["revenue_month"] else "-"}</b></td><td></td></tr></table></div>'
-             '<p class="note" style="margin:8px 0 0">Retainers and renewal dates come from agency.toml and never leave this machine. API spend is what each '
+             f'<td class="n"><b>{_money(t["margin_month"]) if t["revenue_month"] else "-"}</b></td><td></td></tr></tbody></table></div>'
+             '<p class="note2">Retainers and renewal dates come from agency.toml and never leave this machine. API spend is what each '
              "client's answers were billed this month, as stored with each answer.</p></section>")
     h.append(f'<footer>The same numbers are in {JSON} for your agent. Agency Mode, by <a href="{report.REPO}">Marmalade</a>.</footer></main>{SCRIPT}</body></html>')
     return "".join(h)
