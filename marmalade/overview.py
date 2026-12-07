@@ -59,7 +59,9 @@ def _numbers(conn, cfg, days):
             "leader": leader["brand"] if leader else None, "leader_visibility": leader["visibility"] if leader else None,
             "gap": (leader["visibility"] - me["visibility"]) if leader and m["answers"] else None,
             "alerts": list(m.get("alerts") or []), "last_scan": (m.get("last_scan") or {}).get("day"),
-            "next": todo["title"] if todo else None, "next_id": todo["id"] if todo else None}
+            "next": todo["title"] if todo else None, "next_id": todo["id"] if todo else None,
+            "series": [round(row.get(cfg.brand.name) or 0, 4) for row in m["trend"]],          # visibility on each scan day, oldest first
+            "by_engine": {s["engine"]: round(s["named"] / s["answers"], 4) for s in m["engines"] if s.get("answers")}}
 
 
 def _attention(r):

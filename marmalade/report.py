@@ -809,6 +809,14 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
     return "".join(h)
 
 
+def as_written(text):
+    """A question as drafted, all lower case ("which tool should i use") -> as a person writes it ("Which tool should I
+    use"), for pages a client or a prospect reads. A question quoted inside a sentence gets its first letter raised too."""
+    t = re.sub(r"(?<![\w.'-])i(?![\w-]|\.\w)", "I", text or "")
+    t = re.sub(r'"([a-z])', lambda m_: '"' + m_.group(1).upper(), t)
+    return t[:1].upper() + t[1:]
+
+
 def through_treg(m):
     """Did any answer in this period come through Treg (not a coding agent on this machine, not a router of your own)?"""
     for s in m.get("engines") or []:

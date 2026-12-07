@@ -150,12 +150,13 @@ def render(cfg, m, site, actions, brand, agency):
         if not isinstance(t, dict) or not t.get("answers"):
             continue
         named_n = round((t.get("visibility") or 0) * t["answers"])
-        h.append(f'<tr><td class="wrap">{e(t.get("prompt") or "")}</td><td class="n">{named_n} of {t["answers"]}</td>'
+        h.append(f'<tr><td class="wrap">{e(report.as_written(t.get("prompt") or ""))}</td><td class="n">{named_n} of {t["answers"]}</td>'
                  f'<td>{e(t.get("winner") or "-")}</td></tr>')
     h.append("</table></div>")
     top = [a for a in actions if a["kind"] in ("write", "fix", "listing", "thread", "setup")][:3]
     if top:
-        h.append("<h2>Three things that would change this</h2><ol>" + "".join(f'<li><b>{e(a["title"])}</b><br><span class="note">{e(a["why"])}</span></li>' for a in top) + "</ol>")
+        h.append("<h2>Three things that would change this</h2><ol>" + "".join(f'<li><b>{e(report.as_written(a["title"]))}</b><br><span class="note">{e(a["why"])}</span></li>'
+                                                                       for a in top) + "</ol>")
     if site:
         h.append('<h2>Can AI read the site?</h2><div class="card scroll"><table>' + "".join(
             f'<tr><td>{e(report.SITE_CHECKS.get(r["key"], r["key"]))}</td><td class="wrap">{e(r["detail"])}</td>'

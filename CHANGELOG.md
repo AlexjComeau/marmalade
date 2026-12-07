@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- HQ is now a command center for an agency's AI search work: a one-line brief, status tiles, a situation board with
+  urgent clients before the ones to watch, coverage by engine for every client, budget against the caps, renewals in
+  the next 90 days, the pipeline, each owner's book, and a portfolio with trend lines that sorts by any column and
+  filters to the clients that need you or one owner's. It reads well on a phone and prints. `hq --json` carries the
+  new fields (severity, owners, renewals, each client's trend and share by engine).
+- Prospect snapshots and HQ write drafted questions as a person would ("Which tool should I use"), not in lower case.
+
 ## 0.11.0
 
 - Agency Mode: `marmalade agency` runs an agency's AI search practice from one folder. `init` writes the workspace

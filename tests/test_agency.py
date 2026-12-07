@@ -213,15 +213,39 @@ class HQ(unittest.TestCase):
         self.assertAlmostEqual(t["margin_month"], t["revenue_month"] - t["spend_month"], places=2)
         self.assertEqual(self.data["pitches"][0]["name"], "Fernhollow Cycles")
 
+    def test_urgent_before_watch_with_the_book_by_owner_and_renewals(self):
+        sev = {a["name"]: a["severity"] for a in self.data["attention"]}
+        self.assertEqual(sev["Northpine Outfitters"], "urgent")                  # a real drop and a flat renewal
+        self.assertEqual(sev["Kestrel Payroll"], "urgent")                       # a wrong fact
+        self.assertEqual(sev["Lumafold Studio"], "watch")
+        self.assertEqual(sev["Tidepool Legal"], "watch")
+        order = [a["severity"] for a in self.data["attention"]]
+        self.assertEqual(order, sorted(order, key=lambda x: x != "urgent"))
+        t = self.data["totals"]
+        self.assertEqual((t["urgent"], t["watch"]), (2, 3))
+        self.assertEqual(t["scanned"], 6)
+        self.assertEqual(sum(o["clients"] for o in self.data["owners"]), 7)
+        self.assertEqual([r["name"] for r in self.data["renewals"]][:1], ["Northpine Outfitters"])
+        self.assertTrue(self.data["renewals"][0]["at_risk"])
+        self.assertIn("chatgpt", self.data["engines"])
+        north = next(c for c in self.data["clients"] if c["name"] == "Northpine Outfitters")
+        self.assertGreater(len(north["series"]), 10)
+        self.assertLess(north["series"][-1], north["series"][-2])                 # the drop shows on the trend line
+        self.assertEqual(set(north["by_engine"]), set(demo.ENGINES6))
+
     def test_the_page_and_the_json(self):
         path = hq.write(self.agency, self.data)
         page = path.read_text(encoding="utf-8")
         self.assertIn("Northlight Growth", page)
-        self.assertIn("Needs attention", page)
+        for words in ("AI search command center", "Situation board", "Coverage by engine", "Budget", "Renewals", "Pipeline", "Team", "Portfolio",
+                      "Economics", '<svg class="spark"', 'class="sort"', 'data-f="attn"'):
+            self.assertIn(words, page)
+        self.assertIn("2 urgent", page)
+        self.assertIn("answers &quot;Easiest payroll app for restaurants&quot;", page)   # the drafted question, as a person writes it
         self.assertIn('href="clients/northpine-example/marmalade-report.html"', page)     # forward slashes on Windows too
         self.assertIn('href="pitches/fernhollowcycles-example/snapshot.html"', page)
         self.assertNotIn("\\", "".join(c["report_link"] for c in self.data["clients"]))
-        self.assertNotIn("—", page)
+        self.assertNotIn("\u2014", page)
         back = json.loads((self.root / "hq.json").read_text(encoding="utf-8"))
         self.assertEqual(back["totals"]["need_attention"], len(back["attention"]))
         code, out = run("-C", str(self.root), "agency", "hq", "--json")
@@ -280,9 +304,11 @@ class Pitch(unittest.TestCase):
         self.assertEqual(data["named"], 1)
         self.assertIn("gearhaus.example", (folder / config.CONFIG).read_text(encoding="utf-8"))
         page = (folder / "snapshot.html").read_text(encoding="utf-8")
+        self.assertIn("Best shop for item number 2", page)                      # drafted questions are lower case; the page writes them as a person would
+        self.assertNotIn(">best shop for", page)
         for words in ("Bright Agency", "Prepared for Fern", "Who AI recommends instead", "hi@bright.example", "Made with"):
             self.assertIn(words, page)
-        self.assertNotIn("—", page)
+        self.assertNotIn("\u2014", page)
         with mock.patch.object(draft, "draft") as drafting, mock.patch.object(scan, "run") as asking:   # again: rebuilt, free
             code, out = run("-C", str(self.root), "agency", "pitch", "fern.example", env=env)
         drafting.assert_not_called()
@@ -339,6 +365,14 @@ class Footer(unittest.TestCase):
         self.assertTrue(report.through_treg({"engines": [{"engine": "chatgpt"}, {"engine": "claude_code"}]}))
         self.assertFalse(report.through_treg({"engines": [{"engine": "claude_code"}, {"engine": "codex"}]}))
         self.assertFalse(report.through_treg({"engines": []}))
+
+
+class AsWritten(unittest.TestCase):
+    def test_a_drafted_question_reads_as_a_person_writes_it(self):
+        for text, want in [("which tool should i use", "Which tool should I use"), ("i'm a founder, what crm", "I'm a founder, what crm"),
+                           ('Write the page that answers "best crm for i.e. agencies"', 'Write the page that answers "Best crm for i.e. agencies"'),
+                           ("wi-fi for a cafe", "Wi-fi for a cafe"), ("", "")]:
+            self.assertEqual(report.as_written(text), want)
 
 
 class AmpersandNames(unittest.TestCase):
