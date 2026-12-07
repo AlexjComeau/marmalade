@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.2
 
 - HQ has a cleaner, more analytical design: a chart of every client's visibility over time with the median across
   clients, a chart of each client against its top rival, the clients that need attention as one table (urgent
