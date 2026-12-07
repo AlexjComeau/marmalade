@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.1
 
 - HQ is now a command center for an agency's AI search work: a one-line brief, status tiles, a situation board with
   urgent clients before the ones to watch, coverage by engine for every client, budget against the caps, renewals in

@@ -1,7 +1,7 @@
 {
   "name": "marmalade",
   "description": "AI visibility tracking for your agent: which brands ChatGPT, Gemini, Perplexity, Google AI Mode, Google AI Overviews, Copilot and Claude name for your buyers' questions, whether AI bots can read your site, and the pages to write. Needs the marmalade command, which you install with pipx (see the project page).",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "author": {
     "name": "Alex Comeau"
   },
