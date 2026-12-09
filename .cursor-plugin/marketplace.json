@@ -4,7 +4,7 @@
     "name": "Alex Comeau"
   },
   "metadata": {
-    "description": "Marmalade for Cursor: AI visibility tracking with four skills, four commands and an MCP server."
+    "description": "Marmalade for Cursor: AI visibility tracking with four skills, six commands and an MCP server."
   },
   "plugins": [
     {

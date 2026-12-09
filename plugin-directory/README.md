@@ -1,6 +1,6 @@
 # Marmalade for the Claude plugin directory
 
-The same four skills as the `plugin/` folder of this repository, and four commands that work through the
+The same four skills as the `plugin/` folder of this repository, and six commands that work through the
 `marmalade` command line alone: they run it in the project folder and read its `--json` output. Install the
 command with `pipx install marmalade-ai`.
 

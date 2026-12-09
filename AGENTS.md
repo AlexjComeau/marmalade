@@ -41,6 +41,35 @@ Jev, first look, the plan, brief) are defined in [docs/glossary.md](docs/glossar
    `marmalade add-competitor NAME --domain competitor.com`.
 6. `marmalade doctor --json`, the setup check, lists what is missing and prices a full scan and a first look.
 
+## Setting it up for an agency
+
+When the person runs an agency (they offer AI search, AEO or GEO work to clients), set up Agency Mode: one folder
+for the whole agency, with a Marmalade project per client inside it.
+
+1. Install it as above. Show them the free demo agency first, no key, no network:
+   `marmalade agency demo --open` (8 made-up clients, HQ, branded reports and a prospect snapshot).
+2. In a new, empty folder for the agency: `marmalade agency setup "THEIR AGENCY" --no-input`. Ask them first for the
+   contact to show on client reports (`--contact`), their colour (`--colour "#RRGGBB"`), a logo file if they have
+   one (`--logo FILE`) and their first clients' sites (`--clients a.com,b.com`, or a CSV with columns domain,
+   name, owner, retainer, renews). Run by you it asks nothing and spends nothing: it writes the workspace and its
+   brand, then prints the command that drafts the clients and its price.
+   - Drafting runs on the coding agent they are signed in to (Claude Code, Codex or Gemini CLI) at no Treg cost, or
+     under a cent a client through a Treg key in `.env` in the agency folder.
+   - Show them the price, and after their yes run the printed command, which ends in `--yes`. It drafts each
+     client's competitors and about 25 questions and writes HQ.
+   - Show them each client's drafted competitors and questions (`clients/NAME/marmalade.toml`) and let them fix
+     anything wrong. Then the first scan: `marmalade agency run` prints its price; run it with `--yes` after their yes.
+3. Open HQ for them: `hq.html` in the agency folder (`marmalade agency hq --open`).
+4. The weekly run, after their yes to its monthly price: `marmalade agency schedule` prints it (cron by default,
+   `--launchd` on a Mac, `--github` for a private GitHub repo). It runs `agency run --yes --notify` every Monday
+   inside `monthly_cap` and `per_client_cap` from `agency.toml`, and posts HQ's summary to a Slack, Discord or
+   Teams webhook in `.env`.
+5. More clients later: `marmalade agency add SITE` or a CSV. A prospect: `marmalade agency pitch SITE`.
+
+The agency folder has its own AGENTS.md and MCP settings. Opened there, the MCP server offers `get_hq`,
+`list_clients` and `price_agency_run`, and every project tool takes a `client`. The plugin's `/marmalade:monday`
+reviews the week and `/marmalade:pitch` makes a snapshot. The full guide is [docs/agencies.md](docs/agencies.md).
+
 ## Money
 
 Only these commands can spend: `marmalade scan`, `marmalade run`, `marmalade volume`, `marmalade init --site`

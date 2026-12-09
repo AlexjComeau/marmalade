@@ -11,7 +11,7 @@ import os
 import sys
 from pathlib import Path
 
-from .. import cli, config, draft, engines, research, scan, services
+from .. import cli, config, draft, engines, notify, research, scan, schedule, services
 from . import hq, pitch, workspace
 
 TASKS = cli.AGENCY_TASKS
@@ -35,6 +35,8 @@ def handle(ctx):
     args = ctx.args
     task = args.task
     root = Path(ctx.root)
+    if task == "setup":
+        return _setup(args, root)
     if task == "init":
         return _init(args, root)
     if task == "demo":
@@ -44,7 +46,7 @@ def handle(ctx):
         raise SystemExit(f"No {workspace.AGENCY} here." + (f" The agency workspace is {found}: run it from there, or add -C {found}." if found
                                                             else " `marmalade agency init` starts an agency workspace in this folder."))
     agency = workspace.load(root)
-    return {"add": _add, "pitch": _pitch, "run": _run, "hq": _hq, "doctor": _doctor}[task](args, root, agency)
+    return {"add": _add, "pitch": _pitch, "run": _run, "hq": _hq, "doctor": _doctor, "schedule": _schedule}[task](args, root, agency)
 
 
 def _init(args, root):
@@ -70,7 +72,7 @@ def _rows(target):
         if not out:
             raise SystemExit(f"{target} has no domain column with sites in it. Its first line should name the columns: domain, name, owner, retainer, renews.")
         return [dict(r, domain=r.get("domain") or r.get("site")) for r in out]
-    return [{"domain": target}]
+    return [{"domain": d.strip()} for d in target.split(",") if d.strip()]     # one site, or several separated by commas
 
 
 def _how(args):
@@ -138,7 +140,7 @@ def _add(args, root, agency):
             retainer = float(r.get("retainer") or getattr(args, "retainer", 0) or 0)
         except ValueError:
             retainer = 0.0
-        one = not args.target.lower().endswith(".csv")
+        one = len(rows) == 1 and not args.target.lower().endswith(".csv")
         workspace.add_client(root, folder, r.get("name") or (one and getattr(args, "name", None)) or page["name"] or site, owner=r.get("owner") or getattr(args, "owner", "") or "",
                              retainer=retainer, renews=renews or getattr(args, "renews", None))
         what = f"{_n(len(drafted['rivals']), 'competitor')} and {_n(len(drafted['prompts']), 'question')} drafted" if drafted else "set up from its home page"
@@ -153,11 +155,12 @@ def _pitch(args, root, agency):
     return pitch.run(args, root, agency, _how(args), _ok_to_spend)
 
 
-def _plan_run(root, agency, today=None):
-    """What `agency run` would ask, client by client, inside the caps -> (rows, total). Each row: client, n, est, spent, skip."""
+def _plan_run(root, agency, today=None, only=None):
+    """What `agency run` would ask, client by client, inside the caps -> (rows, total). Each row: client, n, est, spent, skip.
+    `only` limits it to those client folders (setup's first scan of new clients)."""
     rows, left = [], max(0.0, agency.monthly_cap - _agency_spend(agency, today))
     for c in agency.clients:
-        if c.status != "active":
+        if c.status != "active" or (only is not None and c.folder not in only):
             continue
         row = {"client": c, "n": 0, "est": 0.0, "spent": 0.0, "skip": ""}
         try:
@@ -201,8 +204,8 @@ def _agency_spend(agency, today=None):
     return total
 
 
-def _run(args, root, agency):
-    rows, total = _plan_run(root, agency)
+def _run(args, root, agency, only=None):
+    rows, total = _plan_run(root, agency, only=only)
     go = [r for r in rows if not r["skip"]]
     for r in rows:
         print(f"  {r['client'].name}: " + (f"skipped, {r['skip']}" if r["skip"] else f"{cli._answers(r['n'])}, about {cli._usd(r['est'])}"))
@@ -229,9 +232,30 @@ def _run(args, root, agency):
             failed += 1
         finally:
             conn.close()
-    path = hq.write(agency)
+    data = hq.collect(agency)
+    path = hq.write(agency, data)
     print(f"HQ: {cli._green(path.resolve().as_posix())}")
+    if getattr(args, "notify", False):
+        _notify(data)
     return 1 if failed else 0
+
+
+def _notify(data):
+    """Post HQ's summary to every channel with a webhook in the workspace's .env -> the channels that took it."""
+    hooks = notify.webhooks()
+    if not hooks:
+        print("No webhook is set, so nothing was posted. Put MARMALADE_SLACK_WEBHOOK (or DISCORD, TEAMS) in .env here.")
+        return []
+    sent = []
+    for kind, url in hooks.items():
+        try:
+            notify.post(url, hq.summary(data), kind=kind)
+            sent.append(kind)
+        except SystemExit as err:
+            print(f"Not posted to {notify.LABELS[kind]}. {err}", file=sys.stderr)
+    if sent:
+        print("Posted HQ's summary to " + ", ".join(notify.LABELS[k] for k in sent) + ".")
+    return sent
 
 
 def _hq(args, root, agency):
@@ -286,3 +310,148 @@ def _demo(args, root):
         print("Opened it in your browser.")
     return 0
 
+
+
+SETUP_STEPS = ("your agency's name, contact and colour", "your first clients", "HQ")
+
+
+def _ask(question, default=""):
+    try:
+        got = input(f"{question}{f' [{default}]' if default else ''}: ").strip()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return default
+    return got or default
+
+
+def _setup(args, root):
+    """The guided start for an agency, like `start` for a brand: the workspace and its brand, the first clients drafted
+    (on the coding agent here at no Treg cost, or through Treg), a first scan offered, and HQ open. Run by an agent or a
+    script it asks nothing, spends nothing, does the free steps and prints each next command with its price."""
+    live = cli._interactive(args)
+    here = workspace.find_root(root, levels=0)
+    print("Agency Mode setup: " + ", then ".join(SETUP_STEPS) + ". Nothing is spent without your yes.")
+    # 1. The workspace and its brand
+    if here:
+        agency = workspace.load(root)
+        print(f"Step 1 of 3: {agency.name} is already set up here (agency.toml). Its brand stays as it is.")
+    else:
+        name = args.target or args.name or (_ask("Your agency's name", Path(root).resolve().name.replace("-", " ").title()) if live else "")
+        if not name:
+            raise SystemExit("Name the agency: `marmalade agency setup \"Your Agency\"`.")
+        contact = args.contact if args.contact is not None else (_ask("Contact shown on client reports (an email or site; Enter to skip)") if live else "")
+        colour = args.colour if args.colour is not None else (_ask("Your colour, as #RRGGBB (Enter to skip)") if live else "")
+        logo = args.logo if args.logo is not None else (_ask("Path to your logo file (PNG, JPG, SVG or WebP; Enter to skip)") if live else "")
+        workspace.init(root, name)
+        fields = {"contact": contact or None, "colour": colour or None}
+        if logo:
+            src = Path(logo).expanduser()
+            if not src.is_file():
+                print(f"No file at {logo}: the logo is left out. Put it in this folder and set logo in agency.toml later.")
+            else:
+                dest = Path(root) / ("logo" + src.suffix.lower())
+                if src.resolve() != dest.resolve():
+                    dest.write_bytes(src.read_bytes())
+                fields["logo"] = dest.name
+        try:
+            workspace.set_brand(root, **fields)
+        except SystemExit as err:
+            print(f"{err} The rest of the setup goes on; fix that line in agency.toml.")
+        agency = workspace.load(root)
+        print(f"Step 1 of 3: {agency.name} is set up here: agency.toml, AGENTS.md, clients/, pitches/.")
+    # 2. The first clients
+    sites = args.clients if args.clients is not None else (_ask("Step 2 of 3: your first clients' sites, separated by commas (Enter to skip)") if live else "")
+    agent = args.engine or _signed_in_agent()
+    how = "treg" if os.environ.get("TREG_TOKEN") and not args.engine else agent
+    if sites and not how:
+        print("No Treg key and no signed-in coding agent here, so the clients would be set up without drafted questions. "
+              "Sign in to Claude Code, Codex or Gemini CLI (or put TREG_TOKEN in .env here), then run:\n"
+              f"  marmalade agency add {sites}")
+        sites = ""
+    if sites:
+        args.target, args.engine, args.name = sites, (how if how != "treg" else None), None    # the clients' names come from their sites
+        if _add(args, root, workspace.load(root)) not in (0, None):
+            return 1
+        if not args.yes and not live:            # _add printed its command; the whole setup picks up from here the same way
+            print(f"Or finish the whole setup (clients, a first scan, HQ) once they agree:\n  marmalade agency setup --clients {sites}"
+                  + (f" --engine {how}" if how != "treg" else "") + " --yes")
+            return 0
+    elif not workspace.load(root).clients:
+        print("Step 2 of 3: no clients yet. `marmalade agency add theirsite.com` (or a CSV of sites) adds them; "
+              "`marmalade agency demo` shows a made-up agency first.")
+    # 3. A first scan, then HQ
+    agency = workspace.load(root)
+    new = {c.folder for c in agency.clients if c.status == "active" and not _scanned(c.path)}
+    if new:
+        rows, total = _plan_run(root, agency, only=new)
+        if any(not r["skip"] for r in rows):
+            price = f"about {cli._usd(total)}" + (" (on your coding agent's plan)" if total == 0 else "")
+            if live:
+                print(f"Step 3 of 3: a first scan of {_n(sum(not r['skip'] for r in rows), 'new client')}, {price}. "
+                      "Read each client's drafted competitors and questions first if you like (clients/NAME/marmalade.toml).")
+                args.notify = False
+                _run(args, root, agency, only=new)
+            else:                                # an agent or a workflow: the person reads the drafted questions before a scan
+                print(f"Step 3 of 3: the first scan, {price}, waits until the person has read each client's drafted competitors "
+                      f"and questions (clients/NAME/marmalade.toml). Then:\n  marmalade agency run --yes")
+    path = hq.write(workspace.load(root))
+    print(f"HQ: {cli._green(path.resolve().as_posix())}")
+    if live and not args.no_open and cli._open_report(path):
+        print("Opened HQ in your browser.")
+    print("Next: `marmalade agency schedule` runs every client each Monday inside your caps; "
+          "`marmalade agency pitch prospect.com` makes a snapshot for a sales call.")
+    return 0
+
+
+def _scanned(folder):
+    """Has this client folder any answer yet?"""
+    if not (folder / config.DB).exists():
+        return False
+    conn = config.db(folder)
+    try:
+        return conn.execute("select 1 from answers where answered = 1 limit 1").fetchone() is not None
+    finally:
+        conn.close()
+
+
+def _signed_in_agent():
+    """The first coding agent on this machine that is signed in, or None."""
+    for e in engines.LOCAL:
+        if engines.local_ready(e) and engines.local_signed_in(e) is not False:
+            return e
+    return None
+
+
+def _schedule(args, root, agency):
+    """Put `agency run --yes --notify` on a Monday timer. The caps in agency.toml are what keep it in budget."""
+    try:
+        hour, minute = (int(x) for x in args.at.split(":"))
+        assert 0 <= hour < 24 and 0 <= minute < 60
+    except (ValueError, AssertionError):
+        raise SystemExit("--at takes a 24-hour time such as 07:00.") from None
+    rows, total = _plan_run(root, agency)
+    cmd = ("agency", "run", "--yes", "--notify")
+    print(f"Every Monday at {hour:02d}:{minute:02d}: `marmalade {' '.join(cmd)}`. This week's scans come to about {cli._usd(total)}, "
+          f"so about {cli._usd(total * 4.3)} a month, and never past monthly_cap ({cli._usd(agency.monthly_cap)}) or "
+          f"per_client_cap ({cli._usd(agency.per_client_cap)}) in agency.toml.")
+    if args.github:
+        path = root / ".github" / "workflows" / "marmalade.yml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(schedule.agency_workflow(hour, minute), encoding="utf-8")
+        print(f"Wrote {path.as_posix()}. GitHub reads the time as UTC. Push this folder to a PRIVATE repo and add TREG_TOKEN "
+              "(and a webhook) as secrets: `gh secret set -f .env`. HQ is committed back each week, never published.")
+    elif args.launchd:
+        if sys.platform != "darwin":
+            raise SystemExit("launchd is macOS only. Use --cron or --github here.")
+        label = schedule.launchd_label(root)
+        path = root / f"{label}.plist"
+        path.write_text(schedule.launchd_plist(root, False, hour, minute, cmd), encoding="utf-8")
+        print(f"Wrote {path.as_posix()}.\nTo switch it on: cp {path.as_posix()} ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/{label}.plist")
+    elif args.windows:
+        create, delete = schedule.schtasks_lines(root, False, hour, minute, cmd)
+        print("In a Windows terminal, in this folder, this creates the task:\n  " + create + f"\nTo remove it:\n  {delete}")
+    else:
+        print(schedule.cron_line(root, False, hour, minute, cmd))
+        print("To switch it on: run `crontab -e` and paste that line.")
+    print("Keep TREG_TOKEN (if your clients use it) and a webhook for Slack, Discord or Teams in .env here. Output goes to marmalade.log.")
+    return 0

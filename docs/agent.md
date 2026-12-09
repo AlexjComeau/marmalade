@@ -29,7 +29,7 @@ you to approve the project's MCP server; `claude mcp get marmalade` shows it. To
 claude mcp add marmalade -- marmalade -C /path/to/your/project mcp
 ```
 
-Or install the plugin, which adds the server and four commands. The first line adds this repo as a
+Or install the plugin, which adds the server and six commands. The first line adds this repo as a
 plugin marketplace; the second installs the plugin from it:
 
 ```
@@ -67,11 +67,11 @@ agent's skills folder, for example `.claude/skills/` in your project for Claude 
 In Codex they also come as a plugin: `codex plugin marketplace add AlexjComeau/marmalade`, then install
 Marmalade from `/plugins`. The skills live in [plugin/skills/](../plugin/skills/).
 
-In Cursor the same folder is a Cursor plugin, with the skills, the four commands and the MCP server:
+In Cursor the same folder is a Cursor plugin, with the skills, the six commands and the MCP server:
 copy [plugin/](../plugin/) to `~/.cursor/plugins/local/marmalade`, then run Developer: Reload Window.
 
 [plugin-directory/](../plugin-directory/) is the plugin as the Claude plugin directory takes it: the same
-four skills, and four commands that run the `marmalade` command line and read its `--json` output instead
+four skills, and six commands that run the `marmalade` command line and read its `--json` output instead
 of calling the MCP tools, because the directory accepts a bundled local server only from verified
 organizations and refuses plugin text that adds one. Those commands are written by hand in
 `plugin-directory/commands/`; the manifest, skills and logo are derived from `plugin/` by

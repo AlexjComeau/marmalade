@@ -1,6 +1,6 @@
 {
   "name": "marmalade",
-  "description": "Marmalade for Claude Code: AI visibility tracking with four skills, four commands and an MCP server.",
+  "description": "Marmalade for Claude Code: AI visibility tracking with four skills, six commands and an MCP server.",
   "owner": {
     "name": "Alex Comeau"
   },

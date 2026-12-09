@@ -35,6 +35,20 @@ engines the questions your buyers ask, and shows you which brands they recommend
 name you too. Start with no key through the coding agent you already have, Claude Code, Codex or Gemini CLI,
 and add a key when you want the apps' own answers.
 
+**Hand it to your agent.** Paste one line into Claude Code, Codex, Cursor or any coding agent:
+
+```text
+Set up Marmalade for mysite.com from github.com/AlexjComeau/marmalade
+```
+
+Running an agency that sells AI search work?
+
+```text
+Set up Marmalade Agency Mode for my agency from github.com/AlexjComeau/marmalade
+```
+
+Your agent installs Marmalade, asks you a few questions and opens your report, or for an agency, HQ with your first clients on it. No account, no card and no key to start. [AGENTS.md](AGENTS.md) has the steps it follows.
+
 How to set it up in Claude Code, start to finish (1:37):
 
 https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
@@ -62,9 +76,9 @@ which took 118 answers from five engines and cost 20 cents. There are also cards
 
 ## Get started
 
-Setting up with an AI agent? Give it this repo's link. [AGENTS.md](AGENTS.md) has the steps it follows.
+Setting up with an AI agent? Paste it one of the two lines at the top of this page. [AGENTS.md](AGENTS.md) has the steps it follows.
 
-No terminal? [The template](https://github.com/AlexjComeau/marmalade-template) runs Marmalade every week on GitHub's machines, set up from your browser.
+No terminal? [The template](https://github.com/AlexjComeau/marmalade-template) runs Marmalade every week on GitHub's machines, set up from your browser. For an agency, [the agency template](https://github.com/AlexjComeau/marmalade-agency-template) does the same for every client.
 
 ```bash
 pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
@@ -276,12 +290,17 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
 
 ## Agency Mode
 
-Run an AI search practice for your clients from one folder. `marmalade agency init` sets up the workspace;
+Run an AI search practice for your clients from one folder. Paste "Set up Marmalade Agency Mode for my agency from
+github.com/AlexjComeau/marmalade" into your coding agent, or run `marmalade agency setup` yourself: it asks your
+agency's name, contact, colour and logo and your first clients, drafts them, offers a first scan and opens HQ.
+`marmalade agency init` sets up the workspace alone;
 `agency add` sets up each client from its home page (one site, or a CSV of your book); `agency pitch prospect.com`
 makes a one-page snapshot for a sales call: how often AI names them, who it names instead, and the three pieces of
 work that would change it. `agency run` scans every active client inside the monthly and per-client spend caps you
 set, and asks before it spends. Client reports carry your logo, colour and contact, and print to PDF; set
-`whitelabel = true` and the "Made with Marmalade" line goes too.
+`whitelabel = true` and the "Made with Marmalade" line goes too. `agency schedule` runs every client each Monday
+inside your caps and posts HQ's summary to your Slack, Discord or Teams. No terminal? [The agency
+template](https://github.com/AlexjComeau/marmalade-agency-template) runs it all on GitHub's machines, set up from your browser.
 
 `agency hq` writes HQ, the agency's dashboard for Monday morning: visibility over time across every client, each client
 against its top rival, which clients need you, urgent first, and the rule that put each one there (a real drop, a wrong
@@ -310,8 +329,8 @@ claude mcp add marmalade -- marmalade -C /path/to/project mcp
 
 The server is listed in the official [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.AlexjComeau/marmalade) as `io.github.AlexjComeau/marmalade`, and on [Glama](https://glama.ai/mcp/servers/AlexjComeau/marmalade).
 
-The plugin adds the same tools plus four commands, `/marmalade:setup`, `/marmalade:report`,
-`/marmalade:next-action` and `/marmalade:build-page`. Each one needs Marmalade installed first.
+The plugin adds the same tools plus six commands, `/marmalade:setup`, `/marmalade:report`,
+`/marmalade:next-action`, `/marmalade:build-page`, and for agencies `/marmalade:monday` and `/marmalade:pitch`. Each one needs Marmalade installed first.
 
 | Agent | Install |
 | - | - |

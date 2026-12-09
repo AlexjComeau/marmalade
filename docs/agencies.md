@@ -11,16 +11,31 @@ marmalade agency demo --open        # a made-up agency with 8 clients: HQ, brand
 
 ## Set up the agency
 
-```bash
-mkdir bright-agency && cd bright-agency
-marmalade agency init "Bright Agency"
+The quickest way: paste this into Claude Code, Codex, Cursor or any coding agent.
+
+```text
+Set up Marmalade Agency Mode for my agency from github.com/AlexjComeau/marmalade
 ```
 
-That writes:
+The agent installs Marmalade, shows you the demo agency, asks your agency's name, contact, colour, logo and first
+clients, tells you the price of drafting them (nothing on the coding agent you are signed in to, or under a cent a
+client through Treg), and after your yes drafts them and opens HQ. Once you have read each client's drafted
+questions, it runs the first scan after another yes to its price. No account, no card.
+
+Or do the same yourself, in a new folder:
+
+```bash
+mkdir bright-agency && cd bright-agency
+marmalade agency setup "Bright Agency"
+```
+
+It asks the same questions and nothing is spent without your yes. `marmalade agency init "Bright Agency"` writes the
+workspace alone. Either way you get:
 
 ```
 agency.toml     your agency, its brand, its spend caps and its clients
 AGENTS.md       the routine and the money rules for the agent that works here
+.mcp.json       the agent settings: Claude Code, Cursor and VS Code start Marmalade's tools here
 clients/        one ordinary Marmalade project per client
 pitches/        one snapshot per prospect
 ```
@@ -114,9 +129,30 @@ nothing, and it works offline, in light and dark, on a phone, and on paper.
 - **Team, pipeline and economics.** Each owner's clients and work, every prospect snapshot, and retainer, API spend
   and margin per client.
 
+## Every Monday, on its own
+
+No terminal? [The agency template](https://github.com/AlexjComeau/marmalade-agency-template) is a
+private GitHub repo that sets up your agency from a form in your browser and runs every client each Monday.
+
+On your own machine:
+
+```bash
+marmalade agency schedule              # a cron line; --launchd on a Mac, --windows, or --github for a private repo
+marmalade agency schedule --at 06:30
+```
+
+It runs `marmalade agency run --yes --notify` every Monday: every active client's scan inside `monthly_cap` and
+`per_client_cap`, the client reports and HQ rewritten, and HQ's summary posted to the Slack, Discord or Teams
+webhook in `.env` (`MARMALADE_SLACK_WEBHOOK` and the like). It prints this week's price and the monthly estimate
+before you switch it on. With `--github` the workflow commits each week's answers and HQ back to the private repo
+and never publishes HQ, since it holds your retainers.
+
 ## Your agent
 
-`AGENTS.md` in the workspace gives the agent its job: the agency's AEO analyst. On Monday it reads
+`AGENTS.md` in the workspace gives the agent its job: the agency's AEO analyst. Opened in the workspace, the MCP
+server offers `get_hq`, `list_clients` and `price_agency_run`, and every project tool takes a `client`, so the agent
+works any client from one place. With the plugin, `/marmalade:monday` reviews the week and `/marmalade:pitch`
+makes a prospect snapshot. On Monday it reads
 `marmalade agency hq --json`, opens the plan of each client that needs attention (`marmalade -C clients/NAME next
 --json`), and proposes the week's work. Every paid command needs your yes and `--yes`; run by an agent or a script
 without it, `add`, `pitch` and `run` print the price and the command and spend nothing. The agent never raises a

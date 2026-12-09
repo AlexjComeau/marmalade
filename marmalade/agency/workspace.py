@@ -179,12 +179,34 @@ def init(root, name):
     (root / PITCHES).mkdir(exist_ok=True)
     (root / AGENCY).write_text(TEMPLATE.format(name=config.quote(name.strip()[:80] or "Your Agency")), encoding="utf-8")
     (root / "AGENTS.md").write_text(AGENTS_MD, encoding="utf-8")
+    from .. import connect  # the agent settings: Claude Code, Cursor and VS Code start the MCP server here
+    connect.write(root)
     ignore = root / ".gitignore"
     have = ignore.read_text(encoding="utf-8").splitlines() if ignore.exists() else []
-    want = [x for x in (".env", "**/.env", "**/marmalade.log") if x not in have]
+    want = [x for x in (".env", "**/.env", "**/marmalade.log", *connect.IGNORE) if x not in have]
     if want:
         ignore.write_text("\n".join(have + want) + "\n", encoding="utf-8")
-    return [AGENCY, "AGENTS.md", CLIENTS + "/", PITCHES + "/"]
+    return [AGENCY, "AGENTS.md", ".mcp.json", CLIENTS + "/", PITCHES + "/"]
+
+
+def set_brand(root, **fields):
+    """Fill name, logo, colour or contact under [agency] in agency.toml, keeping every other line and comment."""
+    path = Path(root) / AGENCY
+    text = path.read_text(encoding="utf-8")
+    for key, value in fields.items():
+        if value is None:
+            continue
+        line = f"{key} = {config.quote(str(value))}"
+        text, n = re.subn(rf'(?m)^{key} = "[^"\n]*"', lambda _m, line=line: line, text, count=1)
+        if not n:
+            raise SystemExit(f"{AGENCY} has no {key} line under [agency] to fill. Add `{key} = \"\"` there.")
+    before = path.read_text(encoding="utf-8")
+    path.write_text(text, encoding="utf-8")
+    try:
+        load(root)                              # a wrong colour or name stops here, with the line to fix
+    except SystemExit:
+        path.write_text(before, encoding="utf-8")   # and leaves agency.toml as it was
+        raise
 
 
 def add_client(root, folder, name, owner="", retainer=0, renews=None):
@@ -224,17 +246,22 @@ agency decide what is spent and what is sent.
 
 ## Monday
 
+With Marmalade's MCP tools (this folder's .mcp.json starts them): `get_hq`, then `read_actions` with `client` for each
+client that needs attention, and `price_agency_run`. From the command line:
+
 1. `marmalade agency hq --json`: who needs attention and why, the portfolio, spend against the caps.
 2. For each client in `attention`, read its plan: `marmalade -C clients/NAME next --json`.
 3. Propose the week's work to the person you work for: which action, for which client, and who does it.
 
 ## Money and messages
 
-- These cost money, and each one prints its price first: `marmalade agency run`, `marmalade agency add` (drafting
-  a client's questions), `marmalade agency pitch`, and `marmalade scan`, `run`, `volume`, `draft` or `init --site`
+- These cost money, and each one prints its price first: `marmalade agency setup` and `agency add` with clients (drafting
+  a client's questions), `marmalade agency run`, `marmalade agency pitch`, and `marmalade scan`, `run`, `volume`, `draft` or `init --site`
   inside a client folder. Tell the person the command and the price, and run it only after their yes, adding
   `--yes` to the agency commands.
 - `agency run` keeps `monthly_cap` and `per_client_cap` from `agency.toml`; never raise a cap to make a run fit.
+- `marmalade agency schedule` puts `agency run --yes` on a Monday timer: switch it on only after the person agrees to
+  the monthly price it prints.
 - Never send anything to a client, and never post to a client's channel, without the person's yes.
 - Each client's data stays in its own folder. Never put one client's names, answers or facts into another's work.
 """

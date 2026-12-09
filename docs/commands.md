@@ -383,14 +383,25 @@ Let Claude, Cursor and other agents run Marmalade commands directly (an MCP serv
 
 ## Agency
 
-### `marmalade agency [--name NAME] [--owner OWNER] [--retainer RETAINER] [--renews YYYY-MM-DD] [--engine {claude_code,codex,gemini_cli}] [--vs RIVAL] [--yes] [--no-input] [--open] [--json] TASK [TARGET]`
+### `marmalade agency [--clients SITES] [--contact CONTACT] [--colour #RRGGBB] [--logo FILE] [--no-open] [--notify] [--at HH:MM] [--github | --launchd | --windows | --cron] [--name NAME] [--owner OWNER] [--retainer RETAINER] [--renews YYYY-MM-DD] [--engine {claude_code,codex,gemini_cli}] [--vs RIVAL] [--yes] [--no-input] [--open] [--json] TASK [TARGET]`
 
-One folder for an agency's whole AI search practice (Agency Mode). `init` sets up the workspace, `add` sets up clients, `pitch` makes a prospect snapshot for a sales call, `run` scans every client inside the spend caps, `hq` writes the agency dashboard, `doctor` checks the workspace and `demo` builds a made-up agency, free.
+One folder for an agency's whole AI search practice (Agency Mode). `setup` is the guided start: your brand, your first clients and HQ. `init` writes the workspace alone, `add` sets up clients, `pitch` makes a prospect snapshot for a sales call, `run` scans every client inside the spend caps, `hq` writes the agency dashboard, `schedule` puts `run` on a weekly timer, `doctor` checks the workspace and `demo` builds a made-up agency, free.
 
 | Argument | Meaning |
 | - | - |
-| `task` | init, add, pitch, run, hq, doctor or demo |
-| `target` | init: the agency's name. add: a site, or a CSV of sites. pitch: the prospect's site |
+| `task` | setup, init, add, pitch, run, hq, schedule, doctor or demo |
+| `target` | setup, init: the agency's name. add: a site, or a CSV of sites. pitch: the prospect's site |
+| `--clients` `SITES` | setup: the first clients, as sites separated by commas, or a CSV of sites |
+| `--contact` | setup: an email address or site shown on client reports |
+| `--colour` `#RRGGBB` | setup: the agency's colour for client reports |
+| `--logo` `FILE` | setup: the agency's logo (PNG, JPG, SVG or WebP, under 512 KB); it is copied into the workspace |
+| `--no-open` | setup: do not open HQ at the end |
+| `--notify` | run: post HQ's summary to the agency's Slack, Discord or Teams webhook afterwards |
+| `--at` `HH:MM` | schedule: the time on Monday, 24-hour (default 07:00) |
+| `--github` | schedule: write a GitHub Actions workflow |
+| `--launchd` | schedule: write a macOS launchd job |
+| `--windows` | schedule: print the Windows Task Scheduler commands |
+| `--cron` | schedule: print a cron line (the default) |
 | `--name` | init: the agency's name. add: the client's name, when it is not the site's |
 | `--owner` | add: who at the agency looks after the client |
 | `--retainer` | add: what the client pays a month, for HQ's economics (it stays on this machine) |

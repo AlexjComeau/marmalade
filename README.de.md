@@ -65,7 +65,19 @@ der 118 Antworten von fünf Engines enthält und 20 Cent gekostet hat. Dazu gibt
 
 ## Loslegen
 
-Einrichtung mit einem KI-Agenten? Gib ihm den Link zu diesem Repo. In [AGENTS.md](AGENTS.md) stehen die Schritte, denen er folgt.
+**Gib es deinem Agenten.** Füge eine Zeile in Claude Code, Codex, Cursor oder einen anderen Coding-Agenten ein:
+
+```text
+Set up Marmalade for mysite.com from github.com/AlexjComeau/marmalade
+```
+
+Du führst eine Agentur, die Arbeit für die KI-Suche verkauft?
+
+```text
+Set up Marmalade Agency Mode for my agency from github.com/AlexjComeau/marmalade
+```
+
+Dein Agent installiert Marmalade, stellt dir ein paar Fragen und öffnet deinen Report, oder für eine Agentur HQ mit deinen ersten Kunden. Kein Konto, keine Karte und kein Schlüssel für den Anfang. In [AGENTS.md](AGENTS.md) stehen die Schritte, denen er folgt.
 
 Kein Terminal? [Die Vorlage](https://github.com/AlexjComeau/marmalade-template) führt Marmalade jede Woche auf den Rechnern von GitHub aus, eingerichtet im Browser.
 

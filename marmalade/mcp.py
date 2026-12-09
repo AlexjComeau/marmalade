@@ -70,8 +70,78 @@ TOOLS = {
 }
 
 
+AGENCY_TOOLS = {
+    "get_hq": ("The agency's HQ as data: totals (active clients, retainers, spend against the caps, how many need attention), the "
+               "clients that need attention with severity (urgent or watch) and the rule behind each, every client's numbers, owners, "
+               "renewals and pitches. Also rewrites hq.html. Reads stored answers; spends nothing.",
+               {"days": {"type": "integer", "description": "the period, 7, 30 or 90 days", "default": 30}}, []),
+    "list_clients": ("Every client in agency.toml: name, folder, owner, status, retainer and renewal date. Use a client's name or folder "
+                     "as `client` in the other tools.", {}, []),
+    "price_agency_run": ("What `marmalade agency run` would ask this week, client by client, inside monthly_cap and per_client_cap: "
+                         "answers, estimated dollars, and why a client is skipped. Spends nothing; the run itself is a paid command "
+                         "for the person to agree to.", {}, []),
+}
+CLIENT_ARG = {"client": {"type": "string", "description": "the client, by its name or folder from list_clients"}}
+
+
+def agency_root(root):
+    """`root` when it is an agency workspace (agency.toml and no marmalade.toml of its own), else None."""
+    from pathlib import Path
+    r = Path(root)
+    return r if (r / "agency.toml").is_file() and not (r / config.CONFIG).is_file() else None
+
+
+def tools(root="."):
+    """The tools this server offers in `root`: a project's own, or in an agency workspace the agency's plus every
+    project tool with a `client` argument."""
+    if not agency_root(root):
+        return TOOLS
+    out = dict(AGENCY_TOOLS)
+    for n, (d, props, req) in TOOLS.items():
+        out[n] = (d + " In an agency workspace, name the client.", {**CLIENT_ARG, **props}, ["client", *req])
+    return out
+
+
+def _client_folder(root, name):
+    from .agency import workspace
+    agency = workspace.load(root)
+    want = (name or "").strip().lower()
+    for c in agency.clients:
+        if want in (c.name.lower(), c.folder.lower(), c.path.name.lower()):
+            return c.path
+    raise ValueError(f"no client {name!r}: list_clients names them")
+
+
+def _agency_call(name, args, root):
+    from .agency import commands, hq, workspace
+    agency = workspace.load(root)
+    if name == "get_hq":
+        data = hq.collect(agency, _int(args, "days", 30, 1, 3650))
+        hq.write(agency, data)
+        return data
+    if name == "list_clients":
+        return [{"name": c.name, "folder": c.folder, "owner": c.owner, "status": c.status, "retainer": c.retainer,
+                 "renews": c.renews.isoformat() if c.renews else None} for c in agency.clients]
+    if name == "price_agency_run":
+        rows, total = commands._plan_run(agency.root, agency)
+        return {"total": round(total, 4), "monthly_cap": agency.monthly_cap, "per_client_cap": agency.per_client_cap,
+                "clients": [{"client": r["client"].name, "answers": r["n"], "estimate": round(r["est"], 4),
+                             "spent_this_month": round(r["spent"], 4), "skipped": r["skip"] or None} for r in rows],
+                "command": "marmalade agency run --yes"}
+    raise ValueError(f"unknown tool: {name}")
+
+
 def call_tool(name, args, root="."):
-    """Run one tool against the project in `root` and return its result as plain data."""
+    """Run one tool against the project in `root` and return its result as plain data. In an agency workspace the agency's
+    own tools run there, and every other tool runs in the client folder that `client` names."""
+    if agency_root(root):
+        if name in AGENCY_TOOLS:
+            return _agency_call(name, args, root)
+        if name not in TOOLS:
+            raise ValueError(f"unknown tool: {name}")
+        args = dict(args)
+        root = _client_folder(root, _text(args, "client", required=True))
+        args.pop("client", None)
     cfg, conn = config.load(root), config.db(root)
     try:
         return _call(name, args, cfg, conn)
@@ -258,7 +328,7 @@ def handle(msg, root="."):
         return ok({})
     if method == "tools/list":
         return ok({"tools": [{"name": n, "description": d, "inputSchema": {"type": "object", "properties": props, "required": req}}
-                             for n, (d, props, req) in TOOLS.items()]})
+                             for n, (d, props, req) in tools(root).items()]})
     if method == "tools/call":
         try:
             args = params.get("arguments") or {}

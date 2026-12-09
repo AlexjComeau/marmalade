@@ -50,7 +50,19 @@ TregまたはOpenRouterのキーがあれば、すべての回答を、TypeSafe�
 
 ## はじめに
 
-AIエージェントにセットアップを任せる場合は、このリポジトリのリンクを渡してください。エージェントが従う手順は[AGENTS.md](AGENTS.md)にあります。
+**エージェントに任せましょう。** Claude Code、Codex、Cursor などのコーディングエージェントに1行を貼り付けます:
+
+```text
+Set up Marmalade for mysite.com from github.com/AlexjComeau/marmalade
+```
+
+AI検索の仕事を請け負う代理店の方は:
+
+```text
+Set up Marmalade Agency Mode for my agency from github.com/AlexjComeau/marmalade
+```
+
+エージェントがMarmaladeをインストールし、いくつか質問をしてからレポートを開きます。代理店なら、最初のクライアントが入ったHQを開きます。アカウントもカードもキーも、始めるのに要りません。手順は[AGENTS.md](AGENTS.md)にあります。
 
 ターミナルを使わない場合は、[テンプレート](https://github.com/AlexjComeau/marmalade-template)で GitHub のマシン上で毎週 Marmalade を実行できます。設定はブラウザだけで完了します。
 

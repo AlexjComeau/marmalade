@@ -63,7 +63,19 @@ que reuniu 118 respostas de cinco mecanismos e custou 20 centavos. Há também c
 
 ## Primeiros passos
 
-Vai configurar com um agente de IA? Passe o link deste repositório. O [AGENTS.md](AGENTS.md) tem os passos que ele segue.
+**Entregue ao seu agente.** Cole uma linha no Claude Code, Codex, Cursor ou qualquer agente de código:
+
+```text
+Set up Marmalade for mysite.com from github.com/AlexjComeau/marmalade
+```
+
+Tem uma agência que vende trabalho de busca com IA?
+
+```text
+Set up Marmalade Agency Mode for my agency from github.com/AlexjComeau/marmalade
+```
+
+Seu agente instala o Marmalade, faz algumas perguntas e abre seu relatório, ou, para uma agência, o HQ com seus primeiros clientes. Sem conta, sem cartão e sem chave para começar. O [AGENTS.md](AGENTS.md) tem os passos que ele segue.
 
 Sem terminal? [O template](https://github.com/AlexjComeau/marmalade-template) roda o Marmalade toda semana nas máquinas do GitHub, configurado pelo navegador.
 

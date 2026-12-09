@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- Hand it to your agent: the README opens with one line to paste into any coding agent, for a brand or for an agency,
+  and AGENTS.md has an agency path. A fresh Claude Code, given only the repository and that line, set up an agency
+  workspace in under a minute and stopped at the first paid step with its price.
+- `marmalade agency setup`: the guided start for an agency, like `start` for a brand. It asks the agency's name,
+  contact, colour, logo and first clients, drafts them on the coding agent you are signed in to (no Treg cost) or
+  through Treg, offers a first scan of the new clients and opens HQ. Run by an agent or a workflow it asks nothing,
+  drafts only with `--yes`, and leaves the first scan until the person has read the drafted questions.
+- `marmalade agency schedule`: one Monday timer for every client (cron, launchd, Windows or a GitHub workflow) that
+  runs `agency run --yes --notify` inside the caps. `agency run --notify` posts HQ's summary to Slack, Discord or Teams.
+- In an agency workspace the MCP server offers `get_hq`, `list_clients` and `price_agency_run`, and every project
+  tool takes a `client`. `agency init` writes the agent settings there. Two new plugin commands: `/marmalade:monday`
+  reviews the week and `/marmalade:pitch` makes a prospect snapshot.
+- [The agency template](https://github.com/AlexjComeau/marmalade-agency-template): Agency Mode on GitHub's machines,
+  set up from a form in the browser.
+- `agency add` takes several sites separated by commas.
+
 ## 0.11.2
 
 - HQ has a cleaner, more analytical design: a chart of every client's visibility over time with the median across

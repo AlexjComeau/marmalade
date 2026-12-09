@@ -25,8 +25,8 @@ price line before a scan names who bills.
 
 ## The money rule
 
-Only four commands cost money: `marmalade scan`, `marmalade run`, `marmalade volume`, and
-`init --site` unless it has `--no-draft`. Switching on `marmalade schedule` starts paid scans too.
+Only these commands cost money: `marmalade scan`, `marmalade run`, `marmalade volume`,
+`init --site` unless it has `--no-draft`, and in an agency workspace `agency add`, `agency pitch` and `agency run`. Switching on `marmalade schedule` starts paid scans too.
 Before any of them, tell the user the exact command and its
 price, and wait for a yes. Get the price from that exact command with `--dry-run` (scan, volume) or from
 `marmalade doctor --json`. `marmalade start --no-agents` asks the user y/N in their terminal before each paid

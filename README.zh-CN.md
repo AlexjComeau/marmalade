@@ -53,7 +53,19 @@ https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
 
 ## 开始使用
 
-想让 AI 智能体帮你安装？把这个仓库的链接发给它。[AGENTS.md](AGENTS.md) 里有它要遵循的步骤。
+**交给你的智能体。** 把一行字粘贴到 Claude Code、Codex、Cursor 或任何编程智能体里：
+
+```text
+Set up Marmalade for mysite.com from github.com/AlexjComeau/marmalade
+```
+
+你的代理机构在卖 AI 搜索服务？
+
+```text
+Set up Marmalade Agency Mode for my agency from github.com/AlexjComeau/marmalade
+```
+
+智能体会安装 Marmalade，问你几个问题，然后打开你的报告；如果是代理机构，则打开已有第一批客户的 HQ。开始时不需要账户、不需要卡、也不需要密钥。它遵循的步骤在 [AGENTS.md](AGENTS.md) 里。
 
 不用终端？[这个模板](https://github.com/AlexjComeau/marmalade-template)在 GitHub 的服务器上每周运行 Marmalade，全程在浏览器里设置。
 

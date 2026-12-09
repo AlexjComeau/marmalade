@@ -893,7 +893,7 @@ ENGINE_LIST = ("a comma-separated list: chatgpt, gemini, perplexity, aimode (Goo
 DAYS = F("--days", type=_whole(1, 3650), default=30, metavar="N", help="how many days of answers to read (default 30)")
 
 # (section, [(command, what it does, [arguments])]) in the order a new user meets them
-AGENCY_TASKS = ("init", "add", "pitch", "run", "hq", "doctor", "demo")
+AGENCY_TASKS = ("setup", "init", "add", "pitch", "run", "hq", "schedule", "doctor", "demo")
 
 
 def _day(v):
@@ -1058,11 +1058,23 @@ COMMANDS = [
         ("mcp", "let Claude, Cursor and other agents run Marmalade commands directly (an MCP server). The agent starts it, not you", []),
     ]),
     ("Agency", [
-        ("agency", "one folder for an agency's whole AI search practice (Agency Mode). `init` sets up the workspace, `add` sets up "
-                   "clients, `pitch` makes a prospect snapshot for a sales call, `run` scans every client inside the spend caps, "
-                   "`hq` writes the agency dashboard, `doctor` checks the workspace and `demo` builds a made-up agency, free", [
-            F("task", choices=AGENCY_TASKS, metavar="TASK", help="init, add, pitch, run, hq, doctor or demo"),
-            F("target", nargs="?", metavar="TARGET", help="init: the agency's name. add: a site, or a CSV of sites. pitch: the prospect's site"),
+        ("agency", "one folder for an agency's whole AI search practice (Agency Mode). `setup` is the guided start: your brand, "
+                   "your first clients and HQ. `init` writes the workspace alone, `add` sets up clients, `pitch` makes a prospect "
+                   "snapshot for a sales call, `run` scans every client inside the spend caps, `hq` writes the agency dashboard, "
+                   "`schedule` puts `run` on a weekly timer, `doctor` checks the workspace and `demo` builds a made-up agency, free", [
+            F("task", choices=AGENCY_TASKS, metavar="TASK", help="setup, init, add, pitch, run, hq, schedule, doctor or demo"),
+            F("target", nargs="?", metavar="TARGET", help="setup, init: the agency's name. add: a site, or a CSV of sites. pitch: the prospect's site"),
+            F("--clients", metavar="SITES", help="setup: the first clients, as sites separated by commas, or a CSV of sites"),
+            F("--contact", help="setup: an email address or site shown on client reports"),
+            F("--colour", metavar="#RRGGBB", help="setup: the agency's colour for client reports"),
+            F("--logo", metavar="FILE", help="setup: the agency's logo (PNG, JPG, SVG or WebP, under 512 KB); it is copied into the workspace"),
+            F("--no-open", action="store_true", help="setup: do not open HQ at the end"),
+            F("--notify", action="store_true", help="run: post HQ's summary to the agency's Slack, Discord or Teams webhook afterwards"),
+            F("--at", default="07:00", metavar="HH:MM", help="schedule: the time on Monday, 24-hour (default 07:00)"),
+            F("--github", action="store_true", only_one_of="where", help="schedule: write a GitHub Actions workflow"),
+            F("--launchd", action="store_true", only_one_of="where", help="schedule: write a macOS launchd job"),
+            F("--windows", action="store_true", only_one_of="where", help="schedule: print the Windows Task Scheduler commands"),
+            F("--cron", action="store_true", only_one_of="where", help="schedule: print a cron line (the default)"),
             F("--name", help="init: the agency's name. add: the client's name, when it is not the site's"),
             F("--owner", help="add: who at the agency looks after the client"),
             F("--retainer", type=float, help="add: what the client pays a month, for HQ's economics (it stays on this machine)"),

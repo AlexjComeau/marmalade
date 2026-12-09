@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from marmalade import cli, config, draft, report, research, scan, score, services
+from marmalade import cli, config, draft, engines, mcp, notify, report, research, scan, score, services
 from marmalade.agency import commands, demo, hq, pitch, workspace
 
 DAY = datetime.date.today()                 # the reports read the last 30 days up to today, so the demo is built to today
@@ -375,6 +375,136 @@ class AsWritten(unittest.TestCase):
                            ('Write the page that answers "best crm for i.e. agencies"', 'Write the page that answers "Best crm for i.e. agencies"'),
                            ("wi-fi for a cafe", "Wi-fi for a cafe"), ("", "")]:
             self.assertEqual(report.as_written(text), want)
+
+
+class Setup(unittest.TestCase):
+    """`agency setup`: the guided start. Run by an agent it spends nothing and prints the next command."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        mock.patch.object(draft, "read_site", side_effect=SITE).start()
+        mock.patch.object(research, "audit_site", return_value={"robots": (True, "AI bots allowed")}).start()
+        mock.patch.object(engines, "local_ready", return_value=True).start()
+        mock.patch.object(engines, "local_signed_in", return_value=True).start()
+        self.addCleanup(mock.patch.stopall)
+
+    def test_run_by_an_agent_it_writes_the_brand_and_prints_the_paid_step(self):
+        logo = self.root.parent / f"{self.root.name}-logo.png"
+        logo.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 32)
+        with mock.patch.object(draft, "draft") as drafting:
+            code, out = run("-C", str(self.root), "agency", "setup", "Bright Agency", "--clients", "acme.example,bolt.example",
+                            "--contact", "hi@bright.example", "--colour", "#d9480f", "--logo", str(logo), env={"TREG_TOKEN": "", "CLAUDECODE": "1"})
+        self.assertEqual(code, 0)
+        drafting.assert_not_called()
+        a = workspace.load(self.root)
+        self.assertEqual((a.name, a.contact, a.colour, a.logo), ("Bright Agency", "hi@bright.example", "#d9480f", "logo.png"))
+        self.assertTrue((self.root / "logo.png").is_file())
+        self.assertTrue((self.root / ".mcp.json").is_file())                  # the agent settings come with the workspace
+        self.assertEqual(a.clients, [])
+        self.assertIn("marmalade agency add acme.example,bolt.example --engine claude_code --yes", out)
+        self.assertIn("marmalade agency setup --clients acme.example,bolt.example --engine claude_code --yes", out)
+
+    def test_with_a_yes_it_drafts_and_writes_hq_and_leaves_the_scan_for_after_a_read(self):
+        with mock.patch.object(draft, "draft", return_value=(DRAFTED, 0)) as drafting, mock.patch.object(scan, "run", side_effect=Pitch.answer) as asking:
+            code, out = run("-C", str(self.root), "agency", "setup", "Bright Agency", "--clients", "acme.example,bolt.example",
+                            "--engine", "claude_code", "--yes", "--no-open", env={"TREG_TOKEN": "", "CLAUDECODE": "1"})
+        self.assertEqual(code, 0, out)
+        self.assertEqual(drafting.call_count, 2)
+        self.assertEqual(drafting.call_args.kwargs.get("agent"), "claude_code")
+        asking.assert_not_called()                                              # the person reads the drafted questions before a scan
+        self.assertIn("marmalade agency run --yes", out)
+        a = workspace.load(self.root)
+        self.assertEqual([c.name for c in a.clients], ["Acme", "Bolt"])
+        self.assertEqual(config.load(a.clients[0].path).engines, ["claude_code"])   # free: the coding agent asks
+        self.assertTrue((self.root / "hq.html").is_file())
+        self.assertIn("agency schedule", out)
+
+    def test_run_again_it_keeps_the_brand(self):
+        workspace.init(self.root, "Bright Agency")
+        code, out = run("-C", str(self.root), "agency", "setup", "--clients", "", env={"TREG_TOKEN": "", "CLAUDECODE": "1"})
+        self.assertEqual(code, 0)
+        self.assertIn("already set up here", out)
+        self.assertEqual(workspace.load(self.root).name, "Bright Agency")
+
+    def test_a_wrong_colour_is_reported_and_the_rest_goes_on(self):
+        code, out = run("-C", str(self.root), "agency", "setup", "Bright", "--colour", "orange", "--clients", "", env={"TREG_TOKEN": "", "CLAUDECODE": "1"})
+        self.assertEqual(code, 0)
+        self.assertIn("is not a hex colour", out)
+        self.assertEqual(workspace.load(self.root).colour, "")
+
+
+class Schedule(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp()) / "agency"
+        demo.build(self.root)
+
+    def test_a_cron_line_runs_every_client_each_monday_with_notify(self):
+        code, out = run("-C", str(self.root), "agency", "schedule", "--at", "06:30", env={"TREG_TOKEN": "trg_test"})
+        self.assertEqual(code, 0)
+        self.assertIn("30 6 * * 1", out)
+        self.assertIn("agency run --yes --notify", out)
+        self.assertIn("monthly_cap", out)
+
+    def test_the_github_workflow_runs_the_agency_and_never_publishes_hq(self):
+        code, out = run("-C", str(self.root), "agency", "schedule", "--github", env={"TREG_TOKEN": "trg_test"})
+        w = (self.root / ".github" / "workflows" / "marmalade.yml").read_text(encoding="utf-8")
+        self.assertIn("marmalade agency run --yes --notify", w)
+        self.assertIn("clients/*/marmalade.db", w)
+        self.assertNotIn("deploy-pages", w)
+        self.assertNotIn("marmalade run ", w)
+
+    def test_notify_posts_the_hq_summary_to_each_webhook(self):
+        sent = []
+        with mock.patch.dict(os.environ, {"MARMALADE_SLACK_WEBHOOK": "https://hooks.example/x"}), \
+                mock.patch.object(notify, "post", side_effect=lambda url, body, kind="slack": sent.append((url, body))):
+            from marmalade.agency import commands
+            commands._notify(hq.collect(workspace.load(self.root)))
+        self.assertEqual(len(sent), 1)
+        self.assertIn("Northlight Growth", sent[0][1])
+
+
+class AgencyTools(unittest.TestCase):
+    """The MCP server, started in an agency workspace."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.root = Path(tempfile.mkdtemp()) / "agency"
+        demo.build(cls.root)
+
+    def call(self, name, **args):
+        r = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}, str(self.root))
+        return r["result"]["isError"], r["result"]["content"][0]["text"]
+
+    def test_the_agency_tools_are_listed_and_project_tools_take_a_client(self):
+        listed = {t["name"]: t for t in mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, str(self.root))["result"]["tools"]}
+        for name in ("get_hq", "list_clients", "price_agency_run"):
+            self.assertIn(name, listed)
+        self.assertIn("client", listed["read_actions"]["inputSchema"]["required"])
+        plain = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, str(workspace.load(self.root).clients[0].path))["result"]["tools"]
+        self.assertNotIn("get_hq", [t["name"] for t in plain])
+
+    def test_a_client_is_named_by_name_or_folder(self):
+        err, text = self.call("list_clients")
+        self.assertFalse(err)
+        self.assertEqual(len(json.loads(text)), 8)
+        for who in ("Kestrel Payroll", "clients/kestrelpayroll-example", "kestrelpayroll-example"):
+            err, text = self.call("get_overview", client=who)
+            self.assertFalse(err, text)
+            self.assertEqual(json.loads(text)["brand"], "Kestrel Payroll")
+        err, text = self.call("get_overview", client="Nobody")
+        self.assertTrue(err)
+        self.assertIn("list_clients", text)
+        err, text = self.call("get_overview")
+        self.assertTrue(err)
+
+    def test_hq_and_the_run_price(self):
+        err, text = self.call("get_hq")
+        self.assertFalse(err)
+        self.assertEqual(json.loads(text)["totals"]["active"], 7)
+        err, text = self.call("price_agency_run")
+        d = json.loads(text)
+        self.assertEqual(d["command"], "marmalade agency run --yes")
+        self.assertEqual(d["monthly_cap"], 100.0)
 
 
 class AmpersandNames(unittest.TestCase):

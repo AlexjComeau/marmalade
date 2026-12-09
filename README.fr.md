@@ -64,7 +64,19 @@ qui a rassemblé 118 réponses de cinq moteurs pour 20 cents. Il y a aussi des c
 
 ## Pour commencer
 
-Vous l'installez avec un agent IA ? Donnez-lui le lien de ce dépôt. [AGENTS.md](AGENTS.md) contient les étapes qu'il suit.
+**Confiez-le à votre agent.** Collez une ligne dans Claude Code, Codex, Cursor ou tout agent de code :
+
+```text
+Set up Marmalade for mysite.com from github.com/AlexjComeau/marmalade
+```
+
+Vous dirigez une agence qui vend du travail de recherche IA ?
+
+```text
+Set up Marmalade Agency Mode for my agency from github.com/AlexjComeau/marmalade
+```
+
+Votre agent installe Marmalade, vous pose quelques questions et ouvre votre rapport, ou pour une agence, HQ avec vos premiers clients. Sans compte, sans carte et sans clé pour commencer. [AGENTS.md](AGENTS.md) contient les étapes qu'il suit.
 
 Pas de terminal ? [Le modèle](https://github.com/AlexjComeau/marmalade-template) exécute Marmalade chaque semaine sur les machines de GitHub, configuré depuis le navigateur.
 

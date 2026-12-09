@@ -129,10 +129,10 @@ def program():
     return [os.path.abspath(found)] if found else [sys.executable, "-m", "marmalade"]
 
 
-def cron_line(root, daily=True, hour=8, minute=0):
-    """One crontab line that runs `marmalade run` in this project and appends its output to marmalade.log."""
+def cron_line(root, daily=True, hour=8, minute=0, cmd=("run",)):
+    """One crontab line that runs `marmalade run` (or `cmd`) in this folder and appends its output to marmalade.log."""
     root = Path(root).resolve()
-    return f"{minute} {hour} * * {'*' if daily else '1'}  cd {shlex.quote(str(root))} && {shlex.join(program())} run >> marmalade.log 2>&1"
+    return f"{minute} {hour} * * {'*' if daily else '1'}  cd {shlex.quote(str(root))} && {shlex.join(program() + list(cmd))} >> marmalade.log 2>&1"
 
 
 def task_name(root):
@@ -141,12 +141,12 @@ def task_name(root):
     return f"Marmalade {name}"
 
 
-def schtasks_lines(root, daily=True, hour=8, minute=0):
+def schtasks_lines(root, daily=True, hour=8, minute=0, cmd=("run",)):
     """The two Windows commands: one creates a scheduled task that runs `marmalade run` in this project, one removes it.
     `schtasks` is Windows' own scheduler, so the lines are for a Windows terminal in this folder."""
     root = Path(root).resolve()
     inner = lambda s: '\\"' + str(s) + '\\"'                  # a quoted path inside /TR is written \"...\", as schtasks documents
-    run = f'cmd /c cd /d {inner(root)} && {" ".join(inner(a) if " " in a else a for a in program())} run >> marmalade.log 2>&1'
+    run = f'cmd /c cd /d {inner(root)} && {" ".join(inner(a) if " " in a else a for a in program())} {" ".join(cmd)} >> marmalade.log 2>&1'
     when = "/SC DAILY" if daily else "/SC WEEKLY /D MON"
     name = task_name(root)
     return (f'schtasks /Create /TN "{name}" {when} /ST {hour:02d}:{minute:02d} /TR "{run}" /F', f'schtasks /Delete /TN "{name}" /F')
@@ -158,10 +158,10 @@ def launchd_label(root):
     return f"local.marmalade.{name}"
 
 
-def launchd_plist(root, daily=True, hour=8, minute=0):
+def launchd_plist(root, daily=True, hour=8, minute=0, cmd=("run",)):
     """A macOS launchd job (plist text) that runs `marmalade run` in this project at the given time."""
     root = Path(root).resolve()
-    args = "".join(f"    <string>{escape(a)}</string>\n" for a in program() + ["-C", str(root), "run"])
+    args = "".join(f"    <string>{escape(a)}</string>\n" for a in program() + ["-C", str(root), *cmd])
     day = "" if daily else "    <key>Weekday</key><integer>1</integer>\n"
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -182,3 +182,36 @@ def launchd_plist(root, daily=True, hour=8, minute=0):
 </dict>
 </plist>
 '''
+
+
+AGENCY_RUN = (("          marmalade doctor\n"
+               "          marmalade run             # stops at max_cost from marmalade.toml\n"
+               "          marmalade report --md\n"
+               "          marmalade badge\n"
+               "          cat marmalade-report.md >> \"$GITHUB_STEP_SUMMARY\""),
+              ("          marmalade agency doctor || true\n"
+               "          marmalade agency run --yes --notify   # keeps monthly_cap and per_client_cap from agency.toml\n"
+               "          marmalade agency hq > hq-summary.txt\n"
+               "          cat hq-summary.txt >> \"$GITHUB_STEP_SUMMARY\""))
+AGENCY_KEEP = (("          for f in marmalade.db marmalade-report.html marmalade-report.md marmalade-badge.json; do\n"
+                "            if [ -f \"$f\" ]; then git add -f \"$f\"; fi\n"
+                "          done"),
+               ("          git add -f hq.html hq.json 2>/dev/null || true\n"
+                "          git add -f clients/*/marmalade.db clients/*/marmalade-report.html 2>/dev/null || true\n"
+                "          git add -f pitches/*/marmalade.db pitches/*/snapshot.html pitches/*/snapshot.json 2>/dev/null || true"))
+AGENCY_UPLOAD = (("          name: marmalade-report\n          path: |\n            marmalade-report.html\n            marmalade-badge.json"),
+                 ("          name: marmalade-hq\n          path: |\n            hq.html\n            clients/*/marmalade-report.html"))
+
+
+def agency_workflow(hour=7, minute=17):
+    """The weekly GitHub Actions workflow for an agency workspace: every active client's scan inside the caps in
+    agency.toml, then HQ, the summary to the agency's channel, and the history committed back. Mondays, UTC. It has no
+    Pages job: HQ holds retainers, so it is never published."""
+    w = github_workflow(False, hour, minute)
+    w = w.replace("# Marmalade on a schedule.", "# Marmalade Agency Mode on a schedule: every client, every Monday.", 1)
+    w = w.replace("holds your\n# marmalade.toml and facts.md.", "holds your\n# agency workspace: agency.toml and clients/.", 1)
+    for old, new in (AGENCY_RUN, AGENCY_KEEP, AGENCY_UPLOAD):
+        if old not in w:
+            raise ValueError("the workflow template changed: update agency_workflow")
+        w = w.replace(old, new, 1)
+    return w[:w.index("  # Off by default. A Pages site")].rstrip() + "\n"
