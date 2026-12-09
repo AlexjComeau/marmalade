@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
 
 - Hand it to your agent: the README opens with one line to paste into any coding agent, for a brand or for an agency,
   and AGENTS.md has an agency path. A fresh Claude Code, given only the repository and that line, set up an agency
