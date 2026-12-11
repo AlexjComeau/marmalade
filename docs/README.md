@@ -14,6 +14,7 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 
 - [A report in Slack, Discord or Teams every day](slack.md)
 - [Run it on a schedule, with no server](schedule.md)
+- [The gate](gate.md): fail a pull request that makes the site worse for AI bots, held against a baseline in the repo, with a GitHub Action.
 - [Using it from your agent](agent.md): let your AI coding agent call Marmalade, with the Claude Code plugin and JSON output.
 - [From Muse](muse.md): Meta's agent sets Marmalade up on its own computer from one message, with your key in its credential store; Muse Code runs the MCP server.
 - [Your own key](own-key.md): start with the coding agent you already have (Claude Code, Codex, Gemini CLI), or ask models through OpenRouter or another router of your own, with no Treg key, and what each kind of answer does and does not measure.

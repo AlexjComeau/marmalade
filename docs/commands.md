@@ -387,6 +387,18 @@ Post the latest report to Slack (`marmalade notify` does every channel).
 | `--test` | send a one-line test message |
 | `--print` | show the message and send nothing |
 
+### `marmalade gate [--baseline FILE] [--save] [--markdown FILE] [--json] [SITE]`
+
+A check for every pull request: did this change make the site worse for AI bots? It runs the site audit, and in a project with stored answers reads the last 30 days, then holds both against a baseline file in the repo. It stops (exit 2) only on what got worse: a check that passed and now fails, visibility down by more than the noise band, or more answers that contradict facts.md. Free, no key.
+
+| Argument | Meaning |
+| - | - |
+| `site` | the site to check, such as a pull request's preview address (default: the project's site) |
+| `--baseline` `FILE` | the baseline file (default .marmalade-gate.json in the project folder) |
+| `--save` | write what it finds now as the baseline, to commit |
+| `--markdown` `FILE` | also write the result as Markdown, for a pull request comment or the run summary |
+| `--json` | print the result as JSON, for scripts and agents |
+
 ### `marmalade mcp`
 
 Let Claude, Cursor and other agents run Marmalade commands directly (an MCP server). The agent starts it, not you.

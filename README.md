@@ -88,7 +88,8 @@ New to pipx? [Install it first](https://pipx.pypa.io). With uv instead: `uv tool
 remove it with `pipx uninstall marmalade-ai`. Windows notes are in the [FAQ](docs/faq.md).
 
 1. **Audit your site for free.** `marmalade audit yoursite.com` checks whether AI bots can read your site.
-   It needs no key and no project.
+   It needs no key and no project. `marmalade gate` runs the same check on every pull request and fails the
+   ones that make it worse ([the gate](docs/gate.md)).
 2. **Pick how Marmalade asks.** There is no Marmalade account, and you can mix all three in one project.
 
    | | What answers | What it costs |
@@ -533,7 +534,7 @@ More questions, including Windows: [docs/faq.md](docs/faq.md). When something go
 | Start here | Run it for real | Reference |
 | - | - | - |
 | [Your first ten minutes](docs/quickstart.md) | [A report in Slack, Discord or Teams every day](docs/slack.md) | [Every command](docs/commands.md) |
-| [From an answer to a page](docs/next-steps.md) | [Run it on a schedule](docs/schedule.md) | [Every config key](docs/configuration.md) |
+| [From an answer to a page](docs/next-steps.md) | [Run it on a schedule](docs/schedule.md), [a pull request gate](docs/gate.md) | [Every config key](docs/configuration.md) |
 | [FAQ](docs/faq.md) and the [glossary](docs/glossary.md) | [Use it from your agent](docs/agent.md), [from Muse](docs/muse.md) | [How the numbers are computed](docs/scoring.md) |
 | [Troubleshooting](docs/troubleshooting.md) | [What the paid trackers cost](docs/compare.md), [other open source tools](docs/alternatives.md) | [Engines and costs](docs/engines.md), [how it is built](docs/architecture.md) |
 | [A real example report](examples/live-report/), [who AI names](examples/who-gets-named/) | [AI on your site](docs/traffic.md), [did it work?](docs/impact.md) | [Notes for AI agents](AGENTS.md) |

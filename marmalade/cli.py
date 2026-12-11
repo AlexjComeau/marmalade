@@ -1061,6 +1061,13 @@ COMMANDS = [
         ("slack", "post the latest report to Slack (`marmalade notify` does every channel)", [
             F("--test", action="store_true", help="send a one-line test message"),
             F("--print", action="store_true", help="show the message and send nothing")]),
+        ("gate", "a check for every pull request: did this change make the site worse for AI bots? It runs the site audit, and in a project with "
+                 "stored answers reads the last 30 days, then holds both against a baseline file in the repo. It stops (exit 2) only on what got worse: "
+                 "a check that passed and now fails, visibility down by more than the noise band, or more answers that contradict facts.md. Free, no key", [
+            F("site", nargs="?", metavar="SITE", help="the site to check, such as a pull request's preview address (default: the project's site)"),
+            F("--baseline", metavar="FILE", help="the baseline file (default .marmalade-gate.json in the project folder)"),
+            F("--save", action="store_true", help="write what it finds now as the baseline, to commit"),
+            F("--markdown", metavar="FILE", help="also write the result as Markdown, for a pull request comment or the run summary"), JSON]),
         ("mcp", "let Claude, Cursor and other agents run Marmalade commands directly (an MCP server). The agent starts it, not you", []),
         ("schema", "every command, its arguments, whether it can spend, its exit codes and the MCP tools, prompts and resources, "
                    "as one JSON document for an agent. Free, no project needed", [
@@ -1141,6 +1148,7 @@ SHORT = {
     "slack": "post the latest report to Slack",
     "mcp": "the MCP server your agent starts",
     "schema": "every command as JSON, for agents",
+    "gate": "fail a PR that makes your site worse for AI bots. Free",
     "agency": "Agency Mode: every client, pitch and HQ in one folder",
 }
 ASKS = ("Marmalade asks AI engines your buyers' questions through a coding agent you already have\n"
@@ -1391,6 +1399,45 @@ def _cmd_audit(ctx):
                 "dead_pages": pages("dead"), "noindex_pages": pages("noindex"), "canonical_pages": pages("canonical")},
          _audit_text(cfg.brand.domain, res, project=True) + ("\n" + lines if lines else ""))
     return 0
+
+
+def _cmd_gate(ctx):
+    """`marmalade gate` (before a project is loaded): the site audit and the last 30 days against a baseline. Free."""
+    from . import gate
+    args, root = ctx.args, ctx.root
+    cfg = config.load(root) if (Path(root) / config.CONFIG).exists() else None
+    if args.site:
+        site = _site_arg(args.site, "gate")
+    elif cfg and cfg.brand.domain:
+        site = cfg.brand.domain
+    else:
+        raise SystemExit("Name the site to check: `marmalade gate yoursite.com`, or run it in a project folder.")
+    res = research.audit_site(site)
+    if all(ok is None for ok, _ in res.values()):
+        raise SystemExit(f"Could not check {site}: {next(iter(res.values()))[1]} A preview behind a login cannot be checked: "
+                         "point the gate at an address an AI bot could read.")
+    m = None
+    if cfg is not None and (Path(root) / config.DB).exists():
+        m = metrics.compute(ctx.db(root), cfg, 30)
+    now = gate.snapshot(site, res, m)
+    path = Path(args.baseline) if args.baseline else Path(root) / gate.BASELINE
+    if args.save:
+        gate.save(path, now)
+        _say(args, {"saved": str(path), **now}, f"Wrote {path}: {_plural(len(now['checks']), 'check')}"
+             + (f" and visibility {now['answers']['visibility'] * 100:.0f}% over {_answers(now['answers']['answers'])}" if now.get("answers") else "")
+             + ". Commit it: later runs of `marmalade gate` are held against it.")
+        return 0
+    base = gate.load(path)
+    found = gate.compare(base, now)
+    md = gate.markdown(now, base, found, path.name)
+    if args.markdown:
+        Path(args.markdown).write_text(md, encoding="utf-8", newline="\n")
+    stop = gate.failed(found)
+    if args.json:
+        print(json.dumps({"site": site, "baseline": str(path) if base else None, "passed": not stop, "findings": found, "now": now}, indent=1))
+    else:
+        print(md.split("\n", 1)[1].replace("**", "").rstrip())
+    return 2 if stop else 0
 
 
 def _cmd_llms_txt(ctx):
@@ -2021,7 +2068,7 @@ SPENDS = {
     "agency": "setup, add, pitch and run, only with --yes; schedule sets up paid runs",
 }
 EXIT_CODES = {"0": "done", "1": "stopped: the message on stderr says why and what to run",
-              "2": "a usage mistake (unknown flag or value), or with --fail-on-alert, an alert"}
+              "2": "a usage mistake (unknown flag or value), with --fail-on-alert an alert, or for gate, something worse than the baseline"}
 
 
 def schema(only=None):
@@ -2078,6 +2125,7 @@ _COMMANDS = {
     "overview": _cmd_overview,
     "cost": _cmd_cost,
     "audit": _cmd_audit,
+    "gate": _cmd_gate,
     "llms-txt": _cmd_llms_txt,
     "doctor": _cmd_doctor,
     "connect": _cmd_connect,
@@ -2114,7 +2162,7 @@ _COMMANDS = {
     "schema": _cmd_schema,
 }
 # These commands run before the project loads. `audit` joins them when `_audit_without_project` says so.
-_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "agency", "schema"}
+_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "agency", "schema", "gate"}
 
 
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `marmalade gate`: a check for every pull request. It runs the free site audit, and in a project with stored answers
+  reads the last 30 days, then holds both against a baseline file in the repo (`marmalade gate --save` writes it). It
+  stops with exit 2 only on what got worse: a check that passed and now fails, visibility down by more than the noise
+  band, or more answers that contradict facts.md. `--markdown` writes the result for a pull request comment, and
+  `--json` gives each finding a stable code. [marmalade-gate](https://github.com/AlexjComeau/marmalade-gate) runs it as
+  a GitHub Action that comments on the pull request. See [docs/gate.md](docs/gate.md).
+
 ## 0.14.0
 
 - `marmalade paste`: the apps' own answers with no key. It writes this week's questions to a file, you ask each one
