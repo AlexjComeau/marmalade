@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
 - The MCP server offers prompts and resources as well as tools. Prompts: the plugin's six routines (setup, report,
   next-action, build-page, and in an agency monday and pitch), so any MCP client has them without the plugin.

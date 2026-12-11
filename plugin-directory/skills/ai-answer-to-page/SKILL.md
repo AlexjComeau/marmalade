@@ -3,7 +3,7 @@ name: ai-answer-to-page
 description: "When the user wants to act on AI visibility results: which page to write or fix so ChatGPT, Gemini, Perplexity and other assistants name their brand, why AI cites a competitor's page instead, a brief for a page that answers a question buyers ask AI, or a check of a draft against their facts before publishing. Uses the plan, briefs and draft checks in a Marmalade project. Free except the new scans that `verify` needs. Not for setting up tracking or running a first scan (use ai-visibility-tracking) or for crawler blocks (use ai-crawler-check)."
 license: MIT
 metadata:
-  version: 0.12.0
+  version: 0.13.0
   homepage: https://github.com/AlexjComeau/marmalade
 ---
 
