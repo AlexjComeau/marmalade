@@ -79,6 +79,11 @@ def _brand_stats(answers, b):
             "toned": len(tones), "positive": sum(1 for t in tones if t == "positive") / len(tones) if tones else None}
 
 
+def _pasted(answers):
+    """How many of these answers a person pasted in with `marmalade paste` rather than Marmalade asking for them."""
+    return sum(1 for a in answers if isinstance(a.get("via"), dict) and a["via"].get("paste"))
+
+
 def _searched(answers):
     """For a model asked through a router: was web search asked for, in how many answers did the model use it, and
     how many answers ran into the length limit -> {"search", "searched", "search_known", "cut", "via_known"}, or {}
@@ -224,7 +229,7 @@ def compute(conn, cfg, days=30, today=None):
         by_country[a["country"]].append(a)
         by_day[a["day"]].append(a)
 
-    engines = [dict(_brand_stats(v, cfg.brand), engine=k, surface=asked_through(k), **_searched(v)) for k, v in sorted(by_engine.items())]
+    engines = [dict(_brand_stats(v, cfg.brand), engine=k, surface=asked_through(k), pasted=_pasted(v), **_searched(v)) for k, v in sorted(by_engine.items())]
     by_lane = defaultdict(list)                      # how each answer was asked: the app a buyer uses, the maker's API, a coding agent here
     for a in scored_:
         by_lane[asked_through(a["engine"])].append(a)

@@ -43,6 +43,11 @@ There is no Marmalade account. Marmalade asks AI engines one of three ways, and 
   On 26 November 2026 Treg gave a new verified account $1.00 of free credit, which covers this walk-through.
 - **Your router key.** An OpenRouter key, or any address that speaks the OpenAI chat format, asks any model
   by API on your own bill.
+- **By hand, free.** `marmalade paste --engine chatgpt` writes this week's questions to
+  `paste-chatgpt-DATE.md`. Ask each one in the app, a new chat for each (logged out or a temporary chat is
+  best), paste the answer under it, then `marmalade paste --import paste-chatgpt-DATE.md`. The answers are
+  stored like a scan's and marked as pasted. The pack holds the same questions every week, so the trend
+  compares like with like. It works for ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode and AI Overviews.
 
 [Your own key](own-key.md) covers the coding agents and routers, and what an answer asked that way does and
 does not measure.

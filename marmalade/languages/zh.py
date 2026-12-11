@@ -301,6 +301,7 @@ TABLE = {
     "An app answer is what a buyer sees in that product. An API answer is what the maker's model says to software, and the two often differ.": "应用回答是买家在该产品中看到的内容。API 回答是厂商的模型对软件的回答，两者常常不同。",
     "A coding agent answers on your own machine.": "编程智能体在你自己的电脑上回答。",
     "{lane}: named in {share} of {answers}": "{lane}：在{answers}中有{share}提到",
+    "{engine}: {n} of {answers} pasted in by hand, from the app itself.": "{engine}：{answers}中有 {n} 条是从应用里手动粘贴的。",
     "{engine} searched the web in {n} of {answers}.": "{engine} 在{answers}中有 {n} 条搜索了网页。",
     "{engine} ran into the length limit in {n} of {answers}, so those answers stop early.": "{engine} 在{answers}中有 {n} 条达到了长度上限，这些回答提前结束。",
     "{n} name": "{n} 个名称",

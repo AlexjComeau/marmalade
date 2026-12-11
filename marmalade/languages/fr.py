@@ -301,6 +301,7 @@ TABLE = {
     "An app answer is what a buyer sees in that product. An API answer is what the maker's model says to software, and the two often differ.": "Une réponse d'application est ce qu'un acheteur voit dans ce produit. Une réponse d'API est ce que le modèle de l'éditeur répond à un logiciel, et les deux diffèrent souvent.",
     "A coding agent answers on your own machine.": "Un agent de code répond sur votre propre machine.",
     "{lane}: named in {share} of {answers}": "{lane} : nommée dans {share} des {answers}",
+    "{engine}: {n} of {answers} pasted in by hand, from the app itself.": "{engine} : {n} des {answers} collées à la main, depuis l'application elle-même.",
     "{engine} searched the web in {n} of {answers}.": "{engine} a cherché sur le web pour {n} des {answers}.",
     "{engine} ran into the length limit in {n} of {answers}, so those answers stop early.": "{engine} a atteint la limite de longueur pour {n} des {answers}, ces réponses s'arrêtent donc avant la fin.",
     "{n} name": "{n} nom",

@@ -55,7 +55,9 @@ Never ask the user to paste a key into the chat. The key goes in a `.env` file i
      `start` offers this itself. If you can open a terminal on
      their machine, open one there with that command, in the project folder, so they type the key and
      answer the y/N questions themselves. Do not hand the command back if you can open it for them. While
-     they get a key, change nothing in the folder.
+     they get a key, change nothing in the folder. With no key and no coding agent, `marmalade paste` gives the
+     questions for them to ask in ChatGPT or another app themselves; `marmalade paste --import FILE` stores what
+     they paste back, for free. Store only their copied answers, never one you wrote.
    - **B. You run `start --no-input`.** Run `marmalade -C ~/marmalade-NAME start THEIR-SITE --no-input --no-agents`
      yourself, in a folder outside their website's code, and tell the user that folder's full path: their
      questions and answers live there. It makes no paid call. It does what is free and prints the next

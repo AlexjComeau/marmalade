@@ -410,6 +410,8 @@ def _lanes_note(m, L=EN):
                              for x in lanes], cap=3) + ".")
     label = lambda x: ENGINES.get(x, {}).get("label", x)
     for s in m.get("engines") or []:
+        if s.get("pasted"):
+            said.append(L("{engine}: {n} of {answers} pasted in by hand, from the app itself.", engine=html.escape(label(s["engine"])), n=s["pasted"], answers=L.n(s["answers"], "answer")))
         if s.get("search") and s.get("search_known"):
             said.append(L("{engine} searched the web in {n} of {answers}.", engine=html.escape(label(s["engine"])), n=s["searched"], answers=L.n(s["search_known"], "answer")))
         if s.get("cut"):                        # an answer that stops mid-way names fewer brands than the model meant to

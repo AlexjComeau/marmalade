@@ -27,6 +27,10 @@ every command as JSON: its arguments, whether it can spend, and the exit codes. 
    - If you run it yourself, add `--no-input`. It then asks nothing, makes no paid call, and prints the
      next command with its price. Never answer its questions for the user.
    - Before the first look, show them the drafted competitors and the exact questions it will ask.
+   - No key and no coding agent, or they want the ChatGPT app's own answers for free: `marmalade paste`
+     (MCP: `get_paste_pack`) gives the questions for them to ask in the app; store what they paste back with
+     `marmalade paste --import FILE` (MCP: `import_pasted_answers`). Store only what they copied from the app,
+     word for word. Never write an answer yourself.
 4. Step by step instead, in a new, empty folder for their brand:
    - `marmalade init --site THEIR-DOMAIN --no-draft` reads their home page for free.
    - Once they have a Treg key, `marmalade init --site THEIR-DOMAIN` also drafts competitors and about 25

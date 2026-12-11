@@ -11,7 +11,7 @@ import json
 import math
 import sys
 
-from . import __version__, build, config, metrics, research, scan, services
+from . import __version__, build, config, metrics, paste, research, scan, services
 
 TOOLS = {
     "get_overview": ("Visibility, citation share, average position, the leaderboard, engines (each with where its citations come from, by kind of site), topics and the closest misses (questions nearly won) for the last N days.",
@@ -56,6 +56,18 @@ TOOLS = {
                       "language": {"type": "string", "description": "two letters, such as de, when it is asked in another language than the project's"}}, ["text"]),
     "add_competitor": ("Track one more competitor and re-read every stored answer with it included. Free.",
                   {"name": {"type": "string"}, "domain": {"type": "string"}, "aliases": {"type": "array", "items": {"type": "string"}}}, ["name"]),
+    "get_paste_pack": ("The questions to ask in an AI app by hand, for free, with no key: the user opens the app (logged out or in a temporary chat is best), asks each "
+                       "question in a new chat and copies the whole answer back. The same questions every week, so the trend compares like with like. "
+                       "Give the user the questions; once they paste the answers, store them with import_pasted_answers. Spends nothing.",
+                       {"engine": {"type": "string", "enum": list(paste.ENGINES), "default": "chatgpt"},
+                        "questions": {"type": "integer", "description": "how many questions, 1 to 50", "default": paste.QUESTIONS}}, []),
+    "import_pasted_answers": ("Store answers the user copied from an AI app themselves, scored like a scan's (the brands named, the links cited) and marked as pasted. "
+                              "Only answers the user pasted from the app, word for word: never write, finish, summarise or improve one, and never store your own answer "
+                              "to a question. An answer already stored is kept once. Free.",
+                              {"engine": {"type": "string", "enum": list(paste.ENGINES), "description": "the app the answers came from"},
+                               "answers": {"type": "array", "items": {"type": "object", "properties": {"question": {"type": "string"}, "answer": {"type": "string"}},
+                                                                     "required": ["question", "answer"]},
+                                           "description": "each question exactly as get_paste_pack gave it, with the answer the user pasted"}}, ["engine", "answers"]),
     "draft_llms_txt": ("A draft llms.txt for the brand's site, or any public site: the plain index of key pages that AI agents read first, from the sitemap and each page's title and description. "
                        "Free, no key; it reads up to `pages` public pages. It is a draft: show it to the user to read and fix before it goes live at /llms.txt.",
                        {"site": {"type": "string", "description": "a site, such as example.com (default: the brand's domain)"},
@@ -368,6 +380,30 @@ def _call(name, args, cfg, conn):
         added = config.add_competitor(cfg.root, _text(args, "name", required=True), _text(args, "domain") or "", aliases)
         fresh = config.load(cfg.root)
         return {"added": added, "competitors": len(fresh.competitors), "rescored": scan.rescore(conn, fresh) if added else 0}
+    if name == "get_paste_pack":
+        engine = _text(args, "engine") or "chatgpt"
+        if engine not in paste.ENGINES:
+            raise ValueError(f"engine is one of {', '.join(paste.ENGINES)}")
+        qs = paste.questions(cfg, _int(args, "questions", paste.QUESTIONS, 1, 50))
+        return {"engine": engine, "where": paste.WHERE[engine], "questions": [q["text"] for q in qs],
+                "how": "In the app, logged out or in a temporary chat if possible: a new chat for each question, then copy the whole answer, links included. Then import_pasted_answers.",
+                "cost": 0}
+    if name == "import_pasted_answers":
+        engine = _text(args, "engine", required=True)
+        if engine not in paste.ENGINES:
+            raise ValueError(f"engine is one of {', '.join(paste.ENGINES)}")
+        items = args.get("answers")
+        if not isinstance(items, list) or not all(isinstance(a, dict) and isinstance(a.get("question"), str) and isinstance(a.get("answer"), str) for a in items):
+            raise ValueError("answers must be a list of {question, answer}, both text")
+        items = [(a["question"].strip(), a["answer"].strip()) for a in items if a["answer"].strip()]
+        if not items:
+            raise ValueError("no answers to store: each needs the text the user pasted")
+        saved, skipped, already = paste.store(conn, cfg, engine, items)
+        if saved:
+            research.write_plan(conn, cfg)
+        mine = next((s for s in metrics.compute(conn, cfg, 30)["engines"] if s["engine"] == engine), None)
+        return {"saved": saved, "already_stored": already, "not_a_question": skipped, "cost": 0,
+                "last_30_days": {"answers": mine["answers"], "named": mine["named"], "visibility": round(mine["visibility"], 3)} if mine else None}
     if name == "draft_llms_txt":
         site = (args.get("site") or "").strip()
         if not site and not cfg.brand.domain:

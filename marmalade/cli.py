@@ -893,6 +893,7 @@ ENGINE_LIST = ("a comma-separated list: chatgpt, gemini, perplexity, aimode (Goo
 DAYS = F("--days", type=_whole(1, 3650), default=30, metavar="N", help="how many days of answers to read (default 30)")
 
 # (section, [(command, what it does, [arguments])]) in the order a new user meets them
+PASTE_ENGINES = ("chatgpt", "gemini", "perplexity", "copilot", "aimode", "overview")
 AGENCY_TASKS = ("setup", "init", "add", "pitch", "run", "hq", "schedule", "doctor", "demo")
 
 
@@ -945,6 +946,11 @@ COMMANDS = [
             F("--no-judge", action="store_true", help="skip grading this time. Jev, the model that grades each answer, costs about $0.0001 an answer"),
             F("--judge", action="store_true", help="grade answers even when marmalade.toml says judge = false"),
             F("--dry-run", action="store_true", help="show how many answers and what it would cost, and ask nothing"), JSON]),
+        ("paste", "the apps' own answers with no key: write this week's questions to a file for you to ask in ChatGPT, Gemini, "
+                  "Perplexity, Copilot or Google yourself, then read your pasted answers back and store them like a scan's. Free", [
+            F("--engine", choices=list(PASTE_ENGINES), help="the app you will ask (default chatgpt); with --import, the app the answers came from when the file does not say"),
+            F("--questions", type=_whole(1, 200), default=10, metavar="N", help="how many questions to put in the pack (default 10, the same ones each week)"),
+            F("--import", dest="import_file", metavar="FILE", help="read a filled-in pack and store its answers")]),
         ("run", "scan, then run the site audit and the analysis, write the report and print its summary, and post to Slack if you set it up", [
             F("--engines", metavar="LIST", help="only these engines, as " + ENGINE_LIST),
             F("--sample", type=_whole(1, 10000), metavar="N", help="ask only N questions, spread across your topics"),
@@ -1103,6 +1109,7 @@ SHORT = {
     "doctor": "check the setup and price a scan",
     "cost": "price any setup, no project needed",
     "scan": "ask every question on every engine and keep the answers",
+    "paste": "ask the apps yourself and paste the answers back, free",
     "run": "scan, check the site, write the plan and the report",
     "volume": "how often people ask AI about your topics (paid)",
     "traffic": "AI bots and AI visitors in your server logs, free",
@@ -1685,6 +1692,42 @@ def _cmd_schedule(ctx):
     return 0
 
 
+def _cmd_paste(ctx):
+    """`marmalade paste`: write the pack, or with --import read it back. Free either way."""
+    from . import paste
+    args, cfg, conn = ctx.args, ctx.cfg, ctx.conn
+    if args.import_file:
+        engine, day, saved, skipped, already = paste.import_file(conn, cfg, args.import_file, args.engine, ctx.root)
+        label = engines.ENGINES[engine]["label"]
+        when = f" on {metrics.date_text(day.isoformat())}" if day else ""
+        if saved:
+            print(f"Stored {_answers(saved)} pasted from {label}{when}." + (f" {already} already stored, left as they were." if already else ""))
+        else:
+            print(f"Nothing new: the {_answers(already)} from {label}{when} in this file {'is' if already == 1 else 'are'} already stored.")
+        for q in skipped:
+            print(f"  Not stored, not a question in marmalade.toml: {q}")
+        if saved:
+            research.write_plan(conn, cfg)
+            m = metrics.compute(conn, cfg, 30)
+            mine = next((s for s in m["engines"] if s["engine"] == engine), None)
+            if mine:
+                print(f"On {label}, {cfg.brand.name} is named in {mine['named']} of {_answers(mine['answers'])} in the last 30 days.")
+            print("The report and the plan count them now: `marmalade report --open`. Pasted answers are marked as pasted.")
+        return 0 if saved or already else 1
+    import datetime
+    day, engine = datetime.date.today(), args.engine or "chatgpt"
+    path = Path(ctx.root) / paste.filename(engine, day)
+    if path.exists():
+        print(f"{path.name} is already here. Fill it in and import it: marmalade paste --import {path.name}")
+        return 0
+    path.write_text(paste.pack(cfg, engine, args.questions, day), encoding="utf-8")
+    n = len(paste.questions(cfg, args.questions))
+    print(f"Wrote {path.name}: {n} question{'s' if n != 1 else ''} to ask in {engines.ENGINES[engine]['label']} yourself, a new chat for each. "
+          f"Paste each answer under its question, then:\n  marmalade paste --import {path.name}")
+    print("It costs nothing. The answers are the app's own, as a buyer sees them.")
+    return 0
+
+
 def _cmd_scan(ctx):
     """`marmalade scan`."""
     args, root = ctx.args, ctx.root
@@ -2050,6 +2093,7 @@ _COMMANDS = {
     "notify": _cmd_notify,
     "schedule": _cmd_schedule,
     "scan": _cmd_scan,
+    "paste": _cmd_paste,
     "add-prompt": _cmd_add_prompt,
     "add-competitor": _cmd_add_competitor,
     "suggest": _cmd_suggest,

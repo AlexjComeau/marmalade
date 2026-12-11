@@ -301,6 +301,7 @@ TABLE = {
     "An app answer is what a buyer sees in that product. An API answer is what the maker's model says to software, and the two often differ.": "アプリの回答は、購入者がその製品で実際に目にするものです。APIの回答は、提供元のモデルがソフトウェアに返すもので、両者はしばしば異なります。",
     "A coding agent answers on your own machine.": "コーディングエージェントは、あなた自身のマシンで回答します。",
     "{lane}: named in {share} of {answers}": "{lane}: {answers}のうち{share}で言及",
+    "{engine}: {n} of {answers} pasted in by hand, from the app itself.": "{engine}: {answers}のうち{n}件は、アプリから手で貼り付けたものです。",
     "{engine} searched the web in {n} of {answers}.": "{engine}は{answers}のうち{n}件でウェブを検索しました。",
     "{engine} ran into the length limit in {n} of {answers}, so those answers stop early.": "{engine}は{answers}のうち{n}件で長さの上限に達したため、その回答は途中で終わっています。",
     "{n} name": "{n}件の名前",

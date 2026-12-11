@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- `marmalade paste`: the apps' own answers with no key. It writes this week's questions to a file, you ask each one
+  in ChatGPT, Gemini, Perplexity, Copilot or Google (AI Mode or AI Overviews) and paste the answer under it, and
+  `marmalade paste --import FILE` stores them like a scan's: the brands named, the links cited, in the report, the
+  plan and the trend, for nothing. The pack holds the same questions every week. Pasted answers are marked as pasted,
+  the report says how many there are, a scan's answer is never replaced and a file imported twice is kept once.
+- MCP tools `get_paste_pack` and `import_pasted_answers` do the same for an agent, which stores only what the user
+  pasted from the app.
+
 ## 0.13.0
 
 - The MCP server offers prompts and resources as well as tools. Prompts: the plugin's six routines (setup, report,

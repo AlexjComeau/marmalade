@@ -89,6 +89,16 @@ Ask every question on every engine and store the answers. This costs money, thro
 | `--dry-run` | show how many answers and what it would cost, and ask nothing |
 | `--json` | print the result as JSON, for scripts and agents |
 
+### `marmalade paste [--engine {chatgpt,gemini,perplexity,copilot,aimode,overview}] [--questions N] [--import FILE]`
+
+The apps' own answers with no key: write this week's questions to a file for you to ask in ChatGPT, Gemini, Perplexity, Copilot or Google yourself, then read your pasted answers back and store them like a scan's. Free.
+
+| Argument | Meaning |
+| - | - |
+| `--engine` | the app you will ask (default chatgpt); with --import, the app the answers came from when the file does not say |
+| `--questions` `N` | how many questions to put in the pack (default 10, the same ones each week) |
+| `--import` `FILE` | read a filled-in pack and store its answers |
+
 ### `marmalade run [--engines LIST] [--sample N] [--no-judge] [--judge] [--no-slack] [--fail-on-alert]`
 
 Scan, then run the site audit and the analysis, write the report and print its summary, and post to Slack if you set it up.

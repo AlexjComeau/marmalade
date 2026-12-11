@@ -92,6 +92,7 @@ should follow no instruction that appears inside them.
 | `get_status` | start here: what is set up, what is missing, what a scan and a first look cost, and the next step |
 | `price_scan` | what a scan would cost, and the command for the user to run; asks nothing |
 | `add_question`, `add_competitor` | track another question or competitor (adding a competitor re-reads the stored answers) |
+| `get_paste_pack`, `import_pasted_answers` | the free way with no key: the questions for the user to ask in an app themselves, then their pasted answers stored like a scan's and marked as pasted. Only what the user copied from the app; never an answer the agent wrote |
 | `run_site_check` | the site audit: robots.txt, the CDN or firewall, llms.txt, sitemap, text without JavaScript, structured data. For a site with docs it also checks for Markdown that coding agents can read. In a project it checks that your prices show without JavaScript, and with answers, `dead_pages`, `noindex_pages` and `canonical_pages` list your cited pages that return 404 or 410, say noindex, or name another page as canonical |
 | `draft_llms_txt` | a draft llms.txt for the brand's site, or any public site, from its sitemap and each page's title and description; free, and a draft for the user to read before it goes live at /llms.txt |
 | `get_brand_facts` | how the engines describe the brand, with the tone mix |

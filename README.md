@@ -98,7 +98,9 @@ remove it with `pipx uninstall marmalade-ai`. Windows notes are in the [FAQ](doc
    | **Your router key**: OpenRouter or your own | any model by API | your router's prices |
 
    A coding agent's answers are not the ChatGPT app's, so the report keeps them apart. Only a Treg key reaches
-   the apps themselves ([what each way measures](docs/own-key.md)).
+   the apps themselves ([what each way measures](docs/own-key.md)). Or ask them yourself, free: `marmalade paste`
+   writes this week's questions to a file, you ask each one in ChatGPT, Gemini or Google and paste the answers
+   back, and `marmalade paste --import FILE` stores them like a scan's.
 3. **Set up and take a first look.** `marmalade start yoursite.com` finds what you have. With Claude Code,
    Codex or Gemini CLI signed in and no key, it offers to use the agent (`--engine claude_code`, `codex` or
    `gemini_cli` picks it without asking); with a Treg key, it asks for it with the typing hidden and saves it

@@ -35,6 +35,10 @@ Only a Treg key reaches the ChatGPT app's own answers; a coding agent answers fr
 different measure. Say no when `start` offers its three-engine first look. The ChatGPT scan is about 3 cents: one call to draft your questions and ten ChatGPT answers. The report shows which
 questions name you, who is named when you are not, and the pages ChatGPT cited.
 
+With no key at all, ask ChatGPT yourself: `marmalade paste` writes your questions to a file, you paste each
+answer back under its question, and `marmalade paste --import FILE` scores them the same way, for nothing.
+Ten questions take about ten minutes a week.
+
 ## Which AI engines does it track?
 
 ChatGPT, Gemini, Perplexity, Google AI Mode, Google AI Overviews, Copilot and Claude. Each one is asked
@@ -136,7 +140,8 @@ template in `examples/scheduled-scan/` it runs every week with no machine of you
 ## Do I need a Treg key?
 
 No, not to start. A coding agent on your machine (Claude Code, Codex or Gemini CLI) and models on a
-[router of your own](own-key.md) need no Treg key. A Treg key is how Marmalade reaches the apps buyers use,
+[router of your own](own-key.md) need no Treg key, and neither do answers you copy from the apps yourself with
+`marmalade paste`. A Treg key is how Marmalade reaches the apps buyers use,
 which a coding agent cannot stand in for.
 
 Treg is a catalog of tools behind one key. You sign up and pay at [treg.to](https://treg.to), and there is
