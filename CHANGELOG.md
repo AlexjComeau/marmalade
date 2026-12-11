@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
 
 - `marmalade gate`: a check for every pull request. It runs the free site audit, and in a project with stored answers
   reads the last 30 days, then holds both against a baseline file in the repo (`marmalade gate --save` writes it). It
