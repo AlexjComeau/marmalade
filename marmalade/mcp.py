@@ -131,6 +131,99 @@ def _agency_call(name, args, root):
     raise ValueError(f"unknown tool: {name}")
 
 
+# Prompts: the plugin's slash commands, served by the server itself so any MCP client has them without the plugin.
+# marmalade/prompts/*.md are the source; plugin/commands/ holds the same files (a test keeps them identical).
+PROJECT_PROMPTS = ("setup", "report", "next-action", "build-page")
+AGENCY_PROMPTS = ("setup", "monday", "pitch")
+
+
+def _prompt_file(name):
+    from importlib import resources
+    return resources.files("marmalade").joinpath("prompts", f"{name}.md")
+
+
+def _front(text):
+    """A prompt file -> (description, argument hint, body)."""
+    meta, body = {}, text
+    if text.startswith("---\n"):
+        head, _, body = text[4:].partition("\n---\n")
+        for line in head.splitlines():
+            k, _, v = line.partition(":")
+            meta[k.strip()] = v.strip().strip('"')
+    return meta.get("description", ""), meta.get("argument-hint", ""), body.lstrip("\n")
+
+
+def prompts(root="."):
+    """The prompts this server offers in `root` -> [{name, description, arguments}]."""
+    names = AGENCY_PROMPTS if agency_root(root) else PROJECT_PROMPTS
+    out = []
+    for n in names:
+        desc, hint, _ = _front(_prompt_file(n).read_text(encoding="utf-8"))
+        args = [{"name": "arguments", "description": hint or "what the command is about", "required": False}] if hint else []
+        out.append({"name": n, "description": desc, "arguments": args})
+    return out
+
+
+def get_prompt(name, args, root="."):
+    if name not in {p["name"] for p in prompts(root)}:
+        raise ValueError(f"no prompt {name!r} here: prompts/list names them")
+    desc, _, body = _front(_prompt_file(name).read_text(encoding="utf-8"))
+    given = str((args or {}).get("arguments") or "").strip()
+    return {"description": desc, "messages": [{"role": "user", "content": {"type": "text", "text": body.replace("$ARGUMENTS", given)}}]}
+
+
+# Resources: what an agent reads without calling a tool. All read-only, all from what the folder already holds.
+PROJECT_RESOURCES = {
+    "marmalade://project/overview": ("Overview", "application/json", "The headline numbers, leaderboard, engines and alerts for the last 30 days."),
+    "marmalade://project/plan": ("Plan", "application/json", "Every open action on the plan, highest score first, with its kind, why and target."),
+    "marmalade://project/report": ("Report", "text/html", "The report page itself: one self-contained HTML file, rewritten from stored answers."),
+    "marmalade://project/facts": ("Facts", "text/markdown", "facts.md: what is true about the brand, which answers are checked against."),
+    "marmalade://project/config": ("Settings", "text/plain", "marmalade.toml: the brand, competitors, engines and questions."),
+}
+AGENCY_RESOURCES = {
+    "marmalade://agency/hq": ("HQ", "application/json", "The agency's HQ as data: totals, who needs attention and why, every client, renewals."),
+    "marmalade://agency/hq.html": ("HQ page", "text/html", "The HQ page itself, rewritten from each client's stored answers."),
+    "marmalade://agency/config": ("Agency settings", "text/plain", "agency.toml: the agency, its brand, its spend caps and its clients."),
+}
+
+
+def resources(root="."):
+    table = AGENCY_RESOURCES if agency_root(root) else PROJECT_RESOURCES
+    return [{"uri": u, "name": n, "mimeType": t, "description": d} for u, (n, t, d) in table.items()]
+
+
+def read_resource(uri, root="."):
+    """One resource -> its text. Nothing here is scanned or paid for."""
+    from pathlib import Path
+    if agency_root(root):
+        if uri not in AGENCY_RESOURCES:
+            raise ValueError(f"no resource {uri!r} here: resources/list names them")
+        if uri == "marmalade://agency/config":
+            return (Path(root) / "agency.toml").read_text(encoding="utf-8")
+        from .agency import hq, workspace
+        agency = workspace.load(root)
+        data = hq.collect(agency)
+        path = hq.write(agency, data)
+        return json.dumps(data, indent=1, default=str) if uri.endswith("/hq") else path.read_text(encoding="utf-8")
+    if uri not in PROJECT_RESOURCES:
+        raise ValueError(f"no resource {uri!r} here: resources/list names them")
+    if uri == "marmalade://project/facts":
+        f = Path(root) / "facts.md"
+        return f.read_text(encoding="utf-8") if f.exists() else ""
+    if uri == "marmalade://project/config":
+        return (Path(root) / config.CONFIG).read_text(encoding="utf-8")
+    cfg, conn = config.load(root), config.db(root)
+    try:
+        if uri.endswith("/overview"):
+            return json.dumps(_call("get_overview", {}, cfg, conn), indent=1, default=str)
+        if uri.endswith("/plan"):
+            return json.dumps(_call("read_actions", {"status": "open", "limit": 100}, cfg, conn), indent=1, default=str)
+        path, _ = services.write_report(cfg, conn, 30)
+        return path.read_text(encoding="utf-8")
+    finally:
+        conn.close()
+
+
 def call_tool(name, args, root="."):
     """Run one tool against the project in `root` and return its result as plain data. In an agency workspace the agency's
     own tools run there, and every other tool runs in the client folder that `client` names."""
@@ -180,7 +273,7 @@ def _call(name, args, cfg, conn):
     days = _int(args, "days", 30, 1, 3650)
     if name == "get_overview":
         m = metrics.compute(conn, cfg, days)
-        return {k: m[k] for k in ("brand", "days", "from", "to", "answers", "me", "before", "board", "engines", "topics", "misses", "accuracy", "alerts", "stability", "cost")}
+        return {k: m[k] for k in ("brand", "days", "from", "to", "answers", "me", "before", "board", "engines", "topics", "alert_items", "misses", "accuracy", "alerts", "stability", "cost")}
     if name == "get_report":
         path, m = services.write_report(cfg, conn, days)
         card = services.report_card(cfg, conn, days, path, m)
@@ -214,7 +307,7 @@ def _call(name, args, cfg, conn):
         return research.write_plan(conn, cfg, days)
     if name == "get_changes":
         m = metrics.compute(conn, cfg, 30)
-        return {"changes": m["changes"], "alerts": m["alerts"], "health": m["health"], "digest": metrics.digest(m)}
+        return {"changes": m["changes"], "alerts": m["alerts"], "alert_items": m["alert_items"], "health": m["health"], "digest": metrics.digest(m)}
     if name == "read_untracked_brands":
         return metrics.untracked(metrics.window(conn, days), cfg)
     if name == "read_search_queries":
@@ -320,7 +413,7 @@ def handle(msg, root="."):
         return None if mid is None else {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": "params must be an object"}}
     ok = lambda result: {"jsonrpc": "2.0", "id": mid, "result": result}
     if method == "initialize":
-        return ok({"protocolVersion": params.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}},
+        return ok({"protocolVersion": params.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}, "prompts": {}, "resources": {}},
                    "serverInfo": {"name": "marmalade", "version": __version__}})
     if mid is None:
         return None
@@ -329,6 +422,20 @@ def handle(msg, root="."):
     if method == "tools/list":
         return ok({"tools": [{"name": n, "description": d, "inputSchema": {"type": "object", "properties": props, "required": req}}
                              for n, (d, props, req) in tools(root).items()]})
+    if method in ("prompts/list", "prompts/get", "resources/list", "resources/read"):
+        try:
+            if method == "prompts/list":
+                return ok({"prompts": prompts(root)})
+            if method == "prompts/get":
+                return ok(get_prompt(params.get("name"), params.get("arguments"), root))
+            if method == "resources/list":
+                return ok({"resources": resources(root)})
+            uri = params.get("uri")
+            text = read_resource(uri, root)
+            mime = {r["uri"]: r["mimeType"] for r in resources(root)}[uri]
+            return ok({"contents": [{"uri": uri, "mimeType": mime, "text": text}]})
+        except (Exception, SystemExit) as e:       # a bad name or uri is the caller's mistake: say so, and carry on
+            return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": str(e)}}
     if method == "tools/call":
         try:
             args = params.get("arguments") or {}

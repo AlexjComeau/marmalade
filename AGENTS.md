@@ -2,7 +2,8 @@
 
 This file is for coding agents (Claude Code, Codex, Cursor, Copilot and others) working with this
 repository: either setting Marmalade up for someone, or changing its code. The product's own words (Treg,
-Jev, first look, the plan, brief) are defined in [docs/glossary.md](docs/glossary.md).
+Jev, first look, the plan, brief) are defined in [docs/glossary.md](docs/glossary.md). `marmalade schema` prints
+every command as JSON: its arguments, whether it can spend, and the exit codes. Read it first.
 
 ## Setting Marmalade up for someone
 

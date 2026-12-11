@@ -1056,6 +1056,9 @@ COMMANDS = [
             F("--test", action="store_true", help="send a one-line test message"),
             F("--print", action="store_true", help="show the message and send nothing")]),
         ("mcp", "let Claude, Cursor and other agents run Marmalade commands directly (an MCP server). The agent starts it, not you", []),
+        ("schema", "every command, its arguments, whether it can spend, its exit codes and the MCP tools, prompts and resources, "
+                   "as one JSON document for an agent. Free, no project needed", [
+            F("command", nargs="?", metavar="COMMAND", help="one command only, such as scan")]),
     ]),
     ("Agency", [
         ("agency", "one folder for an agency's whole AI search practice (Agency Mode). `setup` is the guided start: your brand, "
@@ -1130,6 +1133,7 @@ SHORT = {
     "notify": "post the latest report to Slack, Discord or Teams",
     "slack": "post the latest report to Slack",
     "mcp": "the MCP server your agent starts",
+    "schema": "every command as JSON, for agents",
     "agency": "Agency Mode: every client, pitch and HQ in one folder",
 }
 ASKS = ("Marmalade asks AI engines your buyers' questions through a coding agent you already have\n"
@@ -1961,6 +1965,64 @@ def _cmd_export(ctx):
     return 0
 
 
+SCHEMA_VERSION = 1
+# What each command can spend. Everything not listed is free.
+SPENDS = {
+    "scan": "always, up to max_cost in marmalade.toml; --dry-run prices it",
+    "run": "always: it runs a scan, up to max_cost",
+    "volume": "always; --dry-run prices it",
+    "draft": "always, about 3 cents through Treg; free with --engine on a coding agent",
+    "init": "with --site and without --no-draft: drafting, under a cent",
+    "start": "only after the person types yes at a terminal; never with --no-input",
+    "schedule": "the timer it sets up starts paid runs",
+    "agency": "setup, add, pitch and run, only with --yes; schedule sets up paid runs",
+}
+EXIT_CODES = {"0": "done", "1": "stopped: the message on stderr says why and what to run",
+              "2": "a usage mistake (unknown flag or value), or with --fail-on-alert, an alert"}
+
+
+def schema(only=None):
+    """Every command as data -> dict, for agents (`marmalade schema`)."""
+    from . import mcp as mcp_
+    cmds = []
+    for section, commands in COMMANDS:
+        for name, what, arguments in commands:
+            if only and name != only:
+                continue
+            args = []
+            for flags, kw in arguments:
+                a = {"flags": list(flags), "help": kw.get("help", "")}
+                if kw.get("choices"):
+                    a["choices"] = [str(c) for c in kw["choices"]]
+                if kw.get("default") not in (None, False):
+                    a["default"] = kw["default"]
+                if kw.get("action") == "store_true":
+                    a["type"] = "flag"
+                elif not flags[0].startswith("-"):
+                    a["type"] = "positional"
+                    a["required"] = kw.get("nargs") not in ("?", "*")
+                else:
+                    a["type"] = "value"
+                args.append(a)
+            names = {f for a in args for f in a["flags"]}
+            cmds.append({"name": name, "section": section, "summary": SHORT.get(name, ""), "description": _sentence(what),
+                         "spends": SPENDS.get(name), "json": "--json" in names, "no_input": "--no-input" in names, "arguments": args})
+    if only and not cmds:
+        raise SystemExit(f"No command {only}. `marmalade schema` lists them all.")
+    return {"schema_version": SCHEMA_VERSION, "version": __version__, "global": ["-C DIR: work on the project in DIR", "--help"],
+            "exit_codes": EXIT_CODES, "commands": cmds,
+            "mcp": {"start": "marmalade -C FOLDER mcp",
+                    "project": {"tools": list(mcp_.TOOLS), "prompts": list(mcp_.PROJECT_PROMPTS), "resources": list(mcp_.PROJECT_RESOURCES)},
+                    "agency": {"tools": list(mcp_.AGENCY_TOOLS) + ["every project tool, with client"], "prompts": list(mcp_.AGENCY_PROMPTS),
+                               "resources": list(mcp_.AGENCY_RESOURCES)}},
+            "alert_codes": [code for _, code in metrics.ALERT_CODES]}
+
+
+def _cmd_schema(ctx):
+    print(json.dumps(schema(ctx.args.command), indent=1, default=str))
+    return 0
+
+
 def _cmd_agency(ctx):
     from .agency import commands as agency      # here, not at the top: Agency Mode imports this module
     return agency.handle(ctx)
@@ -2005,9 +2067,10 @@ _COMMANDS = {
     "report": _cmd_report,
     "export": _cmd_export,
     "agency": _cmd_agency,
+    "schema": _cmd_schema,
 }
 # These commands run before the project loads. `audit` joins them when `_audit_without_project` says so.
-_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "agency"}
+_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "agency", "schema"}
 
 
 

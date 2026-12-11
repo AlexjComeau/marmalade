@@ -6,7 +6,7 @@ avg position    where the brand comes among the tracked brands an answer names, 
 recommended     graded answers that put the brand first / graded answers (needs grading, which is on
                 unless judge = false in marmalade.toml)
 share of voice  answers that name the brand / the same count summed over every tracked brand
-A question that names a tracked brand (yours or a competitor's) is kept but left out of these scores.
+A question that already names one of the tracked brands, your own included, is kept but left out of these scores.
 """
 import datetime
 import math
@@ -349,6 +349,7 @@ def compute(conn, cfg, days=30, today=None):
     m["demand"] = demand.stored(conn)
     m["traffic"] = traffic.summary(conn, days, today)
     m["alerts"] = alerts(m)
+    m["alert_items"] = [{"code": alert_code(a), "text": a} for a in m["alerts"]]
     return m
 
 
@@ -588,6 +589,19 @@ def untracked(answers, cfg, min_answers=None):
         return False
     found = [u for u in found if not shadowed(u)]
     return sorted(found, key=lambda u: (-u["answers"], u["name"]))[:15]      # ties in name order, so the list is stable
+
+
+ALERT_CODES = (("Lost ", "question_lost"), ("Visibility fell", "visibility_fell"), ("Favourable mentions fell", "tone_fell"),
+               ("contradicts facts.md", "wrong_fact"), ("failed on", "engine_failing"))
+
+
+def alert_code(text):
+    """A stable code for one alert sentence, for agents and scripts: question_lost, visibility_fell, tone_fell,
+    wrong_fact or engine_failing. The sentence can change; the code does not."""
+    for key, code in ALERT_CODES:
+        if text.startswith(key) or key in text:
+            return code
+    return "other"
 
 
 def alerts(m):

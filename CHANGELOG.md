@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- The MCP server offers prompts and resources as well as tools. Prompts: the plugin's six routines (setup, report,
+  next-action, build-page, and in an agency monday and pitch), so any MCP client has them without the plugin.
+  Resources: the overview, the plan, the report, facts.md and marmalade.toml in a project, and HQ and agency.toml in an
+  agency workspace, read without calling a tool.
+- `marmalade schema`: every command as one JSON document for an agent: its arguments, whether and how it can spend, the
+  exit codes, the MCP tools, prompts and resources, and the alert codes.
+- Alerts carry stable codes in every JSON output (`alert_items`: `question_lost`, `visibility_fell`, `tone_fell`,
+  `wrong_fact`, `engine_failing`) next to their sentence.
+
 ## 0.12.0
 
 - Hand it to your agent: the README opens with one line to paste into any coding agent, for a brand or for an agency,

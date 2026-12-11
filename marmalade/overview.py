@@ -58,7 +58,7 @@ def _numbers(conn, cfg, days):
             "change": change, "quiet": bool(c.get("noise") is not None and change is not None and abs(change) <= c["noise"]),
             "leader": leader["brand"] if leader else None, "leader_visibility": leader["visibility"] if leader else None,
             "gap": (leader["visibility"] - me["visibility"]) if leader and m["answers"] else None,
-            "alerts": list(m.get("alerts") or []), "last_scan": (m.get("last_scan") or {}).get("day"),
+            "alerts": list(m.get("alerts") or []), "alert_items": list(m.get("alert_items") or []), "last_scan": (m.get("last_scan") or {}).get("day"),
             "next": todo["title"] if todo else None, "next_id": todo["id"] if todo else None,
             "series": [round(row.get(cfg.brand.name) or 0, 4) for row in m["trend"]],          # visibility on each scan day, oldest first
             "series_days": [row["day"] for row in m["trend"]],

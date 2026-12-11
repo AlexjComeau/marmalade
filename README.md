@@ -320,8 +320,9 @@ the portfolio with its trends. `marmalade agency demo --open` builds a made-up a
 `marmalade init` connects your AI agents as it sets up a project. It writes the MCP settings that Claude
 Code, Cursor and VS Code read when they open the folder (MCP is the standard way an agent calls a tool),
 and an `AGENTS.md` that tells any agent which commands cost money. `marmalade connect` does the same for an
-existing project, and every command an agent needs prints JSON with `--json`. For another MCP client, add
-the server yourself:
+existing project, and every command an agent needs prints JSON with `--json`. The server also offers the
+plugin's routines as MCP prompts and the report, plan and facts as resources, and `marmalade schema` describes
+every command for an agent in one JSON document. For another MCP client, add the server yourself:
 
 ```bash
 claude mcp add marmalade -- marmalade -C /path/to/project mcp

@@ -381,6 +381,14 @@ Post the latest report to Slack (`marmalade notify` does every channel).
 
 Let Claude, Cursor and other agents run Marmalade commands directly (an MCP server). The agent starts it, not you.
 
+### `marmalade schema [COMMAND]`
+
+Every command, its arguments, whether it can spend, its exit codes and the MCP tools, prompts and resources, as one JSON document for an agent. Free, no project needed.
+
+| Argument | Meaning |
+| - | - |
+| `command` | one command only, such as scan |
+
 ## Agency
 
 ### `marmalade agency [--clients SITES] [--contact CONTACT] [--colour #RRGGBB] [--logo FILE] [--no-open] [--notify] [--at HH:MM] [--github | --launchd | --windows | --cron] [--name NAME] [--owner OWNER] [--retainer RETAINER] [--renews YYYY-MM-DD] [--engine {claude_code,codex,gemini_cli}] [--vs RIVAL] [--yes] [--no-input] [--open] [--json] TASK [TARGET]`

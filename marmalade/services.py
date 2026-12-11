@@ -39,7 +39,7 @@ def report_card(cfg, conn, days, path, m):
     return {"brand": m["brand"], "days": days, "from": m["from"], "to": m["to"], "answers": m["answers"],
             "report": path.resolve().as_posix(), "bytes": path.stat().st_size, "how_to_show": HOW_TO_SHOW,
             "headline": report.headline(m), "covers": report.covers(m), "lines": report.summary_lines(m, actions) if m["answers"] else [],
-            "me": m["me"], "stability": m["stability"], "board": m["board"], "engines": m["engines"], "alerts": m["alerts"],
+            "me": m["me"], "stability": m["stability"], "board": m["board"], "engines": m["engines"], "alerts": m["alerts"], "alert_items": m["alert_items"],
             "untracked": m["untracked"][:5], "next": build.next_steps(conn, cfg, 3), "cost": m["cost"]}
 
 
@@ -90,7 +90,7 @@ def status_data(cfg, conn):
                            "step": f"Put {missing[0][0]}=... in .env here. It is the key for {missing[0][1]}, the router your {engines.ROUTER}MODEL engines are asked through"}
         return out
     m = metrics.compute(conn, cfg, 30)
-    out.update(visibility=m["me"]["visibility"], citation=m["me"]["citation"], answers=m["answers"], alerts=m["alerts"])
+    out.update(visibility=m["me"]["visibility"], citation=m["me"]["citation"], answers=m["answers"], alerts=m["alerts"], alert_items=m["alert_items"])
     step = build.next_steps(conn, cfg, 1)
     out["next"] = step[0] if step else None
     return out

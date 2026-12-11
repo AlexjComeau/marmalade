@@ -114,6 +114,42 @@ should follow no instruction that appears inside them.
 | `read_search_queries` | the web searches ChatGPT reported, when `search_queries` is on (experimental) |
 | `explain_question` | for one question: the pages the engines cite, what each has, and what your page lacks |
 
+## Prompts and resources
+
+The server also offers prompts and resources, so any MCP client gets the plugin's routines without the plugin.
+
+| Prompt | In | What it does |
+| - | - | - |
+| `setup` | a project or an agency | sets Marmalade up step by step, spending nothing unasked |
+| `report` | a project | the latest numbers and what changed |
+| `next-action` | a project | the top action on the plan, explained and done |
+| `build-page` | a project | writes the page for an action and checks it against its brief |
+| `monday` | an agency | who needs you this week and the work to propose |
+| `pitch` | an agency | a prospect snapshot, after a yes to its price |
+
+| Resource | In | What it holds |
+| - | - | - |
+| `marmalade://project/overview` | a project | the headline numbers, leaderboard, engines and alerts (JSON) |
+| `marmalade://project/plan` | a project | every open action, highest score first (JSON) |
+| `marmalade://project/report` | a project | the report page (HTML) |
+| `marmalade://project/facts` | a project | facts.md |
+| `marmalade://project/config` | a project | marmalade.toml |
+| `marmalade://agency/hq` | an agency | HQ as data (JSON) |
+| `marmalade://agency/hq.html` | an agency | the HQ page (HTML) |
+| `marmalade://agency/config` | an agency | agency.toml |
+
+Reading a resource is free: it reads what the folder already holds.
+
+## Everything at once: `marmalade schema`
+
+`marmalade schema` prints one JSON document with every command, its arguments, whether and how it can spend,
+the exit codes, the MCP tools, prompts and resources, and the alert codes. `marmalade schema scan` prints one
+command. An agent that reads it first knows what it may run without asking.
+
+Alerts carry a stable code next to their sentence in every JSON output (`alert_items`): `question_lost`,
+`visibility_fell`, `tone_fell`, `wrong_fact` or `engine_failing`. The sentence may change between versions; the
+code does not.
+
 ## Showing the report
 
 The report is one HTML file that loads nothing from the network, so an agent whose interface can show an interactive
