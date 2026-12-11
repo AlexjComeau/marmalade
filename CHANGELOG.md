@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
 - `marmalade paste`: the apps' own answers with no key. It writes this week's questions to a file, you ask each one
   in ChatGPT, Gemini, Perplexity, Copilot or Google (AI Mode or AI Overviews) and paste the answer under it, and
