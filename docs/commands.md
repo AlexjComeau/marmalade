@@ -432,13 +432,15 @@ Every command, its arguments, whether it can spend, its exit codes and the MCP t
 
 ## Agency
 
-### `marmalade agency [--month YYYY-MM] [--pdf] [--clients SITES] [--contact CONTACT] [--colour #RRGGBB] [--logo FILE] [--no-open] [--notify] [--at HH:MM] [--github | --launchd | --windows | --cron] [--name NAME] [--owner OWNER] [--retainer RETAINER] [--renews YYYY-MM-DD] [--engine {claude_code,codex,gemini_cli}] [--vs RIVAL] [--yes] [--no-input] [--open] [--json] TASK [TARGET]`
+### `marmalade agency [--url ADDRESS] [--rotate CLIENT] [--month YYYY-MM] [--pdf] [--clients SITES] [--contact CONTACT] [--colour #RRGGBB] [--logo FILE] [--no-open] [--notify] [--at HH:MM] [--github | --launchd | --windows | --cron] [--name NAME] [--owner OWNER] [--retainer RETAINER] [--renews YYYY-MM-DD] [--engine {claude_code,codex,gemini_cli}] [--vs RIVAL] [--yes] [--no-input] [--open] [--json] TASK [TARGET]`
 
-One folder for an agency's whole AI search practice (Agency Mode). `setup` is the guided start: your brand, your first clients and HQ. `init` writes the workspace alone, `add` sets up clients, `pitch` makes a prospect snapshot for a sales call, `run` scans every client inside the spend caps, `hq` writes the agency dashboard, `monthly` writes every client's monthly report, `schedule` puts `run` on a weekly timer, `doctor` checks the workspace and `demo` builds a made-up agency, free.
+One folder for an agency's whole AI search practice (Agency Mode). `setup` is the guided start: your brand, your first clients and HQ. `init` writes the workspace alone, `add` sets up clients, `pitch` makes a prospect snapshot for a sales call, `run` scans every client inside the spend caps, `hq` writes the agency dashboard, `monthly` writes every client's monthly report, `portal` writes a page per client to share, `schedule` puts `run` on a weekly timer, `doctor` checks the workspace and `demo` builds a made-up agency, free.
 
 | Argument | Meaning |
 | - | - |
-| `task` | setup, init, add, pitch, run, hq, monthly, schedule, doctor or demo |
+| `task` | setup, init, add, pitch, run, hq, monthly, portal, schedule, doctor or demo |
+| `--url` `ADDRESS` | portal: where the portal folder is served, such as https://portal.youragency.com, to print each client's full link (saved) |
+| `--rotate` `CLIENT` | portal: give this client (its folder or name) a new link; the old one stops working |
 | `--month` `YYYY-MM` | monthly: the month (default: the last full month) |
 | `--pdf` | monthly: also print each report to PDF with a local Chrome, Edge, Chromium or Brave |
 | `target` | setup, init: the agency's name. add: a site, or a CSV of sites. pitch: the prospect's site |

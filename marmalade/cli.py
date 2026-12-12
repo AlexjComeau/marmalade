@@ -894,7 +894,7 @@ DAYS = F("--days", type=_whole(1, 3650), default=30, metavar="N", help="how many
 
 # (section, [(command, what it does, [arguments])]) in the order a new user meets them
 PASTE_ENGINES = ("chatgpt", "gemini", "perplexity", "copilot", "aimode", "overview")
-AGENCY_TASKS = ("setup", "init", "add", "pitch", "run", "hq", "monthly", "schedule", "doctor", "demo")
+AGENCY_TASKS = ("setup", "init", "add", "pitch", "run", "hq", "monthly", "portal", "schedule", "doctor", "demo")
 
 
 def _day(v):
@@ -1084,9 +1084,11 @@ COMMANDS = [
     ("Agency", [
         ("agency", "one folder for an agency's whole AI search practice (Agency Mode). `setup` is the guided start: your brand, "
                    "your first clients and HQ. `init` writes the workspace alone, `add` sets up clients, `pitch` makes a prospect "
-                   "snapshot for a sales call, `run` scans every client inside the spend caps, `hq` writes the agency dashboard, `monthly` writes every client's monthly report, "
+                   "snapshot for a sales call, `run` scans every client inside the spend caps, `hq` writes the agency dashboard, `monthly` writes every client's monthly report, `portal` writes a page per client to share, "
                    "`schedule` puts `run` on a weekly timer, `doctor` checks the workspace and `demo` builds a made-up agency, free", [
-            F("task", choices=AGENCY_TASKS, metavar="TASK", help="setup, init, add, pitch, run, hq, monthly, schedule, doctor or demo"),
+            F("task", choices=AGENCY_TASKS, metavar="TASK", help="setup, init, add, pitch, run, hq, monthly, portal, schedule, doctor or demo"),
+            F("--url", metavar="ADDRESS", help="portal: where the portal folder is served, such as https://portal.youragency.com, to print each client's full link (saved)"),
+            F("--rotate", metavar="CLIENT", action="append", help="portal: give this client (its folder or name) a new link; the old one stops working"),
             F("--month", metavar="YYYY-MM", help="monthly: the month (default: the last full month)"),
             F("--pdf", action="store_true", help="monthly: also print each report to PDF with a local Chrome, Edge, Chromium or Brave"),
             F("target", nargs="?", metavar="TARGET", help="setup, init: the agency's name. add: a site, or a CSV of sites. pitch: the prospect's site"),

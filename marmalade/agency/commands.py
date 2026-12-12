@@ -46,7 +46,30 @@ def handle(ctx):
         raise SystemExit(f"No {workspace.AGENCY} here." + (f" The agency workspace is {found}: run it from there, or add -C {found}." if found
                                                             else " `marmalade agency init` starts an agency workspace in this folder."))
     agency = workspace.load(root)
-    return {"add": _add, "pitch": _pitch, "run": _run, "hq": _hq, "monthly": _monthly, "doctor": _doctor, "schedule": _schedule}[task](args, root, agency)
+    return {"add": _add, "pitch": _pitch, "run": _run, "hq": _hq, "monthly": _monthly, "portal": _portal, "doctor": _doctor, "schedule": _schedule}[task](args, root, agency)
+
+
+def _portal(args, root, agency):
+    """One page per client to send them, in portal/, with links that stay the same from run to run."""
+    from . import portal
+    rotate = []
+    for want in args.rotate or []:
+        hit = [c for c in agency.clients if want.lower() in (c.folder.lower(), Path(c.folder).name.lower(), c.name.lower())]
+        if not hit:
+            raise SystemExit(f"No client {want!r} in {workspace.AGENCY}. Use its folder or its name.")
+        rotate += [c.folder for c in hit]
+    base = portal.settings(root, args.url).get("base_url")
+    made = portal.build(agency, rotate)
+    if not made:
+        print("No active client has a project yet. `marmalade agency add SITE` sets one up.")
+        return 1
+    for c, key, _ in made:
+        link = f"{base}/{key}/" if base else f"portal/{key}/index.html"
+        print(f"  {c.name:<28} {link}" + ("   (new link)" if c.folder in rotate else ""))
+    print(f"Wrote {_n(len(made), 'client page')} in {cli._green((root / 'portal').resolve().as_posix())}.")
+    print("Put the portal folder on any static host and send each client their link. A link is unlisted, not secret: "
+          "anyone who has it can open it. `--rotate CLIENT` gives a client a new one." + ("" if base else " Add --url ADDRESS to print full links."))
+    return 0
 
 
 def _monthly(args, root, agency):
@@ -277,6 +300,10 @@ def _run(args, root, agency, only=None):
     data = hq.collect(agency)
     path = hq.write(agency, data)
     print(f"HQ: {cli._green(path.resolve().as_posix())}")
+    if (root / "portal-keys.json").exists():             # a portal already set up stays current after every run
+        from . import portal
+        portal.build(agency)
+        print("Client portal pages refreshed.")
     if getattr(args, "notify", False):
         _notify(data)
     return 1 if failed else 0
