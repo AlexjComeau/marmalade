@@ -46,7 +46,49 @@ def handle(ctx):
         raise SystemExit(f"No {workspace.AGENCY} here." + (f" The agency workspace is {found}: run it from there, or add -C {found}." if found
                                                             else " `marmalade agency init` starts an agency workspace in this folder."))
     agency = workspace.load(root)
-    return {"add": _add, "pitch": _pitch, "run": _run, "hq": _hq, "doctor": _doctor, "schedule": _schedule}[task](args, root, agency)
+    return {"add": _add, "pitch": _pitch, "run": _run, "hq": _hq, "monthly": _monthly, "doctor": _doctor, "schedule": _schedule}[task](args, root, agency)
+
+
+def _monthly(args, root, agency):
+    """Every active client's monthly report, in its folder and together under monthly/YYYY-MM/ in the workspace."""
+    from .. import monthly
+    from ..report import pct
+    brand = workspace.brand_for(root)
+    done, skipped, out_dir = [], [], None
+    for c in agency.clients:
+        if c.status != "active":
+            continue
+        if not (c.path / config.CONFIG).exists():
+            skipped.append(f"{c.name} (no project in {c.folder})")
+            continue
+        cfg, conn = config.load(c.path), config.db(c.path)
+        try:
+            d = monthly.build(conn, cfg, args.month)
+        finally:
+            conn.close()
+        if not d["m"]["answers"]:
+            skipped.append(f"{c.name} (no answers in {d['label']})")
+            continue
+        out_dir = root / "monthly" / d["month"]
+        out_dir.mkdir(parents=True, exist_ok=True)
+        page = monthly.render(d, brand)
+        (c.path / f"marmalade-monthly-{d['month']}.html").write_text(page, encoding="utf-8", newline="\n")
+        path = out_dir / f"{Path(c.folder).name}.html"
+        path.write_text(page, encoding="utf-8", newline="\n")
+        made = monthly.pdf(path) if args.pdf else None
+        done.append((c.name, d, made))
+    if not done:
+        print("No active client has a project to report on." + (" Skipped: " + "; ".join(skipped) if skipped else ""))
+        return 1
+    for name, d, made in done:
+        m = d["m"]
+        print(f"  {name:<28} {d['label']}: visibility {pct(m["me"]["visibility"])}, {len(d['shipped'])} shipped" + (f", {made.name}" if made else ""))
+    if args.pdf and not any(made for _, _, made in done):
+        print("No Chrome, Edge, Chromium or Brave found to print PDFs. Open each HTML file and print it to PDF from your browser.")
+    for s in skipped:
+        print(f"  Skipped {s}.")
+    print(f"Monthly reports for {_n(len(done), 'client')}: {cli._green(out_dir.resolve().as_posix())}")
+    return 0
 
 
 def _init(args, root):

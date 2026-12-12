@@ -136,16 +136,18 @@ def _spark(values, label=""):
             f'vector-effect="non-scaling-stroke" stroke-linejoin="round"/><circle cx="{x(li):.1f}" cy="{y(lv):.1f}" r="3" fill="var(--accent)"/></svg>')
 
 
-def _grid(m, L=EN):
+def _grid(m, L=EN, printed=False):
     """Each question against each engine, coloured by how often that engine names you -> HTML, or "" with one engine
-    or one question. A cell links to the question's answers further down."""
+    or one question. A cell links to the question's answers further down; `printed` drops the heading, links and script."""
     g = m.get("grid") or {}
     rows, engs = g.get("rows") or [], g.get("engines") or []
     if len(rows) < 2 or len(engs) < 2:
         return ""
     label = lambda x: ENGINES.get(x, {}).get("label", x)
     me, several = m["brand"], len({r["country"] for r in rows}) > 1
-    h = [f'<h2>{L("Where AI names you")}</h2><p class="note">{L("Each question on each engine: the share of its answers that name you. The darker the cell, the more often you are named. The small name under each share is the brand that engine names most for that question. Pale cells rest on fewer than 5 answers. A cell jumps to that question and opens its answers.")}</p>'
+    note = (L("Each question on each engine: the share of its answers that name you. The darker the cell, the more often you are named. The small name under each share is the brand that engine names most for that question. Pale cells rest on fewer than 5 answers.")
+            if printed else L("Each question on each engine: the share of its answers that name you. The darker the cell, the more often you are named. The small name under each share is the brand that engine names most for that question. Pale cells rest on fewer than 5 answers. A cell jumps to that question and opens its answers."))
+    h = [("" if printed else f'<h2>{L("Where AI names you")}</h2>') + f'<p class="note">{note}</p>'
          f'<div class="card scroll"><table class="hm"><tr><th>{L("Question")}</th>' + "".join(f'<th class="c">{e(label(x))}</th>' for x in engs) + f'<th class="c">{L("All")}</th></tr>']
     for r in rows:
         cells = []
@@ -158,11 +160,12 @@ def _grid(m, L=EN):
             tip = L("{engine}: named you in {named} of {answers}", engine=label(x), named=c["named"], answers=L.n(c["n"], "answer")) + (
                 ". " + L("Named most: {brand}", brand=lead) if lead else "")
             sub_ = f'<span class="lead">{e(L("you") if lead == me else lead)}</span>' if lead else ""
-            cells.append(f'<td class="c{" few" if c["n"] < 5 else ""}" style="{_heat(c["visibility"])}"><a href="#{_qid(r["prompt"], r["country"] if several else None)}" title="{e(tip)}">{pct(c["visibility"])}{sub_}</a></td>')
+            link = "" if printed else f' href="#{_qid(r["prompt"], r["country"] if several else None)}"'
+            cells.append(f'<td class="c{" few" if c["n"] < 5 else ""}" style="{_heat(c["visibility"])}"><a{link} title="{e(tip)}">{pct(c["visibility"])}{sub_}</a></td>')
         q = e(r["prompt"]) + (f' <span class="chip">{e(r["country"])}</span>' if several else "")
         h.append(f'<tr><td class="q wrap">{q}<div class="note">{e(r["topic"])}</div></td>{"".join(cells)}<td class="c" style="{_heat(r["visibility"])}"><b>{pct(r["visibility"])}</b></td></tr>')
     key = "".join(f'<i style="{_heat(v) or "border:1px solid var(--grid)"}"></i>{pct(v)}' for v in (0, .25, .5, .75, 1))
-    h.append(f'</table><div class="hm-key">{L("Named in")} {key}</div></div>' + GRID_JS)
+    h.append(f'</table><div class="hm-key">{L("Named in")} {key}</div></div>' + ("" if printed else GRID_JS))
     return "".join(h)
 
 
@@ -283,9 +286,9 @@ def _trend(m, L=EN, key="trend", id_="trend", label="Share of answers naming eac
         ends.append([ly, name])
     ends.sort()
     for i in range(1, len(ends)):                      # keep end labels from sitting on each other
-        ends[i][0] = max(ends[i][0], ends[i - 1][0] + 14)
+        ends[i][0] = max(ends[i][0], ends[i - 1][0] + 15)
     for ly, name in ends:
-        out.append(f'<text class="lab" x="{W - R + 10}" y="{ly + 4:.1f}">{e(name[:16])}</text>')
+        out.append(f'<text class="lab" x="{W - R + 10}" y="{ly + 4:.1f}">{e(name if len(name) <= 16 else name[:15] + "…")}<title>{e(name)}</title></text>')
     for n_, mk in enumerate(marks or [], 1):           # the work that shipped: a numbered line on the day it went live
         i = next((k for k, r in enumerate(rows) if r["day"] >= mk["day"]), None)
         if i is None or mk["day"] < rows[0]["day"]:    # before or after the chart's days: no line

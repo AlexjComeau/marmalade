@@ -201,6 +201,16 @@ Write a badge for your README that says how often AI names you.
 | `--link` `URL` | where a click on the badge goes (default: the Marmalade repo) |
 | `--out` `FILE` | the JSON file to write (default: marmalade-badge.json) |
 
+### `marmalade monthly [--month YYYY-MM] [--pdf] [--open]`
+
+The monthly client report: one month on two printable pages, with a written summary, the work that shipped and what is next, under your agency's name when there is one. Free.
+
+| Argument | Meaning |
+| - | - |
+| `--month` `YYYY-MM` | the month (default: the last full month) |
+| `--pdf` | also print it to PDF with the Chrome, Edge, Chromium or Brave on this machine |
+| `--open` | open it in your browser |
+
 ### `marmalade report [--days {7,30,90}] [--open] [--md] [--json]`
 
 Write marmalade-report.html.
@@ -422,13 +432,15 @@ Every command, its arguments, whether it can spend, its exit codes and the MCP t
 
 ## Agency
 
-### `marmalade agency [--clients SITES] [--contact CONTACT] [--colour #RRGGBB] [--logo FILE] [--no-open] [--notify] [--at HH:MM] [--github | --launchd | --windows | --cron] [--name NAME] [--owner OWNER] [--retainer RETAINER] [--renews YYYY-MM-DD] [--engine {claude_code,codex,gemini_cli}] [--vs RIVAL] [--yes] [--no-input] [--open] [--json] TASK [TARGET]`
+### `marmalade agency [--month YYYY-MM] [--pdf] [--clients SITES] [--contact CONTACT] [--colour #RRGGBB] [--logo FILE] [--no-open] [--notify] [--at HH:MM] [--github | --launchd | --windows | --cron] [--name NAME] [--owner OWNER] [--retainer RETAINER] [--renews YYYY-MM-DD] [--engine {claude_code,codex,gemini_cli}] [--vs RIVAL] [--yes] [--no-input] [--open] [--json] TASK [TARGET]`
 
-One folder for an agency's whole AI search practice (Agency Mode). `setup` is the guided start: your brand, your first clients and HQ. `init` writes the workspace alone, `add` sets up clients, `pitch` makes a prospect snapshot for a sales call, `run` scans every client inside the spend caps, `hq` writes the agency dashboard, `schedule` puts `run` on a weekly timer, `doctor` checks the workspace and `demo` builds a made-up agency, free.
+One folder for an agency's whole AI search practice (Agency Mode). `setup` is the guided start: your brand, your first clients and HQ. `init` writes the workspace alone, `add` sets up clients, `pitch` makes a prospect snapshot for a sales call, `run` scans every client inside the spend caps, `hq` writes the agency dashboard, `monthly` writes every client's monthly report, `schedule` puts `run` on a weekly timer, `doctor` checks the workspace and `demo` builds a made-up agency, free.
 
 | Argument | Meaning |
 | - | - |
-| `task` | setup, init, add, pitch, run, hq, schedule, doctor or demo |
+| `task` | setup, init, add, pitch, run, hq, monthly, schedule, doctor or demo |
+| `--month` `YYYY-MM` | monthly: the month (default: the last full month) |
+| `--pdf` | monthly: also print each report to PDF with a local Chrome, Edge, Chromium or Brave |
 | `target` | setup, init: the agency's name. add: a site, or a CSV of sites. pitch: the prospect's site |
 | `--clients` `SITES` | setup: the first clients, as sites separated by commas, or a CSV of sites |
 | `--contact` | setup: an email address or site shown on client reports |

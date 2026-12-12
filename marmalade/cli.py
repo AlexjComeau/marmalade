@@ -894,7 +894,7 @@ DAYS = F("--days", type=_whole(1, 3650), default=30, metavar="N", help="how many
 
 # (section, [(command, what it does, [arguments])]) in the order a new user meets them
 PASTE_ENGINES = ("chatgpt", "gemini", "perplexity", "copilot", "aimode", "overview")
-AGENCY_TASKS = ("setup", "init", "add", "pitch", "run", "hq", "schedule", "doctor", "demo")
+AGENCY_TASKS = ("setup", "init", "add", "pitch", "run", "hq", "monthly", "schedule", "doctor", "demo")
 
 
 def _day(v):
@@ -992,6 +992,11 @@ COMMANDS = [
             F("--label", default=badge.LABEL, metavar="TEXT", help=f"the badge's left side (default: {badge.LABEL})"),
             F("--link", default=badge.LINK, metavar="URL", help="where a click on the badge goes (default: the Marmalade repo)"),
             F("--out", default=badge.FILE, metavar="FILE", help=f"the JSON file to write (default: {badge.FILE})")]),
+        ("monthly", "the monthly client report: one month on two printable pages, with a written summary, the work that shipped "
+                    "and what is next, under your agency's name when there is one. Free", [
+            F("--month", metavar="YYYY-MM", help="the month (default: the last full month)"),
+            F("--pdf", action="store_true", help="also print it to PDF with the Chrome, Edge, Chromium or Brave on this machine"),
+            F("--open", action="store_true", help="open it in your browser")]),
         ("report", "write marmalade-report.html", [
             F("--days", type=int, default=30, choices=(7, 30, 90), help="the period to report on (default 30)"),
             F("--open", action="store_true", help="open the report in your browser"),
@@ -1079,9 +1084,11 @@ COMMANDS = [
     ("Agency", [
         ("agency", "one folder for an agency's whole AI search practice (Agency Mode). `setup` is the guided start: your brand, "
                    "your first clients and HQ. `init` writes the workspace alone, `add` sets up clients, `pitch` makes a prospect "
-                   "snapshot for a sales call, `run` scans every client inside the spend caps, `hq` writes the agency dashboard, "
+                   "snapshot for a sales call, `run` scans every client inside the spend caps, `hq` writes the agency dashboard, `monthly` writes every client's monthly report, "
                    "`schedule` puts `run` on a weekly timer, `doctor` checks the workspace and `demo` builds a made-up agency, free", [
-            F("task", choices=AGENCY_TASKS, metavar="TASK", help="setup, init, add, pitch, run, hq, schedule, doctor or demo"),
+            F("task", choices=AGENCY_TASKS, metavar="TASK", help="setup, init, add, pitch, run, hq, monthly, schedule, doctor or demo"),
+            F("--month", metavar="YYYY-MM", help="monthly: the month (default: the last full month)"),
+            F("--pdf", action="store_true", help="monthly: also print each report to PDF with a local Chrome, Edge, Chromium or Brave"),
             F("target", nargs="?", metavar="TARGET", help="setup, init: the agency's name. add: a site, or a CSV of sites. pitch: the prospect's site"),
             F("--clients", metavar="SITES", help="setup: the first clients, as sites separated by commas, or a CSV of sites"),
             F("--contact", help="setup: an email address or site shown on client reports"),
@@ -1131,6 +1138,7 @@ SHORT = {
     "summary": "six plain lines for someone who skips the report",
     "badge": "a README badge: how often AI names you",
     "report": "write marmalade-report.html",
+    "monthly": "a month's report for a client, printable, PDF",
     "changes": "what moved since the last scan",
     "proof": "what your shipped work changed, with quotes",
     "discover": "brands the answers name that you do not track yet",
@@ -2044,6 +2052,23 @@ def _cmd_badge(ctx):
     return 0
 
 
+def _cmd_monthly(ctx):
+    """`marmalade monthly`."""
+    from . import monthly
+    from .agency import workspace
+    args, root = ctx.args, ctx.root
+    d = monthly.build(ctx.conn, ctx.cfg, args.month)
+    if not d["m"]["answers"]:
+        raise SystemExit(f"No answers are stored for {d['label']}, so there is no report to write. Run a scan first, or pick another --month.")
+    path = monthly.write(root, d, workspace.brand_for(root))
+    print(f"Wrote {path.name}: {d['label']}, {_answers(d['m']['answers'])}, {_plural(len(d['shipped']), 'piece')} of work shipped.")
+    if args.pdf:
+        out = monthly.pdf(path)
+        print(f"Wrote {out.name}." if out else "No Chrome, Edge, Chromium or Brave found to print the PDF. Open the HTML file and print it to PDF from your browser.")
+    print("It prints on two A4 pages. " + ("Opened it in your browser." if args.open and _open_report(path) else f"Open it: {_green(path.resolve().as_posix())}"))
+    return 0
+
+
 def _cmd_report(ctx):
     """`marmalade report`."""
     args = ctx.args
@@ -2178,6 +2203,7 @@ _COMMANDS = {
     "summary": _cmd_summary,
     "badge": _cmd_badge,
     "report": _cmd_report,
+    "monthly": _cmd_monthly,
     "export": _cmd_export,
     "agency": _cmd_agency,
     "schema": _cmd_schema,
