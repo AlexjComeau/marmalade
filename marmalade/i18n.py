@@ -152,10 +152,40 @@ class Lang:
 EN = Lang("en")
 
 
+def used():
+    """Every English text the code looks up: the literal first argument of each `L(...)`, or a module constant named
+    there, and both forms of each `L.n(count, "word")` -> {text: file}. Read from the source, so a new label with no
+    entry in any table is caught too."""
+    import ast
+    from pathlib import Path
+    out = {}
+    for p in sorted(Path(__file__).parent.rglob("*.py")):
+        if "languages" in p.parts:
+            continue
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+        consts = {t.id: n.value.value for n in ast.walk(tree) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant)
+                  and isinstance(n.value.value, str) for t in n.targets if isinstance(t, ast.Name)}
+        for n in ast.walk(tree):
+            if not isinstance(n, ast.Call) or not n.args:
+                continue
+            plural = isinstance(n.func, ast.Attribute) and n.func.attr == "n" and isinstance(n.func.value, ast.Name) and n.func.value.id == "L"
+            if not plural and not (isinstance(n.func, ast.Name) and n.func.id == "L"):
+                continue
+            a = n.args[1] if plural and len(n.args) > 1 else None if plural else n.args[0]
+            text = a.value if isinstance(a, ast.Constant) and isinstance(a.value, str) else consts.get(a.id) if isinstance(a, ast.Name) else None
+            if text is None:
+                continue
+            for t in ([f"{{n}} {text}", f"{{n}} {text}s"] if plural else [text]):
+                out.setdefault(t, p.name)
+    return out
+
+
 def missing(lang=None):
-    """Which English texts have no entry for a language -> {language: [text, ...]}."""
+    """Which English texts have no entry for a language -> {language: [text, ...]}: those in another language's table,
+    and those the code looks up that no table has."""
     langs = [lang] if lang else [k for k in LANGUAGES if k != "en"]
-    return {k: [t for t, v in STRINGS.items() if k not in v] for k in langs}
+    texts = list(STRINGS) + [t for t in used() if t not in STRINGS]
+    return {k: [t for t in texts if k not in STRINGS.get(t, {})] for k in langs}
 
 
 def _add(lang, table):
