@@ -978,13 +978,16 @@ COMMANDS = [
     ]),
     ("Read", [
         ("status", "where the project stands and the next command to run (plain `marmalade` does the same)", [JSON]),
-        ("card", "write a shareable image of who AI names, from your stored answers", [
+        ("card", "write a shareable image of who AI names, from your stored answers; --wins makes a card for each question an engine "
+                 "named you on at the latest scan and not the one before, --animate a moving chart of your share scan by scan (MP4 and GIF with Chrome and ffmpeg)", [
+            F("--wins", action="store_true", help="one card for each question an engine named you on at the latest scan and not the one before, as SVG and PNG"),
+            F("--animate", action="store_true", help="a moving chart of your share and your top rivals' over the scans: an animated page, plus MP4 and GIF when Chrome and ffmpeg are installed"),
             F("--title", metavar="TEXT", help="the card's headline (default: Who AI names when buyers ask)"),
             F("--about", metavar="TEXT", help="what the questions were about (default: your topics)"),
             F("--rows", type=_whole(3, 10), default=6, metavar="N", help="how many brands to show, 3 to 10 (default 6)"),
             DAYS,
             F("--no-highlight", action="store_true", help="draw every bar in orange instead of marking your brand"),
-            F("--out", default="marmalade-card", metavar="NAME", help="file name without the extension (default marmalade-card)"),
+            F("--out", default="marmalade-card", metavar="NAME", help="file name without the extension (default marmalade-card; with --wins the folder, default marmalade-wins; with --animate, default marmalade-share-chart)"),
             F("--open", action="store_true", help="open the page in your browser")]),
         ("summary", "six plain lines for someone who does not read the report: where you stand, what moved, what to do", [DAYS, JSON]),
         ("badge", "write a badge for your README that says how often AI names you", [
@@ -2041,6 +2044,10 @@ def _cmd_card(ctx):
     m = metrics.compute(conn, cfg, args.days)
     if not m["answers"]:
         raise SystemExit("There are no answers to draw yet. Run `marmalade scan` first.")
+    if args.wins and args.animate:
+        raise SystemExit("Pick one: --wins or --animate.")
+    if args.wins or args.animate:
+        return _card_share(ctx, m)
     title = args.title or card.TITLE
     out = (args.out or "").strip()
     for ext in (".svg", ".html", ".png"):
@@ -2059,6 +2066,71 @@ def _cmd_card(ctx):
     print(f"Open {page_path.name} and press Download PNG to post it.")
     if args.open:
         webbrowser.open(page_path.resolve().as_uri())
+    return 0
+
+
+def _card_share(ctx, m):
+    """`marmalade card --wins` and `marmalade card --animate`."""
+    from . import share
+    args, cfg, conn = ctx.args, ctx.cfg, ctx.conn
+    out = (args.out or "").strip()
+    if out == "marmalade-card":
+        out = "marmalade-wins" if args.wins else "marmalade-share-chart"
+    for ext in (".svg", ".html", ".png", ".mp4", ".gif"):
+        if out.lower().endswith(ext):
+            out = out[:-len(ext)]
+    if not out or Path(out).name in ("", ".", ".."):
+        raise SystemExit("--out needs a name, such as `--out client-wins`.")
+    stem = Path(cfg.root) / out
+    if args.wins:
+        found = share.wins(conn, cfg)
+        if not found:
+            raise SystemExit("No engine named you at the latest scan that had not at the one before, so there is no win to draw yet. "
+                             "`marmalade proof` shows what your work has changed so far.")
+        day, total = found[0]["day"], len(found)
+        found = found[:share.MAX_WINS]
+        folder = stem / day
+        folder.mkdir(parents=True, exist_ok=True)
+        items, pngs = [], 0
+        for i, d in enumerate(found, 1):
+            svg_text, alt = share.win_svg(d, cfg)
+            name = f"{i}-{d['engine']}-{share.slug(d['question'])}"
+            (folder / f"{name}.svg").write_text(svg_text, encoding="utf-8")
+            files = {"SVG": f"{name}.svg"}
+            if share.png(folder / f"{name}.svg"):
+                files["PNG"] = f"{name}.png"
+                pngs += 1
+            items.append((svg_text, alt, files))
+        page = folder / "index.html"
+        page.write_text(share.gallery(items, f"{cfg.brand.name}: new in AI answers", f"Each question an engine named {cfg.brand.name} on at the scan of {day} and not at the one before, "
+                                      "with the sentence that names it. Answers vary from scan to scan, so a card is one answer, not a trend."), encoding="utf-8")
+        print((f"{len(found)} of {total} wins" if total > len(found) else _plural(total, "win")) + f" from the scan of {day}"
+              + ("" if pngs else ": SVG only, as no Chrome, Edge, Chromium or Brave was found for the PNGs") + "."
+              + (" `marmalade proof` lists them all." if total > len(found) else ""))
+        print(f"Cards: {_green(page.resolve().as_posix())}")
+        if args.open:
+            webbrowser.open(page.resolve().as_uri())
+        return 0
+    title = args.title or "Share of AI answers that name each brand"
+    days, names, _ = share.series(m, cfg)
+    if len(days) < 2:
+        raise SystemExit("The moving chart needs answers from at least two scans. Run `marmalade scan` again on another day.")
+    stem.parent.mkdir(parents=True, exist_ok=True)
+    svg_text, alt = share.chart_svg(m, cfg, title)
+    svg_path = stem.with_name(stem.name + ".svg")
+    svg_path.write_text(svg_text, encoding="utf-8")
+    made, why = share.video(m, cfg, title, stem)
+    files = {"SVG (moves in a browser)": svg_path.name} | {p.suffix[1:].upper(): p.name for p in made}
+    page = stem.with_name(stem.name + ".html")
+    page.write_text(share.gallery([(svg_text, alt, files)], title, f"{len(days)} scans of the same questions." + (" Post the MP4 or GIF; the SVG moves in a browser." if made else " The SVG moves in a browser.")), encoding="utf-8")
+    print(f"A moving chart of {len(days)} scans, {days[0]} to {days[-1]}.")
+    for p in made:
+        print(f"Wrote {p.name}.")
+    if why:
+        print(f"No video: {why}. The animated SVG page plays in any browser.")
+    print(f"Chart: {_green(page.resolve().as_posix())}")
+    if args.open:
+        webbrowser.open(page.resolve().as_uri())
     return 0
 
 
@@ -2153,7 +2225,7 @@ SPENDS = {
     "init": "with --site and without --no-draft: drafting, under a cent",
     "start": "only after the person types yes at a terminal; never with --no-input",
     "schedule": "the timer it sets up starts paid runs",
-    "agency": "setup, add, pitch and run, only with --yes; schedule sets up paid runs",
+    "agency": "setup, add, pitch, prospects and run, only with --yes; schedule sets up paid runs",
 }
 EXIT_CODES = {"0": "done", "1": "stopped: the message on stderr says why and what to run",
               "2": "a usage mistake (unknown flag or value), with --fail-on-alert an alert, or for gate, something worse than the baseline"}

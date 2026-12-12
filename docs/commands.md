@@ -167,18 +167,20 @@ Where the project stands and the next command to run (plain `marmalade` does the
 | - | - |
 | `--json` | print the result as JSON, for scripts and agents |
 
-### `marmalade card [--title TEXT] [--about TEXT] [--rows N] [--days N] [--no-highlight] [--out NAME] [--open]`
+### `marmalade card [--wins] [--animate] [--title TEXT] [--about TEXT] [--rows N] [--days N] [--no-highlight] [--out NAME] [--open]`
 
-Write a shareable image of who AI names, from your stored answers.
+Write a shareable image of who AI names, from your stored answers; --wins makes a card for each question an engine named you on at the latest scan and not the one before, --animate a moving chart of your share scan by scan (MP4 and GIF with Chrome and ffmpeg).
 
 | Argument | Meaning |
 | - | - |
+| `--wins` | one card for each question an engine named you on at the latest scan and not the one before, as SVG and PNG |
+| `--animate` | a moving chart of your share and your top rivals' over the scans: an animated page, plus MP4 and GIF when Chrome and ffmpeg are installed |
 | `--title` `TEXT` | the card's headline (default: Who AI names when buyers ask) |
 | `--about` `TEXT` | what the questions were about (default: your topics) |
 | `--rows` `N` | how many brands to show, 3 to 10 (default 6) |
 | `--days` `N` | how many days of answers to read (default 30) |
 | `--no-highlight` | draw every bar in orange instead of marking your brand |
-| `--out` `NAME` | file name without the extension (default marmalade-card) |
+| `--out` `NAME` | file name without the extension (default marmalade-card; with --wins the folder, default marmalade-wins; with --animate, default marmalade-share-chart) |
 | `--open` | open the page in your browser |
 
 ### `marmalade summary [--days N] [--json]`
