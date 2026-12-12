@@ -56,7 +56,7 @@ def collect(agency, today=None):
         finally:
             conn.close()
         rel = Path(c.folder).as_posix()
-        card = lambda r: {"client": c.name, "folder": c.folder, "owner": c.owner or UNASSIGNED, "id": r["id"], "title": _plain(r["title"]),
+        card = lambda r, c=c, rel=rel: {"client": c.name, "folder": c.folder, "owner": c.owner or UNASSIGNED, "id": r["id"], "title": _plain(r["title"]),
                           "kind": r["kind"], "kind_label": research.KIND_LABEL.get(r["kind"], r["kind"]), "effort": EFFORT.get(r["kind"], 1.0),
                           "status": r["status"], "updated": r["updated"] or r["created"] or "", "waits_on": WAITS_ON.get(r["status"], ""),
                           "result": DONE_LABEL.get(r["status"], ""), "command": f"marmalade -C {rel} " + NEXT_STEP[r["status"]].format(id=r["id"])}

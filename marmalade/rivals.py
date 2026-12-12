@@ -6,7 +6,6 @@ for beating it: the questions to take, the pages to answer, and what it just shi
 """
 from . import score
 
-
 OWN_ANSWERS, OWN_GAP = 3, 0.05   # a rival owns a question named most in at least 3 answers, 5 points or more ahead of you
 
 

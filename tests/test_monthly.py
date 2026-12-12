@@ -44,7 +44,7 @@ class Page(unittest.TestCase):
 
     def test_the_summary_says_the_month_in_numbers(self):
         story = " ".join(self.d["story"])
-        self.assertIn(f"AI assistants named Lumen in", story)
+        self.assertIn("AI assistants named Lumen in", story)
         self.assertIn(self.d["label"], story)
         self.assertRegex(story, r"(up|down) \d+ points from \d+% the month before")
         self.assertIn("brands tracked", story)

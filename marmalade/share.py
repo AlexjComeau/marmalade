@@ -14,7 +14,7 @@ import textwrap
 from pathlib import Path
 
 from . import monthly, proof
-from .card import CARD, FAINT, GRID, H, INK, MUTE, ORANGE, PAGE, RIVAL, SANS, W, _day, e
+from .card import CARD, FAINT, GRID, INK, MUTE, ORANGE, PAGE, RIVAL, SANS, H, W, _day, e
 from .engines import ENGINES
 from .report import LOGO_PATHS, LOGO_W
 

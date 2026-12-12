@@ -108,7 +108,7 @@ def _hl(text, names, cls=""):
 def _qid(prompt, country=None):
     """A stable id for a question's row in the Questions table, so the heatmap can link to it."""
     import hashlib
-    return "q-" + hashlib.sha1(f"{prompt}|{country or ''}".encode("utf-8")).hexdigest()[:10]
+    return "q-" + hashlib.sha1(f"{prompt}|{country or ''}".encode()).hexdigest()[:10]
 
 
 def _heat(v):

@@ -177,8 +177,8 @@ def render(meta, d, brand):
             + (f'<p class="note">These answers come from {e(", ".join(sorted({label(x) for r in d["bar"] for x in r["engines"]})))}, answering from what its model knows, '
                f'not from a live search like the apps buyers use.</p>' if any(x in engines.LOCAL for r in d["bar"] for x in r["engines"]) else "")
             + f'<h2>The bar to beat</h2><div class="card scroll"><table><tr><th>Business</th><th class="n">Named in</th><th>Named by</th></tr>{bar}</table></div>'
-            + (f'<h2>Where the answers send buyers</h2><p class="note">Buyers are sent to these directories and review sites. Check that each lead is listed on '
-               f'them: a business missing from them is easier for AI to leave out.</p><div class="card"><p>'
+            + ('<h2>Where the answers send buyers</h2><p class="note">Buyers are sent to these directories and review sites. Check that each lead is listed on '
+               'them: a business missing from them is easier for AI to leave out.</p><div class="card"><p>'
                + ", ".join(f'<b>{e(r["name"])}</b> <span class="note">({r["answers"]} of {d["answers"]})</span>' for r in d.get("directories") or [])
                + "</p></div>" if d.get("directories") else "")
             + f'<h2>Leads ({len(d["leads"])})</h2><p class="note">Named in few answers or none: in the running and losing. Each opening line comes from the numbers above. '

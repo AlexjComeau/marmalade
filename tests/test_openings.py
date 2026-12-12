@@ -14,7 +14,7 @@ class Openings(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.cfg, conn = demo.build(Path(tempfile.mkdtemp()) / "demo")
-        from marmalade import demand                     # as if `marmalade volume` had run, and a value per search were set
+        from marmalade import demand  # as if `marmalade volume` had run, and a value per search were set
         demand.save(conn, [{"phrase": "Gmail CRM", "kind": "topic", "volume": 5400, "monthly": []},
                            {"phrase": "Cheap CRM", "kind": "topic", "volume": 8100, "monthly": []}], "US")
         cls.cfg.search_value = 1.5
