@@ -47,6 +47,8 @@ title = ""                   # a line under the report's heading, such as "Prepa
 language = ""                # the report's own language: en, es, fr, de, pt, ja or zh. Empty means the [scan] language above
 search_value = 0             # optional: what one AI search on your topics is worth to you, so the report sizes openings in money
 currency = "$"               # the sign for search_value
+goals = []                   # optional: pages that mean a win, such as ["/thank-you", "/signup/done"]; `marmalade traffic` counts visitors from AI answers who reach one
+goal_value = 0               # optional: what reaching a goal page is worth, to show AI visits in money
 
 # For the engines asked through Treg (treg.to): the apps buyers use. Your key goes in .env, not here.
 [treg]
@@ -122,6 +124,8 @@ class Config:
     report_language: str = "en"      # the language of the report's labels and sentences: [report] language, else `language`
     search_value: float = 0.0        # [report] search_value: what one AI search on your topics is worth, to size openings in money
     currency: str = "$"              # [report] currency: the sign shown with search_value
+    goals: list = field(default_factory=list)   # [report] goals: pages that mean a win ("/thank-you", "/app/*")
+    goal_value: float = 0.0          # [report] goal_value: what reaching a goal page is worth
     niche: list = field(default_factory=list)   # what buyers in your niche write ("Shopify"): the report splits the numbers by it
     router: dict = field(default_factory=dict)  # [router]: base_url, key_env, search, est, for the engines named api:MODEL
 
@@ -325,6 +329,8 @@ def load(root="."):
                   report_title=_str(_table(d, "report"), "title", "[report] title")[:120],
                   search_value=max(0.0, _number(_table(d, "report"), "search_value", "[report] search_value", 0.0)),
                   currency=(_str(_table(d, "report"), "currency", "[report] currency") or "$")[:4],
+                  goals=[g if g.startswith("/") else "/" + g for g in _strings(_table(d, "report").get("goals"), "[report] goals")],
+                  goal_value=max(0.0, _number(_table(d, "report"), "goal_value", "[report] goal_value", 0.0)),
                   report_language=(_str(_table(d, "report"), "language", "[report] language") or _str(scan, "language", "[scan] language", "en") or "en").strip().lower()[:8],
                   niche=[b["niche"].strip()] if isinstance(b.get("niche"), str) and b["niche"].strip() else _strings(b.get("niche") or None, "[brand] niche"),
                   router=router)

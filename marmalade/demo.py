@@ -111,6 +111,10 @@ def _traffic(rng, today):
                 visits = rng.randint(0, rate)
                 if visits:
                     rows.append((day, "referral", name, path, visits, 0))
+        for name, rate in (("ChatGPT", 2), ("Perplexity", 1)):    # visitors from AI answers who went on to start a trial
+            won = rng.randint(0, rate) if back % 2 else 0
+            if won:
+                rows.append((day, "goal", name, "/signup/done", won, 0))
     return rows
 
 

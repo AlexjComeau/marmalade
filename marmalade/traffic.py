@@ -389,7 +389,21 @@ class Rows(list):
     note = None
 
 
-def tally(records, ranges=None):
+GOAL_DAYS = 7               # a goal page reached up to this many days after a visit from an AI answer counts for that answer
+
+
+def _goal_match(path, goals):
+    """Which goal a path reaches: an exact page ("/thank-you", with or without its last slash) or a prefix ending in "*"."""
+    p = (path or "").rstrip("/") or "/"
+    for g in goals:
+        if g.endswith("*") and p.startswith(g[:-1]):
+            return g
+        if p == (g.rstrip("/") or "/"):
+            return g
+    return None
+
+
+def tally(records, ranges=None, goals=()):
     """Records -> rows (day, kind, name, path, hits, errors, verified, fake), counted in one pass: one row for each
     day, kind ("bot" or "referral"), name and page. errors counts the responses with status 400 or above, fakes left out. With
     `ranges` (from load_ranges), a bot request from an address its company lists is verified, and one from a
@@ -397,8 +411,16 @@ def tally(records, ranges=None):
     list is neither. When no request at all is verified, nothing is called fake either: a log that records a
     proxy's or CDN's address in place of the visitor's would otherwise make every bot look fake."""
     counts, bots, check = defaultdict(lambda: [0, 0, 0, 0]), _lowered(), _Check(ranges or {})
+    arrived, reached = {}, []                            # visitors from an AI answer, and goal pages anyone reached
     for rec in records:
         c = _classify(rec, bots)
+        if goals and rec.get("ip"):
+            who = (rec["ip"], rec.get("agent") or "")
+            if c and c[0] == "referral":
+                arrived.setdefault(who, []).append((rec["day"], c[1]))
+            g = _goal_match(rec["path"], goals)
+            if g and (rec.get("status") or 200) < 400:
+                reached.append((who, rec["day"], g))
         if c:
             n = counts[(rec["day"], c[0], c[1], rec["path"])]
             n[0] += 1
@@ -407,6 +429,12 @@ def tally(records, ranges=None):
                 n[2 if ok else 3] += 1
             if (rec.get("status") or 0) >= 400 and ok is not False:     # a fake bot's errors are not the bot's
                 n[1] += 1
+    done = set()
+    for who, day, g in reached:                          # a goal reached by someone who came from an AI answer in the days before
+        came = [(d, a) for d, a in arrived.get(who, []) if d <= day and (datetime.date.fromisoformat(day) - datetime.date.fromisoformat(d)).days <= GOAL_DAYS]
+        if came and who not in done:                      # each visitor once, at the first goal they reach
+            done.add(who)
+            counts[(day, "goal", max(came)[1], g)][0] += 1
     rows = Rows((*key, *n) for key, n in sorted(counts.items()))
     verified, fake = sum(r[6] for r in rows), sum(r[7] for r in rows)
     if fake and not verified:
@@ -552,7 +580,8 @@ def summary(conn, days=30, today=None):
         today = today.date()
     lo, hi = (today - datetime.timedelta(days=max(1, int(days)) - 1)).isoformat(), today.isoformat()
     out = {"from": lo, "to": hi, "days_with_data": 0, "bot_hits": 0, "referrals": 0, "bots": [], "answer_fetches": 0,
-           "verified_hits": 0, "fake_hits": 0, "top_pages": [], "assistants": [], "landing": [], "broken": [], "never_read": None}
+           "verified_hits": 0, "fake_hits": 0, "top_pages": [], "assistants": [], "landing": [], "broken": [], "never_read": None,
+           "goals": 0, "goals_by": []}
     if not conn.execute("select 1 from sqlite_master where type = 'table' and name = 'traffic'").fetchone():
         return out
     cols = {r[1] for r in conn.execute("pragma table_info(traffic)")}
@@ -561,6 +590,7 @@ def summary(conn, days=30, today=None):
     info = {name: (owner, purpose) for _, name, owner, purpose in BOTS}
     bots = defaultdict(lambda: {"hits": 0, "errors": 0, "verified": 0, "fake": 0, "pages": set()})
     read_by, broken, people, landed, landed_errors, seen = defaultdict(Counter), defaultdict(Counter), Counter(), defaultdict(Counter), Counter(), set()
+    goals_by = Counter()
     for day, kind, name, path, hits, errors, verified, fake in rows:
         hits, errors = hits or 0, errors or 0
         seen.add(day)
@@ -576,6 +606,8 @@ def summary(conn, days=30, today=None):
                 read_by[path][name] += real
             if errors:
                 broken[path][name] += errors
+        elif kind == "goal":
+            goals_by[name] += hits
         elif kind == "referral":
             people[name] += hits
             landed[path][name] += hits
@@ -595,6 +627,8 @@ def summary(conn, days=30, today=None):
     out["referrals"] = sum(people.values())
     out["landing"] = [{"path": p, "visits": sum(c.values()), "assistants": names(c), "errors": landed_errors[p]} for p, c in ranked(landed)]
     out["broken"] = [{"path": p, "errors": sum(c.values()), "bots": names(c)} for p, c in ranked(broken)]
+    out["goals"] = sum(goals_by.values())
+    out["goals_by"] = [{"name": n, "goals": g, "visits": people.get(n, 0)} for n, g in sorted(goals_by.items(), key=lambda x: (-x[1], x[0]))]
     if out["bot_hits"]:
         out["never_read"] = _never_read(conn, read_by)
     return out
@@ -654,6 +688,10 @@ def text(s):
     if s.get("referrals"):
         out += textwrap.wrap(f"People arrived from AI answers {s['referrals']:,} times: "
                              + ", ".join(f"{a['name']} {a['visits']:,}" for a in s.get("assistants", [])) + ".", 100)
+        if s.get("goals"):
+            out += textwrap.wrap(f"About {s['goals']:,} visitors from AI answers went on to reach a goal page within {GOAL_DAYS} days: "
+                                 + ", ".join(f"{g['name']} {g['goals']:,}" for g in s.get("goals_by", [])) + ". Visitors are matched by address and "
+                                 "browser within one import, so people sharing a connection can merge: read it as an estimate.", 100)
     else:
         out.append("No visits from AI answers.")
     if s.get("bots"):

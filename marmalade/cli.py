@@ -1002,6 +1002,8 @@ COMMANDS = [
             F("--open", action="store_true", help="open the report in your browser"),
             F("--md", action="store_true", help="also write marmalade-report.md"),
             F("--json", action="store_true", help="also print the report's card as JSON, for agents: the headline, the numbers, the next steps and the file's path")]),
+        ("rivals", "the rival board: each competitor's share against yours, the questions where it is named most, and its pages the "
+                   "answers cite, new ones marked. Free", [JSON]),
         ("outreach", "the sites AI answers cite and where to be named first: each third-party site, how often its answers name you and the "
                      "rival named most, and the move that fits it. Free", [
             F("--csv", metavar="FILE", help="also write the list as a CSV file"), JSON]),
@@ -1152,6 +1154,7 @@ SHORT = {
     "changes": "what moved since the last scan",
     "proof": "what your shipped work changed, with quotes",
     "outreach": "cited sites to be named on, as a list",
+    "rivals": "what each competitor wins, and how",
     "discover": "brands the answers name that you do not track yet",
     "export": "everything as CSV files",
     "analyse": "read the stored answers and write the plan",
@@ -1564,7 +1567,7 @@ def _cmd_traffic(ctx):
             for f in args.logs:                 # every file readable before anything is fetched
                 open(f, "rb").close()
             ranges = {} if args.no_verify else traffic.load_ranges(conn)
-            rows = traffic.tally(traffic.read(args.logs), ranges)
+            rows = traffic.tally(traffic.read(args.logs), ranges, ctx.cfg.goals)
         except OSError as e:
             raise SystemExit(f"Could not read {e.filename or 'a log file'}: {e.strerror or e}. Server logs are often readable "
                              "only by root. Copy them somewhere you can read, then run this on the copies: "
@@ -1577,7 +1580,16 @@ def _cmd_traffic(ctx):
         if getattr(rows, "note", None):
             print(rows.note, file=out)
     s_ = traffic.summary(conn, args.days)
-    _say(args, s_, traffic.text(s_))
+    cfg = ctx.cfg
+    extra = ""
+    if cfg.goals:
+        if s_["goals"] and cfg.goal_value:
+            s_["goal_value"], s_["goal_worth"] = cfg.goal_value, round(s_["goals"] * cfg.goal_value, 2)
+            extra = f"\nAt your own value of {cfg.currency}{cfg.goal_value:,.0f} a goal, about {cfg.currency}{s_['goal_worth']:,.0f}: an estimate, not tracked sales."
+        elif not s_["goals"] and s_.get("referrals"):
+            extra = ("\nNo visitor from an AI answer reached a goal page in these logs. Goals need the client's address in each log line, "
+                     "and logs imported before [report] goals was set need importing again.")
+    _say(args, s_, traffic.text(s_) + extra)
     return 0
 
 
@@ -1930,6 +1942,15 @@ def _cmd_rescore(ctx):
     return 0
 
 
+def _cmd_rivals(ctx):
+    """`marmalade rivals`."""
+    from . import rivals
+    m = metrics.compute(ctx.conn, ctx.cfg, 30)
+    rows = rivals.board(m, ctx.cfg)
+    _say(ctx.args, rows, rivals.text(rows, m["brand"]))
+    return 0
+
+
 def _cmd_outreach(ctx):
     """`marmalade outreach`."""
     from . import outreach
@@ -2219,6 +2240,7 @@ _COMMANDS = {
     "changes": _cmd_changes,
     "proof": _cmd_proof,
     "outreach": _cmd_outreach,
+    "rivals": _cmd_rivals,
     "why": _cmd_why,
     "discover": _cmd_discover,
     "verify": _cmd_verify,

@@ -89,6 +89,7 @@ a{color:inherit}footer{margin-top:48px;color:var(--muted);font-size:13px}.wrap{w
 .hm .lead{display:block;font-size:10.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90px;margin:0 auto}
 .hm-key{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin:8px 0 0}.hm-key i{display:inline-block;width:22px;height:12px;border-radius:3px}
 .qr:target,.qr:target+.arow{outline:2px solid var(--accent);outline-offset:-2px}
+.rv{display:flex;flex-direction:column;gap:8px}.rv-h{display:flex;justify-content:space-between;align-items:center;gap:8px}.rv ul{margin:0;padding-left:18px;font-size:13.5px}.rv li{margin:0 0 4px}
 mark{background:var(--good-bg);color:var(--good);border-radius:3px;padding:0 2px}mark.lost{background:var(--bad-bg);color:var(--bad)}mark.rival{background:var(--chip);color:var(--ink)}
 .mark text{pointer-events:none}@media print{.proof{grid-template-columns:1fr 1fr}}
 """
@@ -209,6 +210,12 @@ def _openings(m, L=EN):
         h.append(f'<p class="note">{L("No search volume for: {list}. Run marmalade volume again after adding them.", list=e(", ".join(unsized)))}</p>')
     h.append("</div>")
     return "".join(h)
+
+
+def _rivals(m, L=EN):
+    """The rival board -> HTML, from the roster's domains kept in metrics."""
+    from . import rivals
+    return rivals.html(rivals.board(m), m["brand"], L)
 
 
 def _outreach(m, L=EN):
@@ -773,6 +780,7 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
 
     h.append(_grid(m, L))
     h.append(_openings(m, L))
+    h.append(_rivals(m, L))
     cm = m.get("map") or {}
     if len(cm.get("topics") or []) >= 2:
         shown = {r["brand"] for r in cm["rows"]}
@@ -967,7 +975,7 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
     t = m.get("traffic") or {}
     if t.get("bot_hits") or t.get("referrals"):
         from .traffic import PURPOSES
-        h.append(f'<h2>{L("AI on your site")}</h2><p class="note">{L("From your server logs, {a} to {b}: {hits} requests from AI bots, {fetches} of them fetched live because someone asked an assistant, and {visits} visits from AI answers.", a=e(_date(t["from"], L)), b=e(_date(t["to"], L)), hits=f"{t["bot_hits"]:,}", fetches=f"{t["answer_fetches"]:,}", visits=f"{t["referrals"]:,}")}{(L.sp + L("{verified} of the bot requests came from the addresses the bots' companies publish.", verified=f"{t["verified_hits"]:,}")) if t.get("verified_hits") else ""}{(L.sp + L("{fake} more used a bot\'s name from an address its company does not list: they are fake and left out.", fake=f"{t["fake_hits"]:,}")) if t.get("fake_hits") else ""}</p>')
+        h.append(f'<h2>{L("AI on your site")}</h2><p class="note">{L("From your server logs, {a} to {b}: {hits} requests from AI bots, {fetches} of them fetched live because someone asked an assistant, and {visits} visits from AI answers.", a=e(_date(t["from"], L)), b=e(_date(t["to"], L)), hits=f"{t["bot_hits"]:,}", fetches=f"{t["answer_fetches"]:,}", visits=f"{t["referrals"]:,}")}{(L.sp + L("About {goals} visitors from AI answers went on to reach a goal page within a week, an estimate from matching address and browser.", goals=f"{t['goals']:,}") + ((L.sp + L("At your own value of {value} a goal, about {total}: an estimate, not tracked sales.", value=e(m.get('currency') or '$') + f"{m['goal_value']:,.0f}", total=e(m.get('currency') or '$') + f"{t['goals'] * m['goal_value']:,.0f}")) if m.get('goal_value') else "")) if t.get("goals") and t.get("referrals") else ""}{(L.sp + L("{verified} of the bot requests came from the addresses the bots' companies publish.", verified=f"{t["verified_hits"]:,}")) if t.get("verified_hits") else ""}{(L.sp + L("{fake} more used a bot\'s name from an address its company does not list: they are fake and left out.", fake=f"{t["fake_hits"]:,}")) if t.get("fake_hits") else ""}</p>')
         if t["bots"]:
             h.append(f'<div class="card scroll"><table><tr><th>{L("AI bot")}</th><th>{L("What it does")}</th><th class="n">{L("Requests")}</th><th class="n">{L("Pages")}</th><th class="n">{L("Errors")}</th></tr>')
             for b in t["bots"][:12]:

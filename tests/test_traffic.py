@@ -305,7 +305,7 @@ class Store(Folder):
     def test_summary_on_an_empty_database(self):
         empty = {"from": "2026-11-20", "to": "2026-11-26", "days_with_data": 0, "bot_hits": 0, "referrals": 0, "bots": [],
                  "answer_fetches": 0, "verified_hits": 0, "fake_hits": 0, "top_pages": [], "assistants": [], "landing": [], "broken": [],
-                 "never_read": None}
+                 "never_read": None, "goals": 0, "goals_by": []}
         self.assertEqual(traffic.summary(self.conn, days=7, today=TODAY), empty)       # no traffic table yet
         self.assertEqual(traffic.save(self.conn, []), 0)
         self.assertEqual(traffic.summary(self.conn, days=7, today=TODAY), empty)       # the table, with nothing in it
@@ -513,3 +513,26 @@ class Hostile(Folder):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Goals(Folder):
+    def test_a_visitor_from_an_ai_answer_who_reaches_a_goal_counts_once(self):
+        log = (f'198.51.100.7 - - [24/Nov/2026:10:00:00 +0000] "GET /pricing HTTP/1.1" 200 1 "https://chatgpt.com/" "{BROWSER}"\n'
+               f'198.51.100.7 - - [26/Nov/2026:11:00:00 +0000] "GET /thank-you/ HTTP/1.1" 200 1 "-" "{BROWSER}"\n'
+               f'198.51.100.7 - - [26/Nov/2026:11:05:00 +0000] "GET /thank-you HTTP/1.1" 200 1 "-" "{BROWSER}"\n'
+               f'198.51.100.9 - - [26/Nov/2026:11:00:00 +0000] "GET /thank-you HTTP/1.1" 200 1 "-" "{BROWSER}"\n'           # never came from AI
+               f'198.51.100.8 - - [10/Nov/2026:10:00:00 +0000] "GET / HTTP/1.1" 200 1 "https://www.perplexity.ai/" "{BROWSER}"\n'
+               f'198.51.100.8 - - [26/Nov/2026:10:00:00 +0000] "GET /app/welcome HTTP/1.1" 200 1 "-" "{BROWSER}"\n')     # too late
+        rows = traffic.tally(traffic.read(self.write("a.log", log)), None, ["/thank-you", "/app/*"])
+        goals = [r for r in rows if r[1] == "goal"]
+        self.assertEqual(goals, [("2026-11-26", "goal", "ChatGPT", "/thank-you", 1, 0, 0, 0)])
+        conn = config.db(self.dir)
+        self.addCleanup(conn.close)
+        traffic.save(conn, rows)
+        s = traffic.summary(conn, today=TODAY)
+        self.assertEqual((s["goals"], s["goals_by"]), (1, [{"name": "ChatGPT", "goals": 1, "visits": 1}]))
+        self.assertIn("went on to reach a goal page", traffic.text(s))
+
+    def test_no_goals_no_rows(self):
+        log = f'198.51.100.7 - - [24/Nov/2026:10:00:00 +0000] "GET /thank-you HTTP/1.1" 200 1 "https://chatgpt.com/" "{BROWSER}"\n'
+        self.assertFalse([r for r in traffic.tally(traffic.read(self.write("a.log", log))) if r[1] == "goal"])

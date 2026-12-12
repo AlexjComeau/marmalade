@@ -222,6 +222,23 @@ Write marmalade-report.html.
 | `--md` | also write marmalade-report.md |
 | `--json` | also print the report's card as JSON, for agents: the headline, the numbers, the next steps and the file's path |
 
+### `marmalade rivals [--json]`
+
+The rival board: each competitor's share against yours, the questions where it is named most, and its pages the answers cite, new ones marked. Free.
+
+| Argument | Meaning |
+| - | - |
+| `--json` | print the result as JSON, for scripts and agents |
+
+### `marmalade outreach [--csv FILE] [--json]`
+
+The sites AI answers cite and where to be named first: each third-party site, how often its answers name you and the rival named most, and the move that fits it. Free.
+
+| Argument | Meaning |
+| - | - |
+| `--csv` `FILE` | also write the list as a CSV file |
+| `--json` | print the result as JSON, for scripts and agents |
+
 ### `marmalade proof [--json]`
 
 What your work changed: each page you marked shipped, with visibility on its questions before and since and a quote from the answers then and now, then the answers that changed for you. Free.

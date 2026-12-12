@@ -411,6 +411,8 @@ def compute(conn, cfg, days=30, today=None):
     m["grid"] = grid(scored_, cfg)
     m["openings"] = openings(m, cfg)
     m["currency"] = cfg.currency
+    m["rival_domains"] = {c.name: c.domain for c in cfg.competitors}
+    m["goal_value"] = cfg.goal_value
     m["traffic"] = traffic.summary(conn, days, today)
     m["alerts"] = alerts(m)
     m["alert_items"] = [{"code": alert_code(a), "text": a} for a in m["alerts"]]
