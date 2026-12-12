@@ -13,7 +13,7 @@ import statistics
 from pathlib import Path
 
 from .. import config, engines, metrics, overview, report
-from . import workspace
+from . import board, workspace
 
 e = html.escape
 HTML, JSON = "hq.html", "hq.json"
@@ -96,7 +96,7 @@ def collect(agency, days=30, today=None):
     median = (read[len(read) // 2] if len(read) % 2 else (read[len(read) // 2 - 1] + read[len(read) // 2]) / 2) if read else None
     moved = [r for r in active if r.get("change") is not None and not r.get("quiet")]
     return {"agency": {"name": agency.name, "contact": agency.contact, "whitelabel": agency.whitelabel},
-            "as_of": today.isoformat(), "days": days,
+            "as_of": today.isoformat(), "days": days, "board": board.collect(agency, today),
             "totals": {"clients": len(clients), "active": len(active), "paused": sum(r["status"] == "paused" for r in clients),
                        "revenue_month": revenue, "spend_month": round(spend, 4), "margin_month": round(revenue - spend, 2),
                        "monthly_cap": agency.monthly_cap, "per_client_cap": agency.per_client_cap, "cap_left": round(max(0.0, agency.monthly_cap - spend), 4),
@@ -541,6 +541,8 @@ def render(d, agency):
              "Trend is visibility on each scan day in the period.</p></section>")
 
     # Team, pipeline, economics
+    if d.get("board") and board.html_(d["board"]):
+        h.append(f'<section class="box" id="board" style="margin:0 0 16px">{board.html_(d["board"])}</section>')
     h.append('<section class="grid g2"><div class="box"><div class="bh"><h2>Team</h2><small>open now, shipped in 30 days</small></div>'
              '<table class="tbl"><thead><tr><th>Owner</th><th class="n">Clients</th><th class="n">Need attention</th><th class="n">Open</th><th class="n">Shipped</th></tr></thead><tbody>'
              + "".join(f'<tr><td>{e(o["owner"])}</td><td class="n">{o["clients"]}</td><td class="n">{o["attention"]}</td>'

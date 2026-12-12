@@ -27,7 +27,7 @@ def board(m, cfg=None, limit=3):
                 and p["winner_visibility"] - p["visibility"] >= OWN_GAP]
         owns.sort(key=lambda o: -(o["share"] - o["you"]))
         pages = [{"url": p["url"], "answers": p["answers"]} for p in (m.get("sources") or {}).get("pages") or []
-                 if dom and p["kind"] == "competitor" and score.domain(p["url"]).endswith(dom)]
+                 if dom and p["kind"] == "competitor" and (score.domain(p["url"]) == dom or score.domain(p["url"]).endswith("." + dom))]
         band = max(m["me"].get("margin") or 0, b.get("margin") or 0)
         side = "even" if abs(b["visibility"] - you) <= band else "ahead" if b["visibility"] > you else "behind"
         row = {"brand": name, "domain": dom, "visibility": b["visibility"], "answers": b["answers"], "you": you, "side": side, "owns": owns,
@@ -46,7 +46,8 @@ def text(rows, me):
         out.append(f"{r['brand']}: named in {r['visibility'] * 100:.0f}% of {r['answers']} answers ({me}: {r['you'] * 100:.0f}%), {side}.")
         if r["owns"]:
             o = r["owns"][0]
-            out.append(f"  Take first: \"{o['prompt']}\", where it leads you by {round((o['share'] - o['you']) * 100)} points.")
+            out.append(f"  Take first: \"{o['prompt']}\", where it leads you by {round((o['share'] - o['you']) * 100)} points. "
+                       f"See what its cited pages have that yours lack: marmalade why \"{o['prompt']}\"")
             out.append(f"  Owns {len(r['owns'])} question{'s' if len(r['owns']) != 1 else ''}:")
             out += [f"    {o['prompt']}  ({o['share'] * 100:.0f}% against your {o['you'] * 100:.0f}%, {o['answers']} answers)" for o in r["owns"]]
         if r["pages"]:

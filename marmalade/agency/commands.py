@@ -46,7 +46,7 @@ def handle(ctx):
         raise SystemExit(f"No {workspace.AGENCY} here." + (f" The agency workspace is {found}: run it from there, or add -C {found}." if found
                                                             else " `marmalade agency init` starts an agency workspace in this folder."))
     agency = workspace.load(root)
-    return {"add": _add, "pitch": _pitch, "deck": _deck, "prospects": _prospects, "run": _run, "hq": _hq, "monthly": _monthly, "portal": _portal, "doctor": _doctor, "schedule": _schedule}[task](args, root, agency)
+    return {"add": _add, "pitch": _pitch, "deck": _deck, "prospects": _prospects, "run": _run, "hq": _hq, "board": _board, "monthly": _monthly, "portal": _portal, "doctor": _doctor, "schedule": _schedule}[task](args, root, agency)
 
 
 def _portal(args, root, agency):
@@ -218,6 +218,17 @@ def _pitch(args, root, agency):
     if not args.target:
         raise SystemExit("Name the prospect's site: `marmalade agency pitch prospect.com`.")
     return pitch.run(args, root, agency, _how(args), _ok_to_spend)
+
+
+def _board(args, root, agency):
+    """Every active client's plan as one board, with each owner's load, free. The same board sits in HQ."""
+    from . import board
+    b = board.collect(agency)
+    if args.json:
+        print(json.dumps(b, indent=2))
+    else:
+        print(board.text(b))
+    return 0
 
 
 def _deck(args, root, agency):

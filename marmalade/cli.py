@@ -894,7 +894,7 @@ DAYS = F("--days", type=_whole(1, 3650), default=30, metavar="N", help="how many
 
 # (section, [(command, what it does, [arguments])]) in the order a new user meets them
 PASTE_ENGINES = ("chatgpt", "gemini", "perplexity", "copilot", "aimode", "overview")
-AGENCY_TASKS = ("setup", "init", "add", "pitch", "deck", "prospects", "run", "hq", "monthly", "portal", "schedule", "doctor", "demo")
+AGENCY_TASKS = ("setup", "init", "add", "pitch", "deck", "prospects", "run", "hq", "board", "monthly", "portal", "schedule", "doctor", "demo")
 
 
 def _day(v):
@@ -1089,9 +1089,9 @@ COMMANDS = [
     ("Agency", [
         ("agency", "one folder for an agency's whole AI search practice (Agency Mode). `setup` is the guided start: your brand, "
                    "your first clients and HQ. `init` writes the workspace alone, `add` sets up clients, `pitch` makes a prospect snapshot for a sales call, `deck` turns a pitch into six slides, `prospects` finds who AI leaves out in a category, "
-                   "`run` scans every client inside the spend caps, `hq` writes the agency dashboard, `monthly` writes every client's monthly report, `portal` writes a page per client to share, "
+                   "`run` scans every client inside the spend caps, `hq` writes the agency dashboard, `board` lists every client's work by stage and who carries it, `monthly` writes every client's monthly report, `portal` writes a page per client to share, "
                    "`schedule` puts `run` on a weekly timer, `doctor` checks the workspace and `demo` builds a made-up agency, free", [
-            F("task", choices=AGENCY_TASKS, metavar="TASK", help="setup, init, add, pitch, deck, prospects, run, hq, monthly, portal, schedule, doctor or demo"),
+            F("task", choices=AGENCY_TASKS, metavar="TASK", help="setup, init, add, pitch, deck, prospects, run, hq, board, monthly, portal, schedule, doctor or demo"),
             F("--price", metavar="TEXT", help="deck: the retainer to show on the last slide, such as \"$1,500 a month\""),
             F("--city", help="prospects: the town or city, for local businesses (uses the local question pack)"),
             F("--pack", choices=packs.names(), help="prospects: the question pack (default: local with --city, else saas)"),
@@ -1122,7 +1122,7 @@ COMMANDS = [
             F("--yes", action="store_true", help="add, pitch, run: the person paying has agreed to the price it prints"),
             F("--no-input", action="store_true", help="ask nothing and spend nothing; print the command to run instead. For agents and scripts"),
             F("--open", action="store_true", help="hq, pitch, demo: open the page in your browser"),
-            F("--json", action="store_true", help="hq, doctor: print JSON for an agent")]),
+            F("--json", action="store_true", help="hq, board, doctor: print JSON for an agent")]),
     ]),
 ]
 

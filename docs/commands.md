@@ -451,11 +451,11 @@ Every command, its arguments, whether it can spend, its exit codes and the MCP t
 
 ### `marmalade agency [--price TEXT] [--city CITY] [--pack {agency,app,devtool,ecommerce,local,saas}] [--check CSV] [--questions N] [--url ADDRESS] [--rotate CLIENT] [--month YYYY-MM] [--pdf] [--clients SITES] [--contact CONTACT] [--colour #RRGGBB] [--logo FILE] [--no-open] [--notify] [--at HH:MM] [--github | --launchd | --windows | --cron] [--name NAME] [--owner OWNER] [--retainer RETAINER] [--renews YYYY-MM-DD] [--engine {claude_code,codex,gemini_cli}] [--vs RIVAL] [--yes] [--no-input] [--open] [--json] TASK [TARGET]`
 
-One folder for an agency's whole AI search practice (Agency Mode). `setup` is the guided start: your brand, your first clients and HQ. `init` writes the workspace alone, `add` sets up clients, `pitch` makes a prospect snapshot for a sales call, `deck` turns a pitch into six slides, `prospects` finds who AI leaves out in a category, `run` scans every client inside the spend caps, `hq` writes the agency dashboard, `monthly` writes every client's monthly report, `portal` writes a page per client to share, `schedule` puts `run` on a weekly timer, `doctor` checks the workspace and `demo` builds a made-up agency, free.
+One folder for an agency's whole AI search practice (Agency Mode). `setup` is the guided start: your brand, your first clients and HQ. `init` writes the workspace alone, `add` sets up clients, `pitch` makes a prospect snapshot for a sales call, `deck` turns a pitch into six slides, `prospects` finds who AI leaves out in a category, `run` scans every client inside the spend caps, `hq` writes the agency dashboard, `board` lists every client's work by stage and who carries it, `monthly` writes every client's monthly report, `portal` writes a page per client to share, `schedule` puts `run` on a weekly timer, `doctor` checks the workspace and `demo` builds a made-up agency, free.
 
 | Argument | Meaning |
 | - | - |
-| `task` | setup, init, add, pitch, deck, prospects, run, hq, monthly, portal, schedule, doctor or demo |
+| `task` | setup, init, add, pitch, deck, prospects, run, hq, board, monthly, portal, schedule, doctor or demo |
 | `--price` `TEXT` | deck: the retainer to show on the last slide, such as "$1,500 a month" |
 | `--city` | prospects: the town or city, for local businesses (uses the local question pack) |
 | `--pack` | prospects: the question pack (default: local with --city, else saas) |
@@ -486,5 +486,5 @@ One folder for an agency's whole AI search practice (Agency Mode). `setup` is th
 | `--yes` | add, pitch, run: the person paying has agreed to the price it prints |
 | `--no-input` | ask nothing and spend nothing; print the command to run instead. For agents and scripts |
 | `--open` | hq, pitch, demo: open the page in your browser |
-| `--json` | hq, doctor: print JSON for an agent |
+| `--json` | hq, board, doctor: print JSON for an agent |
 
