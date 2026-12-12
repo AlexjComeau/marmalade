@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.0
 
 - `marmalade proof`: what your work changed. Each page you marked shipped, with visibility on its questions before and
   since, and a quote from an answer before and after; then the answers that changed for you, question by question.
