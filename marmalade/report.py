@@ -83,6 +83,12 @@ a{color:inherit}footer{margin-top:48px;color:var(--muted);font-size:13px}.wrap{w
 .pf-m{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.pf-m>div{display:flex;flex-direction:column}.pf-l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .pf-v{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.1}.pf-arrow{color:var(--muted);font-size:18px}
 .pf-q{border-left:3px solid var(--grid);padding:2px 0 2px 10px;font-size:13.5px}.pf-q.now{border-left-color:var(--good)}.pf-q q{display:block;margin-top:2px;color:var(--ink2)}
+.spark{display:block;margin-top:8px;width:100%;max-width:220px;height:34px}.spark-cap{font-size:11px;color:var(--muted)}.hm td.c>b{display:block;padding:7px 4px}
+.hm td.c{text-align:center;font-variant-numeric:tabular-nums;font-size:13px;padding:0;min-width:64px}.hm td.c a{display:block;padding:7px 4px;color:inherit;text-decoration:none;border-radius:6px}
+.hm td.c a:hover,.hm td.c a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.hm th.c{text-align:center;font-size:12px}.hm td.q{max-width:340px;min-width:160px;position:sticky;left:0;background:var(--surface);z-index:1}.hm td.c.few a{opacity:.5}
+.hm .lead{display:block;font-size:10.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90px;margin:0 auto}
+.hm-key{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin:8px 0 0}.hm-key i{display:inline-block;width:22px;height:12px;border-radius:3px}
+.qr:target,.qr:target+.arow{outline:2px solid var(--accent);outline-offset:-2px}
 mark{background:var(--good-bg);color:var(--good);border-radius:3px;padding:0 2px}mark.lost{background:var(--bad-bg);color:var(--bad)}mark.rival{background:var(--chip);color:var(--ink)}
 .mark text{pointer-events:none}@media print{.proof{grid-template-columns:1fr 1fr}}
 """
@@ -96,6 +102,75 @@ def _hl(text, names, cls=""):
     for n in sorted({x for x in names if x}, key=len, reverse=True):
         out = re.sub(r"(?<![\w-])(%s)(?![\w-])" % re.escape(e(n)), lambda mo: f'<mark{" class=" + chr(34) + cls + chr(34) if cls else ""}>{mo.group(1)}</mark>', out, flags=re.I)
     return out
+
+
+def _qid(prompt, country=None):
+    """A stable id for a question's row in the Questions table, so the heatmap can link to it."""
+    import hashlib
+    return "q-" + hashlib.sha1(f"{prompt}|{country or ''}".encode("utf-8")).hexdigest()[:10]
+
+
+def _heat(v):
+    """A cell's background for a share v: the accent at a strength that steps with v, so 0% is plain."""
+    return "" if not v else f"background:color-mix(in srgb,var(--accent) {round(8 + v * 62)}%,transparent)"
+
+
+def _spark(values, label=""):
+    """A small line of `values` (shares, None for a missing day) with the last point marked -> inline SVG, or "" under 3 points."""
+    pts = [(i, v) for i, v in enumerate(values) if v is not None]
+    if len(pts) < 3:
+        return ""
+    W, H, P = 220, 34, 3
+    lo, hi = min(v for _, v in pts), max(v for _, v in pts)
+    if hi - lo < 0.10:                                  # at least ten points tall, so a small wobble stays small
+        mid = (hi + lo) / 2
+        lo, hi = max(0.0, mid - 0.05), max(0.0, mid - 0.05) + 0.10
+    span = hi - lo
+    x = lambda i: P + (W - 2 * P) * i / max(1, len(values) - 1)
+    y = lambda v: H - P - (H - 2 * P) * (v - lo) / span
+    line = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in pts)
+    area = f"{x(pts[0][0]):.1f},{H} {line} {x(pts[-1][0]):.1f},{H}"
+    li, lv = pts[-1]
+    return (f'<svg class="spark" viewBox="0 0 {W} {H}" preserveAspectRatio="none" role="img" aria-label="{e(label)}">'
+            f'<polygon points="{area}" fill="var(--accent)" opacity=".12"/><polyline points="{line}" fill="none" stroke="var(--accent)" stroke-width="2" '
+            f'vector-effect="non-scaling-stroke" stroke-linejoin="round"/><circle cx="{x(li):.1f}" cy="{y(lv):.1f}" r="3" fill="var(--accent)"/></svg>')
+
+
+def _grid(m, L=EN):
+    """Each question against each engine, coloured by how often that engine names you -> HTML, or "" with one engine
+    or one question. A cell links to the question's answers further down."""
+    g = m.get("grid") or {}
+    rows, engs = g.get("rows") or [], g.get("engines") or []
+    if len(rows) < 2 or len(engs) < 2:
+        return ""
+    label = lambda x: ENGINES.get(x, {}).get("label", x)
+    me, several = m["brand"], len({r["country"] for r in rows}) > 1
+    h = [f'<h2>{L("Where AI names you")}</h2><p class="note">{L("Each question on each engine: the share of its answers that name you. The darker the cell, the more often you are named. The small name under each share is the brand that engine names most for that question. Pale cells rest on fewer than 5 answers. A cell jumps to that question and opens its answers.")}</p>'
+         f'<div class="card scroll"><table class="hm"><tr><th>{L("Question")}</th>' + "".join(f'<th class="c">{e(label(x))}</th>' for x in engs) + f'<th class="c">{L("All")}</th></tr>']
+    for r in rows:
+        cells = []
+        for x in engs:
+            c = r["cells"].get(x)
+            if not c:
+                cells.append('<td class="c note">-</td>')
+                continue
+            lead = c.get("leader")
+            tip = L("{engine}: named you in {named} of {answers}", engine=label(x), named=c["named"], answers=L.n(c["n"], "answer")) + (
+                ". " + L("Named most: {brand}", brand=lead) if lead else "")
+            sub_ = f'<span class="lead">{e(L("you") if lead == me else lead)}</span>' if lead else ""
+            cells.append(f'<td class="c{" few" if c["n"] < 5 else ""}" style="{_heat(c["visibility"])}"><a href="#{_qid(r["prompt"], r["country"] if several else None)}" title="{e(tip)}">{pct(c["visibility"])}{sub_}</a></td>')
+        q = e(r["prompt"]) + (f' <span class="chip">{e(r["country"])}</span>' if several else "")
+        h.append(f'<tr><td class="q wrap">{q}<div class="note">{e(r["topic"])}</div></td>{"".join(cells)}<td class="c" style="{_heat(r["visibility"])}"><b>{pct(r["visibility"])}</b></td></tr>')
+    key = "".join(f'<i style="{_heat(v) or "border:1px solid var(--grid)"}"></i>{pct(v)}' for v in (0, .25, .5, .75, 1))
+    h.append(f'</table><div class="hm-key">{L("Named in")} {key}</div></div>' + GRID_JS)
+    return "".join(h)
+
+
+# A heatmap link lands on its question: the filters are cleared if they hide it, and its answers open.
+GRID_JS = """<script>(function(){function go(){var id=location.hash.slice(1);if(id.indexOf('q-')!==0)return;var r=document.getElementById(id);if(!r)return;
+if(r.classList.contains('hide')){var b=document.getElementById('reset');if(b)b.click()}var a=r.nextElementSibling;
+if(a&&a.classList.contains('arow')){var d=a.querySelector('details');if(d)d.open=true}r.scrollIntoView({block:'start'})}
+window.addEventListener('hashchange',go);go()})();</script>"""
 
 
 def _proof(m, L=EN):
@@ -574,7 +649,7 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
     position = (f'<div class="v quiet">{L("not named in this period") if before.get("position") is not None else L("not named yet")}</div>' if me["position"] is None
                 else f'<div class="v">{me["position"]:.1f}</div>')
     h.append('<div class="tiles">'
-             f'<div class="card tile"><div class="k">{L("Visibility")}</div><div class="v">{pct(me["visibility"])}{band}</div><div class="d">{L("of answers name you")}</div>{_delta(me["visibility"], before.get("visibility"), noise=noise, L=L)}{overlap}</div>'
+             f'<div class="card tile"><div class="k">{L("Visibility")}</div><div class="v">{pct(me["visibility"])}{band}</div><div class="d">{L("of answers name you")}</div>{_delta(me["visibility"], before.get("visibility"), noise=noise, L=L)}{overlap}{_spark([r.get(m["brand"]) for r in m.get("trend") or []], L("Your share of answers, by scan day"))}{('<div class="spark-cap">' + L("Your share over the last {n} scans", n=len(m["trend"])) + "</div>") if len(m.get("trend") or []) >= 3 else ""}</div>'
              f'<div class="card tile"><div class="k">{L("Citation share")}</div><div class="v">{pct(me["citation"])}</div><div class="d">{L("of answers cite your site")}</div>{_delta(me["citation"], before.get("citation"), L=L)}</div>'
              + (f'<div class="card tile"><div class="k">{L("Average position")}</div>{position}<div class="d">{L("among tracked brands, when named")}</div>{_delta(me["position"], before.get("position"), True, False, L=L)}</div>'
                 if m.get("rivals_n", 1) else _also_tile(m, L)) + '</div>')
@@ -640,6 +715,7 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
                            for v in [demand_["brands"].get(s["brand"].lower())] if v is not None)
         h.append(f'<p class="note" style="margin-top:8px">{L("Times a month each name is searched in AI tools: {list}. A name that is also an ordinary word counts every use of the word.", list=listed)} {_demand_note(demand_, L)}</p>')
 
+    h.append(_grid(m, L))
     cm = m.get("map") or {}
     if len(cm.get("topics") or []) >= 2:
         shown = {r["brand"] for r in cm["rows"]}
@@ -744,7 +820,7 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
         cards = [a for a in latest.get(p["prompt"]) or [] if not several or a.get("country") in (None, p.get("country"))]
         tags = (f' data-topic="{e(p["topic"])}" data-persona="{e(p.get("persona") or "")}" data-engines="{e(" ".join(sorted({a["engine"] for a in cards})))}"'
                 + (f' data-country="{e(p["country"])}"' if several and p.get("country") else ""))
-        h.append(f'<tr class="qr{" q" if read else ""}"{tags}><td class="wrap">{e(p["prompt"])}{flag(p.get("country"))}{chip}</td><td class="topic">{e(p["topic"])}</td><td class="n">{pct(p["visibility"])}</td>'
+        h.append(f'<tr class="qr{" q" if read else ""}" id="{_qid(p["prompt"], p.get("country") if several else None)}"{tags}><td class="wrap">{e(p["prompt"])}{flag(p.get("country"))}{chip}</td><td class="topic">{e(p["topic"])}</td><td class="n">{pct(p["visibility"])}</td>'
                  f'<td class="n">{pct(p["citation"])}</td><td class="who">{_who(p, L)}</td></tr>' + (f'<tr class="arow"><td colspan="5">{read}</td></tr>' if read else ""))
     h.append("</table></div>" + (FILTER_JS if len(m["prompts"]) > 1 else ""))
 

@@ -82,7 +82,8 @@ def _brand_stats(answers, b):
 def grid(answers, cfg):
     """Each question against each engine -> {"engines", "rows": [{"prompt", "country", "topic", "visibility", "cells":
     {engine: {"n", "named", "visibility", "leader"}}}]}, questions ordered as marmalade.toml lists them. A cell's
-    "leader" is the brand named most in that cell's answers, yours included."""
+    "leader" is the brand named most in that cell's answers: yours when you tie for most, none when rivals tie or the
+    cell holds fewer than 3 answers."""
     me = cfg.brand.name
     cells, eng = defaultdict(lambda: {"n": 0, "named": 0, "names": Counter()}), set()
     for a in answers:
@@ -95,8 +96,10 @@ def grid(answers, cfg):
     rows = {}
     for (prompt, country, engine), c in cells.items():
         r = rows.setdefault((prompt, country), {"prompt": prompt, "country": country, "topic": "", "cells": {}, "n": 0, "named": 0})
-        lead = c["names"].most_common(1)
-        r["cells"][engine] = {"n": c["n"], "named": c["named"], "visibility": c["named"] / c["n"], "leader": lead[0][0] if lead else None}
+        top = c["names"].most_common()
+        best = [n for n, k in top if k == top[0][1]] if top else []
+        leader = None if c["n"] < 3 or not best else me if me in best else best[0] if len(best) == 1 else None   # a tie between rivals names none
+        r["cells"][engine] = {"n": c["n"], "named": c["named"], "visibility": c["named"] / c["n"], "leader": leader}
         r["n"] += c["n"]
         r["named"] += c["named"]
     topics = {(a["prompt"], a["country"]): a["topic"] for a in answers}
