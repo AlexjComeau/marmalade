@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.16.0
 
 - `marmalade traffic` checks each AI bot against the addresses its company publishes (OpenAI, Anthropic, Perplexity,
   Mistral, DuckDuckGo, Common Crawl). A request from a listed address is verified; one that uses a bot's name from
