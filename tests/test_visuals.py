@@ -31,7 +31,7 @@ class Visuals(unittest.TestCase):
     def test_every_heatmap_cell_links_to_a_question_row(self):
         self.assertIn("Where AI names you", self.page)
         targets = set(re.findall(r'<a href="#(q-[0-9a-f]{10})"', self.page))
-        rows = set(re.findall(r'<tr class="qr[^"]*" id="(q-[0-9a-f]{10})"', self.page))
+        rows = set(re.findall(r'<tr class="qr[^>]* id="(q-[0-9a-f]{10})"', self.page))
         self.assertTrue(targets)
         self.assertLessEqual(targets, rows)
 

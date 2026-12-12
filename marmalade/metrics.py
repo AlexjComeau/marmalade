@@ -79,6 +79,29 @@ def _brand_stats(answers, b):
             "toned": len(tones), "positive": sum(1 for t in tones if t == "positive") / len(tones) if tones else None}
 
 
+def openings(m, cfg):
+    """The topics where you trail the brand named most, biggest first -> [{"topic", "answers", "visibility", "leader",
+    "leader_visibility", "gap", "searches", "missed", "worth"}]. "searches" is the topic's AI searches a month from the
+    last `marmalade volume` (None without one); "missed" is searches times the gap, the searches a month where the
+    leader's share of answers runs ahead of yours; "worth" is missed times [report] search_value, when one is set.
+    Long questions rarely carry a search volume of their own, so openings are sized by topic."""
+    vol = (m.get("demand") or {}).get("topics") or {}
+    out = []
+    for t in m.get("topics") or []:
+        if t["leader"] in (None, m["brand"]) or t["answers"] < 3:
+            continue
+        gap = max(0.0, (t["leader_visibility"] or 0) - t["visibility"])
+        if gap <= 0:
+            continue
+        v = vol.get(t["topic"].lower()) if vol else None
+        missed = round(v * gap) if v is not None else None
+        out.append({"topic": t["topic"], "answers": t["answers"], "visibility": t["visibility"], "leader": t["leader"],
+                    "leader_visibility": t["leader_visibility"], "gap": gap, "searches": v, "missed": missed,
+                    "worth": round(missed * cfg.search_value, 2) if missed is not None and cfg.search_value else None})
+    out.sort(key=lambda o: (-(o["missed"] if o["missed"] is not None else -1), -o["gap"], o["topic"]))
+    return out
+
+
 def grid(answers, cfg):
     """Each question against each engine -> {"engines", "rows": [{"prompt", "country", "topic", "visibility", "cells":
     {engine: {"n", "named", "visibility", "leader"}}}]}, questions ordered as marmalade.toml lists them. A cell's
@@ -386,6 +409,8 @@ def compute(conn, cfg, days=30, today=None):
     m["demand"] = demand.stored(conn)
     m["proof"] = proof.compute(conn, cfg, today)
     m["grid"] = grid(scored_, cfg)
+    m["openings"] = openings(m, cfg)
+    m["currency"] = cfg.currency
     m["traffic"] = traffic.summary(conn, days, today)
     m["alerts"] = alerts(m)
     m["alert_items"] = [{"code": alert_code(a), "text": a} for a in m["alerts"]]

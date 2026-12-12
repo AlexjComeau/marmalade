@@ -45,6 +45,8 @@ judge = true                 # grade each answer with Jev, a model that checks w
 url = ""                     # where you publish the report, if anywhere: the Slack message links to it
 title = ""                   # a line under the report's heading, such as "Prepared for Acme by Bright Agency"; `marmalade overview` shows it too
 language = ""                # the report's own language: en, es, fr, de, pt, ja or zh. Empty means the [scan] language above
+search_value = 0             # optional: what one AI search on your topics is worth to you, so the report sizes openings in money
+currency = "$"               # the sign for search_value
 
 # For the engines asked through Treg (treg.to): the apps buyers use. Your key goes in .env, not here.
 [treg]
@@ -118,6 +120,8 @@ class Config:
     report_url: str = ""             # where the report is published, for the link in the Slack message
     report_title: str = ""           # a line under the report's heading, such as the client's name; the overview shows it too
     report_language: str = "en"      # the language of the report's labels and sentences: [report] language, else `language`
+    search_value: float = 0.0        # [report] search_value: what one AI search on your topics is worth, to size openings in money
+    currency: str = "$"              # [report] currency: the sign shown with search_value
     niche: list = field(default_factory=list)   # what buyers in your niche write ("Shopify"): the report splits the numbers by it
     router: dict = field(default_factory=dict)  # [router]: base_url, key_env, search, est, for the engines named api:MODEL
 
@@ -319,6 +323,8 @@ def load(root="."):
                   max(1, min(5, _number(scan, "repeats", "[scan] repeats", 1, int))), _bool(scan, "search_queries", "[scan] search_queries", False),
                   judge=_bool(scan, "judge", "[scan] judge", True), report_url=_str(_table(d, "report"), "url", "[report] url"),
                   report_title=_str(_table(d, "report"), "title", "[report] title")[:120],
+                  search_value=max(0.0, _number(_table(d, "report"), "search_value", "[report] search_value", 0.0)),
+                  currency=(_str(_table(d, "report"), "currency", "[report] currency") or "$")[:4],
                   report_language=(_str(_table(d, "report"), "language", "[report] language") or _str(scan, "language", "[scan] language", "en") or "en").strip().lower()[:8],
                   niche=[b["niche"].strip()] if isinstance(b.get("niche"), str) and b["niche"].strip() else _strings(b.get("niche") or None, "[brand] niche"),
                   router=router)

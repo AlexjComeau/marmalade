@@ -60,6 +60,8 @@ After you add a competitor or an alias, `marmalade rescore` re-reads every store
 | `url` | `""` | Where you publish the report, if anywhere. The Slack message links to it |
 | `title` | `""` | A line under the report's heading, such as the client's name. `marmalade overview` labels the client with it |
 | `language` | `""` | The language of the report's labels and sentences: `en`, `es`, `fr`, `de`, `pt`, `ja` or `zh`. Empty means `[scan] language`, so a project that asks in French gets a French report. Answers, your questions and the plan's actions stay as they are |
+| `search_value` | `0` | Optional: what one AI search on your topics is worth to you, such as the value of a customer times the share of searchers who become one (a $2,000 customer at 1 in 1,000 gives `2`). With search volume from `marmalade volume`, the report's "Openings, by size" shows each topic's searches at stake times this number, to rank openings, not as revenue. A negative number counts as 0 |
+| `currency` | `"$"` | The sign shown with `search_value` |
 
 ### `[router]` (optional)
 

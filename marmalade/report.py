@@ -176,6 +176,41 @@ if(a&&a.classList.contains('arow')){var d=a.querySelector('details');if(d)d.open
 window.addEventListener('hashchange',go);go()})();</script>"""
 
 
+def _openings(m, L=EN):
+    """The topics where you trail the brand named most, sized by AI searches when `marmalade volume` has run -> HTML."""
+    rows = m.get("openings") or []
+    if not rows:
+        return ""
+    sized = any(o["searches"] is not None for o in rows)
+    money = any(o["worth"] is not None for o in rows)
+    cur = e(m.get("currency") or "$")
+    note = (L("Topics where another brand is named more often than you. AI searches a month is how often people ask AI tools about the topic's name, from the last `marmalade volume`. Searches at stake is that number times the gap between the leader's share of answers and yours: the size of the gap, not traffic you lost.")
+            if sized else L("Topics where another brand is named more often than you, biggest gap first. Run `marmalade volume` (about a cent) to size each one by how often people ask AI about it."))
+    if money:
+        note += L.sp + L("The last column is searches at stake times the value you set for one search in marmalade.toml ([report] search_value): a way to rank openings, not revenue.")
+    note = note.replace("`marmalade volume`", "<code>marmalade volume</code>")
+    h = [f'<h2>{L("Openings, by size")}</h2><p class="note">{note}</p><div class="card scroll"><table><tr><th>{L("Topic")}</th><th class="n">{L("Answers")}</th>'
+         + (f'<th class="n">{L("AI searches a month")}</th>' if sized else "") + f'<th class="n">{L("You")}</th><th>{L("Named most")}</th>'
+         + (f'<th class="n">{L("Searches at stake")}</th>' if sized else f'<th class="n">{L("Gap")}</th>')
+         + (f'<th class="n">{L("At stake × your value")}</th>' if money else "") + "</tr>"]
+    num = lambda v: "-" if v is None else f"{v:,}"
+    for o in rows[:8]:
+        worth = "-" if o["worth"] is None else f"{cur}{o['worth']:,.0f}"
+        few = f' <span class="chip">{L("few answers")}</span>' if o["answers"] < 10 else ""
+        h.append(f'<tr><td>{e(o["topic"])}{few}</td><td class="n">{o["answers"]}</td>' + (f'<td class="n">{num(o["searches"])}</td>' if sized else "")
+                 + f'<td class="n">{pct(o["visibility"])}</td><td>{e(o["leader"])} <span class="note">{pct(o["leader_visibility"])}</span></td>'
+                 + (f'<td class="n"><b>{num(o["missed"])}</b></td>' if sized else f'<td class="n">{round(o["gap"] * 100)} {L("points")}</td>')
+                 + (f'<td class="n">{worth}</td>' if money else "") + "</tr>")
+    h.append("</table>")
+    if len(rows) > 8:
+        h.append(f'<p class="note">{L("And {n} more topics.", n=len(rows) - 8)}</p>')
+    unsized = [o["topic"] for o in rows if sized and o["searches"] is None]
+    if unsized:
+        h.append(f'<p class="note">{L("No search volume for: {list}. Run marmalade volume again after adding them.", list=e(", ".join(unsized)))}</p>')
+    h.append("</div>")
+    return "".join(h)
+
+
 def _proof(m, L=EN):
     """What the shipped work changed, as cards, then the answers that changed for you -> HTML, or "" with nothing to show."""
     p = m.get("proof") or {}
@@ -719,6 +754,7 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
         h.append(f'<p class="note" style="margin-top:8px">{L("Times a month each name is searched in AI tools: {list}. A name that is also an ordinary word counts every use of the word.", list=listed)} {_demand_note(demand_, L)}</p>')
 
     h.append(_grid(m, L))
+    h.append(_openings(m, L))
     cm = m.get("map") or {}
     if len(cm.get("topics") or []) >= 2:
         shown = {r["brand"] for r in cm["rows"]}
@@ -823,7 +859,7 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
         cards = [a for a in latest.get(p["prompt"]) or [] if not several or a.get("country") in (None, p.get("country"))]
         tags = (f' data-topic="{e(p["topic"])}" data-persona="{e(p.get("persona") or "")}" data-engines="{e(" ".join(sorted({a["engine"] for a in cards})))}"'
                 + (f' data-country="{e(p["country"])}"' if several and p.get("country") else ""))
-        h.append(f'<tr class="qr{" q" if read else ""}" id="{_qid(p["prompt"], p.get("country") if several else None)}"{tags}><td class="wrap">{e(p["prompt"])}{flag(p.get("country"))}{chip}</td><td class="topic">{e(p["topic"])}</td><td class="n">{pct(p["visibility"])}</td>'
+        h.append(f'<tr class="qr{" q" if read else ""}"{tags} id="{_qid(p["prompt"], p.get("country") if several else None)}"><td class="wrap">{e(p["prompt"])}{flag(p.get("country"))}{chip}</td><td class="topic">{e(p["topic"])}</td><td class="n">{pct(p["visibility"])}</td>'
                  f'<td class="n">{pct(p["citation"])}</td><td class="who">{_who(p, L)}</td></tr>' + (f'<tr class="arow"><td colspan="5">{read}</td></tr>' if read else ""))
     h.append("</table></div>" + (FILTER_JS if len(m["prompts"]) > 1 else ""))
 
