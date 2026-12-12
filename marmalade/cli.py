@@ -961,8 +961,9 @@ COMMANDS = [
         ("volume", "how often people ask AI tools about your topics and the brands you track (one paid call, about a cent)", [
             F("--country", metavar="CC", help="the country to ask about, as two letters (default: country under [scan]). Volumes are per country: the questions asked in that country go with your topics and brands, and a run replaces the last one"),
             F("--dry-run", action="store_true", help="show the price and ask nothing"), JSON]),
-        ("traffic", "which AI bots read your site and how many people arrive from AI answers, from your server logs. It is free, and with no log files it shows what is already stored", [
+        ("traffic", "which AI bots read your site and how many people arrive from AI answers, from your server logs. Each bot whose company publishes its addresses is checked against them, so a fake GPTBot is caught, and the pages in your sitemap that no AI bot read are listed. It is free, and with no log files it shows what is already stored", [
             F("logs", nargs="*", metavar="LOG", help="access log files to read. Formats: nginx, Apache or Caddy, JSON lines (Vercel, Cloudflare, Netlify) or CSV, and .gz is fine. Pass every file that covers a day in one go, rotated ones too, such as access.log*. Importing a file again never counts it twice"),
+            F("--no-verify", action="store_true", help="do not check bots against the addresses their companies publish (no lists are fetched)"),
             DAYS, JSON]),
         ("audit", "the site audit: check whether AI bots can read your site. It looks at robots.txt, your CDN or firewall, llms.txt, the sitemap, text without JavaScript, "
                   "structured data and, for a site with docs, Markdown that coding agents can read. In a project, it also checks that the pages of yours that AI answers "
@@ -1538,13 +1539,21 @@ def _cmd_traffic(ctx):
         if missing:
             raise SystemExit(f"No such file: {', '.join(missing)}.")
         try:
-            rows = traffic.tally(traffic.read(args.logs))
+            for f in args.logs:                 # every file readable before anything is fetched
+                open(f, "rb").close()
+            ranges = {} if args.no_verify else traffic.load_ranges(conn)
+            rows = traffic.tally(traffic.read(args.logs), ranges)
         except OSError as e:
             raise SystemExit(f"Could not read {e.filename or 'a log file'}: {e.strerror or e}. Server logs are often readable "
                              "only by root. Copy them somewhere you can read, then run this on the copies: "
                              'sudo cp /var/log/nginx/access.log* ~/ai-logs/ && sudo chown "$USER" ~/ai-logs/*')
         days_written = traffic.save(conn, rows)
-        print(f"Read {_plural(len(args.logs), 'log file')}. AI activity on {_plural(days_written, 'day')} is stored.", file=sys.stderr if args.json else sys.stdout)
+        out = sys.stderr if args.json else sys.stdout
+        print(f"Read {_plural(len(args.logs), 'log file')}. AI activity on {_plural(days_written, 'day')} is stored.", file=out)
+        if not args.no_verify and not ranges:
+            print("The bots' address lists could not be fetched, so no bot was checked this time.", file=out)
+        if getattr(rows, "note", None):
+            print(rows.note, file=out)
     s_ = traffic.summary(conn, args.days)
     _say(args, s_, traffic.text(s_))
     return 0

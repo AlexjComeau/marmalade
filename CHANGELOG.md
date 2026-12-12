@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- `marmalade traffic` checks each AI bot against the addresses its company publishes (OpenAI, Anthropic, Perplexity,
+  Mistral, DuckDuckGo, Common Crawl). A request from a listed address is verified; one that uses a bot's name from
+  any other address is fake and left out of every count. The client address is read from access logs and from the
+  usual JSON and CSV fields. When no request matches at all (a log that records a proxy's address), nothing is
+  called fake and the readout says why. `--no-verify` skips the check.
+- `marmalade traffic`, the report and `get_ai_traffic` list the pages in your sitemap that no AI bot read.
+- Amzn-SearchBot and Amzn-User are recognised.
+
 ## 0.15.0
 
 - `marmalade gate`: a check for every pull request. It runs the free site audit, and in a project with stored answers

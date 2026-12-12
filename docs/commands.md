@@ -122,13 +122,14 @@ How often people ask AI tools about your topics and the brands you track (one pa
 | `--dry-run` | show the price and ask nothing |
 | `--json` | print the result as JSON, for scripts and agents |
 
-### `marmalade traffic [--days N] [--json] [LOG ...]`
+### `marmalade traffic [--no-verify] [--days N] [--json] [LOG ...]`
 
-Which AI bots read your site and how many people arrive from AI answers, from your server logs. It is free, and with no log files it shows what is already stored.
+Which AI bots read your site and how many people arrive from AI answers, from your server logs. Each bot whose company publishes its addresses is checked against them, so a fake GPTBot is caught, and the pages in your sitemap that no AI bot read are listed. It is free, and with no log files it shows what is already stored.
 
 | Argument | Meaning |
 | - | - |
 | `logs` | access log files to read. Formats: nginx, Apache or Caddy, JSON lines (Vercel, Cloudflare, Netlify) or CSV, and .gz is fine. Pass every file that covers a day in one go, rotated ones too, such as access.log*. Importing a file again never counts it twice |
+| `--no-verify` | do not check bots against the addresses their companies publish (no lists are fetched) |
 | `--days` `N` | how many days of answers to read (default 30) |
 | `--json` | print the result as JSON, for scripts and agents |
 

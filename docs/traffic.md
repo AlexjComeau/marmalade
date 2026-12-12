@@ -13,8 +13,8 @@ It counts three things.
 
 | What | Who | What it means |
 | - | - | - |
-| Live fetches | ChatGPT-User, Claude-User, Perplexity-User, MistralAI-User, DuckAssistBot | An assistant read your page because a person asked it something, just now. The strongest signal there is |
-| Search bots | OAI-SearchBot, Claude-SearchBot, PerplexityBot | Building the index an assistant searches before it answers |
+| Live fetches | ChatGPT-User, Claude-User, Perplexity-User, MistralAI-User, DuckAssistBot, Amzn-User | An assistant read your page because a person asked it something, just now. The strongest signal there is |
+| Search bots | OAI-SearchBot, Claude-SearchBot, PerplexityBot, Amzn-SearchBot | Building the index an assistant searches before it answers |
 | Training bots | GPTBot, ClaudeBot, CCBot, Bytespider, Amazonbot, Meta and others | Collecting pages to train models |
 
 And one more: **visits from AI answers**, people who clicked a link in ChatGPT, Perplexity, Gemini,
@@ -24,6 +24,36 @@ which ChatGPT adds to the links it cites.
 The report gains a section with the bots, the pages they read most, the pages where they got errors
 (a page an assistant keeps asking for and cannot get is worth fixing first), and the pages people
 land on from AI answers. Agents can read the same data with the `get_ai_traffic` tool ([agent.md](agent.md)).
+
+## Real bots and fake ones
+
+Anyone can send "GPTBot" as their user agent. So when your log holds each visitor's address, Marmalade checks
+every bot whose company publishes its addresses against that company's own list:
+
+| Company | Bots checked | List |
+| - | - | - |
+| OpenAI | GPTBot, OAI-SearchBot, ChatGPT-User | [gptbot.json](https://openai.com/gptbot.json), [searchbot.json](https://openai.com/searchbot.json), [chatgpt-user.json](https://openai.com/chatgpt-user.json) |
+| Anthropic | ClaudeBot, Claude-SearchBot, Claude-User | [bots.json](https://claude.com/crawling/bots.json) |
+| Perplexity | PerplexityBot, Perplexity-User | [perplexitybot.json](https://www.perplexity.ai/perplexitybot.json), [perplexity-user.json](https://www.perplexity.ai/perplexity-user.json) |
+| Mistral | MistralAI-User | [mistralai-user-ips.json](https://mistral.ai/mistralai-user-ips.json) |
+| DuckDuckGo | DuckAssistBot | [duckassistbot.json](https://duckduckgo.com/duckassistbot.json) |
+| Common Crawl | CCBot | [ccbot.json](https://index.commoncrawl.org/ccbot.json) |
+
+A request from a listed address is **verified**. One from any other public address is **fake**: it is left out of
+every count and shown on its own, so a scraper wearing GPTBot's name does not inflate your numbers or your error
+list. Amazon, Meta, ByteDance and Cohere publish no list a program can read, so their bots are counted from
+what the request says (`-` in the table). The lists are fetched when you import a log and kept for a week;
+`--no-verify` skips them.
+
+If no request at all matches its company's list, the usual cause is a log that records your proxy's or CDN's
+address instead of the visitor's. Marmalade then calls nothing fake and says so. Log the real client address
+(`X-Forwarded-For`, or `CF-Connecting-IP` behind Cloudflare) to get the check.
+
+## Pages no AI bot has read
+
+When the site audit (`marmalade audit`) has read your sitemap, `traffic` also lists the sitemap's pages that no AI
+bot asked for in the period. A page no bot has read cannot be cited from what the bots know; check that it is
+linked, in the sitemap the bots read, and not blocked.
 
 ## Where to get your logs
 
@@ -48,8 +78,8 @@ can read them first.
 
 ## Things to know
 
-- **A user agent can be faked.** These figures count what the log says. They do not check that a request
-  from "GPTBot" really came from OpenAI's addresses.
+- **A user agent can be faked.** Bots from the six companies above are checked against their addresses when the
+  log has them. The others, and every referrer, are counted from what the request says.
 - **A CDN hides cached hits.** If a CDN serves a page from its cache, your server never sees the request.
   The CDN's own logs, where you have them, are the complete picture.
 - **Blocked bots still show up.** A bot your site turns away is counted with its errors. If a robots

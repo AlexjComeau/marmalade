@@ -4,15 +4,18 @@ try:
     import tidy  # noqa: F401  (the run's temporary folders are removed when it ends)
 except ImportError:                     # run as tests.test_x from the top folder
     from tests import tidy  # noqa: F401
+import contextlib
 import datetime
 import gzip
+import io
 import json
 import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from marmalade import config, traffic
+from marmalade import cli, config, traffic
 
 BROWSER = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 GPTBOT = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.1; +https://openai.com/gptbot"
@@ -52,7 +55,8 @@ class Folder(unittest.TestCase):
         return path
 
     def records(self, name, text, packed=False):
-        return list(traffic.read(self.write(name, text, packed)))
+        """The records read, without the client address: the Address tests check that."""
+        return [{k: v for k, v in r.items() if k != "ip"} for r in traffic.read(self.write(name, text, packed))]
 
 
 class Formats(Folder):
@@ -219,8 +223,8 @@ class Classify(unittest.TestCase):
     def test_a_redirect_is_not_a_second_visit(self):
         hops = [rec("/pricing", BROWSER, "https://chatgpt.com/", status=301), rec("/pricing/", BROWSER, "https://chatgpt.com/"),
                 rec("/old", BROWSER, "https://chatgpt.com/", status=304)]
-        self.assertEqual(traffic.tally(hops), [("2026-11-26", "referral", "ChatGPT", "/old", 1, 0),
-                                               ("2026-11-26", "referral", "ChatGPT", "/pricing/", 1, 0)])
+        self.assertEqual(traffic.tally(hops), [("2026-11-26", "referral", "ChatGPT", "/old", 1, 0, 0, 0),
+                                               ("2026-11-26", "referral", "ChatGPT", "/pricing/", 1, 0, 0, 0)])
 
     def test_parts_of_a_page_are_not_visits(self):
         self.assertIsNone(traffic.classify(rec("/static/app.css", BROWSER, "https://chatgpt.com/")))
@@ -234,11 +238,11 @@ class Tally(unittest.TestCase):
         records = [rec("/a", GPTBOT, status=s) for s in (200, 404, 500, 301, None)]
         records += [rec("/a", BROWSER, "https://chatgpt.com/", status=404), rec("/a", GPTBOT, day="2026-11-25"),
                     rec("/a", BROWSER, "https://www.google.com/"), rec("/a", GOOGLEBOT)]
-        self.assertEqual(traffic.tally(records), [("2026-11-25", "bot", "GPTBot", "/a", 1, 0), ("2026-11-26", "bot", "GPTBot", "/a", 5, 2),
-                                                  ("2026-11-26", "referral", "ChatGPT", "/a", 1, 1)])
+        self.assertEqual(traffic.tally(records), [("2026-11-25", "bot", "GPTBot", "/a", 1, 0, 0, 0), ("2026-11-26", "bot", "GPTBot", "/a", 5, 2, 0, 0),
+                                                  ("2026-11-26", "referral", "ChatGPT", "/a", 1, 1, 0, 0)])
 
     def test_tally_streams(self):
-        self.assertEqual(traffic.tally(iter([rec("/a", GPTBOT)] * 3)), [("2026-11-26", "bot", "GPTBot", "/a", 3, 0)])
+        self.assertEqual(traffic.tally(iter([rec("/a", GPTBOT)] * 3)), [("2026-11-26", "bot", "GPTBot", "/a", 3, 0, 0, 0)])
 
 
 LOG = (line("/pricing", GPTBOT) * 3 + line("/old", GPTBOT, status=404) * 2 + line("/pricing", CLAUDEBOT)
@@ -300,7 +304,8 @@ class Store(Folder):
 
     def test_summary_on_an_empty_database(self):
         empty = {"from": "2026-11-20", "to": "2026-11-26", "days_with_data": 0, "bot_hits": 0, "referrals": 0, "bots": [],
-                 "answer_fetches": 0, "top_pages": [], "assistants": [], "landing": [], "broken": []}
+                 "answer_fetches": 0, "verified_hits": 0, "fake_hits": 0, "top_pages": [], "assistants": [], "landing": [], "broken": [],
+                 "never_read": None}
         self.assertEqual(traffic.summary(self.conn, days=7, today=TODAY), empty)       # no traffic table yet
         self.assertEqual(traffic.save(self.conn, []), 0)
         self.assertEqual(traffic.summary(self.conn, days=7, today=TODAY), empty)       # the table, with nothing in it
@@ -315,10 +320,10 @@ class Store(Folder):
         s = traffic.summary(self.conn, days=30, today=TODAY)
         self.assertEqual((s["from"], s["to"], s["days_with_data"]), ("2026-10-28", "2026-11-26", 2))
         self.assertEqual((s["bot_hits"], s["referrals"], s["answer_fetches"]), (10, 4, 2))
-        self.assertEqual(s["bots"], [{"name": "GPTBot", "owner": "OpenAI", "purpose": "training", "hits": 6, "errors": 2, "pages": 3},
-                                     {"name": "ChatGPT-User", "owner": "OpenAI", "purpose": "answer", "hits": 2, "errors": 0, "pages": 1},
-                                     {"name": "ClaudeBot", "owner": "Anthropic", "purpose": "training", "hits": 1, "errors": 0, "pages": 1},
-                                     {"name": "OAI-SearchBot", "owner": "OpenAI", "purpose": "search", "hits": 1, "errors": 0, "pages": 1}])
+        self.assertEqual(s["bots"], [{"name": "GPTBot", "owner": "OpenAI", "purpose": "training", "hits": 6, "errors": 2, "pages": 3, "verified": 0, "fake": 0, "checkable": True},
+                                     {"name": "ChatGPT-User", "owner": "OpenAI", "purpose": "answer", "hits": 2, "errors": 0, "pages": 1, "verified": 0, "fake": 0, "checkable": True},
+                                     {"name": "ClaudeBot", "owner": "Anthropic", "purpose": "training", "hits": 1, "errors": 0, "pages": 1, "verified": 0, "fake": 0, "checkable": True},
+                                     {"name": "OAI-SearchBot", "owner": "OpenAI", "purpose": "search", "hits": 1, "errors": 0, "pages": 1, "verified": 0, "fake": 0, "checkable": True}])
         self.assertEqual(s["top_pages"], [{"path": "/pricing", "hits": 6, "bots": ["GPTBot", "ChatGPT-User", "ClaudeBot"]},
                                           {"path": "/old", "hits": 2, "bots": ["GPTBot"]}, {"path": "/blog", "hits": 1, "bots": ["OAI-SearchBot"]},
                                           {"path": "/docs", "hits": 1, "bots": ["GPTBot"]}])
@@ -338,6 +343,135 @@ class Store(Folder):
                       "GPTBot", "/old", "(1 got an error)", "can be faked"):
             self.assertIn(words, out)
         self.assertTrue(all(len(x) <= 100 for x in out.splitlines()), out)
+
+
+
+# Stand-in lists in the companies' format. The addresses are documentation ranges and other made-up ones, never fetched.
+OPENAI_LIST = json.dumps({"creationTime": "2026-12-01T00:00:00", "prefixes": [{"ipv4Prefix": "192.0.2.0/24"}, {"ipv6Prefix": "2001:db8::/32"}]})
+ANTHROPIC_LIST = '{"prefixes": [{"ipv4Prefix": "198.51.100.0/25"}]}'
+
+
+def stand_in(lists, calls=None):
+    """A fetch that serves `lists` ({url: body}) and answers 404 for any other address, counting each call."""
+    def get(url):
+        if calls is not None:
+            calls.append(url)
+        return (200, lists[url]) if url in lists else (404, "")
+    return get
+
+
+def run_cli(*argv):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        code = cli.main([str(a) for a in argv])
+    return code, out.getvalue()
+
+
+def ip_line(ip, path, ua, status=200):
+    return f'{ip} - - [26/Nov/2026:10:00:00 +0000] "GET {path} HTTP/1.1" {status} 512 "-" "{ua}"\n'
+
+
+class Address(Folder):
+    def test_the_client_address_is_read_from_every_format(self):
+        recs = list(traffic.read(self.write("a.log", ip_line("192.0.2.9", "/a", GPTBOT) + 'vhost.example:443 2001:db8::7 - - [26/Nov/2026:10:00:00 +0000] "GET /b HTTP/1.1" 200 1 "-" "x"\n')))
+        self.assertEqual([r["ip"] for r in recs], ["192.0.2.9", "2001:db8::7"])
+        js = [{"timestamp": "2026-11-26T10:00:00Z", "path": "/c", "proxy": {"clientIp": "192.0.2.10", "userAgent": [GPTBOT]}},
+              {"ClientIP": "198.51.100.3", "ClientRequestURI": "/d", "EdgeStartTimestamp": "2026-11-26T10:00:00Z"},
+              {"time": "2026-11-26T10:00:00Z", "uri": "/e", "x_forwarded_for": "192.0.2.11, 10.0.0.1"}]
+        got = list(traffic.read(self.write("v.json", "\n".join(json.dumps(j) for j in js))))
+        self.assertEqual([r["ip"] for r in got], ["192.0.2.10", "198.51.100.3", "192.0.2.11"])
+
+    def test_address_forms(self):
+        for text, want in (("192.0.2.1:5678", None), ("8.8.8.8:5678", "8.8.8.8"), ("[2606:4700::1]:443", "2606:4700::1"),
+                           ("::ffff:8.8.4.4", "8.8.4.4"), ("10.0.0.1", None), ("127.0.0.1", None), ("not an address", None), ("", None)):
+            a = traffic._address(text)
+            self.assertEqual(str(a) if a else None, want, text)
+
+
+class Verify(Folder):
+    def setUp(self):
+        super().setUp()
+        self.conn = config.db(self.dir)
+        self.addCleanup(self.conn.close)
+        self.lists = {traffic.RANGES["GPTBot"]: OPENAI_LIST, traffic.RANGES["ClaudeBot"]: ANTHROPIC_LIST}
+
+    def ranges(self, nets):
+        return {name: traffic.parse_ranges(body) for name, body in nets.items()}
+
+    def test_parse_ranges(self):
+        self.assertEqual([str(n) for n in traffic.parse_ranges(OPENAI_LIST)], ["192.0.2.0/24", "2001:db8::/32"])
+        for bad in ("", "not json", "[]", '{"prefixes": [{"ipv4Prefix": "nope"}]}', '{"prefixes": "x"}'):
+            self.assertIsNone(traffic.parse_ranges(bad), bad)
+
+    def test_real_fake_and_unchecked(self):
+        # The fake's address must be public to be judged: 8.8.8.8 is, the documentation ranges are not.
+        r = {"GPTBot": traffic.parse_ranges('{"prefixes": [{"ipv4Prefix": "8.8.4.0/24"}]}')}
+        log = (ip_line("8.8.4.4", "/a", GPTBOT) * 3 + ip_line("1.1.1.1", "/a", GPTBOT) * 2 + ip_line("1.1.1.1", "/wp-login.php", GPTBOT, 404)
+               + ip_line("10.0.0.5", "/b", GPTBOT) + ip_line("1.1.1.1", "/c", CLAUDEBOT))
+        rows = traffic.tally(traffic.read(self.write("a.log", log)), r)
+        self.assertIsNone(rows.note)
+        self.assertEqual(sorted(rows), [("2026-11-26", "bot", "ClaudeBot", "/c", 1, 0, 0, 0),
+                                        ("2026-11-26", "bot", "GPTBot", "/a", 5, 0, 3, 2),
+                                        ("2026-11-26", "bot", "GPTBot", "/b", 1, 0, 0, 0),
+                                        ("2026-11-26", "bot", "GPTBot", "/wp-login.php", 1, 0, 0, 1)])   # a fake's error is not the bot's
+        traffic.save(self.conn, rows)
+        s = traffic.summary(self.conn, today=TODAY)
+        gpt = next(b for b in s["bots"] if b["name"] == "GPTBot")
+        self.assertEqual((gpt["hits"], gpt["verified"], gpt["fake"], gpt["pages"]), (4, 3, 3, 2))
+        self.assertEqual((s["bot_hits"], s["verified_hits"], s["fake_hits"]), (5, 3, 3))
+        self.assertNotIn("/wp-login.php", [p["path"] for p in s["top_pages"]])
+        out = traffic.text(s)
+        self.assertIn("3 came from them, 2 could not be checked. 3 more used a bot's name", " ".join(out.split()))
+        self.assertIn("Verified", out)
+        self.assertTrue(all(len(x) <= 100 for x in out.splitlines()), out)
+
+    def test_a_proxy_address_on_every_line_calls_nothing_fake(self):
+        r = {"GPTBot": traffic.parse_ranges('{"prefixes": [{"ipv4Prefix": "8.8.4.0/24"}]}')}
+        rows = traffic.tally(traffic.read(self.write("a.log", ip_line("1.1.1.1", "/a", GPTBOT) * 4)), r)
+        self.assertEqual(rows, [("2026-11-26", "bot", "GPTBot", "/a", 4, 0, 0, 0)])
+        self.assertIn("proxy", rows.note)
+
+    def test_lists_are_fetched_once_a_week_and_kept(self):
+        calls = []
+        got = traffic.load_ranges(self.conn, stand_in(self.lists, calls), today=TODAY)
+        self.assertEqual(set(got), {"GPTBot", "ClaudeBot", "Claude-User", "Claude-SearchBot", "anthropic-ai"})
+        self.assertEqual(len(calls), len(set(traffic.RANGES.values())))
+        calls.clear()
+        traffic.load_ranges(self.conn, stand_in({}, calls), today=TODAY + datetime.timedelta(days=3))
+        self.assertEqual(calls, [u for u in sorted(set(traffic.RANGES.values())) if u not in self.lists])   # fresh lists are not fetched again
+        stale = traffic.load_ranges(self.conn, stand_in({}), today=TODAY + datetime.timedelta(days=30))
+        self.assertIn("GPTBot", stale)                                       # a failed fetch falls back to the stored list
+        self.assertEqual(traffic.load_ranges(None, stand_in({})), {})
+
+    def test_the_command_checks_and_says_what_it_could_not(self):
+        root = Path(self.dir)
+        (root / "marmalade.toml").write_text('[brand]\nname = "Lumen"\ndomain = "lumen.example"\n', encoding="utf-8")
+        log = str(self.write("access.log", ip_line("8.8.4.4", "/a", GPTBOT) + ip_line("1.1.1.1", "/a", GPTBOT)))
+        lists = {traffic.RANGES["GPTBot"]: '{"prefixes": [{"ipv4Prefix": "8.8.4.0/24"}]}'}
+        with mock.patch("marmalade.research._get", stand_in(lists)):
+            code, out = run_cli("-C", self.dir, "traffic", log, "--json")
+        self.assertEqual(code, 0)
+        data = json.loads(out)
+        self.assertEqual((data["verified_hits"], data["fake_hits"]), (1, 1))
+        with mock.patch("marmalade.research._get", side_effect=AssertionError("fetched")):
+            code, out = run_cli("-C", self.dir, "traffic", log, "--no-verify")
+        self.assertEqual(code, 0)
+
+    def test_never_read_comes_from_the_stored_sitemap(self):
+        config.set_meta(self.conn, "sitemap", {"checked": "2026-11-25", "urls": ["https://lumen.example/", "https://lumen.example/a/",
+                                                                                  "https://lumen.example/b", "https://lumen.example/c%20d"]})
+        traffic.save(self.conn, [("2026-11-26", "bot", "GPTBot", "/a", 2, 0, 0, 0), ("2026-11-26", "bot", "GPTBot", "/b", 1, 0, 0, 1)])
+        nr = traffic.summary(self.conn, today=TODAY)["never_read"]
+        self.assertEqual((nr["sitemap"], nr["read"], nr["unread"]), (4, 1, 3))      # /b was only read by a fake
+        self.assertEqual(nr["pages"], ["https://lumen.example/", "https://lumen.example/b", "https://lumen.example/c%20d"])
+        self.assertIn("no AI bot read in this period: 3 of 4", traffic.text(traffic.summary(self.conn, today=TODAY)))
+
+    def test_an_old_table_gains_the_new_columns(self):
+        self.conn.execute("create table traffic (day text, kind text, name text, path text, hits integer, errors integer, primary key (day, kind, name, path))")
+        self.conn.execute("insert into traffic values ('2026-11-26', 'bot', 'GPTBot', '/a', 2, 0)")
+        self.assertEqual(traffic.summary(self.conn, today=TODAY)["bot_hits"], 2)
+        traffic.save(self.conn, [("2026-11-26", "bot", "GPTBot", "/a", 2, 0, 1, 0)])
+        self.assertEqual(traffic.summary(self.conn, today=TODAY)["verified_hits"], 1)
 
 
 class Hostile(Folder):

@@ -763,7 +763,7 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
     t = m.get("traffic") or {}
     if t.get("bot_hits") or t.get("referrals"):
         from .traffic import PURPOSES
-        h.append(f'<h2>{L("AI on your site")}</h2><p class="note">{L("From your server logs, {a} to {b}: {hits} requests from AI bots, {fetches} of them fetched live because someone asked an assistant, and {visits} visits from AI answers.", a=e(_date(t["from"], L)), b=e(_date(t["to"], L)), hits=f"{t["bot_hits"]:,}", fetches=f"{t["answer_fetches"]:,}", visits=f"{t["referrals"]:,}")}</p>')
+        h.append(f'<h2>{L("AI on your site")}</h2><p class="note">{L("From your server logs, {a} to {b}: {hits} requests from AI bots, {fetches} of them fetched live because someone asked an assistant, and {visits} visits from AI answers.", a=e(_date(t["from"], L)), b=e(_date(t["to"], L)), hits=f"{t["bot_hits"]:,}", fetches=f"{t["answer_fetches"]:,}", visits=f"{t["referrals"]:,}")}{(L.sp + L("{verified} of the bot requests came from the addresses the bots' companies publish.", verified=f"{t["verified_hits"]:,}")) if t.get("verified_hits") else ""}{(L.sp + L("{fake} more used a bot\'s name from an address its company does not list: they are fake and left out.", fake=f"{t["fake_hits"]:,}")) if t.get("fake_hits") else ""}</p>')
         if t["bots"]:
             h.append(f'<div class="card scroll"><table><tr><th>{L("AI bot")}</th><th>{L("What it does")}</th><th class="n">{L("Requests")}</th><th class="n">{L("Pages")}</th><th class="n">{L("Errors")}</th></tr>')
             for b in t["bots"][:12]:
@@ -785,6 +785,11 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
             h.append(f'<br><div class="card scroll"><table><tr><th>{L("Pages where AI bots got errors")}</th><th class="n">{L("Errors")}</th><th>{L("By")}</th></tr>'
                      + "".join(f'<tr><td class="wrap">{e(p["path"])}</td><td class="n">{p["errors"]:,}</td><td class="note">{e(", ".join(p["bots"][:3]))}</td></tr>' for p in t["broken"][:8])
                      + "</table></div>")
+        nr = t.get("never_read") or {}
+        if nr.get("unread"):
+            h.append(f'<br><div class="card scroll"><table><tr><th>{L("Pages in your sitemap no AI bot read")}</th></tr>'
+                     + "".join(f'<tr><td class="wrap"><a href="{e(u)}">{e(u)}</a></td></tr>' for u in nr["pages"][:8])
+                     + f'</table><p class="note">{L("{n} of the {total} pages in your sitemap were not read by any AI bot in this period.", n=f"{nr["unread"]:,}", total=f"{nr["sitemap"]:,}")}</p></div>')
 
     if not actions:
         h.append(f'<h2 id="plan">{L("The plan")}</h2><p class="note">{L("Nothing on the plan yet.")} {e(research.empty_reason(m["prompts"], m["brand"]))}</p>')
@@ -946,7 +951,13 @@ def markdown(m, actions):
     t = m.get("traffic") or {}
     if t.get("bot_hits") or t.get("referrals"):
         out += ["", "## AI on your site", "", f"From your server logs, {_date(t['from'])} to {_date(t['to'])}: {t['bot_hits']:,} requests from AI bots "
-                f"({t['answer_fetches']:,} fetched live for someone's question) and {t['referrals']:,} visits from AI answers."]
+                f"({t['answer_fetches']:,} fetched live for someone's question) and {t['referrals']:,} visits from AI answers."
+                + (f" {t['verified_hits']:,} of the bot requests came from the addresses the bots' companies publish." if t.get("verified_hits") else "")
+                + (f" {t['fake_hits']:,} more used a bot's name from an address its company does not list: they are fake and left out." if t.get("fake_hits") else "")]
+        nr = t.get("never_read") or {}
+        if nr.get("unread"):
+            out += ["", f"{nr['unread']:,} of the {nr['sitemap']:,} pages in your sitemap were not read by any AI bot in this period, such as "
+                    + ", ".join(nr["pages"][:3]) + "."]
         out += [f"- {a['name']}: {a['visits']:,} visits" for a in t["assistants"][:6]]
     todo = [a for a in actions if a["status"] not in ("skipped", "stale")][:10]
     if todo:

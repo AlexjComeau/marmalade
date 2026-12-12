@@ -77,7 +77,9 @@ TOOLS = {
                        "In a project with answers, dead_pages, noindex_pages and canonical_pages list the pages of the brand's site that AI answers cite and that now "
                        "return 404 or 410, tell search engines not to index them, or name another page in their canonical tag. Reads public pages; spends nothing.", {}, []),
     "get_brand_facts": ("How the engines describe the brand (not facts.md, which holds what is true): the newest sentence naming it from each engine, and the tone mix when answers were graded.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
-    "get_ai_traffic": ("AI bots on the brand's site and visits that came from AI answers, from server logs imported with `marmalade traffic LOGFILE`.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
+    "get_ai_traffic": ("AI bots on the brand's site and visits that came from AI answers, from server logs imported with `marmalade traffic LOGFILE`. "
+                       "Bots whose companies publish their addresses are checked against them: verified_hits came from those addresses, fake_hits "
+                       "used a bot's name from other addresses and are left out of every count. never_read lists the sitemap's pages no AI bot read.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
     "get_search_volume": ("Estimated searches a month in AI tools for each topic, brand name and question, from the last `marmalade volume` (a paid refresh: run it only after the user says yes to its price).", {}, []),
 }
 
