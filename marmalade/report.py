@@ -211,6 +211,24 @@ def _openings(m, L=EN):
     return "".join(h)
 
 
+def _outreach(m, L=EN):
+    """The citation map and the sites to work on first -> HTML, or "" when too few third-party sites are cited."""
+    from . import outreach
+    rows = outreach.targets(m)
+    svg = outreach.map_svg(m, rows, label=L)
+    if not svg:
+        return ""
+    first = [r for r in rows if r["target"]][:6]
+    h = [f'<h2>{L("Who the cited sites point to")}</h2><p class="note">{L("The third-party sites AI answers cite most, on the left, and the brands those answers name, on the right. A line is as thick as the answers behind it; yours are in colour. A site in red names a rival more often than you: the place to be named first. On a phone, scroll the map sideways.")}</p>'
+         f'<div class="card chart">{svg}</div>']
+    if first:
+        h.append(f'<div class="card scroll" style="margin-top:12px"><table><tr><th>{L("Site")}</th><th class="n">{L("Citations")}</th><th>{L("Answers naming each brand")}</th><th>{L("Move")}</th></tr>'
+                 + "".join(f'<tr><td class="nw">{e(r["domain"])}</td><td class="n">{r["answers"]}</td><td class="note">{e(r["leader"] or "")} {r["leader_count"]}, '
+                           f'{e(m["brand"])} {r["you"]}</td><td class="wrap">{e(L(r["move"]))}</td></tr>' for r in first)
+                 + f'</table><p class="note">{L("Citations count the answers citing a page on the site; an answer citing two of its pages counts twice, so the brand counts can add up to more. The whole list, with every site: marmalade outreach --csv outreach.csv")}</p></div>')
+    return "".join(h)
+
+
 def _proof(m, L=EN):
     """What the shipped work changed, as cards, then the answers that changed for you -> HTML, or "" with nothing to show."""
     p = m.get("proof") or {}
@@ -894,6 +912,7 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
         for p in src["own_pages"][:15]:
             h.append(f'<tr><td class="wrap">{e(re.sub(r"^https?://(www[.])?", "", p["url"]))}</td><td class="n">{p["answers"]}</td></tr>')
         h.append("</table></div>")
+    h.append(_outreach(m, L))
     grid = [p for p in src["pages"] if p["kind"] != "own" and p.get("names")][:12]
     if grid:
         cols = [m["brand"]] + [s["brand"] for s in m["board"] if not s["own"]][:4]

@@ -1002,6 +1002,9 @@ COMMANDS = [
             F("--open", action="store_true", help="open the report in your browser"),
             F("--md", action="store_true", help="also write marmalade-report.md"),
             F("--json", action="store_true", help="also print the report's card as JSON, for agents: the headline, the numbers, the next steps and the file's path")]),
+        ("outreach", "the sites AI answers cite and where to be named first: each third-party site, how often its answers name you and the "
+                     "rival named most, and the move that fits it. Free", [
+            F("--csv", metavar="FILE", help="also write the list as a CSV file"), JSON]),
         ("proof", "what your work changed: each page you marked shipped, with visibility on its questions before and since and a quote "
                   "from the answers then and now, then the answers that changed for you. Free", [JSON]),
         ("changes", "what moved since the last scan, as a few lines of text", [
@@ -1148,6 +1151,7 @@ SHORT = {
     "monthly": "a month's report for a client, printable, PDF",
     "changes": "what moved since the last scan",
     "proof": "what your shipped work changed, with quotes",
+    "outreach": "cited sites to be named on, as a list",
     "discover": "brands the answers name that you do not track yet",
     "export": "everything as CSV files",
     "analyse": "read the stored answers and write the plan",
@@ -1926,6 +1930,17 @@ def _cmd_rescore(ctx):
     return 0
 
 
+def _cmd_outreach(ctx):
+    """`marmalade outreach`."""
+    from . import outreach
+    m = metrics.compute(ctx.conn, ctx.cfg, 30)
+    rows = outreach.targets(m, limit=100)
+    if ctx.args.csv:
+        outreach.write_csv(rows, ctx.args.csv)
+    _say(ctx.args, rows, outreach.text(rows[:20], m["brand"]) + (f"\nWrote {ctx.args.csv}." if ctx.args.csv else ""))
+    return 0
+
+
 def _cmd_proof(ctx):
     """`marmalade proof`."""
     from . import proof
@@ -2203,6 +2218,7 @@ _COMMANDS = {
     "rescore": _cmd_rescore,
     "changes": _cmd_changes,
     "proof": _cmd_proof,
+    "outreach": _cmd_outreach,
     "why": _cmd_why,
     "discover": _cmd_discover,
     "verify": _cmd_verify,
