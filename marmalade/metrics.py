@@ -79,6 +79,35 @@ def _brand_stats(answers, b):
             "toned": len(tones), "positive": sum(1 for t in tones if t == "positive") / len(tones) if tones else None}
 
 
+def grid(answers, cfg):
+    """Each question against each engine -> {"engines", "rows": [{"prompt", "country", "topic", "visibility", "cells":
+    {engine: {"n", "named", "visibility", "leader"}}}]}, questions ordered as marmalade.toml lists them. A cell's
+    "leader" is the brand named most in that cell's answers, yours included."""
+    me = cfg.brand.name
+    cells, eng = defaultdict(lambda: {"n": 0, "named": 0, "names": Counter()}), set()
+    for a in answers:
+        c = cells[(a["prompt"], a["country"], a["engine"])]
+        c["n"] += 1
+        c["named"] += me in a["brands"]
+        c["names"].update(set(a["brands"]))
+        eng.add(a["engine"])
+    order = {p["text"]: i for i, p in enumerate(cfg.prompts)}
+    rows = {}
+    for (prompt, country, engine), c in cells.items():
+        r = rows.setdefault((prompt, country), {"prompt": prompt, "country": country, "topic": "", "cells": {}, "n": 0, "named": 0})
+        lead = c["names"].most_common(1)
+        r["cells"][engine] = {"n": c["n"], "named": c["named"], "visibility": c["named"] / c["n"], "leader": lead[0][0] if lead else None}
+        r["n"] += c["n"]
+        r["named"] += c["named"]
+    topics = {(a["prompt"], a["country"]): a["topic"] for a in answers}
+    out = []
+    for key, r in sorted(rows.items(), key=lambda kv: (order.get(kv[0][0], 999), kv[0])):
+        r["topic"] = topics.get(key, "")
+        r["visibility"] = r["named"] / r["n"] if r["n"] else 0.0
+        out.append({k: r[k] for k in ("prompt", "country", "topic", "visibility", "cells")})
+    return {"engines": sorted(eng), "rows": out}
+
+
 def _pasted(answers):
     """How many of these answers a person pasted in with `marmalade paste` rather than Marmalade asking for them."""
     return sum(1 for a in answers if isinstance(a.get("via"), dict) and a["via"].get("paste"))
@@ -350,8 +379,10 @@ def compute(conn, cfg, days=30, today=None):
          "niche": niche_split(cfg, scored_),
          "cost": sum(a["cost"] or 0 for a in everything),
          "profile": profile(scored_, cfg)}
-    from . import demand, traffic                    # imported here: both read optional tables
+    from . import demand, proof, traffic             # imported here: they read optional tables
     m["demand"] = demand.stored(conn)
+    m["proof"] = proof.compute(conn, cfg, today)
+    m["grid"] = grid(scored_, cfg)
     m["traffic"] = traffic.summary(conn, days, today)
     m["alerts"] = alerts(m)
     m["alert_items"] = [{"code": alert_code(a), "text": a} for a in m["alerts"]]

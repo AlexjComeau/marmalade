@@ -212,6 +212,14 @@ Write marmalade-report.html.
 | `--md` | also write marmalade-report.md |
 | `--json` | also print the report's card as JSON, for agents: the headline, the numbers, the next steps and the file's path |
 
+### `marmalade proof [--json]`
+
+What your work changed: each page you marked shipped, with visibility on its questions before and since and a quote from the answers then and now, then the answers that changed for you. Free.
+
+| Argument | Meaning |
+| - | - |
+| `--json` | print the result as JSON, for scripts and agents |
+
 ### `marmalade changes [--slack-webhook URL] [--fail-on-alert]`
 
 What moved since the last scan, as a few lines of text.

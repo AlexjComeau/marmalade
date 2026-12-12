@@ -997,6 +997,8 @@ COMMANDS = [
             F("--open", action="store_true", help="open the report in your browser"),
             F("--md", action="store_true", help="also write marmalade-report.md"),
             F("--json", action="store_true", help="also print the report's card as JSON, for agents: the headline, the numbers, the next steps and the file's path")]),
+        ("proof", "what your work changed: each page you marked shipped, with visibility on its questions before and since and a quote "
+                  "from the answers then and now, then the answers that changed for you. Free", [JSON]),
         ("changes", "what moved since the last scan, as a few lines of text", [
             F("--slack-webhook", metavar="URL", help="also post the message to this Slack webhook. Without this flag nothing is posted. `marmalade slack` posts to the webhook in .env"),
             F("--fail-on-alert", action="store_true", help="exit with status 2 when there is an alert, for CI")]),
@@ -1130,6 +1132,7 @@ SHORT = {
     "badge": "a README badge: how often AI names you",
     "report": "write marmalade-report.html",
     "changes": "what moved since the last scan",
+    "proof": "what your shipped work changed, with quotes",
     "discover": "brands the answers name that you do not track yet",
     "export": "everything as CSV files",
     "analyse": "read the stored answers and write the plan",
@@ -1908,6 +1911,14 @@ def _cmd_rescore(ctx):
     return 0
 
 
+def _cmd_proof(ctx):
+    """`marmalade proof`."""
+    from . import proof
+    p = proof.compute(ctx.conn, ctx.cfg)
+    _say(ctx.args, p, proof.text(p, lambda x: engines.ENGINES.get(x, {}).get("label", x)))
+    return 0
+
+
 def _cmd_changes(ctx):
     """`marmalade changes`."""
     args = ctx.args
@@ -2159,6 +2170,7 @@ _COMMANDS = {
     "action": _cmd_action,
     "rescore": _cmd_rescore,
     "changes": _cmd_changes,
+    "proof": _cmd_proof,
     "why": _cmd_why,
     "discover": _cmd_discover,
     "verify": _cmd_verify,

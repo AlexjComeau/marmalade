@@ -77,9 +77,70 @@ a{color:inherit}footer{margin-top:48px;color:var(--muted);font-size:13px}.wrap{w
 .client{font-size:15px;color:var(--ink2);margin:-8px 0 12px}.filters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:0 0 8px}.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.lbl{font-size:12px;color:var(--muted)}.tog{font:inherit;font-size:11.5px;background:var(--chip);color:var(--ink2);border:1px solid var(--grid);border-radius:999px;padding:1px 9px;cursor:pointer}.tog[aria-pressed="false"]{opacity:.45;text-decoration:line-through}.tog:focus-visible,.find:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.find{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--grid);border-radius:8px;background:var(--surface);color:var(--ink);min-width:230px}.hide{display:none}#count{font-size:12.5px;color:var(--muted);margin:0 0 8px;min-height:1.2em}.quote{margin:0 0 14px;padding:0 0 0 14px;border-left:3px solid var(--s1)}.quote:last-child{margin-bottom:0}.quote p{margin:0 0 3px}.quote cite{font-style:normal;font-size:12.5px;color:var(--muted)}
 .brand.agency{color:var(--ink);font-size:17px;font-weight:700;letter-spacing:-.2px}.brand.agency img{display:block;max-height:36px;max-width:220px}
 @media print{:root{--page:#fff;--surface:#fff;--ink:#09090b;--ink2:#52525b;--muted:#71717a;--grid:#e4e4e7;--axis:#d4d4d8;--accent-text:#c2410c;--bar:#82828c;--s1:%s;--s2:%s;--s3:%s;--s4:%s;--good:#15803d;--bad:#dc2626;--good-bg:#dcfce7;--bad-bg:#fee2e2;--chip:#f4f4f5;--shadow:none}body{font-size:12.5px}main{max-width:none;padding:0}#tip,.filters,#count,.find{display:none}.card,.tile,tr,figure,svg,.quote,li{break-inside:avoid}h2,h3,h2+.note{break-after:avoid}.scroll{overflow:visible}a{color:inherit;text-decoration:none}}
-""" % (*LIGHT, *DARK, *LIGHT)
+""" % (*LIGHT, *DARK, *LIGHT) + """
+.proof{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}.pf{display:flex;flex-direction:column;gap:10px}
+.pf-h{display:flex;gap:10px;align-items:flex-start}.pf-n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:600;display:grid;place-items:center}
+.pf-m{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.pf-m>div{display:flex;flex-direction:column}.pf-l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.pf-v{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.1}.pf-arrow{color:var(--muted);font-size:18px}
+.pf-q{border-left:3px solid var(--grid);padding:2px 0 2px 10px;font-size:13.5px}.pf-q.now{border-left-color:var(--good)}.pf-q q{display:block;margin-top:2px;color:var(--ink2)}
+mark{background:var(--good-bg);color:var(--good);border-radius:3px;padding:0 2px}mark.lost{background:var(--bad-bg);color:var(--bad)}mark.rival{background:var(--chip);color:var(--ink)}
+.mark text{pointer-events:none}@media print{.proof{grid-template-columns:1fr 1fr}}
+"""
 
 e = html.escape
+
+
+def _hl(text, names, cls=""):
+    """Escape `text` and wrap each of `names` in it in <mark>."""
+    out = e(text or "")
+    for n in sorted({x for x in names if x}, key=len, reverse=True):
+        out = re.sub(r"(?<![\w-])(%s)(?![\w-])" % re.escape(e(n)), lambda mo: f'<mark{" class=" + chr(34) + cls + chr(34) if cls else ""}>{mo.group(1)}</mark>', out, flags=re.I)
+    return out
+
+
+def _proof(m, L=EN):
+    """What the shipped work changed, as cards, then the answers that changed for you -> HTML, or "" with nothing to show."""
+    p = m.get("proof") or {}
+    h, me = [], m["brand"]
+    label = lambda x: ENGINES.get(x, {}).get("label", x)
+    if p.get("timeline"):
+        first = (m.get("trend") or [{}])[0].get("day")
+        h.append(f'<h2>{L("What your work changed")}</h2><p class="note">{L("Each piece of work marked shipped: visibility on its questions in the 30 days before it went live and since, and what the answers said then and now. Visibility moved after the work shipped; other things can move it too. The numbered lines on the trend below mark the same days.")}</p><div class="proof">')
+        for n, t in enumerate(p["timeline"], 1):
+            site = t["url"].split("//", 1)[-1].rstrip("/") if t.get("url") else ""
+            early = f' · {L("before the trend starts")}' if first and t["day"] < first else ""
+            head = (f'<div class="pf-h"><span class="pf-n">{n}</span><div><b>{e(t["title"])}</b><div class="note">{L("Shipped {day}", day=e(_date(t["day"], L)))}{early}'
+                    + (f' · <a href="{e(t["url"])}">{e(site)}</a>' if site else "") + "</div></div></div>")
+            if t["after"] is None:
+                nums = f'<div class="pf-m"><span class="chip">{L("Waiting for answers since it went live")}</span></div>'
+            else:
+                before = t["before"] or 0
+                d = round((t["after"] - before) * 100)
+                chip = (f'<span class="chip good">{L("+{n} points", n=d)}</span>' if d > 0 else f'<span class="chip bad">{L("{n} points", n=d)}</span>' if d < 0
+                        else f'<span class="chip">{L("no change")}</span>')
+                nums = (f'<div class="pf-m"><div><span class="pf-l">{L("Before")}</span><span class="pf-v">{pct(before)}</span></div><span class="pf-arrow">&rarr;</span>'
+                        f'<div><span class="pf-l">{L("Since")}</span><span class="pf-v">{pct(t["after"])}</span></div>{chip}'
+                        f'<span class="note">{L("{before} before, {since} since", before=L.n(t.get("answers_before") or 0, "answer"), since=L.n(t["answers_since"], "answer"))}</span></div>')
+            quotes = ""
+            for key, cls, word in (("quote_before", "", "Before"), ("quote_after", " now", "Since")):
+                q = t.get(key)
+                if q and q.get("quote"):
+                    body = _hl(q["quote"], [me]) if cls else _hl(q["quote"], q.get("named") or [], "rival")
+                    quotes += (f'<div class="pf-q{cls}"><span class="pf-l">{L(word)} · {e(label(q["engine"]))}, {e(_date(q["day"], L))}</span><q>{body}</q></div>')
+            h.append(f'<div class="card pf">{head}{nums}{quotes}</div>')
+        h.append("</div>")
+    mine = [d for d in p.get("diffs") or [] if d["you"]][:8]
+    if mine:
+        h.append(f'<h2>{L("Answers that changed")}</h2><p class="note">{L("One answer can differ from the next by chance: the trend and its noise band say whether a change holds. Here, the newest answer to each question on each engine against the one before it, where you were added or dropped.")}</p>'
+                 f'<div class="card scroll"><table><tr><th>{L("Engine")}</th><th>{L("Question")}</th><th>{L("Change")}</th><th>{L("What it says now")}</th></tr>')
+        for d in mine:
+            chips = ("".join(f'<span class="chip{" good" if x == me else ""}">+{e(x)}</span> ' for x in d["added"])
+                     + "".join(f'<span class="chip{" bad" if x == me else " x"}">&minus;{e(x)}</span> ' for x in d["dropped"]))
+            said = (_hl(d["quote"], [me]) if d["you"] == "gained" else _hl(d["quote"], [x for x in d["added"] if x != me], "rival")) if d.get("quote") else ""
+            h.append(f'<tr><td class="nw">{e(label(d["engine"]))}<div class="note">{e(_day(d["previous"], L))} &rarr; {e(_day(d["day"], L))}</div></td>'
+                     f'<td class="wrap">{e(d["question"])}</td><td>{chips}</td><td class="wrap">{said}</td></tr>')
+        h.append("</table></div>")
+    return "".join(h)
 pct = lambda v: "-" if v is None else f"{v * 100:.0f}%"
 # One line each under the leaderboard and the who-is-asking split, the same in the HTML and the Markdown.
 SOV_NOTE = "Share of voice is each brand's part of all the times a tracked brand is named, so the column adds up to 100%."
@@ -108,7 +169,7 @@ def _day(iso, L=EN):
     return L.day(iso)
 
 
-def _trend(m, L=EN, key="trend", id_="trend", label="Share of answers naming each brand, by scan day"):
+def _trend(m, L=EN, key="trend", id_="trend", label="Share of answers naming each brand, by scan day", marks=None):
     """One line per brand across the scan days -> svg and the script for its tooltip. `key` picks the rows in `m`,
     each {"day", brand: share}; a brand missing from a row has no point that day, so its line breaks there."""
     rows, names = m[key], m["trend_names"]
@@ -150,6 +211,14 @@ def _trend(m, L=EN, key="trend", id_="trend", label="Share of answers naming eac
         ends[i][0] = max(ends[i][0], ends[i - 1][0] + 14)
     for ly, name in ends:
         out.append(f'<text class="lab" x="{W - R + 10}" y="{ly + 4:.1f}">{e(name[:16])}</text>')
+    for n_, mk in enumerate(marks or [], 1):           # the work that shipped: a numbered line on the day it went live
+        i = next((k for k, r in enumerate(rows) if r["day"] >= mk["day"]), None)
+        if i is None or mk["day"] < rows[0]["day"]:    # before or after the chart's days: no line
+            continue
+        mx = x(i)
+        out.append(f'<g class="mark"><line x1="{mx:.1f}" x2="{mx:.1f}" y1="{T + 10}" y2="{H - B}" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="3 3"/>'
+                   f'<circle cx="{mx:.1f}" cy="{T + 9}" r="9" fill="var(--accent)"/><text x="{mx:.1f}" y="{T + 13}" text-anchor="middle" '
+                   f'style="fill:#fff;font-size:11px;font-weight:600">{n_}</text><title>{e(L("Shipped on {day}: {title}", day=_day(mk["day"], L), title=mk["title"]))}</title></g>')
     out.append(f'<line id="{id_}-cross" x1="0" x2="0" y1="{T}" y2="{H - B}" stroke="var(--axis)" style="display:none"/></svg>')
     legend = "".join(f'<span><i{" class=\"ring\"" if s == 3 else ""} style="background:var(--s{s + 1})"></i>{e(n)}</span>' for s, n in enumerate(names))
     data = json.dumps({"rows": rows, "names": names, "L": L_, "R": R, "W": W, "id": id_}).replace("<", "\\u003c")     # a name with </script> in it stays inside the script
@@ -542,8 +611,9 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
         h.append(f'<h2>{L("Since the last scan")}</h2><p class="note">{L("{day} against {previous}: {gained} gained, {lost} lost. Gained is a question that an engine now answers with your name and did not in the previous scan. Lost is the reverse.", day=e(_date(c["day"], L)), previous=e(_date(c["previous"], L)), gained=len(c["gained"]), lost=len(c["lost"]))}{more}</p>')
         if items:
             h.append(f'<div class="card scroll"><table><tr><th>{L("Change")}</th><th>{L("Question or page")}</th><th>{L("Where")}</th></tr>' + "".join(items) + "</table></div>")
+    h.append(_proof(m, L))
     if len(m["trend"]) >= 2:
-        h.append(f'<h2>{L("Share of answers over time")}</h2><p class="note">{L("How often each brand is named, per scan day. You and your three most-named competitors.")}</p><div class="card chart">{_trend(m, L)}</div>')
+        h.append(f'<h2>{L("Share of answers over time")}</h2><p class="note">{L("How often each brand is named, per scan day. You and your three most-named competitors.")}{(L.sp + L("The lines are your share across every question; a card above covers only its own questions.")) if (m.get("proof") or {}).get("timeline") else ""}</p><div class="card chart">{_trend(m, L, marks=(m.get("proof") or {}).get("timeline"))}</div>')
     elif m["answers"]:
         h.append(f'<p class="note" style="margin-top:12px">{L("The trend over time starts with your next scan.")}</p>')
     if len(m.get("tone_trend") or []) >= 2:
@@ -949,6 +1019,23 @@ def markdown(m, actions):
     out += ["", "## Weakest questions", "", "| Question | Visibility | Who AI named |", "| - | - | - |"]
     out += [f"| {cell(p['prompt'])}{' (' + p['country'] + ')' if several and p.get('country') else ''} | {pct(p['visibility'])} | {cell((', '.join(r['brand'] + ' ' + pct(r['visibility']) for r in (p.get('named') or [])[:3]) or ('none you track' if p.get('also') else 'nobody')) + (' (also named: ' + ', '.join(p['also']) + ')' if p.get('also') else ''))} |" for p in m["prompts"][:10]]
     t = m.get("traffic") or {}
+    pr = m.get("proof") or {}
+    if pr.get("timeline"):
+        out += ["", "## What your work changed", ""]
+        for t_ in pr["timeline"]:
+            moved = ("waiting for answers" if t_["after"] is None else
+                     f"{(t_['before'] or 0) * 100:.0f}% before, {t_['after'] * 100:.0f}% since ({t_['answers_since']} answers)")
+            out.append(f"- **{_md(t_['title'])}**, shipped {_date(t_['day'])}: visibility on its questions {moved}." + (f" Page: {t_['url']}" if t_.get("url") else ""))
+            for key, word in (("quote_before", "Before"), ("quote_after", "Since")):
+                q = t_.get(key)
+                if q and q.get("quote"):
+                    out.append(f"  - {word}, {ENGINES.get(q['engine'], {}).get('label', q['engine'])} on {_date(q['day'])}: \"{_md(q['quote'])}\"")
+    changed = [d for d in pr.get("diffs") or [] if d["you"]][:8]
+    if changed:
+        out += ["", "## Answers that changed", "", "One answer can differ from the next by chance; the trend says whether a change holds.", ""]
+        for d in changed:
+            moves = ", ".join([f"+{x}" for x in d["added"]] + [f"-{x}" for x in d["dropped"]])
+            out.append(f"- {ENGINES.get(d['engine'], {}).get('label', d['engine'])}, \"{_md(d['question'])}\" ({_date(d['previous'])} to {_date(d['day'])}): {_md(moves)}")
     if t.get("bot_hits") or t.get("referrals"):
         out += ["", "## AI on your site", "", f"From your server logs, {_date(t['from'])} to {_date(t['to'])}: {t['bot_hits']:,} requests from AI bots "
                 f"({t['answer_fetches']:,} fetched live for someone's question) and {t['referrals']:,} visits from AI answers."

@@ -165,4 +165,24 @@ def build(root):
     traffic.save(conn, _traffic(rng, today))
     research.save_audit(conn, SITE)
     research.write_plan(conn, cfg)
+    _shipped(conn, cfg, today)
     return cfg, conn
+
+
+# Work the demo agency "shipped", on the days the answers above start to name Lumen more: the proof section shows
+# visibility before and since, with quotes. (id, title, topic, days ago, page)
+SHIPPED = [("demo-agency-guide", "Publish the guide: how a five person agency runs its clients in one CRM", "CRM for agencies", 30,
+            "https://lumen.example/agencies"),
+           ("demo-api-docs", "Publish API docs with working code samples", "CRM with an API", 16, "https://lumen.example/developers")]
+
+
+def _shipped(conn, cfg, today):
+    for id_, title, topic, back, url in SHIPPED:
+        prompts = [t for t, tp, _, _ in PROMPTS if tp == topic]
+        day = today - datetime.timedelta(days=back)
+        vis, n = research._visibility(conn, cfg, prompts, (day - datetime.timedelta(days=29)).isoformat(), day.isoformat())
+        conn.execute("insert or replace into actions (id, kind, title, why, evidence, prompts, target, score, status, handoff, created, updated, baseline) "
+                     "values (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                     (id_, "write", title, "The answers to these questions named Lumen less than its rivals.", "[]", json.dumps(prompts), url, 0.0,
+                      "worked", f"{title}. Live at {url}.", day.isoformat(), day.isoformat(), json.dumps({"day": day.isoformat(), "visibility": vis, "answers": n, "url": url})))
+    conn.commit()

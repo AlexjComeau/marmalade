@@ -31,6 +31,9 @@ TOOLS = {
     "set_action_status": ("Set an action's status. The values are open, doing, pitched, shipped, worked, no_change, skipped and stale. Use shipped when the work is live and pass its url: that records the baseline verify_actions compares against.",
                           {"id": {"type": "string"}, "status": {"type": "string"}, "url": {"type": "string", "description": "where the finished work lives"}}, ["id", "status"]),
     "run_analysis": ("Re-read the stored answers and rewrite the plan. Free: it makes no engine calls.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
+    "get_proof": ("What the shipped work changed: each plan action marked shipped, with visibility on its questions in the 30 days before "
+                  "it went live and since, a quote from an answer before (not naming the brand) and since (naming it); then the newest answer "
+                  "to each question on each engine against the one before, the brands added and dropped. Reads stored answers; free.", {}, []),
     "get_changes": ("What moved between the last two scans: answers gained and lost, first-time citations (your pages, new sources, competitors' pages), your pages that fewer answers cite, and a plain-text digest.", {}, []),
     "read_untracked_brands": ("Names the engines keep listing that are not tracked yet.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
     "read_search_queries": ("The web searches ChatGPT ran before answering your questions, most frequent first: the phrases to have a page for.",
@@ -319,6 +322,9 @@ def _call(name, args, cfg, conn):
         return research.set_status(conn, cfg, args["id"], args["status"], url=args.get("url"))
     if name == "run_analysis":
         return research.write_plan(conn, cfg, days)
+    if name == "get_proof":
+        from . import proof
+        return proof.compute(conn, cfg)
     if name == "get_changes":
         m = metrics.compute(conn, cfg, 30)
         return {"changes": m["changes"], "alerts": m["alerts"], "alert_items": m["alert_items"], "health": m["health"], "digest": metrics.digest(m)}
