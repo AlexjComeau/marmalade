@@ -69,7 +69,14 @@ for the whole agency, with a Marmalade project per client inside it.
    `--launchd` on a Mac, `--github` for a private GitHub repo). It runs `agency run --yes --notify` every Monday
    inside `monthly_cap` and `per_client_cap` from `agency.toml`, and posts HQ's summary to a Slack, Discord or
    Teams webhook in `.env`.
-5. More clients later: `marmalade agency add SITE` or a CSV. A prospect: `marmalade agency pitch SITE`.
+5. More clients later: `marmalade agency add SITE` or a CSV. A prospect: `marmalade agency pitch SITE`, then
+   `marmalade agency deck SITE --price "..."` for six slides (free). Leads in a category: `marmalade agency prospects
+   "CATEGORY"` (with `--city` for local businesses); it prints its price and spends nothing without `--yes`.
+6. For the clients, all free: `marmalade agency monthly` (each client's monthly report, `--pdf` to print),
+   `marmalade agency portal --url ADDRESS` (a page per client at an unlisted link; publish the portal/ folder, never
+   portal-keys.json), `marmalade agency board` (every client's work by stage, and each owner's load). In a client's
+   folder: `marmalade proof`, `marmalade rivals`, `marmalade outreach`, and `marmalade card --wins` or `--animate`
+   for something to post.
 
 The agency folder has its own AGENTS.md and MCP settings. Opened there, the MCP server offers `get_hq`,
 `list_clients` and `price_agency_run`, and every project tool takes a `client`. The plugin's `/marmalade:monday`
@@ -78,7 +85,7 @@ reviews the week and `/marmalade:pitch` makes a snapshot. The full guide is [doc
 ## Money
 
 Only these commands can spend: `marmalade scan`, `marmalade run`, `marmalade volume`, `marmalade init --site`
-without `--no-draft`, `marmalade draft`, `marmalade agency add`, `agency pitch` and `agency run`, and the runs a
+without `--no-draft`, `marmalade draft`, `marmalade agency add`, `agency pitch`, `agency prospects` and `agency run`, and the runs a
 `marmalade schedule` timer starts. Who bills depends on the
 engine: Treg for the app engines, the user's own router for an engine named `api:MODEL`, and the user's own plan
 for a coding agent (`claude_code`, `codex`, `gemini_cli`), which costs no Treg money. The price line names who

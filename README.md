@@ -267,8 +267,15 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
 - **AI bots on your site.** `marmalade traffic access.log` reads your own server logs: which AI bots read
   which pages, where they hit errors, and how many people arrived from AI answers. It is free and sends
   nothing anywhere ([how to get the logs](docs/traffic.md)).
-- **A card to share.** `marmalade card` draws a "who AI names" image from your answers, with your brand in
-  orange. It is free.
+- **Proof that the work worked.** `marmalade proof` lists each page you shipped with visibility on its questions
+  before and since, and a quote from the answers then and now. The report shows it near the top, and shows where AI names
+  you, question by engine, as a heatmap.
+- **Rivals and the sites they win on.** `marmalade rivals` shows the questions each competitor owns and the pages
+  that win them. `marmalade outreach` lists the third-party sites the answers cite, how often they name you, and
+  the move for each.
+- **Cards to share.** `marmalade card` draws a "who AI names" image from your answers, with your brand in
+  orange. `--wins` makes one for each question an engine named you on at the latest scan and not the one
+  before, and `--animate` a chart of your share moving scan by scan (MP4 and GIF with Chrome and ffmpeg). Free.
 - **A badge for your README.** `marmalade badge` writes a badge that says in how many AI answers you are named,
   and the scheduled scan keeps it current. It is free.
 - **Your own coding agents as engines.** Add `claude_code`, `codex` or `gemini_cli` to `engines` and the same questions go to
@@ -302,13 +309,17 @@ makes a one-page snapshot for a sales call: how often AI names them, who it name
 work that would change it. `agency run` scans every active client inside the monthly and per-client spend caps you
 set, and asks before it spends. Client reports carry your logo, colour and contact, and print to PDF; set
 `whitelabel = true` and the "Made with Marmalade" line goes too. `agency schedule` runs every client each Monday
-inside your caps and posts HQ's summary to your Slack, Discord or Teams. No terminal? [The agency
+inside your caps and posts HQ's summary to your Slack, Discord or Teams. `agency monthly` writes each client's
+two-page monthly report, `agency portal` a page per client at an unlisted link, `agency deck` turns a pitch into six
+slides, and `agency prospects "dentist" --city Austin` lists the businesses AI leaves out in a category: your leads.
+No terminal? [The agency
 template](https://github.com/AlexjComeau/marmalade-agency-template) runs it all on GitHub's machines, set up from your browser.
 
 `agency hq` writes HQ, the agency's dashboard for Monday morning: visibility over time across every client, each client
 against its top rival, which clients need you, urgent first, and the rule that put each one there (a real drop, a wrong
 fact, a stale scan, nothing shipped, a renewal coming with no rise), coverage on every engine, renewals, budget, and
-the portfolio with its trends. `marmalade agency demo --open` builds a made-up agency with 8 clients, free.
+the portfolio with its trends, and the work board: every client's work by stage, with each owner's load.
+`marmalade agency demo --open` builds a made-up agency with 8 clients, free.
 [The guide](docs/agencies.md).
 
 <p align="center">

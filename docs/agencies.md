@@ -129,6 +129,76 @@ nothing, and it works offline, in light and dark, on a phone, and on paper.
 - **Team, pipeline and economics.** Each owner's clients and work, every prospect snapshot, and retainer, API spend
   and margin per client.
 
+## Work board
+
+```bash
+marmalade agency board
+marmalade agency board --json
+```
+
+Every active client's plan on one board, also at the bottom of HQ: each client's three most valuable open actions,
+what is being done, what waits on outreach or on the answers to move, and what worked or made no change in the last
+30 days. Each card names the client, the owner from `agency.toml` and a rough effort in hours; each column says
+what moves its cards on, with the exact command. Under it, each owner's load in rough hours. Free.
+
+## Monthly reports
+
+```bash
+marmalade agency monthly                  # last month, for every client with answers
+marmalade agency monthly --month 2026-11 --pdf
+```
+
+One report per client on two printable pages, under your logo and colour. Page one is for the person who pays: the
+month's numbers against the month before, a short written summary, the work that shipped and what it changed, and
+what comes next. Page two is for the person who acts: where each engine names the client, question by question, and
+the leaderboard. The files go to `monthly/YYYY-MM/` in the workspace. `--pdf` prints each one with the Chrome, Edge,
+Chromium or Brave on the machine. Free.
+
+## A page per client
+
+```bash
+marmalade agency portal --url https://portal.youragency.com
+marmalade agency portal --rotate kestrelpayroll-example
+```
+
+A folder, `portal/`, with a page for each active client: this month's numbers, what the work changed, where AI
+names them, the latest report and every monthly report. Put the folder on any static host (GitHub Pages, Netlify,
+Cloudflare Pages, your own server) and send each client their link. Each link carries a long random key, so it is
+unlisted and unguessable, not secret: treat it like a shared document link. The keys stay in `portal-keys.json`,
+outside the folder you publish, so links do not change from run to run; `--rotate` gives a client a new one.
+`agency run` refreshes the portal once it exists. Marmalade uploads nothing.
+
+## Find prospects
+
+```bash
+marmalade agency prospects "dentist" --city Austin
+marmalade agency prospects "payroll software" --check targets.csv
+```
+
+Who AI recommends in a category, and who it leaves out. It asks a starter pack's questions (the local pack with
+`--city`), ranks every business the answers name, and lists everyone named less than the few at the top: businesses
+in the running and losing, the easiest pitch there is. Directories and review sites are listed apart. With
+`--check`, a CSV of the businesses you want to approach (name and domain), each is measured, and those AI never names
+come first. It writes `leads.html` and `leads.csv` under `prospects/`, each lead with the command for its snapshot.
+It prints its price first and spends nothing without `--yes`; run again, it rebuilds from what is stored, free.
+
+## The pitch deck
+
+```bash
+marmalade agency deck prospect.com --price "$1,500 a month" --pdf
+```
+
+A pitched prospect as six 16:9 slides for the call and the follow-up email: who AI recommends, the answers a buyer
+reads, where the prospect is missing, three fixes, and the next step with your price (without `--price`, your
+contact). Arrow keys move between slides; printing gives one slide a page. Free: it reads the snapshot's answers.
+
+## Something to post
+
+In a client's folder, `marmalade card --wins` makes a card for each question an engine named the client on
+at the latest scan and not the one before, with the sentence that names them (answers vary, so a card is one answer,
+not a trend), and `marmalade card --animate` a chart of their share and
+their rivals' moving scan by scan, as MP4 and GIF when Chrome and ffmpeg are installed. Both free.
+
 ## Every Monday, on its own
 
 No terminal? [The agency template](https://github.com/AlexjComeau/marmalade-agency-template) is a

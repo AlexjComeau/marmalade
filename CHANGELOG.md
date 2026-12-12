@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+- `marmalade proof`: what your work changed. Each page you marked shipped, with visibility on its questions before and
+  since, and a quote from an answer before and after; then the answers that changed for you, question by question.
+  The report shows the same proof near the top.
+- The report shows where AI names you, question by engine, as a heatmap (click a cell for those answers), and a
+  sparkline of your visibility that marks the days work shipped.
+- `marmalade monthly`: the client report for one month on two printable pages, with a written summary, the work that
+  shipped, what it changed and what comes next. `--pdf` prints it with a local Chrome, Edge, Chromium or Brave.
+  `marmalade agency monthly` writes one for every client under the agency's name.
+- `marmalade agency portal`: a page per client, at an unlisted link, with this month's numbers, what the work changed
+  and every report. Put the folder on any static host. `agency run` refreshes it; `--rotate` gives a client a new link.
+- `marmalade agency prospects "CATEGORY"`: who AI recommends in a category and who it leaves out, as a lead list
+  (HTML and CSV). `--city` for local businesses, `--check FILE` to measure the businesses you want to approach.
+- `marmalade agency deck prospect.com`: a pitched prospect as six slides for the call, with your price on the last
+  one (`--price`). Free.
+- Openings: the topics where a rival is named more than you, sized by AI searches (`marmalade volume`), and in money
+  with `[report] search_value`.
+- `marmalade outreach`: the third-party sites the answers cite, how often their answers name you and your top rival,
+  and the move for each (ask to be listed, join the thread, offer a demo), with a map in the report and `--csv` for your tracker.
+- `marmalade rivals`: each competitor's share against yours, the questions it owns, the pages that win them and what
+  to take first.
+- `[report] goals`: `marmalade traffic` counts the visitors who arrive from an AI answer and reach a goal page (a
+  signup, a booking) within 7 days, with `goal_value` for an estimate in money.
+- `marmalade agency board`, and a Work board in HQ: every client's next, doing, waiting and done work, the command
+  that moves each card on, and each owner's rough load.
+- `marmalade card --wins`: a card (SVG and PNG) for each question an engine named you on at the latest scan and not the one before.
+  `marmalade card --animate`: your share and your rivals' moving scan by scan, as an animated page, and as an MP4
+  and a GIF when Chrome and ffmpeg are installed.
+
 ## 0.16.0
 
 - `marmalade traffic` checks each AI bot against the addresses its company publishes (OpenAI, Anthropic, Perplexity,

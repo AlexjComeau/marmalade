@@ -76,6 +76,27 @@ across two files is counted whole when both are in the same command, which `acce
 Server logs are often readable only by root. Run the command with `sudo`, or copy the files somewhere you
 can read them first.
 
+## Visits that reach a goal
+
+List the pages that mean a visit paid off, a finished signup or a booked call, in `marmalade.toml`:
+
+```toml
+[report]
+goals = ["/signup/done", "/book/thanks*"]   # a trailing * matches every page under it
+goal_value = 120                             # optional: your own figure for one goal
+```
+
+`marmalade traffic` then counts the visitors who arrived from an AI answer and reached a goal page within 7 days,
+each visitor once, credited to the last assistant they came from. With `goal_value` it adds an estimate in money,
+which is your figure times the count, not tracked sales.
+
+- **Visitors are matched by address and browser.** People behind one office connection can merge into one, and one
+  person on two devices counts twice. Read the count as an estimate.
+- **Matching works within one import.** An arrival in Monday's log and a signup in Tuesday's only match when both
+  files are imported together: pass every rotated file in one run.
+- **Logs read before you set goals need reading again.** The goal pages are picked out on import.
+- **The log needs the client's address.** A log that records only a proxy's address merges every visitor into one.
+
 ## Things to know
 
 - **A user agent can be faked.** Bots from the six companies above are checked against their addresses when the
