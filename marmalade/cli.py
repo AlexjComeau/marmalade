@@ -894,7 +894,7 @@ DAYS = F("--days", type=_whole(1, 3650), default=30, metavar="N", help="how many
 
 # (section, [(command, what it does, [arguments])]) in the order a new user meets them
 PASTE_ENGINES = ("chatgpt", "gemini", "perplexity", "copilot", "aimode", "overview")
-AGENCY_TASKS = ("setup", "init", "add", "pitch", "run", "hq", "monthly", "portal", "schedule", "doctor", "demo")
+AGENCY_TASKS = ("setup", "init", "add", "pitch", "deck", "prospects", "run", "hq", "monthly", "portal", "schedule", "doctor", "demo")
 
 
 def _day(v):
@@ -1083,10 +1083,15 @@ COMMANDS = [
     ]),
     ("Agency", [
         ("agency", "one folder for an agency's whole AI search practice (Agency Mode). `setup` is the guided start: your brand, "
-                   "your first clients and HQ. `init` writes the workspace alone, `add` sets up clients, `pitch` makes a prospect "
-                   "snapshot for a sales call, `run` scans every client inside the spend caps, `hq` writes the agency dashboard, `monthly` writes every client's monthly report, `portal` writes a page per client to share, "
+                   "your first clients and HQ. `init` writes the workspace alone, `add` sets up clients, `pitch` makes a prospect snapshot for a sales call, `deck` turns a pitch into six slides, `prospects` finds who AI leaves out in a category, "
+                   "`run` scans every client inside the spend caps, `hq` writes the agency dashboard, `monthly` writes every client's monthly report, `portal` writes a page per client to share, "
                    "`schedule` puts `run` on a weekly timer, `doctor` checks the workspace and `demo` builds a made-up agency, free", [
-            F("task", choices=AGENCY_TASKS, metavar="TASK", help="setup, init, add, pitch, run, hq, monthly, portal, schedule, doctor or demo"),
+            F("task", choices=AGENCY_TASKS, metavar="TASK", help="setup, init, add, pitch, deck, prospects, run, hq, monthly, portal, schedule, doctor or demo"),
+            F("--price", metavar="TEXT", help="deck: the retainer to show on the last slide, such as \"$1,500 a month\""),
+            F("--city", help="prospects: the town or city, for local businesses (uses the local question pack)"),
+            F("--pack", choices=packs.names(), help="prospects: the question pack (default: local with --city, else saas)"),
+            F("--check", metavar="CSV", help="prospects: businesses you want to approach, as a CSV with name and domain columns; each is measured, and those AI never names come first"),
+            F("--questions", type=_whole(1, 20), metavar="N", help="prospects: how many of the pack's questions to ask (default 8)"),
             F("--url", metavar="ADDRESS", help="portal: where the portal folder is served, such as https://portal.youragency.com, to print each client's full link (saved)"),
             F("--rotate", metavar="CLIENT", action="append", help="portal: give this client (its folder or name) a new link; the old one stops working"),
             F("--month", metavar="YYYY-MM", help="monthly: the month (default: the last full month)"),

@@ -46,7 +46,7 @@ def handle(ctx):
         raise SystemExit(f"No {workspace.AGENCY} here." + (f" The agency workspace is {found}: run it from there, or add -C {found}." if found
                                                             else " `marmalade agency init` starts an agency workspace in this folder."))
     agency = workspace.load(root)
-    return {"add": _add, "pitch": _pitch, "run": _run, "hq": _hq, "monthly": _monthly, "portal": _portal, "doctor": _doctor, "schedule": _schedule}[task](args, root, agency)
+    return {"add": _add, "pitch": _pitch, "deck": _deck, "prospects": _prospects, "run": _run, "hq": _hq, "monthly": _monthly, "portal": _portal, "doctor": _doctor, "schedule": _schedule}[task](args, root, agency)
 
 
 def _portal(args, root, agency):
@@ -218,6 +218,31 @@ def _pitch(args, root, agency):
     if not args.target:
         raise SystemExit("Name the prospect's site: `marmalade agency pitch prospect.com`.")
     return pitch.run(args, root, agency, _how(args), _ok_to_spend)
+
+
+def _deck(args, root, agency):
+    """Six slides from a pitched prospect's answers, free."""
+    from .. import monthly
+    from . import deck
+    if not args.target:
+        raise SystemExit("Name the prospect's site: `marmalade agency deck prospect.com` (pitch it first with `marmalade agency pitch prospect.com`).")
+    path, d = deck.write(root, args.target, args.price)
+    print(f"Wrote six slides for {d['cfg'].brand.name}" + (f"; AI names {d['leader']} most." if d.get("leader") else ".")
+          + ("" if args.price else " Add --price \"$1,500 a month\" to put your retainer on the last slide."))
+    if args.pdf:
+        out = monthly.pdf(path)
+        print(f"Wrote {out.name}." if out else "No Chrome, Edge, Chromium or Brave found to print the PDF. Open it and print to PDF from your browser.")
+    print(f"Deck: {cli._green(path.resolve().as_posix())} (arrow keys move between slides)")
+    if args.open and cli._open_report(path):
+        print("Opened it in your browser.")
+    return 0
+
+
+def _prospects(args, root, agency):
+    from . import prospects
+    if not args.target:
+        raise SystemExit('Name the category: `marmalade agency prospects "dentist" --city Austin`.')
+    return prospects.run(args, root, agency, _how(args), _ok_to_spend)
 
 
 def _plan_run(root, agency, today=None, only=None):
