@@ -1,6 +1,7 @@
 name: demo site
 # Publishes the demo report and the real PostHog example as web pages, so people can open a report in their
-# browser before installing anything: https://alexjcomeau.github.io/marmalade/ and .../posthog/
+# browser before installing anything: https://alexjcomeau.github.io/marmalade/ and .../posthog/, plus the answer pages
+# built from pages/ by scripts/answer_pages.py (.../guides/ lists them)
 # It runs only once the repository is public and GitHub Pages is set to "GitHub Actions" (RELEASING.md).
 on:
   push:
@@ -28,6 +29,7 @@ jobs:
           mkdir -p site/posthog
           cp "$RUNNER_TEMP/marmalade-demo/marmalade-report.html" site/index.html
           cp examples/live-report/marmalade-report.html site/posthog/index.html
+          python scripts/answer_pages.py site   # the answer pages in pages/, a guides page, sitemap.xml and llms.txt
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d  # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
         with:

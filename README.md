@@ -20,6 +20,7 @@
 
 <p align="center">
   <a href="https://alexjcomeau.github.io/marmalade/">Demo report</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://alexjcomeau.github.io/marmalade/guides/">Guides</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/README.md">Docs</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/compare.md">Compare</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="CHANGELOG.md">Changelog</a>&nbsp;&nbsp;·&nbsp;&nbsp;
