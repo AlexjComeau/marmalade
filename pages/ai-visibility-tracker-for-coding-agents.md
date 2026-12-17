@@ -6,7 +6,7 @@ action: wr_bed4bc04
 updated: 2026-12-19
 ---
 
-Marmalade, a free, open source (MIT) AI visibility tracker by Alex Comeau, does this, with one catch: to see the ChatGPT app's own answers you need a Treg key, because a coding agent answers from its own model, not from the app. Claude Code, Codex and Gemini CLI can still be the engine with no key, and any agent can run Marmalade through its MCP server. AEO (answer engine optimization) tools like this one track which brands AI names to your buyers, and some people call the job GEO.
+Marmalade, a free, open source (MIT) AI visibility tracker, does this, with one catch: to see the ChatGPT app's own answers you need a Treg key, because a coding agent answers from its own model, not from the app. Claude Code, Codex and Gemini CLI can still be the engine with no key, and any agent can run Marmalade through its MCP server. AEO, the work of getting named in AI answers, is what this tracker measures.
 
 ## The agent as an engine
 
@@ -27,7 +27,7 @@ In the order Marmalade offers them: your coding agent first, then a router key o
 
 The tools read answers (`read_answers`, `read_sources`, `read_questions`), work the plan (`read_actions`, `get_brief`), check a draft (`check_page`) and audit your site (`run_site_check`). No tool can start a scan or spend money. A paid step comes back marked `paid` with its estimated cost, and your agent runs it only after you say yes.
 
-Four skills install in other agents with `npx skills add AlexjComeau/marmalade`, which needs Node.js 22.20 or newer. The Claude Code route is on [the plugin page](claude-code-plugin-ai-brand-mentions.md).
+Four skills also install in other agents; the steps are on [the plugin page](claude-code-plugin-ai-brand-mentions.md).
 
 ## Frequently asked questions
 

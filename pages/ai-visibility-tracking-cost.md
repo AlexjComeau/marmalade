@@ -1,18 +1,18 @@
 ---
 title: What it costs to track brand visibility in AI search
-description: What drives the cost of AI search tracking: questions, engines, frequency, repeats, per-answer prices for seven engines and scaling to 1,000 questions a day.
+description: $1.12 a scan, about $4.80 a month for 50 questions a week. What drives the cost of AI search tracking, with per-answer prices for seven engines.
 question: how much does it cost to track brand visibility in ai search
 action: wr_b7fc6f00
 updated: 2026-12-19
 ---
 
-Tracking brand visibility in AI search costs nothing beyond your plan through a coding agent you already have, and about $1.12 a scan through Treg for 50 questions on six engines (all but Claude, which is off by default). Marmalade, a free, open source (MIT) tool by Alex Comeau, has no subscription and adds no fee: the bill is the API calls, and each scan prints its price before it runs. This page explains what moves that bill.
+Tracking brand visibility in AI search costs nothing beyond your plan through a coding agent you already have, and about $1.12 a scan through Treg for 50 questions on six engines (all but Claude, which is off by default). Marmalade, a free, open source (MIT) tool, has no subscription and adds no fee: the bill is the API calls, and each scan prints its price before it runs. This page explains what moves that bill.
 
 ## What drives the cost
 
 One scan makes questions x engines x repeats answers. The monthly bill is that times how many scans you run.
 
-- **Questions.** Fifty questions is the size most small setups start with.
+- **Questions.** Fifty questions is the size used in the examples on this page.
 - **Engines.** Google's two engines cost $0.00015 an answer; Claude costs $0.065 estimated.
 - **How often.** Weekly is about 4.3 scans a month, every other day 15, daily 30.
 - **Repeats.** `--repeats 3` asks each question three times to see how much the answers vary, from 1 to 5, and multiplies the answers by that number.
@@ -54,13 +54,13 @@ The gap with hosted plans is widest for small setups. At 1,000 questions a day o
 
 ## Capping the bill
 
-`max_cost` in `marmalade.toml` caps one scan: a call starts only if its estimate still fits. A new project caps a scan at $2.00, no single call may cost more than 25 cents, and a call that costs more than its estimate can push a scan a few cents over, never more. Treg reports each call's real cost and Marmalade stores it with the answer, so `marmalade report` shows what you really spent. A router has no per-call limit, so start a new model with `--sample 5`.
+`max_cost` in `marmalade.toml` caps one scan: a call starts only if its estimate still fits. A new project caps a scan at $2.00, no single call may cost more than 25 cents, and a call that costs more than its estimate can push a scan a few cents over at most. Treg reports each call's real cost and Marmalade stores it with the answer, so `marmalade report` shows what you really spent. A router has no per-call price limit, only a cap of 6,000 tokens and 3 searches an answer, so start a new model with `--sample 5`.
 
 ## Frequently asked questions
 
-### How much does it cost to track brand visibility in AI search?
+### What does it cost to start with no key?
 
-Nothing beyond your plan through a coding agent. For the apps, about $4.80 a month for 50 questions weekly on six engines (all but Claude), about $34 daily. There is no subscription.
+Nothing beyond your coding agent's plan if Claude Code, Codex or Gemini CLI answers the questions. `marmalade paste` is also free: you ask the apps yourself and import the answers. Or use Treg's free credit: on 26 November 2026 a new verified account got $1.00, about twenty first looks at about 5 cents each.
 
 ### What changes the bill most?
 

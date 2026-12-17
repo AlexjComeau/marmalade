@@ -6,11 +6,11 @@ action: wr_4ed6446e
 updated: 2026-12-19
 ---
 
-AEO (answer engine optimization) tools track which brands AI engines name to your buyers, and the hosted ones listed plans from €29 a month (OtterlyAI Lite) to $974 a month (Jam At scale) on 26 November 2026, or by quote. Marmalade is a free, open source (MIT) alternative by Alex Comeau: it runs on your machine, has no subscription and costs the API calls, about $4.80 a month for 50 questions weekly on six engines (all but Claude, which is off by default). It does not do everything the paid tools do, and this page lists where they do more.
+AEO tools, meaning products that track which brands AI engines name to your buyers, and the hosted ones listed plans from €29 a month (OtterlyAI Lite) to $974 a month (Jam At scale) on 26 November 2026, or by quote. Marmalade is a free, open source (MIT) alternative: it runs on your machine, has no subscription and costs the API calls, about $4.80 a month for 50 questions a week ([how the cost is worked out](ai-visibility-tracking-cost.md)). It does not do everything the paid tools do, and this page lists where they do more.
 
 ## Listed prices
 
-What each product listed on its own pricing page on 26 November 2026, against the Marmalade column. That column is an estimate, it assumes a Treg key, and it leaves out grading (up to $0.0001 an answer). For Peec AI it assumes ChatGPT, Perplexity and Google AI Overviews. For OtterlyAI it assumes ChatGPT, Gemini, Perplexity and Google AI Overviews. For Jam, six engines.
+What each product listed on its own pricing page on 26 November 2026, against the Marmalade column. That column is an estimate, it assumes a Treg key, and it leaves out grading (up to $0.0001 an answer). For Peec AI it assumes ChatGPT, Perplexity and Google AI Overviews. For OtterlyAI it assumes ChatGPT, Gemini, Perplexity and Google AI Overviews. For Jam, the six engines it lists.
 
 | Plan | Listed price | What it tracks | Marmalade (estimate, assumes a Treg key) |
 | - | - | - | - |
@@ -56,7 +56,7 @@ From each product's own site, read on 26 November 2026. "Not listed" means the s
 
 ### We're a five person startup and AEO tools cost hundreds a month. What can we use instead?
 
-Marmalade, started through the coding agent you already have, then a Treg key if you want the apps' own answers. Jam's Starting out plan listed $144 a month on 26 November 2026 for 50 questions weekly on six engines; the same tracking is about $4.80 a month here.
+Marmalade, started through the coding agent you already have, then a Treg key if you want the apps' own answers. Jam's Starting out plan listed $144 a month on 26 November 2026 for 50 questions weekly on the six engines it lists; the same tracking is about $4.80 a month here.
 
 ### We have nobody technical. Can we still use it?
 

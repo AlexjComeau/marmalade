@@ -6,7 +6,7 @@ action: wr_a4b454f0
 updated: 2026-12-19
 ---
 
-Yes. Marmalade is an MIT-licensed AI visibility tracker by Alex Comeau, built for AEO (answer engine optimization), also called GEO: it asks AI engines your buyers' questions and shows which brands they name. It runs on your own machine, keeps every answer in a local SQLite file, and has no account, server or telemetry. There is no subscription. Through your own coding agent it costs nothing beyond your plan, and for the apps buyers use you pay only API calls, about $4.80 a month for 50 questions weekly on six engines (all but Claude, which is off by default).
+Yes. Marmalade is an MIT-licensed AI visibility tracker for AEO, meaning tracking how AI answers treat your brand, a job some call GEO: it asks AI engines your buyers' questions and shows which brands they name. It runs on your own machine, keeps every answer in a local SQLite file, and has no account, server or telemetry. There is no subscription. Through your own coding agent it costs nothing beyond your plan, and for the apps buyers use you pay only API calls, about $4.80 a month for 50 questions a week ([cost page](ai-visibility-tracking-cost.md)).
 
 ## What it does
 
@@ -24,7 +24,7 @@ Marmalade is not the only free option, and some of these suit you better. Checke
 | [Limelit Open](https://github.com/limelit-co/open) | Apache-2.0 | One program with a SQLite file, a dashboard and an MCP server. A 0.1 pre-release | Claude, ChatGPT, Gemini and Perplexity by API; Copilot and Google's AI answers by scraper | Your own keys. Its makers also sell Limelit Cloud |
 | [GEO/AEO Tracker](https://github.com/danishashko/geo-aeo-tracker) | MIT | A dashboard, a command line and an MCP server for ChatGPT, Gemini, Google AI Mode and Perplexity. Results stay in your browser by default | Bright Data's scraper API | Bright Data and the model calls, per run |
 
-OpenAEO is the better first step if you want one audit with no API key. Elmo is a web app with a database to host. Limelit Open and GEO/AEO Tracker add a dashboard. Marmalade picks up from a first audit: the same questions every week on seven engines, every answer kept, and a noise band on each score so you can tell a real move from chance.
+OpenAEO is the better first step if you want one audit with no API key. Elmo is a web app with a database to host. Limelit Open and GEO/AEO Tracker add a dashboard. Marmalade picks up from a first audit: the same questions every week on six engines by default, seven with Claude, every answer kept, and a noise band on each score so you can tell a real move from chance.
 
 ## Free is not the same as costless
 

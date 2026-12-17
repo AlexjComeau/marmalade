@@ -6,7 +6,7 @@ action: wr_b5d42967
 updated: 2026-12-19
 ---
 
-The cheapest way to track AI search visibility is to start free and pay only for the answers you actually collect. Marmalade, a free, open source (MIT) tracker by Alex Comeau, has three free starting points and no subscription. After that, 50 questions a week on the apps buyers use cost about $4.80 a month. This is the same work that AEO (answer engine optimization) tools sell, which some people also call GEO.
+The cheapest way to track AI search visibility is to start free and pay only for the answers you actually collect. Marmalade, a free, open source (MIT) tracker, has three free starting points and no subscription. After that, 50 questions a week on the apps buyers use cost about $4.80 a month. It does the job that AEO tools sell: tracking what answer engines say about your brand.
 
 ## Free routes first
 
@@ -20,10 +20,10 @@ Before any of these, `marmalade audit yoursite.com` is free and needs no key: it
 
 When you want the apps' own answers every week, you have two choices.
 
-- **Your own router key** (OpenRouter, or any address that speaks the OpenAI chat format). You pay the router at its prices. Marmalade guesses $0.03 an answer on OpenRouter with web search on and $0.002 without, and stores what the router really billed. These are API answers, which differ from what the apps show.
-- **A Treg key.** One key reaches ChatGPT, Gemini, Perplexity, Google AI Mode and AI Overviews, Copilot and Claude. Treg bills per call and Marmalade adds nothing. Fifty questions on six engines (all but Claude, which is off by default) is about $1.12 a scan, about $4.80 a month weekly.
+- **Your own router key** (OpenRouter, or any address that speaks the OpenAI chat format). You pay the router at its prices. Marmalade stores what the router really billed. These are API answers, which differ from what the apps show.
+- **A Treg key.** One key reaches ChatGPT, Gemini, Perplexity, Google AI Mode and AI Overviews, Copilot and Claude. Treg bills per call and Marmalade adds nothing. Fifty questions a week come to about $4.80 a month.
 
-To keep it cheaper, cap a scan with `max_cost` in `marmalade.toml` and run `marmalade doctor`, which prices your setup before you spend. [What drives the bill, and the per-answer prices, are on the cost page.](ai-visibility-tracking-cost.md)
+To keep it cheaper, cap a scan with `max_cost` in `marmalade.toml` and run `marmalade doctor`, which prices your setup before you spend. What drives the bill, the per-answer prices and the cost of a scan are on the [cost page](ai-visibility-tracking-cost.md).
 
 ## Against the cheapest listed paid plans
 
@@ -31,8 +31,8 @@ Each product's own site, listed on 26 November 2026. Marmalade's figures are est
 
 | Plan | Listed price | What it tracks | Marmalade, same tracking |
 | - | - | - | - |
-| OtterlyAI Lite | €29 a month | 16 questions daily, 4 engines | about $3.50 a month |
-| Peec AI Starter | $95 a month | 50 questions daily, 3 engines | about $7.40 a month |
+| OtterlyAI Lite | €29 a month | 16 questions daily, 4 engines (ChatGPT, Gemini, Perplexity, AI Overviews) | about $3.50 a month |
+| Peec AI Starter | $95 a month | 50 questions daily, 3 engines (ChatGPT, Perplexity, AI Overviews) | about $7.40 a month |
 | Jam Starting out | $144 a month | 50 questions weekly, 6 engines | about $4.80 a month |
 | Profound | by quote, enterprise plans | not listed | not comparable |
 
@@ -46,7 +46,7 @@ Marmalade, if you or your coding agent can run a command line. Paste "Set up Mar
 
 ### What is the best budget GEO tool for tracking ChatGPT and Perplexity?
 
-Through Treg, a ChatGPT answer is estimated at $0.0028 and a Perplexity answer at $0.002. A ChatGPT-only check of 10 questions is about 3 cents, which includes the one call that drafts your questions: `marmalade scan --sample 10 --engines chatgpt`. Only a Treg key reaches the ChatGPT app's own answers; a coding agent answers from its own model.
+Through Treg, a ChatGPT answer is estimated at $0.0028 and a Perplexity answer at $0.002. Ten ChatGPT answers cost about 3 cents through Treg (`marmalade scan --sample 10 --engines chatgpt`); `marmalade start` adds one call to draft your questions. Only a Treg key reaches the ChatGPT app's own answers; a coding agent answers from its own model.
 
 ## Try it
 

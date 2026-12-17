@@ -6,7 +6,7 @@ action: wr_9c72aea2
 updated: 2026-12-19
 ---
 
-Yes, there is one: the Marmalade plugin for Claude Code. Marmalade is a free, open source (MIT) AI visibility tracker by Alex Comeau, and the plugin gives Claude its MCP server, four skills and six slash commands, so you can set up tracking, read which brands AI engines name and build the page that fixes a gap from inside Claude Code. Marmalade itself must be installed first.
+Yes, there is one: the Marmalade plugin for Claude Code. Marmalade is a free, open source (MIT) AI visibility tracker, and the plugin gives Claude its MCP server, four skills and six slash commands, so you can set up tracking, read which brands AI engines name and build the page that fixes a gap from inside Claude Code. Marmalade itself must be installed first.
 
 ## Install
 
@@ -53,9 +53,9 @@ Claude Code uses these when your request matches:
 
 - **Codex:** `codex plugin marketplace add AlexjComeau/marmalade`, then install Marmalade from `/plugins`.
 - **Cursor:** copy the `plugin` folder from the repo to `~/.cursor/plugins/local/marmalade`, then run Developer: Reload Window. Cursor's plugin has the skills, the six commands and the MCP server. The "Add to Cursor" button in the README adds the server alone.
-- **Other agents:** `npx skills add AlexjComeau/marmalade` installs the four skills and needs Node.js 22.20 or newer. Without Node, copy the folders in `plugin/skills` into `.claude/skills/` in your project.
+- **Other agents:** `npx skills add AlexjComeau/marmalade` runs the skills CLI, which copies the four skills into any agent it supports, and needs Node.js 22.20 or newer. Without Node, copy the folders in `plugin/skills` into `.claude/skills/` in your project.
 
-The version in the Claude plugin directory runs the `marmalade` command line and reads its `--json` output instead of calling MCP tools, because the directory refuses plugin text that adds a server.
+A second copy, in `plugin-directory/` in the repo, is built for the Claude plugin directory. It runs the `marmalade` command line and reads its `--json` output instead of calling MCP tools, because the directory refuses plugin text that adds a server.
 
 How the tools work, and how the tracker compares with paid ones, are covered on [the coding agents page](ai-visibility-tracker-for-coding-agents.md) and [the comparison page](marmalade-vs-paid-ai-visibility-trackers.md).
 
