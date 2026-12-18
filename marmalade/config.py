@@ -9,7 +9,7 @@ import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .engines import ROUTER_KEY
+from .engines import ROUTER_KEY, declare_surface
 
 CONFIG, DB = "marmalade.toml", "marmalade.db"
 PERSONAS = ("newcomer", "shopper", "expert", "names_competitor", "names_you")
@@ -61,6 +61,7 @@ tag = "marmalade"            # shows up in your Treg usage report
 # key_env = "OPENROUTER_API_KEY"              # the NAME of the variable in .env that holds the key. Never the key itself
 # search = true                               # let the model search the web (an OpenRouter feature); false asks from its memory
 # est = 0.03                                  # dollars per answer, for the price shown before a scan
+# surface = "api"                             # "app" only for a gateway that returns what the AI apps themselves show: its engines are then labelled as apps
 
 # Same name as another product? Describe it here, and answers about that one are left out.
 # [[namesake]]
@@ -127,7 +128,7 @@ class Config:
     goals: list = field(default_factory=list)   # [report] goals: pages that mean a win ("/thank-you", "/app/*")
     goal_value: float = 0.0          # [report] goal_value: what reaching a goal page is worth
     niche: list = field(default_factory=list)   # what buyers in your niche write ("Shopify"): the report splits the numbers by it
-    router: dict = field(default_factory=dict)  # [router]: base_url, key_env, search, est, for the engines named api:MODEL
+    router: dict = field(default_factory=dict)  # [router]: base_url, key_env, search, est, surface, for the engines named api:MODEL
 
     @property
     def brands(self):
@@ -263,6 +264,11 @@ def _router(d):
         if est < 0:
             raise SystemExit(f"{CONFIG}: [router] est is dollars per answer and cannot be below zero.")
         out["est"] = est
+    surface = _str(t, "surface", "[router] surface")
+    if surface:
+        if surface not in ("api", "app"):
+            raise SystemExit(f'{CONFIG}: [router] surface is "api" (what a model says to software, the default) or "app" (the router returns what the AI apps show).')
+        out["surface"] = surface
     return out
 
 
@@ -319,6 +325,7 @@ def load(root="."):
     router = _router(d)
     if router.get("key_env"):                   # a router key under a name of your own may also live in this project's .env
         load_env(root, also=(router["key_env"],))
+    declare_surface(router)
     return Config(root, brand, comps, prompts, _strings(scan.get("engines"), "[scan] engines") or ["chatgpt", "gemini", "perplexity"],
                   home[0], _number(scan, "max_cost", "[scan] max_cost", 2.0), facts,
                   _str(treg, "tag", "[treg] tag", "marmalade"), home[1],
