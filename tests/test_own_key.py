@@ -93,6 +93,7 @@ class OwnKey(unittest.TestCase):
         self.addCleanup(patch.stop)
         engines._NO_TOOLS.clear()
         self.addCleanup(engines._NO_TOOLS.clear)
+        self.addCleanup(engines.declare_surface)                            # back to "api" for the next test
         self.dir = tempfile.mkdtemp()
         self.sent = []
 
@@ -253,11 +254,17 @@ class TheEngine(OwnKey):
         mine = {"base_url": "http://localhost:11434/v1"}
         self.network({"choices": [{"message": {"content": ANSWER}}]})
         self.assertTrue(engines.router_ready(mine))
-        self.assertEqual((engines.est(MODEL, mine), engines.paid_through([MODEL], False, mine)), (0.0, "Treg"))
+        self.assertEqual((engines.est(MODEL, mine), engines.paid_through([MODEL], False, mine)), (0.0, "the router on this machine, not Treg"))
         raw, cost = engines.ask(MODEL, Q, "US", router=mine)
         req, = self.sent
         self.assertEqual((req.full_url, req.get_header("Authorization"), cost), ("http://localhost:11434/v1/chat/completions", None, 0.0))
         self.assertNotIn("tools", self.body())
+
+    def test_a_router_on_this_machine_is_never_billed_to_treg(self):
+        mine = {"base_url": "http://localhost:11434/v1"}
+        self.assertNotIn("through Treg", "through " + engines.paid_through([MODEL], False, mine))
+        self.assertEqual(engines.paid_through(["chatgpt", MODEL], False, mine), "Treg")                        # a Treg engine beside it is still Treg's
+        self.assertEqual(engines.paid_through(["claude_code", MODEL], False, mine), "your own plan, not Treg")
 
     def test_the_price_before_a_scan_is_a_guess_you_can_set(self):
         self.assertEqual(engines.est(MODEL, {}), engines.ROUTER_EST)
@@ -303,7 +310,12 @@ class TheSettings(OwnKey):
         self.assertEqual(config.load(self.dir).router, {"base_url": "https://llm.example/v1", "key_env": "LLM_GATEWAY_KEY", "search": False, "est": 0.004})
         self.project()
         self.assertEqual(config.load(self.dir).router, {})
-        self.assertEqual(engines.router_of({}), {"base_url": engines.ROUTER_URL, "key_env": engines.ROUTER_KEY, "search": True, "est": None})
+        self.assertEqual(engines.router_of({}), {"base_url": engines.ROUTER_URL, "key_env": engines.ROUTER_KEY, "search": True, "est": None, "surface": "api"})
+
+    def test_the_surface_is_api_or_app_and_nothing_else(self):
+        self.project(router='[router]\nsurface = "app"\n')
+        self.assertEqual(config.load(self.dir).router, {"surface": "app"})
+        self.assertIn('[router] surface is "api"', self.stopped('[router]\nsurface = "web"\n'))
 
     def test_the_key_is_never_sent_in_the_clear_or_written_in_the_file(self):
         self.assertIn("must start with https", self.stopped('[router]\nbase_url = "http://llm.example/v1"\n'))
@@ -489,6 +501,31 @@ class TheReport(OwnKey):
         run("-C", self.dir, "report", "--md")
         self.assertIn("How it is asked", Path(self.dir, "marmalade-report.md").read_text(encoding="utf-8"))
 
+    def test_a_router_declared_as_app_is_labelled_and_counted_as_an_app(self):
+        self.key()
+        self.network()
+        self.project(names=(MODEL,), router='[router]\nsearch = false\nsurface = "app"\n')
+        run("-C", self.dir, "scan")
+        cfg, conn = config.load(self.dir), config.db(self.dir)
+        self.addCleanup(conn.close)
+        e = engines.ENGINES[MODEL]
+        self.assertEqual((e["label"], e["surface"], e["router"]), ("acme/model-1", "app", True))
+        m = metrics.compute(conn, cfg, 30)
+        self.assertEqual(([x["lane"] for x in m["lanes"]], [s["surface"] for s in m["engines"]]), (["app"], ["app"]))
+        run("-C", self.dir, "report")
+        page = Path(self.dir, "marmalade-report.html").read_text(encoding="utf-8")
+        self.assertIn("acme/model-1", page)
+        self.assertNotIn("acme/model-1 (API)", page)
+
+    def test_one_project_declared_as_app_does_not_relabel_the_next(self):
+        self.project(router='[router]\nsurface = "app"\n')
+        config.load(self.dir)
+        self.assertEqual(engines.surface(MODEL), "app")
+        self.assertEqual(engines.surface("perplexity"), "api")              # the built-in engines keep their own
+        self.project()
+        config.load(self.dir)
+        self.assertEqual((engines.surface(MODEL), engines.ENGINES[MODEL]["label"]), ("api", "acme/model-1 (API)"))
+
     def test_one_kind_of_engine_needs_no_note(self):
         cfg, conn = demo.build(self.dir)
         self.addCleanup(conn.close)
@@ -517,6 +554,14 @@ class TheFirstRun(OwnKey):
         self.assertEqual((d["router"]["host"], d["router"]["key"], d["router"]["engines"], d["treg_needed"], d["keys_missing"]),
                          ("openrouter.ai", True, [MODEL], False, []))
         self.assertNotIn(KEY, out)
+
+    def test_doctor_prints_a_declared_surface_instead_of_the_api_lines(self):
+        self.project(router='[router]\nbase_url = "http://localhost:8787/v1"\nsearch = false\nsurface = "app"\n')
+        out = run("-C", self.dir, "doctor")[1]
+        self.assertIn('it runs on this machine, so it needs no key. surface = "app" is set under [router], so its answers are labelled as what the apps show', out)
+        for words in ("These are API answers", "Web search is off", "(API)", "through Treg."):
+            self.assertNotIn(words, out.replace("none of your engines is asked through Treg.", ""))
+        self.assertEqual(json.loads(run("-C", self.dir, "doctor", "--json")[1])["router"]["surface"], "app")
 
     def test_doctor_says_when_nothing_can_grade_and_when_openrouter_does(self):
         self.project(judge=True, router='[router]\nbase_url = "https://llm.example/v1"\nkey_env = "LLM_GATEWAY_KEY"\n')

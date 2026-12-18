@@ -87,7 +87,9 @@ def _doctor(cfg, conn):
         search = (f"Each answer may search the web, up to {engines.ROUTER_SEARCHES} times." if r["search"]
                   else "Web search is not asked for here: turning it on is OpenRouter's own feature, so a model answers from what it knows unless it searches by itself."
                   if r["search_asked"] else "Web search is off, so each model answers from what it knows.")
-        print(f"Router: {r['host']}, for {', '.join(r['engines'])}: {key}. {search} These are API answers, which differ from what the apps show ({DOCS}own-key.md).")
+        said = (f'surface = "app" is set under [router], so its answers are labelled as what the apps show ({DOCS}own-key.md).' if r["surface"] == "app"
+                else f"{search} These are API answers, which differ from what the apps show ({DOCS}own-key.md).")
+        print(f"Router: {r['host']}, for {', '.join(r['engines'])}: {key}. {said}")
     g = d["grading"]
     if g["on"] and not d["treg_token"] and not d["treg_needed"] and not demo.is_demo(cfg):
         print("Grading: " + (f"Jev through {g['host']}, on the key in {engines.router_of(cfg.router)['key_env']}. `judge = false` under [scan] turns it off."

@@ -68,7 +68,8 @@ def router_data(cfg):
         return None
     r = engines.router_of(cfg.router)
     return {"host": engines.router_host(r), "key_env": r["key_env"], "key": bool(engines.router_key(r)), "local": engines.router_local(r),
-            "search": engines.router_searches(r), "search_asked": r["search"], "engines": own, "est": engines.est(own[0], r)}
+            "search": engines.router_searches(r), "search_asked": r["search"], "engines": own, "est": engines.est(own[0], r),
+            "surface": r["surface"]}
 
 
 def status_data(cfg, conn):
