@@ -976,6 +976,12 @@ COMMANDS = [
             F("site", nargs="?", metavar="SITE", help="the site to draft for, such as yoursite.com; leave it out inside a project"),
             F("--pages", type=_whole(5, 200), default=40, metavar="N", help="how many pages to read for their titles and descriptions (default 40)"),
             F("--out", metavar="FILE", help="write the draft to this file instead of printing it"), JSON]),
+        ("identity", "check that your site tells AI which company you are: structured data that names you, links to your other "
+                     "profiles, one name everywhere and a description. It lists sites that share your name, which an engine can mix up "
+                     "with you, and drafts the JSON-LD to paste. Free, no key and, with a site name, no project", [
+            F("site", nargs="?", metavar="SITE", help="the site to check, such as yoursite.com; leave it out inside a project"),
+            F("--no-lookups", action="store_true", help="do not look up your name at other endings (.com, .ai, .io and so on)"),
+            F("--out", metavar="FILE", help="write the JSON-LD draft to this file"), JSON]),
         ("rescore", "re-read every stored answer after you add a competitor or an alias; asks nothing", []),
     ]),
     ("Read", [
@@ -1150,6 +1156,7 @@ SHORT = {
     "traffic": "AI bots and AI visitors in your server logs, free",
     "audit": "can AI bots read your site? Free, no key",
     "llms-txt": "draft an llms.txt for your site, free",
+    "identity": "does your site tell AI which company you are? Free",
     "rescore": "re-read stored answers after a config change",
     "status": "where the project stands and what to run next",
     "card": "a shareable image of who AI names",
@@ -1496,6 +1503,29 @@ def _cmd_llms_txt(ctx):
         print(text)
         print("\n" + note, file=sys.stderr)
     return 0
+
+
+def _cmd_identity(ctx):
+    """`marmalade identity` (before a project is loaded)."""
+    from . import identity
+    args, root = ctx.args, ctx.root
+    in_project = (Path(root) / config.CONFIG).exists()
+    cfg = config.load(root) if in_project and not args.site else None
+    site = _site_arg(args.site, "identity") if cfg is None else cfg.brand.domain
+    if not site:
+        raise SystemExit("marmalade.toml names no site under [brand]. Pass one: `marmalade identity yoursite.com`")
+    if cfg is not None and demo.is_demo(cfg):
+        raise SystemExit(f"This is the demo project, so {site} is a made-up site with no page to read. Try a real one: `marmalade identity yoursite.com`.")
+    conn = config.db(root) if cfg is not None else None
+    try:
+        res = identity.read(site, conn=conn, cfg=cfg, lookups=not args.no_lookups)
+    finally:
+        if conn is not None:
+            conn.close()
+    if args.out and res["draft"]:
+        Path(args.out).write_text(res["draft"] + "\n", encoding="utf-8", newline="\n")
+    _say(args, {**res, "out": args.out}, identity.text(res) + (f"\n\nWrote the draft to {args.out}." if args.out and res["draft"] else ""))
+    return 0 if res["reached"] else 1
 
 
 def _cmd_doctor(ctx):
@@ -2291,6 +2321,7 @@ _COMMANDS = {
     "audit": _cmd_audit,
     "gate": _cmd_gate,
     "llms-txt": _cmd_llms_txt,
+    "identity": _cmd_identity,
     "doctor": _cmd_doctor,
     "connect": _cmd_connect,
     "status": _cmd_status,
@@ -2330,7 +2361,7 @@ _COMMANDS = {
     "schema": _cmd_schema,
 }
 # These commands run before the project loads. `audit` joins them when `_audit_without_project` says so.
-_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "agency", "schema", "gate"}
+_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "agency", "schema", "gate"}
 
 
 

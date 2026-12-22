@@ -75,6 +75,10 @@ TOOLS = {
                        "Free, no key; it reads up to `pages` public pages. It is a draft: show it to the user to read and fix before it goes live at /llms.txt.",
                        {"site": {"type": "string", "description": "a site, such as example.com (default: the brand's domain)"},
                         "pages": {"type": "integer", "description": "how many pages to read, 5 to 200", "default": 40}}, []),
+    "check_identity": ("Check that the brand's site, or any public site, tells AI which company it is: structured data that names it, sameAs links to its other profiles, "
+                       "one name everywhere and a description. Lists sites that share its name (cited in stored answers, or the name at .com, .ai, .io and so on) "
+                       "and returns a JSON-LD draft for the home page. Free, no key. Show the draft to the user to check before it goes live.",
+                       {"site": {"type": "string", "description": "a site, such as example.com (default: the brand's domain)"}}, []),
     "run_site_check": ("Check whether AI bots can read the brand's site: robots.txt, the CDN or firewall, llms.txt, sitemap, text without JavaScript, structured data and, "
                        "for a site with docs, Markdown that coding agents can read. pricing says whether the prices in facts.md show on the pricing page without JavaScript. "
                        "In a project with answers, dead_pages, noindex_pages and canonical_pages list the pages of the brand's site that AI answers cite and that now "
@@ -422,6 +426,16 @@ def _call(name, args, cfg, conn):
             raise ValueError(str(e)) from None
         text, info = research.llms_txt_draft(site, pages=_int(args, "pages", 40, 5, 200))
         return {"site": site, **info, "text": text}
+    if name == "check_identity":
+        from . import identity
+        site = (args.get("site") or "").strip()
+        if not site and not cfg.brand.domain:
+            raise ValueError("set [brand] domain in marmalade.toml first, or pass site")
+        try:
+            site = services.site_arg(site, "identity") if site else cfg.brand.domain
+        except SystemExit as e:
+            raise ValueError(str(e)) from None
+        return identity.read(site, conn=conn, cfg=cfg if site == cfg.brand.domain else None)
     if name == "run_site_check":
         if not cfg.brand.domain:
             raise ValueError("set [brand] domain in marmalade.toml first")

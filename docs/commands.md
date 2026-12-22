@@ -153,6 +153,17 @@ Write a draft llms.txt for your site: the plain index of your key pages that AI 
 | `--out` `FILE` | write the draft to this file instead of printing it |
 | `--json` | print the result as JSON, for scripts and agents |
 
+### `marmalade identity [--no-lookups] [--out FILE] [--json] [SITE]`
+
+Check that your site tells AI which company you are: structured data that names you, links to your other profiles, one name everywhere and a description. It lists sites that share your name, which an engine can mix up with you, and drafts the JSON-LD to paste. Free, no key and, with a site name, no project.
+
+| Argument | Meaning |
+| - | - |
+| `site` | the site to check, such as yoursite.com; leave it out inside a project |
+| `--no-lookups` | do not look up your name at other endings (.com, .ai, .io and so on) |
+| `--out` `FILE` | write the JSON-LD draft to this file |
+| `--json` | print the result as JSON, for scripts and agents |
+
 ### `marmalade rescore`
 
 Re-read every stored answer after you add a competitor or an alias; asks nothing.
