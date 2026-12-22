@@ -274,8 +274,8 @@ def summary(conn, cfg, days=30, today=None):
         pages = sorted((r for r in mine if r["kind"] == "page"), key=lambda r: -(r["citations"] or r["impressions"] or 0))
         queries = sorted((r for r in mine if r["kind"] == "query"), key=lambda r: -(r["citations"] or r["impressions"] or 0))
         metric = "citations" if src == "bing" else "impressions"
-        def total(f):                           # the daily rows when there are any, else the pages, else the queries
-            for rs in (daily, pages, queries):
+        def total(f, lists=(daily, pages, queries)):     # the daily rows when there are any, else the pages, else the queries
+            for rs in lists:
                 vals = [r[f] for r in rs if r[f] is not None]
                 if vals:
                     return sum(vals)
