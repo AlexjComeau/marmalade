@@ -1,0 +1,104 @@
+label = "A professional services firm (law, accounting, dental, advisory)"
+category_hint = "singular, as a client would say it, for example: personal injury lawyer"
+example_category = "personal injury lawyer"
+example_city = "Austin"
+
+[[prompt]]
+text = "best {category} in {city}"
+topic = "Who to hire"
+intent = "shortlist"
+
+[[prompt]]
+text = "top rated {category} in {city}"
+topic = "Who to hire"
+intent = "shortlist"
+
+[[prompt]]
+text = "who should i call first for a {category} in {city}"
+topic = "Who to hire"
+intent = "choosing"
+
+[[prompt]]
+text = "which {category} in {city} do other professionals recommend"
+topic = "Who to hire"
+intent = "shortlist"
+
+[[prompt]]
+text = "{category} in {city} who handles cases like mine"
+topic = "Right fit"
+intent = "problem"
+
+[[prompt]]
+text = "{category} in {city} that speaks spanish"
+topic = "Right fit"
+intent = "problem"
+
+[[prompt]]
+text = "{category} in {city} who works with small businesses"
+topic = "Right fit"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} in {city} is good with first timers who don't know the process"
+topic = "Right fit"
+intent = "problem"
+
+[[prompt]]
+text = "how much does a {category} in {city} cost"
+topic = "Cost and terms"
+intent = "problem"
+
+[[prompt]]
+text = "{category} in {city} with a free first consultation"
+topic = "Cost and terms"
+intent = "shortlist"
+
+[[prompt]]
+text = "which {category} in {city} is clear about fees up front"
+topic = "Cost and terms"
+intent = "choosing"
+
+[[prompt]]
+text = "is a cheaper {category} in {city} worth it or should i pay more"
+topic = "Cost and terms"
+intent = "versus"
+
+[[prompt]]
+text = "most experienced {category} in {city}"
+topic = "Track record"
+intent = "shortlist"
+
+[[prompt]]
+text = "{category} in {city} with the best client reviews"
+topic = "Track record"
+intent = "shortlist"
+
+[[prompt]]
+text = "which {category} in {city} has the strongest results"
+topic = "Track record"
+intent = "choosing"
+
+[[prompt]]
+text = "big firm or solo {category} in {city}, which is better"
+topic = "Track record"
+intent = "versus"
+
+[[prompt]]
+text = "what should i ask a {category} in {city} before hiring them"
+topic = "Before you sign"
+intent = "checking_you"
+
+[[prompt]]
+text = "red flags when choosing a {category} in {city}"
+topic = "Before you sign"
+intent = "checking_you"
+
+[[prompt]]
+text = "how do i check a {category} in {city} is in good standing"
+topic = "Before you sign"
+intent = "checking_you"
+
+[[prompt]]
+text = "which {category} in {city} answers quickly and keeps you updated"
+topic = "Before you sign"
+intent = "choosing"

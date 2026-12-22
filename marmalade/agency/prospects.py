@@ -1,6 +1,7 @@
 """`marmalade agency prospects "CATEGORY"`: who AI recommends for a category, and who it leaves out, as a lead list.
 
-It asks a starter pack's questions for the category (the local pack with --city, or the one --pack names) on the
+It asks a starter pack's questions for the category (the local pack with --city, or the one --pack names), or the
+questions in your own file (--questions-file, one per line), on the
 engines a first look uses, then ranks every business the answers name. The few named most set the bar; everyone named
 less is a lead: a business that is in the running and losing, which is the easiest pitch there is. With --check, a CSV
 of businesses you want to approach (name and domain), each is measured exactly, and those AI never names go to the top.
@@ -136,13 +137,47 @@ def _checked(path):
     return out
 
 
-def setup(root, category, city=None, pack=None, check=None, n=QUESTIONS, how="treg"):
-    """Write the prospect project -> (folder, cfg). Its questions are the pack's first `n`, filled with the category."""
+MOST = 50
+
+
+def own_questions(path, category, city=None):
+    """Your own questions, one per line, {category} and {city} filled -> prompt dicts. Blank lines and # notes are skipped."""
+    try:
+        lines = Path(path).read_text(encoding="utf-8-sig").splitlines()
+    except OSError as err:
+        raise SystemExit(f"Could not read {path}: {err.strerror or err}.")
+    category = " ".join(category.split()).lower()
+    city = " ".join((city or "").split()).lower()
+    out, seen = [], set()
+    for line in lines:
+        t = " ".join(line.split())
+        if not t or t.startswith("#"):
+            continue
+        if "{city}" in t and not city:
+            raise SystemExit(f"{path} asks about {{city}}: add --city.")
+        t = t.replace("{category}", category).replace("{city}", city)
+        if t.lower() not in seen:
+            seen.add(t.lower())
+            out.append({"text": t, "topic": "Your questions", "persona": "shopper", "intent": None, "audience": None})
+    if not out:
+        raise SystemExit(f"{path} has no questions: write one per line.")
+    if len(out) > MOST:
+        raise SystemExit(f"{path} has {len(out)} questions; {MOST} is the most one list asks. Split it.")
+    return out
+
+
+def setup(root, category, city=None, pack=None, check=None, n=QUESTIONS, how="treg", questions_file=None):
+    """Write the prospect project -> (folder, cfg). Its questions are the pack's first `n`, filled with the category,
+    or every question in `questions_file` (its first `n` when `n` is given)."""
     category = " ".join((category or "").split())
     if not category:
         raise SystemExit('Name the category: `marmalade agency prospects "dentist" --city Austin`.')
-    name = pack or ("local" if city else "saas")
-    prompts = packs.fill(packs.load(name), category, city)[:max(1, n)]
+    if questions_file:
+        name = Path(questions_file).name
+        prompts = own_questions(questions_file, category, city)[:max(1, n or MOST)]
+    else:
+        name = pack or ("local" if city else "saas")
+        prompts = packs.fill(packs.load(name), category, city)[:max(1, n or QUESTIONS)]
     folder = Path(root) / DIR / _slug(category, city)
     folder.mkdir(parents=True, exist_ok=True)
     q = json.dumps
@@ -263,7 +298,7 @@ def render(meta, d, brand):
             f'The command makes a full snapshot of that business for a sales call.</p>'
             f'<div class="card scroll"><table><tr><th>Business</th><th class="n">Named in</th><th>Opening line</th><th>Snapshot</th></tr>{rows}</table></div>'
             f'<p class="note" style="margin-top:16px">A business no answer names at all only shows up here when it is on your --check list: AI cannot list who it does not know. '
-            f'The names are read from the answers by rule, so remove any row that is not a business. A lead with no site needs one before a snapshot: '
+            f'The names are read from the answers by rule. To drop a row that is not a business, add its name to ignore.txt in this folder and run again, free. A lead with no site needs one before a snapshot: '
             f'find it, or list the businesses with their sites in a CSV and run again with --check.</p>'
             "</main></body></html>")
 
@@ -283,7 +318,8 @@ def write(folder, meta, d, brand):
 
 def run(args, root, agency, how, ok_to_spend):
     category, city = args.target, getattr(args, "city", None)
-    n = getattr(args, "questions", None) or QUESTIONS
+    own = getattr(args, "questions_file", None)
+    n = getattr(args, "questions", None) or (None if own else QUESTIONS)
     folder = Path(root) / DIR / _slug(category or "", city)
     if (folder / config.DB).exists() and not getattr(args, "check", None):
         conn = config.db(folder)
@@ -297,7 +333,7 @@ def run(args, root, agency, how, ok_to_spend):
                 old = json.loads((folder / "prospects.json").read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 old = {}
-            changed = [f"--{k}" for k, v in (("questions", getattr(args, "questions", None)), ("pack", getattr(args, "pack", None)),
+            changed = [f"--{k}" for k, v in (("questions", getattr(args, "questions", None)), ("pack", getattr(args, "pack", None)), ("questions-file", own),
                                              ("engine", how if getattr(args, "engine", None) else None)) if v and str(v) != str(old.get(k, v))]
             if changed:
                 print(f"{', '.join(changed)} {'was' if len(changed) == 1 else 'were'} ignored: the stored answers were asked another way. Delete the folder to ask again.")
@@ -305,7 +341,8 @@ def run(args, root, agency, how, ok_to_spend):
     if not how:
         raise SystemExit("The list needs answers, so it needs a way to ask: put TREG_TOKEN in .env, or use the coding agent on this machine "
                          "with --engine claude_code (or codex, gemini_cli).")
-    folder, cfg = setup(root, category, city, getattr(args, "pack", None), getattr(args, "check", None), n, how)
+    folder, cfg = setup(root, category, city, getattr(args, "pack", None), getattr(args, "check", None), n, how, own)
+    n = len(cfg.prompts)
     look = build.first_look(cfg) if how == "treg" else [how]
     count, est = scan.estimate(cfg, look, n)
     where = ", ".join(engines.ENGINES[x]["label"] for x in look)

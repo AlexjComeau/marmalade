@@ -3,7 +3,10 @@ try:
     import tidy  # noqa: F401
 except ImportError:
     from tests import tidy  # noqa: F401
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from marmalade import score
 from marmalade.agency import prospects
@@ -56,3 +59,30 @@ class Names(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OwnQuestions(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+
+    def _file(self, text):
+        f = self.root / "questions.txt"
+        f.write_text(text, encoding="utf-8")
+        return str(f)
+
+    def test_your_own_questions_replace_the_pack(self):
+        path = self._file("# for a call list\nBest {category} in {city}\n\nwho handles truck crashes in {city}\nbest {category} in {city}\n")
+        folder, cfg = prospects.setup(self.root, "injury lawyer", "Fairview", questions_file=path, n=None)
+        self.assertEqual([p["text"] for p in cfg.prompts], ["Best injury lawyer in fairview", "who handles truck crashes in fairview"])
+        self.assertEqual(json.loads((folder / "prospects.json").read_text(encoding="utf-8"))["pack"], "questions.txt")
+
+    def test_a_city_question_needs_a_city_and_an_empty_file_says_so(self):
+        with self.assertRaises(SystemExit):
+            prospects.setup(self.root, "injury lawyer", None, questions_file=self._file("best {category} in {city}\n"), n=None)
+        with self.assertRaises(SystemExit):
+            prospects.setup(self.root, "injury lawyer", "Fairview", questions_file=self._file("# nothing\n\n"), n=None)
+
+    def test_the_services_pack_leads_with_who_to_hire(self):
+        folder, cfg = prospects.setup(self.root, "accountant", "Fairview", pack="services", n=8)
+        self.assertEqual(cfg.prompts[0]["text"], "best accountant in fairview")
+        self.assertEqual(len(cfg.prompts), 8)
