@@ -22,7 +22,7 @@ import sqlite3
 import zipfile
 from pathlib import Path
 
-from . import config, research, score
+from . import config, research
 
 SCHEMA = """create table if not exists webmaster (source text, kind text, day text, item text, page text default '',
             clicks real, impressions real, citations real, share real, intent text, topic text, imported text,
@@ -150,7 +150,7 @@ def parse(name, raw):
         return out
     comma = delim == ";"
     for r in rows[1:]:
-        get = lambda f: r[fields[f]].strip() if f in fields and fields[f] < len(r) else ""
+        get = lambda f, r=r: r[fields[f]].strip() if f in fields and fields[f] < len(r) else ""
         row = {"query": get("query"), "page": get("page"), "day": _day(get("day")), "intent": get("intent"), "topic": get("topic")}
         for f in ("citations", "cited_pages", "share", "clicks", "impressions"):
             row[f] = _number(get(f), comma)
