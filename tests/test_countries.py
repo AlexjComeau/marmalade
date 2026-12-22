@@ -272,7 +272,7 @@ class Report(unittest.TestCase):
 
     def test_the_export_carries_the_country(self):
         out = Path(tempfile.mkdtemp())
-        report.export_answers(self.conn, out, 30)
+        report.export_answers(self.conn, out, 30, today=DAY)
         with open(out / "answers.csv", encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(sorted((r["question"][:8], r["country"]) for r in rows), [("best crm", "DE"), ("best crm", "US"), ("how do a", "US")])

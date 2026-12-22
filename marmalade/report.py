@@ -1199,13 +1199,13 @@ def markdown(m, actions):
     return "\n".join(out)
 
 
-def export_answers(conn, out_dir, days=30):
+def export_answers(conn, out_dir, days=30, today=None):
     """Every stored answer in the period as answers.csv: the full text, the brands named, the pages cited, the cost."""
     os.makedirs(out_dir, exist_ok=True)
     with config.private_file(os.path.join(out_dir, "answers.csv"), newline="") as f:
         w = csv.writer(f)
         w.writerow(["day", "engine", "question", "country", "topic", "repeat", "brands_named", "cited_urls", "cost_usd", "answer"])
-        for a in metrics.window(conn, days):
+        for a in metrics.window(conn, days, today):
             w.writerow([_csv(x) for x in (a["day"], a["engine"], a["prompt"], a["country"], a["topic"], a["rep"], "; ".join(a["brands"]), " ".join(a["urls"]), a["cost"] or 0, a["text"])])
     return ["answers.csv"]
 
