@@ -108,6 +108,11 @@ class Webmaster(unittest.TestCase):
         self.addCleanup(GSC.__setitem__, "Filters.csv", "Filter,Value\nSearch type,Web\nDate,Last 28 days\n")
         webmaster.save(self.conn, webmaster.read_files([self.zip()]))
         self.assertTrue(webmaster.summary(self.conn, self.cfg)["google"]["ai_only"])
+        GSC["Filters.csv"] = "Filter,Value\nSearch type,Web\nQuery,+ai crm\n"                # a query filter is not the report
+        webmaster.save(self.conn, webmaster.read_files([self.zip()]))
+        google = webmaster.summary(self.conn, self.cfg)["google"]
+        self.assertFalse(google["ai_only"])
+        self.assertEqual(google["impressions"], 1200)                                # the AI rows were replaced, not added to
 
     def test_two_lists_in_one_import_both_stay_and_dated_rows_add_up(self):
         webmaster.save(self.conn, webmaster.read_files([self.write("a.csv", "Grounding Query,Citations\nfirst query,3\n"),

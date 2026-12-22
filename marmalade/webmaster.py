@@ -29,6 +29,7 @@ SCHEMA = """create table if not exists webmaster (source text, kind text, day te
             clicks real, impressions real, citations real, share real, intent text, topic text, imported text,
             primary key (source, kind, day, item, page))"""
 SOURCES = {"bing": "Bing (Copilot and Bing's AI answers)", "google": "Google (Search Console)"}
+SCOPE_FILTERS = ("search type", "search appearance", "type", "report", "surface")     # the Filters.csv rows that say which report it is
 AI_FILTER = re.compile(r"(?i)\bai\b|generative|ai mode|ai overview")     # a Search Console export's Filters.csv when it came from the AI report
 TOP = 15
 MOST_BYTES = 50 * 1024 * 1024       # a file bigger than this is not an export
@@ -149,7 +150,7 @@ def parse(name, raw):
     if not rows:
         return {"name": name, "source": None, "kind": None, "rows": [], "columns": []}
     if [_norm(c) for c in rows[0][:2]] == ["filter", "value"]:     # Search Console's Filters.csv: which report and period
-        return {"name": name, "source": None, "kind": "filters", "rows": [" ".join(r) for r in rows[1:]], "columns": rows[0]}
+        return {"name": name, "source": None, "kind": "filters", "rows": [(_norm(r[0]), r[1] if len(r) > 1 else "") for r in rows[1:] if r], "columns": rows[0]}
     fields = _field_map(rows[0])
     placed = kind_of(fields)
     out = {"name": name, "source": placed[0] if placed else None, "kind": placed[1] if placed else None, "rows": [], "columns": rows[0]}
@@ -204,10 +205,16 @@ def save(conn, parsed, today=None):
     conn.execute(SCHEMA)
     now = (today or datetime.date.today()).isoformat()
     saved, cleared = {}, set()
+    ai = any(f["kind"] == "filters" and any(k in SCOPE_FILTERS and AI_FILTER.search(v) for k, v in f["rows"]) for f in parsed)
     for f in parsed:
         if not f["source"] or not f["rows"]:
             continue
         src, kind = f["source"], f["kind"]
+        if src == "google":                     # AI-report rows and every-search rows are never mixed in one list
+            scope = "ai" if ai else "unknown"
+            if config.get_meta(conn, f"webmaster:google:scope:{kind}") not in (None, scope):
+                conn.execute("delete from webmaster where source = 'google' and kind = ?", (kind,))
+            config.set_meta(conn, f"webmaster:google:scope:{kind}", scope)
         if kind != "day" and (src, kind) not in cleared:
             conn.execute("delete from webmaster where source = ? and kind = ?", (src, kind))      # once per import, not per file
             cleared.add((src, kind))
@@ -219,9 +226,6 @@ def save(conn, parsed, today=None):
                           r["clicks"], r["impressions"], r["citations"], r["share"], r["intent"], r["topic"], now))
         saved[(src, kind)] = saved.get((src, kind), 0) + len(f["rows"])
         config.set_meta(conn, f"webmaster:{src}:{kind}", json.dumps({"file": f["name"], "imported": now, "rows": len(f["rows"])}))
-    if any(src == "google" for src, _ in saved):
-        ai = any(f["kind"] == "filters" and any(AI_FILTER.search(r) for r in f["rows"]) for f in parsed)
-        config.set_meta(conn, "webmaster:google:scope", "ai" if ai else "unknown")
     conn.commit()
     return saved
 
@@ -283,7 +287,7 @@ def summary(conn, cfg, days=30, today=None):
         d = {"label": SOURCES[src], "metric": metric,
              "from": daily[0]["day"] if daily else None, "to": daily[-1]["day"] if daily else None, "days": len(daily),
              "citations": total("citations"), "clicks": total("clicks"), "impressions": total("impressions"),
-             "ai_only": src == "bing" or config.get_meta(conn, "webmaster:google:scope") == "ai",
+             "ai_only": src == "bing" or all(config.get_meta(conn, f"webmaster:google:scope:{k}") == "ai" for k in {r["kind"] for r in mine}),
              "pages": [{"url": r["item"], "citations": r["citations"], "clicks": r["clicks"], "impressions": r["impressions"],
                         "tracked_answers": cited.get(_url_key(r["item"]), 0)} for r in pages[:TOP]],
              "queries": [{"query": r["item"], "citations": r["citations"], "share": r["share"], "intent": r["intent"], "topic": r["topic"],

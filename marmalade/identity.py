@@ -34,6 +34,7 @@ NOT_PROFILE = re.compile(r"(?i)^/(?:(?:share|sharer|sharer\.php|sharearticle|int
 ORG_TYPES = {"organization", "corporation", "localbusiness", "professionalservice", "legalservice", "attorney", "dentist",
              "medicalbusiness", "store", "onlinestore", "onlinebusiness", "ngo", "educationalorganization", "brand",
              "softwareapplication", "webapplication", "mobileapplication", "product", "website", "person"}
+FOLLOW = ("@graph", "publisher", "mainEntity", "about", "provider", "isPartOf", "parentOrganization", "brand")   # never review or author: those name others
 PAGE_LIMIT = 5_000_000      # characters of the home page read: some put their structured data after a megabyte of scripts
 ENDINGS = ("com", "ai", "io", "app", "co", "net", "org")
 LEGAL = re.compile(r"(?i)[\s,]+(?:inc|llc|ltd|limited|corp|corporation|co|company|gmbh|ag|sa|sas|bv|pty|plc|pllc|llp|pc|pa)\.?$")
@@ -48,14 +49,14 @@ def _ld_items(page):
     for raw in re.findall(r'(?is)<script[^>]*type\s*=\s*["\']application/ld\+json["\'][^>]*>(.*?)</script>', page or ""):
         try:
             data = json.loads(html.unescape(raw.strip()) if "&quot;" in raw else raw.strip())
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         stack = data if isinstance(data, list) else [data]
         while stack:
             d = stack.pop(0)
             if isinstance(d, dict):
                 out.append(d)
-                stack += [v for k, v in d.items() if k not in ("sameAs", "address", "geo", "offers") and isinstance(v, (dict, list))]   # @graph, publisher, author...
+                stack += [v for k, v in d.items() if k in FOLLOW and isinstance(v, (dict, list))]
             elif isinstance(d, list):
                 stack += [x for x in d if isinstance(x, (dict, list))]
         out = out[:200]

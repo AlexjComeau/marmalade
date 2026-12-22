@@ -135,6 +135,14 @@ class Identity(unittest.TestCase):
         self.assertEqual((org["name"], org["@type"]), ("Quillbase", "Organization"))
         self.assertEqual(identity._strings(org["sameAs"]), ["https://github.com/quillbase"])
 
+    def test_a_review_publisher_is_not_the_site(self):
+        page = ('<script type="application/ld+json">{"@type": "Product", "name": "Widget", "review": {"@type": "Review", '
+                '"publisher": {"@type": "Organization", "name": "Reviewsite", "sameAs": ["https://x.com/reviewsite"]}}}</script>'
+                + "[" * 100000)
+        org = identity._org(identity._ld_items(page))
+        self.assertEqual(org["name"], "Widget")
+        self.assertEqual(identity._ld_items('<script type="application/ld+json">' + "[" * 100000 + "</script>"), [])
+
     def test_a_parked_domain_is_not_a_namesake(self):
         PAGES["https://quillbase.ai/"] = "<title>quillbase.ai is for sale | Make an offer</title>"
         self.addCleanup(PAGES.__setitem__, "https://quillbase.ai/", "<title>Quillbase - AI recipes for home cooks</title>")
