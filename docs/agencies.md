@@ -173,6 +173,8 @@ outside the folder you publish, so links do not change from run to run; `--rotat
 ```bash
 marmalade agency prospects "dentist" --city Austin
 marmalade agency prospects "payroll software" --check targets.csv
+marmalade agency prospects "personal injury lawyer" --city Austin --pack services
+marmalade agency prospects "roofer" --city Austin --questions-file my-questions.txt
 ```
 
 Who AI recommends in a category, and who it leaves out. It asks a starter pack's questions (the local pack with
@@ -181,6 +183,12 @@ in the running and losing, the easiest pitch there is. Directories and review si
 `--check`, a CSV of the businesses you want to approach (name and domain), each is measured, and those AI never names
 come first. It writes `leads.html` and `leads.csv` under `prospects/`, each lead with the command for its snapshot.
 It prints its price first and spends nothing without `--yes`; run again, it rebuilds from what is stored, free.
+
+The `services` pack asks what a client asks before hiring a firm: a lawyer, accountant, dentist or adviser. With
+`--questions-file`, it asks your own questions instead, one per line; `{category}` and `{city}` are filled in, and
+lines starting with `#` are skipped. Names are read from the answers by rule: places, labels, directories,
+associations and agencies are left out, and spellings of one firm are merged. If a row is still not a business, add
+its name to `ignore.txt` in that prospects folder, one per line, and run again; the list rebuilds free.
 
 ## The pitch deck
 

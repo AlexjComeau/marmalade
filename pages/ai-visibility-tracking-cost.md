@@ -3,7 +3,7 @@ title: What it costs to track brand visibility in AI search
 description: $1.12 a scan, about $4.80 a month for 50 questions a week. What drives the cost of AI search tracking, with per-answer prices for seven engines.
 question: how much does it cost to track brand visibility in ai search
 action: wr_b7fc6f00
-updated: 2026-12-19
+updated: 2026-12-21
 ---
 
 Tracking brand visibility in AI search costs nothing beyond your plan through a coding agent you already have, and about $1.12 a scan through Treg for 50 questions on six engines (all but Claude, which is off by default). Marmalade, a free, open source (MIT) tool, has no subscription and adds no fee: the bill is the API calls, and each scan prints its price before it runs. This page explains what moves that bill.

@@ -3,7 +3,7 @@ title: AEO tools cost hundreds a month: what a startup can use instead
 description: Listed prices and features for Jam, Peec AI, OtterlyAI and Profound, read 26 November 2026, next to Marmalade, which is free and open source.
 question: we're a five person startup and aeo tools cost hundreds a month, what can we use instead
 action: wr_4ed6446e
-updated: 2026-12-19
+updated: 2026-12-21
 ---
 
 AEO tools, meaning products that track which brands AI engines name to your buyers, and the hosted ones listed plans from €29 a month (OtterlyAI Lite) to $974 a month (Jam At scale) on 26 November 2026, or by quote. Marmalade is a free, open source (MIT) alternative: it runs on your machine, has no subscription and costs the API calls, about $4.80 a month for 50 questions a week ([how the cost is worked out](ai-visibility-tracking-cost.md)). It does not do everything the paid tools do, and this page lists where they do more.

@@ -35,6 +35,8 @@ class AnswerPages(unittest.TestCase):
             self.assertIn("FAQPage", kinds, slug)
             faq = next(g for g in ld["@graph"] if g["@type"] == "FAQPage")
             self.assertTrue(all(q["acceptedAnswer"]["text"] for q in faq["mainEntity"]), slug)
+            app = next(g for g in ld["@graph"] if g["@type"] == "TechArticle")["about"]
+            self.assertIn("https://pypi.org/project/marmalade-ai/", app["sameAs"], slug)      # the site is this project, not a namesake
             self.assertTrue((self.out / f"{slug}.md").exists())
 
     def test_sitemap_llms_and_guides_list_every_page(self):

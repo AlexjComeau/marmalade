@@ -3,7 +3,7 @@ title: A Claude Code plugin for tracking brand mentions in AI answers
 description: Install the Marmalade plugin in Claude Code: two commands, six slash commands, four skills, one approval prompt. Also available for Codex and Cursor.
 question: claude code plugin for tracking brand mentions in ai answers
 action: wr_9c72aea2
-updated: 2026-12-19
+updated: 2026-12-21
 ---
 
 Yes, there is one: the Marmalade plugin for Claude Code. Marmalade is a free, open source (MIT) AI visibility tracker, and the plugin gives Claude its MCP server, four skills and six slash commands, so you can set up tracking, read which brands AI engines name and build the page that fixes a gap from inside Claude Code. Marmalade itself must be installed first.

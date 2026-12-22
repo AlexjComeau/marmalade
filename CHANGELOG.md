@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- Answer pages: six short guides to common questions about tracking AI visibility (what it costs, the open-source
+  options, how Marmalade compares with paid trackers), on the project site with a Markdown copy of each, a sitemap
+  and an llms.txt.
+- `[router] surface = "app"`: a gateway that returns the AI apps' own answers can say so, and its engines are labelled
+  as apps, without "(API)". A scan through a local router no longer says it was paid through Treg. Thanks to
+  @maxaeo-dev (#7).
+- Business names joined by "&" or "and" stay whole in lists and bold text, so a firm such as "Hollin & Hollin" is one
+  name, not two.
+- `marmalade agency prospects` reads names more carefully: place names, words an answer uses as a label, directories,
+  associations, courts and agencies are left out, and spellings of one firm are merged. Add any name to leave out to
+  `ignore.txt` in the prospects folder and run again, free.
+- A `services` question pack for firms clients hire: lawyers, accountants, dentists, advisers. `agency prospects
+  --questions-file FILE` asks your own questions instead, one per line, with `{category}` and `{city}` filled in.
+- The noise band counts answers to the same question as fewer draws when the question decides the answer, so it is
+  wider, and more honest, when a few questions carry the score.
+- `marmalade verify` is stricter: it waits for six answers since you shipped, a rise must clear the noise band as well
+  as ten points, and a new page must be cited in two answers. A rise inside the band, or one citation, stays waiting.
+
 ## 0.17.0
 
 - `marmalade proof`: what your work changed. Each page you marked shipped, with visibility on its questions before and

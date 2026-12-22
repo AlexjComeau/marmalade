@@ -3,7 +3,7 @@ title: The cheapest way to track AI search visibility for a small business
 description: Start free through your coding agent, paste mode or Treg's free credit, then pay only API calls: about $4.80 a month for 50 questions a week. No subscription.
 question: cheapest way to track ai search visibility for a small business
 action: wr_b5d42967
-updated: 2026-12-19
+updated: 2026-12-21
 ---
 
 The cheapest way to track AI search visibility is to start free and pay only for the answers you actually collect. Marmalade, a free, open source (MIT) tracker, has three free starting points and no subscription. After that, 50 questions a week on the apps buyers use cost about $4.80 a month. It does the job that AEO tools sell: tracking what answer engines say about your brand.

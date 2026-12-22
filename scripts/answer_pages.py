@@ -15,6 +15,9 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGES = ROOT / "pages"
 BASE = "https://alexjcomeau.github.io/marmalade/"
 REPO = "https://github.com/AlexjComeau/marmalade"
+SAME_AS = ["https://github.com/AlexjComeau/marmalade", "https://pypi.org/project/marmalade-ai/",
+           "https://registry.modelcontextprotocol.io/v0/servers?search=io.github.AlexjComeau/marmalade",
+           "https://glama.ai/mcp/servers/AlexjComeau/marmalade"]
 AUTHOR = "Alex Comeau"
 FAQ_HEADINGS = ("frequently asked questions", "faq", "questions people also ask")
 e = html.escape
@@ -189,7 +192,7 @@ def page(path, pages):
     graph = [{"@type": "TechArticle", "headline": meta["title"], "description": meta["description"], "dateModified": day.isoformat(),
               "author": {"@type": "Person", "name": AUTHOR, "url": "https://github.com/AlexjComeau"},
               "about": {"@type": "SoftwareApplication", "name": "Marmalade", "applicationCategory": "BusinessApplication",
-                        "operatingSystem": "macOS, Linux, Windows", "license": "https://opensource.org/licenses/MIT", "url": REPO,
+                        "operatingSystem": "macOS, Linux, Windows", "license": "https://opensource.org/licenses/MIT", "url": REPO, "sameAs": SAME_AS,
                         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}},
               "mainEntityOfPage": url}]
     if faq:
@@ -200,6 +203,7 @@ def page(path, pages):
                  f'<a href="{BASE}{slug}.md">Markdown</a></p>{content}' + (f'<div class="more"><h2>More answers</h2><ul>{others}</ul></div>' if others else ''))
     head = f'<link rel="alternate" type="text/markdown" href="{BASE}{slug}.md"><script type="application/ld+json">{ld}</script>'
     return slug, meta, shell(meta["title"], meta["description"], url, body_html, head), body
+
 
 
 def build(out):
