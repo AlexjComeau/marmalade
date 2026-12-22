@@ -40,6 +40,8 @@ class _Engines(dict):
     model is answered here, so every lookup elsewhere works for it unchanged. Going through the table gives the
     built-in engines only."""
 
+    router_surface = "api"    # what `[router] surface` declares, for the project last loaded: config.load sets it through `declare_surface`
+
     @staticmethod
     def _made(key):
         return isinstance(key, str) and key.startswith(ROUTER) and len(key) > len(ROUTER) and not re.search(r"[\s\"']", key)
@@ -47,7 +49,8 @@ class _Engines(dict):
     def __missing__(self, key):
         if self._made(key):
             model = key[len(ROUTER):]
-            return dict(label=f"{model} (API)", tool=None, method="router", est=ROUTER_EST, router=True, model=model, surface="api")
+            return dict(label=model if self.router_surface == "app" else f"{model} (API)", tool=None, method="router", est=ROUTER_EST, router=True,
+                        model=model, surface=self.router_surface)
         raise KeyError(key)
 
     def __contains__(self, key):
@@ -111,6 +114,11 @@ def unknown_text(names):
 def surface(engine):
     """How an engine is asked: "app", "api" or "agent". A name nobody knows reads as an app, the oldest kind."""
     return ENGINES.get(engine, {}).get("surface", "app")
+
+
+def declare_surface(router=None):
+    """Label the engines of this project's router as `[router] surface` declares them: "api" unless it says "app"."""
+    ENGINES.router_surface = router_of(router)["surface"]
 
 
 def claude_model():
@@ -222,7 +230,8 @@ def call(tool, payload, method="POST", tag="marmalade", max_cost=0.25, timeout=2
 # A model named `api:MODEL` is asked through a router that speaks the OpenAI chat format: OpenRouter unless
 # marmalade.toml names another under [router] (a LiteLLM proxy, a company gateway, Ollama on this machine). It needs no
 # Treg key. What comes back is what that model's API says, which is not what the maker's app shows a buyer, so every
-# such engine is labelled by its model and "(API)" and the report keeps the two kinds apart.
+# such engine is labelled by its model and "(API)" and the report keeps the two kinds apart. A gateway that does return
+# the app's own answers is declared with `surface = "app"` under [router], and its engines are labelled as apps.
 
 
 class RouterError(TregError):
@@ -231,12 +240,13 @@ class RouterError(TregError):
 
 
 def router_of(router=None):
-    """The router settings with their defaults filled in -> {"base_url", "key_env", "search", "est"}."""
+    """The router settings with their defaults filled in -> {"base_url", "key_env", "search", "est", "surface"}."""
     r = dict(router or {})
     r["base_url"] = str(r.get("base_url") or ROUTER_URL).rstrip("/")
     r["key_env"] = str(r.get("key_env") or ROUTER_KEY)
     r["search"] = True if r.get("search") is None else bool(r["search"])
     r["est"] = r.get("est")
+    r["surface"] = r.get("surface") or "api"
     return r
 
 
@@ -286,7 +296,8 @@ def via_treg(names):
 
 
 def paid_through(names, judge=False, router=None):
-    """Who bills for a scan of these engines, in words: "Treg", the router's host, or "Treg and" the host."""
+    """Who bills for a scan of these engines, in words: "Treg", the router's host, "Treg and" the host, or
+    that nothing goes through Treg (coding agents and a router on this machine)."""
     route = judge_route(router) if judge else None
     treg = via_treg(names) or (bool(judge) and route != "router")
     own = (any(ENGINES[e].get("router") for e in names if e in ENGINES) and not router_local(router)) or route == "router"
@@ -294,6 +305,8 @@ def paid_through(names, judge=False, router=None):
         return f"Treg and {router_host(router)}" if treg else router_host(router)
     if not treg and local_engines(names):
         return "your own plan, not Treg"
+    if not treg and any(ENGINES[e].get("router") for e in names if e in ENGINES):
+        return "the router on this machine, not Treg"
     return "Treg"
 
 

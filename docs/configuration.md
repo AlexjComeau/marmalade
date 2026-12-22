@@ -76,6 +76,7 @@ use OpenRouter with the key in `OPENROUTER_API_KEY`. [Your own key](own-key.md) 
 | `key_env` | `"OPENROUTER_API_KEY"` | The name of the variable that holds the key. Never the key itself. `TREG_TOKEN` and `MARMALADE_` variables are refused |
 | `search` | `true` | Offer each model web search, with your country. It is OpenRouter's own feature and is not asked for on another router. `false` asks each model from what it knows |
 | `est` | `0.03` with search, `0.002` without, `0` on this machine | Dollars per answer, for the price shown before a scan. What is stored is what the router billed |
+| `surface` | `"api"` | `"app"` labels the router's engines as apps, without "(API)". Only for a gateway that returns what the AI apps themselves show: Marmalade cannot check it |
 
 ### `[treg]`
 

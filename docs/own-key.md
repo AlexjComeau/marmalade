@@ -137,6 +137,23 @@ est = 0.004
 
 One project has one router. Every `api:` engine in it is asked there.
 
+### A gateway that returns the apps' own answers
+
+Some gateways speak the OpenAI chat format but ask the AI apps themselves, so what comes back is what the app showed.
+Say so, and those engines are labelled as apps, without "(API)":
+
+```toml
+[router]
+base_url = "https://gateway.example.com/v1"
+key_env = "GATEWAY_KEY"
+search = false
+surface = "app"                           # the default is "api"
+```
+
+This changes the labels only, and it covers every `api:` engine in the project, answers already stored included.
+Marmalade cannot check it: set it only when the gateway says it returns the app's answer. `marmalade doctor` shows
+what you declared.
+
 ## On a schedule
 
 cron, launchd and Task Scheduler read the key from `.env`, as they do the Treg key. The GitHub workflow that
