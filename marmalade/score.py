@@ -168,8 +168,13 @@ def confused_with(text, urls, cfg):
 
 
 # a list item that opens with a name and then a separator: "1. **Name** - why", "- Name: why", "* Name (why)"
-_LEAD = re.compile(r"(?m)^[ \t]*(?:[-*\u2022]|\d+[.)])[ \t]+\**\[?([A-Z][\w.&'+-]*(?: [A-Z0-9][\w.&'+-]*){0,3})\]?(?:\([^)]*\))?\**[ \t]*(?=[:(\u2013\u2014]|- |$)")
-_BOLD = re.compile(r"\*\*\[?([A-Z][\w.&'+-]*(?: [A-Z0-9][\w.&'+-]*){0,3})\]?\*\*")
+_WORD = r"[A-Z0-9][\w.&'+-]*"
+# A name in a list item or in bold: up to four words, or a firm's name joined by commas and "&", "and" or "+"
+# ("Morgan & Morgan", "Lerner and Rowe", "Hare, Wynn, Newell & Newton"), which stays one name.
+_ITEM = (r"[A-Z][\w.&'+-]*(?: %(w)s){0,3}(?:, %(w)s(?: %(w)s){0,2}){0,4},? (?:&|and|\+) %(w)s(?: %(w)s){0,3}"
+         r"|[A-Z][\w.&'+-]*(?: %(w)s){0,3}") % {"w": _WORD}
+_LEAD = re.compile(r"(?m)^[ \t]*(?:[-*\u2022]|\d+[.)])[ \t]+\**\[?(%s)\]?(?:\([^)]*\))?\**[ \t]*(?=[:(\u2013\u2014]|- |$)" % _ITEM)
+_BOLD = re.compile(r"\*\*\[?(%s)\]?\*\*" % _ITEM)
 _GENERIC = {"pricing", "price", "pros", "cons", "best", "features", "key", "overview", "summary", "note", "why", "free", "tip",
             "bottom line", "verdict", "conclusion", "example", "important", "how", "what", "who", "when", "the", "for", "top",
             "use", "cost", "fees", "setup", "support", "security", "integrations", "ease", "quick", "final", "strengths",
@@ -179,10 +184,11 @@ _GENERIC = {"pricing", "price", "pros", "cons", "best", "features", "key", "over
             "risk", "risks", "data", "strategy", "automation", "research", "monitoring", "transparency",
             "control", "flexibility", "speed", "performance", "reliability", "accuracy", "customization",
             "this", "that", "these", "those", "here", "there", "also", "then", "next", "first", "second", "third", "finally",
-            "advanced", "beginner", "beginners", "experienced", "is", "are", "can", "do", "does", "not", "all", "any"}
+            "advanced", "beginner", "beginners", "experienced", "is", "are", "can", "do", "does", "not", "all", "any",
+            "ask", "call", "contact", "schedule", "bring", "gather", "seek", "visit", "request", "interview", "verify", "hire"}
 
 
-_NAME = r"[A-Z][\w.&'+-]*(?: [A-Z0-9][\w.&'+-]*){0,2}"
+_NAME = r"[A-Z][\w.&'+-]*(?: (?:[&+] )?[A-Z0-9][\w.&'+-]*){0,2}"     # "Bachus & Schanker" in a series stays one name
 _TAIL = re.compile(r"(?:^|\s)\**(%s)\**$" % _NAME)                  # a name ending the first item: "tools such as PostHog"
 _WHOLE = re.compile(r"^\**(%s)\**$" % _NAME)                         # a middle item that is only a name
 _HEAD = re.compile(r"^(?:and|or)\s+\**(%s)\**(?:\s|$)" % _NAME)      # the last item: "and Sentry"
@@ -283,6 +289,9 @@ def names_in_lists(text):
         name = name.strip(" .:-*")
         low = name.lower()
         words = low.split()
+        joined = [x.strip() for x in re.split(r",|\s(?:&|and|\+)\s", low) if x.strip()]
+        if len(joined) > 1 and any(x in _ASSISTANTS or x in _PLATFORMS or x in _GENERIC for x in joined):
+            continue                            # "Google, Bing and Yelp" is a list of platforms, not one firm's name
         if (len(name) >= 2 and low not in _GENERIC and words[0] not in _GENERIC and low not in _PLATFORMS and low not in _NOT_NAMES
                 and low not in _ASSISTANTS and squeeze(low) not in _ASSISTANTS and not _category(low) and not (len(words) > 1 and words[0] in _VERBS)):
             found.add(name)

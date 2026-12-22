@@ -30,10 +30,76 @@ DIRECTORIES = {"google", "google maps", "google business profile", "google revie
                "angi", "angie's list", "homeadvisor", "thumbtack", "houzz", "nextdoor", "facebook", "instagram", "reddit", "tripadvisor",
                "opentable", "bbb", "better business bureau", "yellow pages", "yellowpages", "g2", "capterra", "trustpilot", "clutch",
                "upwork", "fiverr", "linkedin", "youtube", "tiktok", "amazon", "etsy", "bing", "apple maps", "foursquare", "groupon",
-               "care.com", "avvo", "justia", "findlaw", "martindale", "lawyers.com", "zillow", "realtor.com", "redfin", "indeed", "glassdoor"}
+               "care.com", "avvo", "justia", "findlaw", "martindale", "martindale-hubbell", "lawyers.com", "lawyer.com", "super lawyers",
+               "best lawyers", "nolo", "expertise", "expertise.com", "attorneys.com", "zillow", "realtor.com", "redfin", "indeed", "glassdoor"}
 # Words that name a place or a direction, not a business ("Downtown", "South Austin")
 PLACES = {"downtown", "uptown", "midtown", "north", "south", "east", "west", "central", "northwest", "northeast", "southwest", "southeast",
           "round", "near", "nearby", "local", "metro", "area", "city", "county", "suburbs"}
+
+
+# Words that make a name a public body, a group of businesses or a place, not a business that sells
+NOT_SELLERS = re.compile(r"(?i)\b(association|associations|bar|society|council|foundation|federation|forum|legal aid|court|courts|department|"
+                         r"police|sheriff|patrol|dps|university|college|school|county|parish|township|highway|freeway|interstate|state of|city of|"
+                         r"referral service|act)\b")
+# Words a category, an honour or a kind of case is named with: a name made only of these is not a business
+KINDS = {"personal", "injury", "injuries", "trial", "law", "lawyer", "lawyers", "attorney", "attorneys", "civil", "board", "certified", "certification",
+         "wrongful", "death", "accident", "accidents", "car", "truck", "motorcycle", "medical", "malpractice", "premises", "liability", "workers",
+         "compensation", "specialist", "specialists", "practice", "firm", "firms", "legal", "&", "and", "of", "the", "in", "for"}
+FIRMISH = re.compile(r"(?i)\b(law|lawyers?|attorneys?|legal|llp|llc|pllc|p\.?a\.?|p\.?c\.?|group|firm|associates|partners|co\.?)\b|&| and ")
+PREPOSITIONS = {"on", "in", "at", "off", "near", "along", "via", "from", "to", "around", "inside", "outside"}
+IGNORE = "ignore.txt"        # in a prospects folder: one name per line that is never a lead (a word, a place, a group)
+
+
+def ordinary_words(texts, names):
+    """Names that are not businesses, read from how the answers use them:
+    - a one-word name the answers also write in lower case mid-sentence, or only ever as a label ("**Helmets:** riders..."):
+      an ordinary word a heading capitalised;
+    - a name the answers write as "<name> County" or the like, or after "in" or "near" ("offices near Leawood"): a place;
+    - two or three capital letters (MO, PIP, FHP): a state or an abbreviation."""
+    body = "\n".join(texts)
+    out = set()
+    for n in names:
+        if FIRMISH.search(n):
+            continue
+        esc = re.escape(n)
+        one = " " not in n and n.replace("'", "").isalpha()
+        if one and re.search(r"(?<![.!?:\n*#-])[ \t,(]" + re.escape(n.lower().rstrip("s")) + r"s?\b", body):
+            out.add(n)
+        elif one and all(body[m.end():m.end() + 3].lstrip("*").startswith(":") for m in re.finditer(r"\b" + esc + r"\b", body)):
+            out.add(n)
+        elif re.search(esc + r"\s+(?:County|Parish|Township|Highway|Freeway)\b", body) or re.search(r"\b(?:in|near|around|serving)\s+" + esc + r"\b", body):
+            out.add(n)
+        elif re.fullmatch(r"[A-Z]{2,3}", n):
+            out.add(n)
+    return out
+
+
+def _key(name):
+    """One firm's name however it is written: "Lerner & Rowe", "Lerner and Rowe Injury Attorneys", "Hare, Wynn, Newell & Newton"."""
+    k = re.sub(r"\s(?:&|and|\+)\s", " ", name.lower().replace(",", " "))
+    k = re.sub(r"\b(?:injury|accident|trial)?\s*(?:law firm|law group|law offices?|lawyers|attorneys|law|llp|llc|pllc|p\.?a|p\.?c)\.?$", "", k.strip())
+    return " ".join(re.sub(r"[^a-z0-9 ]", " ", k).split())
+
+
+def spellings(names):
+    """Group the ways one firm is written -> {shown name: [every spelling]}. The longest spelling is shown."""
+    groups = defaultdict(set)
+    for n in names:
+        groups[_key(n) or n.lower()].add(n)
+    keys = sorted(groups, key=len)
+    for i, a in enumerate(keys):                         # "loncar lyon" inside "loncar lyon jamali": the same firm
+        for b in keys[i + 1:]:
+            if a and len(a.split()) >= 2 and (b.startswith(a + " ") or b == a) and a in groups and b in groups:
+                groups[b] |= groups.pop(a)
+                break
+    return {max(v, key=len): sorted(v) for v in groups.values()}
+
+
+def fragments(names):
+    """Parts of a firm's name that also turned up alone ("Lerner" and "Rowe" beside "Lerner and Rowe"): one firm, not three."""
+    joined = [n for n in names if re.search(r",|\s(?:&|and|\+)\s", n)]
+    parts = {p.strip() for n in joined for p in re.split(r",|\s(?:&|and|\+)\s", n)}
+    return {n for n in names if n in parts and n not in joined}
 
 
 def _not_a_business(name, city):
@@ -42,7 +108,9 @@ def _not_a_business(name, city):
     words = low.split()
     city = (city or "").lower().strip()
     rest = [w for w in words if w not in PLACES and w not in city.split()] if city else [w for w in words if w not in PLACES]
-    return low in PLACES or not rest or (bool(words) and words[0] in PLACES and len(words) <= 2)
+    return (low in PLACES or not rest or (bool(words) and words[0] in PLACES and len(words) <= 2)
+            or bool(NOT_SELLERS.search(name)) or low.startswith(("i-", "us-", "route ")) or (bool(words) and words[0] in PREPOSITIONS)
+            or all(w.strip(",.") in KINDS for w in words) or low.startswith(("don't", "do not")))
 
 
 def _directory(name):
@@ -93,6 +161,11 @@ def setup(root, category, city=None, pack=None, check=None, n=QUESTIONS, how="tr
     return folder, config.load(folder)
 
 
+def _ignore(cfg):
+    path = Path(getattr(cfg, "root", "") or ".") / IGNORE
+    return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+
 def leads(conn, cfg, city=None):
     """Every business the answers name, most named first -> {"answers", "bar": [...], "leads": [...]}. Each row:
     {"name", "domain", "answers", "share", "engines", "questions", "checked"}. The domain comes from --check, or from a
@@ -100,16 +173,21 @@ def leads(conn, cfg, city=None):
     rows = config.rows(conn, "select prompt, engine, text, urls from answers where answered = 1")
     total = len(rows)
     checked = {c.name: c.domain for c in cfg.competitors}
-    found = set(checked)                                 # first every name any answer lists, then every answer that mentions one
+    found = set()                                        # first every name any answer lists, then every answer that mentions one
     for a in rows:
         found |= {x for x in score.names_in_lists(a["text"] or "") if x.lower() != HOLDER.lower() and not _not_a_business(x, city)}
-    pats = {n: score._pattern(n) for n in found}
+    ignore = {x.strip().lower() for x in (_ignore(cfg)) if x.strip() and not x.startswith("#")}
+    found -= ordinary_words([a["text"] or "" for a in rows], found) | fragments(found)
+    found = {n for n in found if n.lower() not in ignore and n not in checked}
+    groups = spellings(found)
+    groups.update({n: [n] for n in checked})
+    pats = {n: [score._pattern(v) for v in vs] for n, vs in groups.items()}
     seen = defaultdict(lambda: {"answers": 0, "engines": set(), "questions": set(), "hosts": defaultdict(int)})
     for a in rows:
         text = a["text"] or ""
         hosts = [config._dom(u) for u in a["urls"] or []]
         for n, pat in pats.items():
-            if not pat.search(text):
+            if not any(p.search(text) for p in pat):
                 continue
             s = seen[n]
             s["answers"] += 1
