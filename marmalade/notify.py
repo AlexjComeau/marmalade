@@ -44,7 +44,7 @@ def payload(m, actions=(), report_url=""):
     me, c = m["me"], m["changes"]
     label = lambda e: ENGINES.get(e, {}).get("label", e)
     section = lambda text: {"type": "section", "text": {"type": "mrkdwn", "text": text[:2900]}}
-    band = f" (plus or minus {me['margin'] * 100:.0f} points)" if me.get("margin") else ""
+    band = f" (plus or minus {metrics.band(me) * 100:.0f} points)" if metrics.band(me) else ""
     numbers = (f"*Visibility* {me['visibility'] * 100:.0f}%{band}   *Cited* {me['citation'] * 100:.0f}%   "
                f"*Position* {'-' if me['position'] is None else format(me['position'], '.1f')}")
     if c and c["visibility"] is not None and c["visibility_before"] is not None:
@@ -82,7 +82,7 @@ def sections(m, actions=(), report_url=""):
     report url or ""). Markdown here is the small common set both read: **bold** and lines that start with "- "."""
     me, c = m["me"], m["changes"]
     label = lambda e: ENGINES.get(e, {}).get("label", e)
-    band = f" (plus or minus {me['margin'] * 100:.0f} points)" if me.get("margin") else ""
+    band = f" (plus or minus {metrics.band(me) * 100:.0f} points)" if metrics.band(me) else ""
     numbers = (f"**Visibility** {me['visibility'] * 100:.0f}%{band}, **cited** {me['citation'] * 100:.0f}%, "
                f"**position** {'-' if me['position'] is None else format(me['position'], '.1f')}")
     if c and c["visibility"] is not None and c["visibility_before"] is not None:

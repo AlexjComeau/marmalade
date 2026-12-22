@@ -54,7 +54,7 @@ def _numbers(conn, cfg, days):
     todo = next((a for a in research.plan(conn) if a.get("status") == "open"), None)
     change = (c["visibility"] - c["visibility_before"]) if c.get("visibility") is not None and c.get("visibility_before") is not None else None
     return {"answers": m["answers"], "questions": m["prompts_n"], "engines": m["engines_n"], "days": days,
-            "visibility": me["visibility"] if m["answers"] else None, "margin": me.get("margin"), "citation": me["citation"] if m["answers"] else None,
+            "visibility": me["visibility"] if m["answers"] else None, "margin": me.get("range") or me.get("margin"), "citation": me["citation"] if m["answers"] else None,
             "change": change, "quiet": bool(c.get("noise") is not None and change is not None and abs(change) <= c["noise"]),
             "leader": leader["brand"] if leader else None, "leader_visibility": leader["visibility"] if leader else None,
             "gap": (leader["visibility"] - me["visibility"]) if leader and m["answers"] else None,

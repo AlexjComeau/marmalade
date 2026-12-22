@@ -15,8 +15,9 @@
   `ignore.txt` in the prospects folder and run again, free.
 - A `services` question pack for firms clients hire: lawyers, accountants, dentists, advisers. `agency prospects
   --questions-file FILE` asks your own questions instead, one per line, with `{category}` and `{city}` filled in.
-- The noise band counts answers to the same question as fewer draws when the question decides the answer, so it is
-  wider, and more honest, when a few questions carry the score.
+- The band shown next to visibility counts answers to the same question as fewer draws when the question decides
+  the answer, so it is wider, and more honest, when a few questions carry the score. Changes over time and against a
+  rival, measured on the same questions, are judged as before.
 - `marmalade verify` is stricter: it waits for six answers since you shipped, a rise must clear the noise band as well
   as ten points, and a new page must be cited in two answers. A rise inside the band, or one citation, stays waiting.
 

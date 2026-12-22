@@ -58,6 +58,11 @@ def margin(p, n, groups=None):
     return max(p - (centre - half), centre + half - p)
 
 
+def band(stats):
+    """The band to show next to a share: the range across questions when there is one, else the plain margin."""
+    return stats.get("range") or stats.get("margin")
+
+
 def effective(p, n, groups):
     """How many separate draws n answers grouped by question are worth: n divided by the design effect, the
     between-question variance of the share over the variance n separate draws would give. Never more than n, never
@@ -70,18 +75,14 @@ def effective(p, n, groups):
     return min(n, max(k, n / deff))
 
 
-def _sum_by(pairs):
-    """(key, hit) pairs -> {key: [hits, count]}."""
-    by = defaultdict(lambda: [0, 0])
-    for key, hit in pairs:
-        by[key][0] += 1 if hit else 0
-        by[key][1] += 1
-    return by
-
-
 def _groups(answers, hit):
     """(hits, answers) for each question in `answers`."""
-    return [tuple(v) for v in _sum_by((a["prompt"], hit(a)) for a in answers).values()]
+    by = defaultdict(lambda: [0, 0])
+    for a in answers:
+        g = by[a.get("prompt")]
+        g[0] += 1 if hit(a) else 0
+        g[1] += 1
+    return [tuple(v) for v in by.values()]
 
 
 def _clip(text, limit=6000):
@@ -103,7 +104,7 @@ def _brand_stats(answers, b):
     vis = len(named) / n if n else 0.0
     return {"brand": b.name, "own": b.own, "answers": n, "named": len(named), "cited": len(cited),
             "named_any": sum(1 for a in answers if a["brands"]),
-            "visibility": vis, "citation": len(cited) / n if n else 0.0, "margin": margin(vis, n, _groups(answers, lambda a: b.name in a["brands"])),
+            "visibility": vis, "citation": len(cited) / n if n else 0.0, "margin": margin(vis, n), "range": margin(vis, n, _groups(answers, lambda a: b.name in a["brands"])),
             "position": sum(pos) / len(pos) if pos else None,
             "judged": len(judged), "recommended": sum(1 for a in judged if a["grade"].get("recommended") == b.name and b.name in a["brands"]) / len(judged) if judged else None,
             "toned": len(tones), "positive": sum(1 for t in tones if t == "positive") / len(tones) if tones else None}
@@ -600,8 +601,7 @@ def changes(conn, cfg):
     fading = sorted(({"url": u, "before": n, "now": now_own.get(u, 0)} for u, n in was_own.items() if n >= 2 and now_own.get(u, 0) * 2 <= n),
                     key=lambda r: (r["now"] - r["before"], r["url"]))[:5]
     v1, v0 = vis(new), vis(old)
-    per_q = lambda rows: [tuple(v) for v in _sum_by((k[0], rows[k]["named"]) for k in both).values()]
-    noise = math.hypot(margin(v1, len(both), per_q(new)) or 0, margin(v0, len(both), per_q(old)) or 0) if both else None
+    noise = math.hypot(margin(v1, len(both)) or 0, margin(v0, len(both)) or 0) if both else None
     return {"day": now, "previous": was, "visibility": v1, "visibility_before": v0, "noise": noise,
             "gained": [{"prompt": p, "country": c, "engine": e} for p, c, e in gained], "lost": [{"prompt": p, "country": c, "engine": e} for p, c, e in lost],
             "new_own_pages": own[:10], "new_sources": [{"url": u, "answers": fresh[u]} for u in other],

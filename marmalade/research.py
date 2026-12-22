@@ -1392,22 +1392,12 @@ def plan(conn, status=None, kind=None, hidden=False):
     return [r for r in rows if not kind or r["kind"] == kind]
 
 
-def _visibility(conn, cfg, prompts, lo, hi, groups=False):
-    """Your share of the answers to `prompts` between two days -> (share, answers), plus (named, answers) per question
-    with `groups`."""
+def _visibility(conn, cfg, prompts, lo, hi):
     if not prompts:
-        return (None, 0, []) if groups else (None, 0)
+        return None, 0
     marks = ",".join("?" * len(prompts))
-    rows = config.rows(conn, f"select prompt, brands from answers where answered = 1 and day between ? and ? and prompt in ({marks})", (lo, hi, *prompts))
-    vis = sum(cfg.brand.name in r["brands"] for r in rows) / len(rows) if rows else None
-    if not groups:
-        return vis, len(rows)
-    by = {}
-    for r in rows:
-        g = by.setdefault(r["prompt"], [0, 0])
-        g[0] += cfg.brand.name in r["brands"]
-        g[1] += 1
-    return vis, len(rows), [tuple(g) for g in by.values()]
+    rows = config.rows(conn, f"select brands from answers where answered = 1 and day between ? and ? and prompt in ({marks})", (lo, hi, *prompts))
+    return (sum(cfg.brand.name in r["brands"] for r in rows) / len(rows) if rows else None), len(rows)
 
 
 def set_status(conn, cfg, action_id, status, today=None, url=None):
@@ -1435,9 +1425,9 @@ def verify(conn, cfg, today=None, min_answers=MIN_ANSWERS, lift=0.10, cites=2):
     against the baseline saved when it shipped, using only answers from the day after that baseline.
     An action needs at least `min_answers` of those answers, or its result is "waiting".
     It becomes `worked` when visibility on its questions is up `lift` (10 points) or more and the rise is bigger than
-    the noise band of the two shares, or when its page is cited in `cites` answers since. A rise past `lift` that is
-    still inside the noise band, or a page cited once, stays "waiting": more answers will tell. Otherwise it becomes
-    `no_change`."""
+    the run-to-run noise of the two shares, or when its page is cited in `cites` answers since. A rise past `lift`
+    that is still inside the noise, a page cited once, or a baseline with no answers, stays "waiting": more answers
+    will tell. Otherwise it becomes `no_change`."""
     today = today or datetime.date.today()
     out = []
     for r in config.rows(conn, "select * from actions where status in ('shipped','no_change') and baseline is not null"):
@@ -1445,7 +1435,7 @@ def verify(conn, cfg, today=None, min_answers=MIN_ANSWERS, lift=0.10, cites=2):
         if not isinstance(b, dict) or not r["prompts"]:
             continue
         after_lo = (datetime.date.fromisoformat(b["day"]) + datetime.timedelta(days=1)).isoformat()
-        vis, n, groups = _visibility(conn, cfg, r["prompts"], after_lo, today.isoformat(), groups=True)
+        vis, n = _visibility(conn, cfg, r["prompts"], after_lo, today.isoformat())
         if n < min_answers:
             out.append({"id": r["id"], "title": r["title"], "result": "waiting", "answers_since": n, "needed": min_answers})
             continue
@@ -1454,13 +1444,16 @@ def verify(conn, cfg, today=None, min_answers=MIN_ANSWERS, lift=0.10, cites=2):
         if b.get("url"):
             since = config.rows(conn, "select urls from answers where answered = 1 and day >= ?", (after_lo,))
             cited = sum(1 for a in since if any(u.rstrip("/") == b["url"].rstrip("/") for u in a["urls"]))
-        noise = math.hypot(metrics.margin(vis, n, groups) or 0, metrics.margin(before, b.get("answers") or 0) or 0)
+        vis = vis or 0.0
+        known = bool(b.get("answers"))      # no answers before it shipped: nothing to measure a rise against
+        noise = math.hypot(metrics.margin(vis, n) or 0, metrics.margin(before, b["answers"]) or 0) if known else None
         row = {"id": r["id"], "title": r["title"], "before": before, "after": vis, "answers_since": n, "cited_since": cited, "noise": noise}
-        if cited >= cites or vis - before >= max(lift, noise):
+        if cited >= cites or (known and vis - before >= max(lift, noise or 0)):
             result = "worked"
-        elif vis - before >= lift or cited:
-            out.append({**row, "result": "waiting", "needed": min_answers,
-                        "why": "page cited once so far" if cited and vis - before < lift else "the rise is still inside the noise band"})
+        elif cited or not known or vis - before >= lift:
+            why = ("page cited once so far" if cited else "no answers from before it shipped to compare with, so only citations of its page can show it worked"
+                   if not known else "the rise is still inside the noise band")
+            out.append({**row, "result": "waiting", "needed": min_answers, "why": why})
             continue
         else:
             result = "no_change"

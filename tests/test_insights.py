@@ -181,6 +181,9 @@ class Insights(unittest.TestCase):
         self.assertGreater(metrics.margin(0.5, 24, [(5, 6), (4, 6), (2, 6), (1, 6)]), metrics.margin(0.5, 24))
         self.assertEqual(metrics.effective(0.0, 24, split), 24)              # a share of 0 has no spread to measure
         self.assertEqual(metrics.effective(0.5, 24, [(12, 24)]), 24)          # one question: nothing to compare
+        me = metrics.compute(self.conn, self.cfg, 30)["me"]
+        self.assertGreaterEqual(me["range"], me["margin"])                    # shown: the range; compared: the run-to-run margin
+        self.assertEqual(metrics.band(me), me["range"])
 
     def test_the_noise_band_is_never_zero_and_keeps_a_fall_to_zero_honest(self):
         self.assertAlmostEqual(metrics.margin(0, 12), 0.243, places=3)       # none of 12 is not proof of never

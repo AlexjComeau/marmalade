@@ -281,6 +281,41 @@ def _category(low):
     return len(words) >= 2 and all(w in _CATEGORY or w in _GENERIC or w in _PLATFORMS for w in words)
 
 
+# Words a heading is made of: a name joined with "and" or "&" whose parts are only these is a heading, not a firm
+_HEADING = {"experience", "experienced", "reviews", "review", "ratings", "rating", "location", "locations", "hours", "reputation",
+            "track", "record", "results", "result", "cost", "costs", "fees", "fee", "services", "service", "availability",
+            "communication", "specialization", "specialty", "specialties", "expertise", "credentials", "education", "training",
+            "qualifications", "insurance", "payment", "payments", "plans", "options", "support", "quality", "value", "speed",
+            "accuracy", "ease", "use", "setup", "integration", "integrations", "security", "privacy", "reliability",
+            "performance", "customer", "client", "clients", "care", "comfort", "technology", "staff", "team", "size", "style",
+            "approach", "process", "scope", "contact", "info", "information", "details", "benefits", "considerations", "factors",
+            "tips", "steps", "notes", "conclusion", "what", "how", "when", "where", "who", "top", "access", "convenience",
+            "personal", "attention", "responsiveness", "transparency", "trust", "fit", "focus", "areas", "practice", "history"}
+_DEGREES = {"dds", "dmd", "md", "do", "phd", "jd", "esq", "cpa", "cfp", "llm", "mba", "rn", "np", "pa", "pc", "dvm", "od", "pharmd"}
+_PREPOSITIONS = {"in", "at", "near", "for", "from", "with", "by", "of", "on", "around", "to", "via", "inside", "outside"}
+_JOIN = r",|\s(?:&|and|\+)\s"
+
+
+def _joined(name, text):
+    """A name joined by commas and "and", "&" or "+" -> the names it stands for: itself when it reads as one firm
+    ("Hollin & Hollin", "Teague and Morrow"), its parts when each also appears alone in the answer ("Ahrefs and
+    Semrush"), or none when it is a heading, a place, degrees or a list of platforms."""
+    parts = [x.strip() for x in re.split(_JOIN, name) if x.strip()]
+    low = [x.lower() for x in parts]
+    if any(x in _ASSISTANTS or x in _PLATFORMS or x in _GENERIC for x in low):
+        return []                               # "Google, Bing and Yelp" is a list of platforms, not one firm's name
+    if any(all(w in _HEADING or w in _GENERIC for w in x.split()) for x in low) or all(x in _DEGREES for x in low):
+        return []                               # "Experience and Reviews", "DDS, MD and PhD"
+    if low[0].split()[0] in _PREPOSITIONS:
+        return []                               # "In Austin, Smith and Jones"
+    if any(re.search(r"\b" + re.escape(x.rstrip("s")) + r"s?\b", text) for x in low if " " not in x and len(x) > 2):
+        return []                               # a one-word part the answer also writes in lower case is an ordinary word
+    rest = text.replace(name, " ")
+    if len(set(parts)) > 1 and all(re.search(r"\b" + re.escape(x) + r"\b", rest) for x in parts):
+        return parts                            # each also named alone: two names listed together
+    return [name]
+
+
 def names_in_lists(text):
     """Product-looking names an answer puts in bold, at the start of a list item, or in a comma series. The
     assistants and their makers are left out, and so is a category written in capitals."""
@@ -289,9 +324,9 @@ def names_in_lists(text):
         name = name.strip(" .:-*")
         low = name.lower()
         words = low.split()
-        joined = [x.strip() for x in re.split(r",|\s(?:&|and|\+)\s", low) if x.strip()]
-        if len(joined) > 1 and any(x in _ASSISTANTS or x in _PLATFORMS or x in _GENERIC for x in joined):
-            continue                            # "Google, Bing and Yelp" is a list of platforms, not one firm's name
+        if re.search(_JOIN, name):
+            found |= {n for n in _joined(name, text) if n.lower() not in _GENERIC and n.lower() not in _PLATFORMS}
+            continue
         if (len(name) >= 2 and low not in _GENERIC and words[0] not in _GENERIC and low not in _PLATFORMS and low not in _NOT_NAMES
                 and low not in _ASSISTANTS and squeeze(low) not in _ASSISTANTS and not _category(low) and not (len(words) > 1 and words[0] in _VERBS)):
             found.add(name)

@@ -706,7 +706,7 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
     noise = None
     if me.get("margin") is not None and before.get("margin") is not None:
         noise = (me["margin"] ** 2 + before["margin"] ** 2) ** 0.5
-    band = f' <span class="d">{L("plus or minus {n} points", n=f"{me["margin"] * 100:.0f}")}</span>' if me.get("margin") else ""
+    band = f' <span class="d">{L("plus or minus {n} points", n=f"{metrics.band(me) * 100:.0f}")}</span>' if metrics.band(me) else ""
     overlap = (f'<div class="d">{L("Of the {n} answers that named any tracked brand, {share}% named you.", n=me["named_any"], share=f"{me["named"] / me["named_any"] * 100:.0f}")}</div>'
                if me.get("named_any") and m.get("rivals_n") else "")
     position = (f'<div class="v quiet">{L("not named in this period") if before.get("position") is not None else L("not named yet")}</div>' if me["position"] is None
@@ -1116,7 +1116,7 @@ def markdown(m, actions):
     pos = lambda v: "-" if v is None else f"{v:.1f}"
     cell = _md
     engine = lambda x: ENGINES.get(x, {}).get("label", x)
-    band = f" (plus or minus {me['margin'] * 100:.0f} points)" if me.get("margin") else ""
+    band = f" (plus or minus {metrics.band(me) * 100:.0f} points)" if metrics.band(me) else ""
     out = [f"# {m['brand']} on the AI shortlist", "",
            f"{_n(m['answers'], 'answer')} to {_n(m['prompts_n'], 'question')} on {_n(m['engines_n'], 'engine')}, {_when(m)}.", "", headline(m), "",
            *([covers(m), ""] if covers(m) else []),

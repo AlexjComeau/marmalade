@@ -52,9 +52,10 @@ labelled "within noise". Read it as no change.
 
 Answers to the same question agree with each other more than answers to different questions do. So when
 a share is spread unevenly across its questions (some always name you, some never do), 120 answers to 10
-questions are worth fewer than 120 separate draws, and the band uses that smaller count. It is never
-narrower than the plain band, and never wider than one with an answer per question. More questions narrow
-it more than asking the same ones again.
+questions are worth fewer than 120 separate draws, and the band shown next to visibility uses that smaller
+count. It is never narrower than the plain band, and never wider than one with an answer per question. More
+questions narrow it more than asking the same ones again. A change between two periods, or between you and
+a rival, is measured on the same questions on both sides, so it is judged against the plain band of each.
 
 <p align="center">
   <picture>
@@ -168,6 +169,6 @@ Those two are scored to sit at the top.
 
 `marmalade action ID --status shipped --url ...` saves a baseline: your visibility on that action's
 questions over the previous 30 days. Once six new answers exist, `marmalade verify` compares them with
-it. An action worked when visibility rose by ten points or more and by more than the noise band of the
+it. An action worked when visibility rose by ten points or more and by more than the plain band of the
 two shares, or when the new page was cited in two answers. A rise that is still inside the band, or a
 page cited once, stays waiting until more answers arrive. Site setup actions have no questions, so this check skips them.

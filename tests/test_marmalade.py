@@ -276,6 +276,17 @@ class Additions(unittest.TestCase):
         res = [v for v in research.verify(self.conn, self.cfg, today=today) if v["id"] == target["id"]][0]
         self.assertEqual((res["result"], res["cited_since"]), ("worked", 2))
 
+    def test_no_answers_before_shipping_means_waiting_not_worked(self):
+        today = datetime.date.today()
+        past = today - datetime.timedelta(days=6)
+        target = next(a for a in research.plan(self.conn) if a["kind"] == "write")
+        research.set_status(self.conn, self.cfg, target["id"], "shipped", today=past)
+        self.conn.execute("update actions set baseline = ? where id = ?", (json.dumps({"day": past.isoformat(), "visibility": None, "answers": 0, "url": None}), target["id"]))
+        self.conn.execute("update answers set brands = ? where prompt = ? and day > ?", (json.dumps(["Lumen"]), target["prompts"][0], past.isoformat()))
+        res = [v for v in research.verify(self.conn, self.cfg, today=today) if v["id"] == target["id"]][0]
+        self.assertEqual(res["result"], "waiting")
+        self.assertIn("no answers from before", res["why"])
+
     def test_paused_prompts_are_not_asked(self):
         n = len(scan.planned(self.cfg, ["chatgpt"]))
         self.cfg.prompts[0]["paused"] = True

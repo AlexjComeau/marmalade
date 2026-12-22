@@ -86,3 +86,36 @@ class OwnQuestions(unittest.TestCase):
         folder, cfg = prospects.setup(self.root, "accountant", "Fairview", pack="services", n=8)
         self.assertEqual(cfg.prompts[0]["text"], "best accountant in fairview")
         self.assertEqual(len(cfg.prompts), 8)
+
+
+class NotTooEager(unittest.TestCase):
+    def test_headings_degrees_and_places_are_not_firms(self):
+        for text in ("**Experience and Reviews**: years of experience matter.", "**Location and Hours**", "**Reputation and Track Record**",
+                     "**In Fairview, Pell and Varga**", "- DDS, MD and PhD: degrees to look for"):
+            self.assertEqual(score.names_in_lists(text), set(), text)
+
+    def test_two_names_listed_together_split_when_each_is_also_named_alone(self):
+        self.assertEqual(score.names_in_lists("Try **Quillbase and Northpeak**. Quillbase is cheaper; Northpeak has more data."),
+                         {"Quillbase", "Northpeak"})
+
+    def test_a_business_with_a_place_or_public_word_in_its_name_stays(self):
+        for name in ("City Dental", "Central Health", "The Smile Bar", "Court Street Dental", "Bar Code CPA", "County Line Dental"):
+            self.assertFalse(prospects._not_a_business(name, "Fairview"), name)
+        for name in ("Fairview Bar Association", "Harris County", "Superior Court", "Downtown Lawyers"):
+            self.assertTrue(prospects._not_a_business(name, "Fairview"), name)
+
+    def test_a_firm_after_in_or_near_is_kept_and_a_longer_name_is_another_firm(self):
+        self.assertEqual(prospects.ordinary_words(["Patients in Aspen Dental say it is quick."], ["Aspen Dental"]), set())
+        groups = prospects.spellings(["Fairview Dental", "Fairview Dental Spa", "Pell Varga", "Pell Varga Injury Group"])
+        self.assertIn("Fairview Dental", groups)
+        self.assertEqual(groups["Pell Varga Injury Group"], ["Pell Varga", "Pell Varga Injury Group"])
+
+    def test_a_slot_it_cannot_fill_or_a_file_that_is_not_utf8_says_so(self):
+        root = Path(tempfile.mkdtemp())
+        bad = root / "q.txt"
+        bad.write_text("best {Category} in {town}\n", encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            prospects.own_questions(str(bad), "dentist", "fairview")
+        bad.write_bytes(b"caf\xe9 near me\n")
+        with self.assertRaises(SystemExit):
+            prospects.own_questions(str(bad), "dentist", "fairview")

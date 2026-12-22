@@ -39,14 +39,17 @@ PLACES = {"downtown", "uptown", "midtown", "north", "south", "east", "west", "ce
 
 
 # Words that make a name a public body, a group of businesses or a place, not a business that sells
-NOT_SELLERS = re.compile(r"(?i)\b(association|associations|bar|society|council|foundation|federation|forum|legal aid|court|courts|department|"
-                         r"police|sheriff|patrol|dps|university|college|school|county|parish|township|highway|freeway|interstate|state of|city of|"
-                         r"referral service|act)\b")
+NOT_SELLERS = re.compile(r"(?i)\b(association|associations|bar association|state bar|bar of|society|council|foundation|federation|forum|legal aid|"
+                         r"(?:superior|district|supreme|county|circuit|municipal|family|probate|federal) courts?|courts? of|courthouse|department|"
+                         r"police|sheriff|patrol|dps|university|college|school|highway|freeway|interstate|state of|city of|county of|"
+                         r"referral service)\b|\b(?:county|parish|township|act)$")
 # Words a category, an honour or a kind of case is named with: a name made only of these is not a business
 KINDS = {"personal", "injury", "injuries", "trial", "law", "lawyer", "lawyers", "attorney", "attorneys", "civil", "board", "certified", "certification",
          "wrongful", "death", "accident", "accidents", "car", "truck", "motorcycle", "medical", "malpractice", "premises", "liability", "workers",
          "compensation", "specialist", "specialists", "practice", "firm", "firms", "legal", "&", "and", "of", "the", "in", "for"}
 FIRMISH = re.compile(r"(?i)\b(law|lawyers?|attorneys?|legal|llp|llc|pllc|p\.?a\.?|p\.?c\.?|group|firm|associates|partners|co\.?)\b|&| and ")
+FIRM_TAIL = {"law", "laws", "firm", "group", "office", "offices", "injury", "accident", "trial", "attorneys", "attorney", "lawyers", "lawyer",
+             "legal", "associates", "partners", "llp", "llc", "pllc", "pa", "pc", "p.a.", "p.c.", "co", "co.", "inc", "inc.", "at", "the"}
 PREPOSITIONS = {"on", "in", "at", "off", "near", "along", "via", "from", "to", "around", "inside", "outside"}
 IGNORE = "ignore.txt"        # in a prospects folder: one name per line that is never a lead (a word, a place, a group)
 
@@ -55,7 +58,8 @@ def ordinary_words(texts, names):
     """Names that are not businesses, read from how the answers use them:
     - a one-word name the answers also write in lower case mid-sentence, or only ever as a label ("**Helmets:** riders..."):
       an ordinary word a heading capitalised;
-    - a name the answers write as "<name> County" or the like, or after "in" or "near" ("offices near Leawood"): a place;
+    - a name the answers write as "<name> County" or the like, or a one-word name after "in" or "near" ("offices near
+      Leawood"): a place;
     - two or three capital letters (MO, PIP, FHP): a state or an abbreviation."""
     body = "\n".join(texts)
     out = set()
@@ -68,7 +72,7 @@ def ordinary_words(texts, names):
             out.add(n)
         elif one and all(body[m.end():m.end() + 3].lstrip("*").startswith(":") for m in re.finditer(r"\b" + esc + r"\b", body)):
             out.add(n)
-        elif re.search(esc + r"\s+(?:County|Parish|Township|Highway|Freeway)\b", body) or re.search(r"\b(?:in|near|around|serving)\s+" + esc + r"\b", body):
+        elif re.search(esc + r"\s+(?:County|Parish|Township|Highway|Freeway)\b", body) or (one and re.search(r"\b(?:in|near|around|serving)\s+" + esc + r"\b(?!\s+[A-Z])", body)):
             out.add(n)
         elif re.fullmatch(r"[A-Z]{2,3}", n):
             out.add(n)
@@ -88,9 +92,9 @@ def spellings(names):
     for n in names:
         groups[_key(n) or n.lower()].add(n)
     keys = sorted(groups, key=len)
-    for i, a in enumerate(keys):                         # "loncar lyon" inside "loncar lyon jamali": the same firm
+    for i, a in enumerate(keys):                         # "loncar lyon" and "loncar lyon injury group": the same firm; "austin dental spa" is not "austin dental"
         for b in keys[i + 1:]:
-            if a and len(a.split()) >= 2 and (b.startswith(a + " ") or b == a) and a in groups and b in groups:
+            if a and len(a.split()) >= 2 and b.startswith(a + " ") and set(b[len(a):].split()) <= FIRM_TAIL and a in groups and b in groups:
                 groups[b] |= groups.pop(a)
                 break
     return {max(v, key=len): sorted(v) for v in groups.values()}
@@ -109,7 +113,7 @@ def _not_a_business(name, city):
     words = low.split()
     city = (city or "").lower().strip()
     rest = [w for w in words if w not in PLACES and w not in city.split()] if city else [w for w in words if w not in PLACES]
-    return (low in PLACES or not rest or (bool(words) and words[0] in PLACES and len(words) <= 2)
+    return (low in PLACES or not rest or (bool(words) and words[0] in PLACES and all(w.strip(",.") in KINDS for w in rest))
             or bool(NOT_SELLERS.search(name)) or low.startswith(("i-", "us-", "route ")) or (bool(words) and words[0] in PREPOSITIONS)
             or all(w.strip(",.") in KINDS for w in words) or low.startswith(("don't", "do not")))
 
@@ -145,7 +149,9 @@ def own_questions(path, category, city=None):
     try:
         lines = Path(path).read_text(encoding="utf-8-sig").splitlines()
     except OSError as err:
-        raise SystemExit(f"Could not read {path}: {err.strerror or err}.")
+        raise SystemExit(f"Could not read {path}: {err.strerror or err}.") from None
+    except UnicodeError:
+        raise SystemExit(f"{path} is not UTF-8 text. Save it as UTF-8 and run again.") from None
     category = " ".join(category.split()).lower()
     city = " ".join((city or "").split()).lower()
     out, seen = [], set()
@@ -156,6 +162,8 @@ def own_questions(path, category, city=None):
         if "{city}" in t and not city:
             raise SystemExit(f"{path} asks about {{city}}: add --city.")
         t = t.replace("{category}", category).replace("{city}", city)
+        if re.search(r"\{[^}]*\}", t):
+            raise SystemExit(f"{path}: \"{line.strip()}\" has a slot Marmalade does not fill. Use {{category}} and {{city}}, in lower case.")
         if t.lower() not in seen:
             seen.add(t.lower())
             out.append({"text": t, "topic": "Your questions", "persona": "shopper", "intent": None, "audience": None})
@@ -190,7 +198,7 @@ def setup(root, category, city=None, pack=None, check=None, n=QUESTIONS, how="tr
     for p in prompts:
         lines += ["[[prompt]]", f"text = {q(p['text'])}", f"topic = {q(p['topic'])}", 'persona = "shopper"', ""]
     meta = {"category": category, "city": city or "", "pack": name, "questions": len(prompts), "engine": how or "",
-            "made": datetime.date.today().isoformat()}
+            "questions-file": str(questions_file or ""), "made": datetime.date.today().isoformat()}
     (folder / config.CONFIG).write_text("\n".join(lines), encoding="utf-8", newline="\n")
     (folder / "prospects.json").write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8", newline="\n")
     return folder, config.load(folder)
@@ -334,7 +342,8 @@ def run(args, root, agency, how, ok_to_spend):
             except (OSError, ValueError):
                 old = {}
             changed = [f"--{k}" for k, v in (("questions", getattr(args, "questions", None)), ("pack", getattr(args, "pack", None)), ("questions-file", own),
-                                             ("engine", how if getattr(args, "engine", None) else None)) if v and str(v) != str(old.get(k, v))]
+                                             ("engine", how if getattr(args, "engine", None) else None))
+                       if v and str(v) != str(old.get(k, "" if k == "questions-file" else v))]
             if changed:
                 print(f"{', '.join(changed)} {'was' if len(changed) == 1 else 'were'} ignored: the stored answers were asked another way. Delete the folder to ask again.")
             return _finish(args, folder)

@@ -24,9 +24,9 @@ class AnswerPages(unittest.TestCase):
 
     def test_every_page_builds_with_a_title_date_and_structured_data(self):
         self.assertGreaterEqual(len(self.built), 6)
-        for slug, meta in self.built:
+        for slug, _meta in self.built:
             doc = (self.out / slug / "index.html").read_text(encoding="utf-8")
-            self.assertIn(f"<h1>", doc)
+            self.assertIn("<h1>", doc)
             self.assertIn(f'<link rel="canonical" href="{pages.BASE}{slug}/">', doc)
             self.assertIn("Updated ", doc)
             ld = json.loads(re.search(r'application/ld\+json">(.*?)</script>', doc, re.S).group(1))

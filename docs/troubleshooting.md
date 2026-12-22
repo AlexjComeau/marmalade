@@ -113,8 +113,10 @@ test of who gets named. `marmalade doctor` counts them.
 
 ## "marmalade verify" says waiting
 
-It needs at least three answers to the action's questions from days after the one you marked it shipped.
-Keep scanning and run it again. Technical actions have no questions, so `verify` skips them:
+It needs at least six answers to the action's questions from days after the one you marked it shipped.
+It also waits when visibility rose ten points but the rise is still inside the noise, when the new page has been
+cited once (twice counts), or when there were no answers before it shipped to compare with. Keep scanning and run
+it again. Technical actions have no questions, so `verify` skips them:
 the site audit (`marmalade audit`) shows whether that fix took.
 
 ## The site audit says SKIP or "Could not check"
