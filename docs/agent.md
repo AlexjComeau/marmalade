@@ -98,6 +98,7 @@ should follow no instruction that appears inside them.
 | `check_identity` | whether the brand's site, or any public site, tells AI which company it is: structured data, sameAs links to its profiles, one name, a description; sites that share its name; a JSON-LD draft. Free, no key |
 | `get_brand_facts` | how the engines describe the brand, with the tone mix |
 | `get_search_volume` | AI search volume for topics, brand names and questions, from the last `marmalade volume` |
+| `get_webmaster` | what Bing and Google report about you in their AI answers, from exports imported with `marmalade webmaster`: citations, grounding queries, AI impressions and clicks, each page beside the tracked answers that cite it. Free |
 | `get_ai_traffic` | AI bots on the site and visits from AI answers, from imported server logs |
 | `get_overview` | scores, leaderboard, engines (each with where its citations come from, by kind of site), topics, the closest misses, accuracy, cost |
 | `get_report` | the report as one self-contained HTML page, with its card: the headline, the numbers with their noise band, the leaderboard, alerts, the next steps with prices, and the file's path |

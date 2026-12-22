@@ -84,6 +84,10 @@ TOOLS = {
                        "In a project with answers, dead_pages, noindex_pages and canonical_pages list the pages of the brand's site that AI answers cite and that now "
                        "return 404 or 410, tell search engines not to index them, or name another page in their canonical tag. Reads public pages; spends nothing.", {}, []),
     "get_brand_facts": ("How the engines describe the brand (not facts.md, which holds what is true): the newest sentence naming it from each engine, and the tone mix when answers were graded.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
+    "get_webmaster": ("What Bing and Google themselves report about the brand in their AI answers, from exports imported with `marmalade webmaster FILE`: "
+                      "Bing's citations of its pages and the grounding queries the AI searched, Search Console's AI impressions and clicks, each page with how many "
+                      "tracked answers cite it, and Bing's queries the questions do not cover yet. Free; empty until the user imports an export.",
+                      {"days": {"type": "integer", "description": "the period of tracked answers to compare with, 1 to 3650", "default": 30}}, []),
     "get_ai_traffic": ("AI bots on the brand's site and visits that came from AI answers, from server logs imported with `marmalade traffic LOGFILE`. "
                        "Bots whose companies publish their addresses are checked against them: verified_hits came from those addresses, fake_hits "
                        "used a bot's name from other addresses and are left out of every count. never_read lists the sitemap's pages no AI bot read.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
@@ -453,6 +457,9 @@ def _call(name, args, cfg, conn):
         return out
     if name == "get_brand_facts":
         return metrics.profile(metrics.scored(metrics.window(conn, days), cfg), cfg)
+    if name == "get_webmaster":
+        from . import webmaster
+        return webmaster.summary(conn, cfg, _int(args, "days", 30, 1, 3650))
     if name == "get_ai_traffic":
         from . import traffic
         return traffic.summary(conn, days)

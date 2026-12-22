@@ -373,4 +373,12 @@ TABLE = {
     "{brand} {theirs}, you {yours}, of {n} answers": "{n}条回答中，{brand}{theirs}，你{yours}",
     "{engine}: named you in {named} of {answers}": "{engine}：{answers}条中有{named}条提到了你",
     "{n} points": "{n}个点",
+    "What Bing and Google report": "Bing 和 Google 的报告",
+    "From the exports you imported with `marmalade webmaster`. Bing and Google count every AI answer that used your pages; your tracked answers come from your own questions, so the two show different slices.": "来自你用 `marmalade webmaster` 导入的导出文件。Bing 和 Google 统计每个使用了你页面的 AI 回答；你跟踪的回答来自你自己的问题，所以两者展示的是不同的切面。",
+    "Bing: {n} citations of your pages": "Bing：你的页面被引用 {n} 次",
+    "Google: {n} impressions and {c} clicks in AI features": "Google：AI 功能中展示 {n} 次，点击 {c} 次",
+    "Bing citations": "Bing 引用",
+    "Google impressions": "Google 展示",
+    "Tracked answers citing it": "引用它的跟踪回答",
+    "Searches Bing's AI ran before citing you that your questions do not cover yet:": "Bing 的 AI 在引用你之前进行、而你的问题尚未覆盖的搜索：",
 }

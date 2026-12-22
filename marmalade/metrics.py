@@ -436,7 +436,7 @@ def compute(conn, cfg, days=30, today=None):
          "niche": niche_split(cfg, scored_),
          "cost": sum(a["cost"] or 0 for a in everything),
          "profile": profile(scored_, cfg)}
-    from . import demand, proof, traffic             # imported here: they read optional tables
+    from . import demand, proof, traffic, webmaster  # imported here: they read optional tables
     m["demand"] = demand.stored(conn)
     m["proof"] = proof.compute(conn, cfg, today)
     m["grid"] = grid(scored_, cfg)
@@ -445,6 +445,7 @@ def compute(conn, cfg, days=30, today=None):
     m["rival_domains"] = {c.name: c.domain for c in cfg.competitors}
     m["goal_value"] = cfg.goal_value
     m["traffic"] = traffic.summary(conn, days, today)
+    m["webmaster"] = webmaster.summary(conn, cfg, days, today if isinstance(today, datetime.date) else None)
     m["alerts"] = alerts(m)
     m["alert_items"] = [{"code": alert_code(a), "text": a} for a in m["alerts"]]
     return m

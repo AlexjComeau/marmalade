@@ -373,4 +373,12 @@ TABLE = {
     "{brand} {theirs}, you {yours}, of {n} answers": "{n}件の回答中、{brand}は{theirs}、あなたは{yours}",
     "{engine}: named you in {named} of {answers}": "{engine}: {answers}件中{named}件であなたを挙げました",
     "{n} points": "{n}ポイント",
+    "What Bing and Google report": "BingとGoogleの報告",
+    "From the exports you imported with `marmalade webmaster`. Bing and Google count every AI answer that used your pages; your tracked answers come from your own questions, so the two show different slices.": "`marmalade webmaster` で取り込んだエクスポートより。BingとGoogleはあなたのページを使ったすべてのAI回答を数えます。追跡中の回答はあなた自身の質問から得たものなので、両者は異なる切り口を示します。",
+    "Bing: {n} citations of your pages": "Bing: あなたのページの引用 {n} 件",
+    "Google: {n} impressions and {c} clicks in AI features": "Google: AI機能での表示 {n} 回、クリック {c} 回",
+    "Bing citations": "Bingの引用",
+    "Google impressions": "Googleの表示回数",
+    "Tracked answers citing it": "引用している追跡中の回答",
+    "Searches Bing's AI ran before citing you that your questions do not cover yet:": "BingのAIがあなたを引用する前に実行した検索のうち、まだ質問でカバーしていないもの：",
 }

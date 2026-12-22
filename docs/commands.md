@@ -133,6 +133,15 @@ Which AI bots read your site and how many people arrive from AI answers, from yo
 | `--days` `N` | how many days of answers to read (default 30) |
 | `--json` | print the result as JSON, for scripts and agents |
 
+### `marmalade webmaster [--json] [FILE ...]`
+
+What Bing and Google themselves say about you in their AI answers, from the exports you download: Bing Webmaster Tools' AI Performance report (citations of your pages, and the grounding queries the AI searched before it answered) and Search Console's generative AI report (impressions and clicks). Each page is shown with how many of your tracked answers cite it, and the grounding queries you do not track yet come with the command to add them. Free; nothing leaves your machine. With no files it shows what is already stored.
+
+| Argument | Meaning |
+| - | - |
+| `files` | CSV exports, Search Console's zip, or a folder of them |
+| `--json` | print the result as JSON, for scripts and agents |
+
 ### `marmalade audit [--json] [SITE]`
 
 The site audit: check whether AI bots can read your site. It looks at robots.txt, your CDN or firewall, llms.txt, the sitemap, text without JavaScript, structured data and, for a site with docs, Markdown that coding agents can read. In a project, it also checks that the pages of yours that AI answers cite are still there and indexable, and that the prices in facts.md show without JavaScript. It is free, and with a site name it needs no project and no key.

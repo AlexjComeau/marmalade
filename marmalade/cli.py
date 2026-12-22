@@ -967,6 +967,12 @@ COMMANDS = [
             F("logs", nargs="*", metavar="LOG", help="access log files to read. Formats: nginx, Apache or Caddy, JSON lines (Vercel, Cloudflare, Netlify) or CSV, and .gz is fine. Pass every file that covers a day in one go, rotated ones too, such as access.log*. Importing a file again never counts it twice"),
             F("--no-verify", action="store_true", help="do not check bots against the addresses their companies publish (no lists are fetched)"),
             DAYS, JSON]),
+        ("webmaster", "what Bing and Google themselves say about you in their AI answers, from the exports you download: Bing Webmaster Tools' "
+                      "AI Performance report (citations of your pages, and the grounding queries the AI searched before it answered) and Search "
+                      "Console's generative AI report (impressions and clicks). Each page is shown with how many of your tracked answers cite it, and "
+                      "the grounding queries you do not track yet come with the command to add them. Free; nothing leaves your machine. With no "
+                      "files it shows what is already stored", [
+            F("files", nargs="*", metavar="FILE", help="CSV exports, Search Console's zip, or a folder of them"), JSON]),
         ("audit", "the site audit: check whether AI bots can read your site. It looks at robots.txt, your CDN or firewall, llms.txt, the sitemap, text without JavaScript, "
                   "structured data and, for a site with docs, Markdown that coding agents can read. In a project, it also checks that the pages of yours that AI answers "
                   "cite are still there and indexable, and that the prices in facts.md show without JavaScript. It is free, and with a site name it needs no project and no key", [
@@ -1154,6 +1160,7 @@ SHORT = {
     "run": "scan, check the site, write the plan and the report",
     "volume": "how often people ask AI about your topics (paid)",
     "traffic": "AI bots and AI visitors in your server logs, free",
+    "webmaster": "Bing's AI citations and Google's AI impressions, from your exports",
     "audit": "can AI bots read your site? Free, no key",
     "llms-txt": "draft an llms.txt for your site, free",
     "identity": "does your site tell AI which company you are? Free",
@@ -1588,6 +1595,21 @@ def _cmd_volume(ctx):
     d = demand.stored(conn)
     _say(args, dict(d, cost=cost), demand.text(d, cfg) + f"\n\nBilled ${cost:.4f}. The report shows these next to your topics. `marmalade analyse` uses them to put the pages worth writing first.")
     return 0
+
+
+def _cmd_webmaster(ctx):
+    """`marmalade webmaster`."""
+    from . import webmaster
+    args, cfg, conn = ctx.args, ctx.cfg, ctx.conn
+    parsed = webmaster.read_files(args.files) if args.files else []
+    skipped = [(f["name"], f["columns"]) for f in parsed if not f["source"] and not f["name"].lower().endswith("filters.csv")]
+    saved = webmaster.save(conn, parsed) if parsed else {}
+    if args.files and not saved and not skipped:
+        raise SystemExit("The files hold no rows to read. Check the export has data for the period you chose.")
+    s = webmaster.summary(conn, cfg)
+    _say(args, {"saved": {f"{src}:{k}": n for (src, k), n in saved.items()}, "skipped": [n for n, _ in skipped], **s},
+         webmaster.text(s, saved, skipped))
+    return 1 if args.files and not saved else 0
 
 
 def _cmd_traffic(ctx):
@@ -2328,6 +2350,7 @@ _COMMANDS = {
     "next": _cmd_next,
     "volume": _cmd_volume,
     "traffic": _cmd_traffic,
+    "webmaster": _cmd_webmaster,
     "brief": _cmd_brief,
     "draft": _cmd_draft,
     "check": _cmd_check,

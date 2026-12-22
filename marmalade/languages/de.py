@@ -373,4 +373,12 @@ TABLE = {
     "{brand} {theirs}, you {yours}, of {n} answers": "{brand} {theirs}, du {yours}, von {n} Antworten",
     "{engine}: named you in {named} of {answers}": "{engine}: hat dich in {named} von {answers} genannt",
     "{n} points": "{n} Punkte",
+    "What Bing and Google report": "Was Bing und Google melden",
+    "From the exports you imported with `marmalade webmaster`. Bing and Google count every AI answer that used your pages; your tracked answers come from your own questions, so the two show different slices.": "Aus den Exporten, die du mit `marmalade webmaster` importiert hast. Bing und Google zählen jede KI-Antwort, die deine Seiten genutzt hat; deine verfolgten Antworten stammen aus deinen eigenen Fragen, daher zeigen beide unterschiedliche Ausschnitte.",
+    "Bing: {n} citations of your pages": "Bing: {n} Zitierungen deiner Seiten",
+    "Google: {n} impressions and {c} clicks in AI features": "Google: {n} Impressionen und {c} Klicks in KI-Funktionen",
+    "Bing citations": "Bing-Zitierungen",
+    "Google impressions": "Google-Impressionen",
+    "Tracked answers citing it": "Verfolgte Antworten, die sie zitieren",
+    "Searches Bing's AI ran before citing you that your questions do not cover yet:": "Suchen, die Bings KI vor einer Zitierung von dir ausgeführt hat und die deine Fragen noch nicht abdecken:",
 }

@@ -1003,6 +1003,26 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
                      + "".join(f'<tr><td class="wrap"><a href="{e(u)}">{e(u)}</a></td></tr>' for u in nr["pages"][:8])
                      + f'</table><p class="note">{L("{n} of the {total} pages in your sitemap were not read by any AI bot in this period.", n=f"{nr["unread"]:,}", total=f"{nr["sitemap"]:,}")}</p></div>')
 
+    w = m.get("webmaster") or {}
+    if w.get("bing") or w.get("google"):
+        h.append(f'<h2>{L("What Bing and Google report")}</h2><p class="note">{L("From the exports you imported with `marmalade webmaster`. Bing and Google count every AI answer that used your pages; your tracked answers come from your own questions, so the two show different slices.")}</p>')
+        for src, d in (("bing", w.get("bing")), ("google", w.get("google"))):
+            if not d:
+                continue
+            head = (L("Bing: {n} citations of your pages", n=f"{d['citations']:,.0f}") if src == "bing"
+                    else L("Google: {n} impressions and {c} clicks in AI features", n=f"{d['impressions']:,.0f}", c=f"{d['clicks']:,.0f}"))
+            span = f' ({L("from {a} to {b}", a=e(_date(d["from"], L)), b=e(_date(d["to"], L)))})' if d.get("from") else ""
+            h.append(f'<p><b>{e(head)}</b>{span}</p>')
+            if d["pages"]:
+                col = L("Bing citations") if src == "bing" else L("Google impressions")
+                h.append(f'<div class="card scroll"><table><tr><th>{L("Page")}</th><th class="n">{col}</th><th class="n">{L("Tracked answers citing it")}</th></tr>'
+                         + "".join(f'<tr><td class="wrap">{e(p["url"])}</td><td class="n">{(p["citations"] if src == "bing" else p["impressions"]) or 0:,.0f}</td>'
+                                   f'<td class="n">{p["tracked_answers"]:,}</td></tr>' for p in d["pages"][:10]) + "</table></div>")
+            if src == "bing" and d.get("untracked"):
+                h.append(f'<p class="note">{L("Searches Bing\'s AI ran before citing you that your questions do not cover yet:")}</p><div class="card scroll"><table>'
+                         + "".join(f'<tr><td class="wrap">{e(q["query"])}</td><td class="n">{q["citations"] or 0:,.0f}</td><td><code>marmalade add-prompt &quot;{e(q["query"])}&quot;</code></td></tr>'
+                                   for q in d["untracked"][:6]) + "</table></div>")
+
     if not actions:
         h.append(f'<h2 id="plan">{L("The plan")}</h2><p class="note">{L("Nothing on the plan yet.")} {e(research.empty_reason(m["prompts"], m["brand"]))}</p>')
     else:
