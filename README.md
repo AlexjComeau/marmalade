@@ -26,7 +26,7 @@
   <a href="CHANGELOG.md">Changelog</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/AlexjComeau/marmalade/discussions">Discussions</a>
 </p>
-<p align="center"><sub>0.18.0, 21 December 2026 · 26 releases since 29 November</sub></p>
+<p align="center"><sub>0.19.0, 22 December 2026 · 27 releases since 29 November</sub></p>
 
 https://github.com/user-attachments/assets/89be7be2-8307-465d-964a-f535dbd8c31f
 
@@ -264,6 +264,13 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
 - **A draft llms.txt.** `marmalade llms-txt yoursite.com` writes the plain index of your key pages that AI agents
   read first, from your sitemap and each page's title and description. It is free, needs no project, and it is a
   draft to read before you publish it.
+- **Who you are, to an engine.** `marmalade identity yoursite.com` checks that your home page says which company you
+  are: structured data, links to your other profiles, one name everywhere. It lists sites that share your name, which
+  an engine can mix up with you, and drafts the JSON-LD to paste. Free, no project needed ([details](docs/identity.md)).
+- **What Bing and Google say.** `marmalade webmaster` reads the exports you download from Bing Webmaster Tools' AI
+  Performance report and Search Console's generative AI report: citations, the searches the AI ran, AI impressions.
+  Each page sits beside your tracked answers, and Bing's searches you do not track come with the command to add them
+  ([how](docs/webmaster.md)).
 - **Demand.** `marmalade volume` estimates how often people ask AI tools about each topic and brand you
   track, for about a cent. Busier topics move their actions up the plan.
 - **AI bots on your site.** `marmalade traffic access.log` reads your own server logs: which AI bots read

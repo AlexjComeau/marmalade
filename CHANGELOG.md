@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- `marmalade identity yoursite.com`: does your site tell AI which company you are? It checks the home page for
+  structured data that names you, `sameAs` links to your other profiles, one name everywhere and a description. It
+  lists sites that share your name (cited in your stored answers, or your name at .com, .ai, .io and the like with a
+  page that is not yours) and prints the `[[namesake]]` block for one that is another company. It drafts the JSON-LD
+  to paste. Free, no key, no project needed. Agents have `check_identity`.
+- `marmalade webmaster FILE...`: what Bing and Google report about you in their AI answers, from the exports you
+  download. Bing Webmaster Tools' AI Performance export gives citations of your pages and the grounding queries the AI
+  searched; Search Console's generative AI report gives AI impressions and clicks. Each page is shown beside the
+  tracked answers that cite it, and Bing's queries your questions do not cover come with `marmalade add-prompt`. The
+  report shows it too, and agents have `get_webmaster`. Free; nothing leaves your machine.
+
 ## 0.18.0
 
 - Answer pages: six short guides to common questions about tracking AI visibility (what it costs, the open-source

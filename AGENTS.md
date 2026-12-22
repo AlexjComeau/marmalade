@@ -12,6 +12,9 @@ every command as JSON: its arguments, whether it can spend, and the exit codes. 
 2. Show them what it does with no key: `marmalade demo`, then `marmalade -C marmalade-demo next`. Check
    their site for free with the site audit: `marmalade audit THEIR-DOMAIN`. When it finds no llms.txt,
    `marmalade llms-txt THEIR-DOMAIN` drafts one from the sitemap, also free.
+   `marmalade identity THEIR-DOMAIN` checks that the home page says which company they are and drafts the
+   JSON-LD, also free. If they have Bing Webmaster Tools or Search Console, `marmalade webmaster FILE` reads the
+   AI exports they download from either one.
 3. The quickest setup is `marmalade start THEIR-DOMAIN`, and it is theirs to run, in their own terminal.
    - Marmalade asks AI engines one of three ways: a coding agent on their machine (Claude Code, Codex or
      Gemini CLI, on their own plan, no key), a Treg key (treg.to) for the apps buyers use, paid per answer,
