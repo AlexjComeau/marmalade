@@ -157,8 +157,8 @@ marmalade verify
 ```
 
 Marking an action shipped records your visibility on its questions. `verify` compares that with the
-answers since: the action worked when visibility rose by ten points or more, or when the new page
-itself was cited.
+answers since: the action worked when visibility rose by ten points or more and past the noise band,
+or when the new page itself was cited in two answers.
 
 ## What the brief and the check cannot do
 

@@ -50,6 +50,12 @@ answers (a Wilson interval, read from the share to its farther edge). So 0% stil
 naming you in 12 is not proof that none would, and over 12 answers the band is plus or minus 24 points. When two periods or two scans are compared, a change smaller than their combined band is
 labelled "within noise". Read it as no change.
 
+Answers to the same question agree with each other more than answers to different questions do. So when
+a share is spread unevenly across its questions (some always name you, some never do), 120 answers to 10
+questions are worth fewer than 120 separate draws, and the band uses that smaller count. It is never
+narrower than the plain band, and never wider than one with an answer per question. More questions narrow
+it more than asking the same ones again.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="noise-dark.svg">
@@ -161,6 +167,7 @@ Those two are scored to sit at the top.
 ## Verifying finished work
 
 `marmalade action ID --status shipped --url ...` saves a baseline: your visibility on that action's
-questions over the previous 30 days. Once three new answers exist, `marmalade verify` compares them with
-it. An action worked when visibility rose by ten points or more, or when the new
-page was cited at least once. Site setup actions have no questions, so this check skips them.
+questions over the previous 30 days. Once six new answers exist, `marmalade verify` compares them with
+it. An action worked when visibility rose by ten points or more and by more than the noise band of the
+two shares, or when the new page was cited in two answers. A rise that is still inside the band, or a
+page cited once, stays waiting until more answers arrive. Site setup actions have no questions, so this check skips them.

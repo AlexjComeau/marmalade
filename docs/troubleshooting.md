@@ -103,8 +103,8 @@ can work from.
 ## The numbers jump around between scans
 
 They do: the same question gets different answers on different runs. The report shows a noise band
-next to visibility and marks small moves as within noise. More questions narrow the band, and
-`marmalade scan --repeats 3` asks each one three times.
+next to visibility and marks small moves as within noise. More questions narrow the band most.
+`marmalade scan --repeats 3` asks each one three times, which helps less: answers to one question tend to agree.
 
 ## A question never moves the score
 

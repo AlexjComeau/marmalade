@@ -2034,7 +2034,8 @@ def _cmd_verify(ctx):
         print("Nothing to verify. Mark an action shipped first: `marmalade action ID --status shipped`.")
     for v in res:
         if v["result"] == "waiting":
-            print(f"waiting     {v['title']} ({_plural(v['answers_since'], 'answer')} since you shipped it, 3 needed)")
+            print(f"waiting     {v['title']} (" + (f"{v['before'] * 100:.0f}% -> {v['after'] * 100:.0f}% of answers, {v['why']}" if v.get("why")
+                  else f"{_plural(v['answers_since'], 'answer')} since you shipped it, {v['needed']} needed") + ")")
         else:
             print(f"{v['result']:<11} {v['title']}: {v['before'] * 100:.0f}% -> {v['after'] * 100:.0f}% of answers" + (f", page cited {_plural(v['cited_since'], 'time')}" if v.get("cited_since") else ""))
     return 0

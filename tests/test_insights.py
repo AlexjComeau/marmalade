@@ -173,6 +173,15 @@ class Insights(unittest.TestCase):
         self.assertNotIn("within noise", report._delta(0.52, 0.40, noise=0.05))
         self.assertIsNone(metrics.margin(0.5, 0))
 
+    def test_answers_to_the_same_question_count_as_fewer_draws(self):
+        split = [(6, 6), (6, 6), (0, 6), (0, 6)]                             # each question always or never names you
+        self.assertAlmostEqual(metrics.margin(0.5, 24, split), metrics.margin(0.5, 4))
+        even = [(3, 6)] * 4                                                  # every question names you half the time
+        self.assertAlmostEqual(metrics.margin(0.5, 24, even), metrics.margin(0.5, 24))
+        self.assertGreater(metrics.margin(0.5, 24, [(5, 6), (4, 6), (2, 6), (1, 6)]), metrics.margin(0.5, 24))
+        self.assertEqual(metrics.effective(0.0, 24, split), 24)              # a share of 0 has no spread to measure
+        self.assertEqual(metrics.effective(0.5, 24, [(12, 24)]), 24)          # one question: nothing to compare
+
     def test_the_noise_band_is_never_zero_and_keeps_a_fall_to_zero_honest(self):
         self.assertAlmostEqual(metrics.margin(0, 12), 0.243, places=3)       # none of 12 is not proof of never
         self.assertAlmostEqual(metrics.margin(1, 12), metrics.margin(0, 12))

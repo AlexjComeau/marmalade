@@ -37,6 +37,7 @@ KIND_LABEL = {"write": "Write a page", "fix": "Fix a page", "setup": "Site setup
 #   no_change  `verify` found no move, or you closed it without one
 #   skipped    you chose not to do it, so the plan hides it
 #   stale      an open action that a later plan no longer finds; the plan hides it
+MIN_ANSWERS = 6    # answers since shipping before `verify` judges an action
 STATUSES = ("open", "doing", "pitched", "shipped", "worked", "no_change", "skipped", "stale")
 AI_BOTS = ("GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User",
            "PerplexityBot", "Perplexity-User", "Google-Extended", "Bingbot", "CCBot")
@@ -1391,12 +1392,22 @@ def plan(conn, status=None, kind=None, hidden=False):
     return [r for r in rows if not kind or r["kind"] == kind]
 
 
-def _visibility(conn, cfg, prompts, lo, hi):
+def _visibility(conn, cfg, prompts, lo, hi, groups=False):
+    """Your share of the answers to `prompts` between two days -> (share, answers), plus (named, answers) per question
+    with `groups`."""
     if not prompts:
-        return None, 0
+        return (None, 0, []) if groups else (None, 0)
     marks = ",".join("?" * len(prompts))
-    rows = config.rows(conn, f"select brands from answers where answered = 1 and day between ? and ? and prompt in ({marks})", (lo, hi, *prompts))
-    return (sum(cfg.brand.name in r["brands"] for r in rows) / len(rows) if rows else None), len(rows)
+    rows = config.rows(conn, f"select prompt, brands from answers where answered = 1 and day between ? and ? and prompt in ({marks})", (lo, hi, *prompts))
+    vis = sum(cfg.brand.name in r["brands"] for r in rows) / len(rows) if rows else None
+    if not groups:
+        return vis, len(rows)
+    by = {}
+    for r in rows:
+        g = by.setdefault(r["prompt"], [0, 0])
+        g[0] += cfg.brand.name in r["brands"]
+        g[1] += 1
+    return vis, len(rows), [tuple(g) for g in by.values()]
 
 
 def set_status(conn, cfg, action_id, status, today=None, url=None):
@@ -1419,12 +1430,14 @@ def set_status(conn, cfg, action_id, status, today=None, url=None):
     return config.rows(conn, "select * from actions where id = ?", (action_id,))[0]
 
 
-def verify(conn, cfg, today=None, min_answers=3, lift=0.10):
+def verify(conn, cfg, today=None, min_answers=MIN_ANSWERS, lift=0.10, cites=2):
     """Did the finished work move the answers? Checks each shipped action (and each no_change one, to try again)
     against the baseline saved when it shipped, using only answers from the day after that baseline.
     An action needs at least `min_answers` of those answers, or its result is "waiting".
-    It becomes `worked` when visibility on its questions is up `lift` (10 points) or more, or when its page
-    is cited in any answer since. Otherwise it becomes `no_change`."""
+    It becomes `worked` when visibility on its questions is up `lift` (10 points) or more and the rise is bigger than
+    the noise band of the two shares, or when its page is cited in `cites` answers since. A rise past `lift` that is
+    still inside the noise band, or a page cited once, stays "waiting": more answers will tell. Otherwise it becomes
+    `no_change`."""
     today = today or datetime.date.today()
     out = []
     for r in config.rows(conn, "select * from actions where status in ('shipped','no_change') and baseline is not null"):
@@ -1432,17 +1445,26 @@ def verify(conn, cfg, today=None, min_answers=3, lift=0.10):
         if not isinstance(b, dict) or not r["prompts"]:
             continue
         after_lo = (datetime.date.fromisoformat(b["day"]) + datetime.timedelta(days=1)).isoformat()
-        vis, n = _visibility(conn, cfg, r["prompts"], after_lo, today.isoformat())
+        vis, n, groups = _visibility(conn, cfg, r["prompts"], after_lo, today.isoformat(), groups=True)
         if n < min_answers:
-            out.append({"id": r["id"], "title": r["title"], "result": "waiting", "answers_since": n})
+            out.append({"id": r["id"], "title": r["title"], "result": "waiting", "answers_since": n, "needed": min_answers})
             continue
         before = b.get("visibility") or 0.0
         cited = 0
         if b.get("url"):
             since = config.rows(conn, "select urls from answers where answered = 1 and day >= ?", (after_lo,))
             cited = sum(1 for a in since if any(u.rstrip("/") == b["url"].rstrip("/") for u in a["urls"]))
-        result = "worked" if vis - before >= lift or cited else "no_change"
+        noise = math.hypot(metrics.margin(vis, n, groups) or 0, metrics.margin(before, b.get("answers") or 0) or 0)
+        row = {"id": r["id"], "title": r["title"], "before": before, "after": vis, "answers_since": n, "cited_since": cited, "noise": noise}
+        if cited >= cites or vis - before >= max(lift, noise):
+            result = "worked"
+        elif vis - before >= lift or cited:
+            out.append({**row, "result": "waiting", "needed": min_answers,
+                        "why": "page cited once so far" if cited and vis - before < lift else "the rise is still inside the noise band"})
+            continue
+        else:
+            result = "no_change"
         conn.execute("update actions set status=?, updated=? where id=?", (result, today.isoformat(), r["id"]))
-        out.append({"id": r["id"], "title": r["title"], "result": result, "before": before, "after": vis, "answers_since": n, "cited_since": cited})
+        out.append({**row, "result": result})
     conn.commit()
     return out

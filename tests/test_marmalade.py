@@ -268,7 +268,13 @@ class Additions(unittest.TestCase):
         self.conn.execute("update answers set brands = '[]' where prompt = ? and day > ?", (target["prompts"][0], past.isoformat()))
         self.conn.execute("update answers set urls = ? where id = ?", (json.dumps(row["urls"] + ["https://lumen.example/new-page"]), row["id"]))
         res = [v for v in research.verify(self.conn, self.cfg, today=today) if v["id"] == target["id"]][0]
-        self.assertEqual((res["result"], res["cited_since"]), ("worked", 1))
+        self.assertEqual((res["result"], res["cited_since"]), ("waiting", 1))           # once could be luck
+        status = config.rows(self.conn, "select status from actions where id = ?", (target["id"],))[0]["status"]
+        self.assertEqual(status, "shipped")
+        other = config.rows(self.conn, "select id, urls from answers where day > ? and id != ? limit 1", (past.isoformat(), row["id"]))[0]
+        self.conn.execute("update answers set urls = ? where id = ?", (json.dumps(other["urls"] + ["https://lumen.example/new-page"]), other["id"]))
+        res = [v for v in research.verify(self.conn, self.cfg, today=today) if v["id"] == target["id"]][0]
+        self.assertEqual((res["result"], res["cited_since"]), ("worked", 2))
 
     def test_paused_prompts_are_not_asked(self):
         n = len(scan.planned(self.cfg, ["chatgpt"]))

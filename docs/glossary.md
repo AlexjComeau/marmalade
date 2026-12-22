@@ -34,7 +34,7 @@ Each entry is one or two sentences. The guides link here the first time they use
 - `doing`: you have started it.
 - `pitched`: you have approached the site or thread owner.
 - `shipped`: the work is live. Marking it shipped, with `--url`, records where visibility stood, and `marmalade verify` compares later answers with that.
-- `worked` or `no_change`: set by `marmalade verify`. An action worked when visibility on its questions rose by ten points or more, or when your new page was cited.
+- `worked` or `no_change`: set by `marmalade verify`. An action worked when visibility on its questions rose by ten points or more and past the noise band, or when your new page was cited in two answers.
 - `skipped`: you set it aside.
 - `stale`: the latest analysis no longer proposes it. It returns to `open` if a later analysis proposes it again.
 
