@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.0
 
 - Answer pages: six short guides to common questions about tracking AI visibility (what it costs, the open-source
   options, how Marmalade compares with paid trackers), on the project site with a Markdown copy of each, a sitemap
