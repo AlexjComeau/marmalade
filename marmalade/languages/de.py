@@ -381,4 +381,5 @@ TABLE = {
     "Google impressions": "Google-Impressionen",
     "Tracked answers citing it": "Verfolgte Antworten, die sie zitieren",
     "Searches Bing's AI ran before citing you that your questions do not cover yet:": "Suchen, die Bings KI vor einer Zitierung von dir ausgeführt hat und die deine Fragen noch nicht abdecken:",
+    "Google: {n} impressions and {c} clicks from a Search Console export that may count every search, not only AI": "Google: {n} Impressionen und {c} Klicks aus einem Search-Console-Export, der womöglich jede Suche zählt, nicht nur KI",
 }

@@ -18,6 +18,7 @@ import datetime
 import io
 import json
 import re
+import shlex
 import sqlite3
 import zipfile
 from pathlib import Path
@@ -27,7 +28,8 @@ from . import config, research
 SCHEMA = """create table if not exists webmaster (source text, kind text, day text, item text, page text default '',
             clicks real, impressions real, citations real, share real, intent text, topic text, imported text,
             primary key (source, kind, day, item, page))"""
-SOURCES = {"bing": "Bing (Copilot and Bing's AI answers)", "google": "Google (AI features in Search Console)"}
+SOURCES = {"bing": "Bing (Copilot and Bing's AI answers)", "google": "Google (Search Console)"}
+AI_FILTER = re.compile(r"(?i)\bai\b|generative|ai mode|ai overview")     # a Search Console export's Filters.csv when it came from the AI report
 TOP = 15
 MOST_BYTES = 50 * 1024 * 1024       # a file bigger than this is not an export
 
@@ -110,16 +112,16 @@ def _number(text, decimal_comma=False):
 
 def _day(text):
     """A date as written in an export -> "YYYY-MM-DD", or "" when it is not one. A slashed date is month first, as
-    both companies write it in English, unless the first part is over 12."""
+    both companies write it in English, unless the first part is over 12; a dotted date is day first."""
     t = (text or "").strip()
     m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})", t)
     if m:
         y, mo, d = map(int, m.groups())
     else:
-        m = re.match(r"^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$", t)
+        m = re.match(r"^(\d{1,2})([/.])(\d{1,2})[/.](\d{4})$", t)
         if m:
-            a, b, y = map(int, m.groups())
-            mo, d = (b, a) if a > 12 else (a, b)
+            a, sep, b, y = int(m[1]), m[2], int(m[3]), int(m[4])
+            mo, d = (b, a) if a > 12 or sep == "." else (a, b)        # 01.02.2026 is written day first
         else:
             for fmt in ("%b %d, %Y", "%B %d, %Y", "%d %b %Y", "%d %B %Y"):
                 try:
@@ -136,13 +138,18 @@ def _day(text):
 def parse(name, raw):
     """One CSV export -> {"name", "source", "kind", "rows", "columns"}; source and kind are None for a file it cannot
     place. Rows are dicts with the fields found."""
-    text = _decode(raw)
-    first = text.split("\n", 1)[0]
-    delim = max((";", ",", "\t"), key=first.count) if first else ","
-    rows = list(csv.reader(io.StringIO(text), delimiter=delim))
+    try:
+        text = _decode(raw)
+        first = text.split("\n", 1)[0]
+        delim = max((";", ",", "\t"), key=first.count) if first else ","
+        rows = list(csv.reader(io.StringIO(text), delimiter=delim))
+    except (csv.Error, UnicodeError) as err:
+        raise SystemExit(f"Could not read {name} as CSV ({err}). Download the export again as CSV.") from None
     rows = [r for r in rows if any(c.strip() for c in r)]
     if not rows:
         return {"name": name, "source": None, "kind": None, "rows": [], "columns": []}
+    if [_norm(c) for c in rows[0][:2]] == ["filter", "value"]:     # Search Console's Filters.csv: which report and period
+        return {"name": name, "source": None, "kind": "filters", "rows": [" ".join(r) for r in rows[1:]], "columns": rows[0]}
     fields = _field_map(rows[0])
     placed = kind_of(fields)
     out = {"name": name, "source": placed[0] if placed else None, "kind": placed[1] if placed else None, "rows": [], "columns": rows[0]}
@@ -196,14 +203,15 @@ def save(conn, parsed, today=None):
     rows replace the same days."""
     conn.execute(SCHEMA)
     now = (today or datetime.date.today()).isoformat()
-    saved = {}
+    saved, cleared = {}, set()
     for f in parsed:
         if not f["source"] or not f["rows"]:
             continue
         src, kind = f["source"], f["kind"]
-        if kind != "day":
-            conn.execute("delete from webmaster where source = ? and kind = ?", (src, kind))
-        for r in f["rows"]:
+        if kind != "day" and (src, kind) not in cleared:
+            conn.execute("delete from webmaster where source = ? and kind = ?", (src, kind))      # once per import, not per file
+            cleared.add((src, kind))
+        for r in _per_item(f["rows"], kind):
             item = r["day"] if kind == "day" else r["query"] if kind in ("query", "pair") else r["page"]
             conn.execute("insert or replace into webmaster (source, kind, day, item, page, clicks, impressions, citations, share, intent, topic, imported) "
                          "values (?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -211,8 +219,28 @@ def save(conn, parsed, today=None):
                           r["clicks"], r["impressions"], r["citations"], r["share"], r["intent"], r["topic"], now))
         saved[(src, kind)] = saved.get((src, kind), 0) + len(f["rows"])
         config.set_meta(conn, f"webmaster:{src}:{kind}", json.dumps({"file": f["name"], "imported": now, "rows": len(f["rows"])}))
+    if any(src == "google" for src, _ in saved):
+        ai = any(f["kind"] == "filters" and any(AI_FILTER.search(r) for r in f["rows"]) for f in parsed)
+        config.set_meta(conn, "webmaster:google:scope", "ai" if ai else "unknown")
     conn.commit()
     return saved
+
+
+def _per_item(rows, kind):
+    """A list's rows, one per item: a page or query listed once a day is summed over the days (its share and labels
+    are the first row's)."""
+    if kind == "day":
+        return rows
+    out = {}
+    for r in rows:
+        k = (r["query"], r["page"])
+        if k not in out:
+            out[k] = dict(r, day="")
+            continue
+        for f in ("citations", "cited_pages", "clicks", "impressions"):
+            if r[f] is not None:
+                out[k][f] = (out[k][f] or 0) + r[f]
+    return list(out.values())
 
 
 def _similar(a, b):
@@ -246,12 +274,16 @@ def summary(conn, cfg, days=30, today=None):
         pages = sorted((r for r in mine if r["kind"] == "page"), key=lambda r: -(r["citations"] or r["impressions"] or 0))
         queries = sorted((r for r in mine if r["kind"] == "query"), key=lambda r: -(r["citations"] or r["impressions"] or 0))
         metric = "citations" if src == "bing" else "impressions"
-        total = lambda rs, f: sum(r[f] or 0 for r in rs)
+        def total(f):                           # the daily rows when there are any, else the pages, else the queries
+            for rs in (daily, pages, queries):
+                vals = [r[f] for r in rs if r[f] is not None]
+                if vals:
+                    return sum(vals)
+            return None
         d = {"label": SOURCES[src], "metric": metric,
              "from": daily[0]["day"] if daily else None, "to": daily[-1]["day"] if daily else None, "days": len(daily),
-             "citations": total(daily, "citations") if daily else total(pages, "citations"),
-             "clicks": total(daily, "clicks") if daily else total(pages, "clicks"),
-             "impressions": total(daily, "impressions") if daily else total(pages, "impressions"),
+             "citations": total("citations"), "clicks": total("clicks"), "impressions": total("impressions"),
+             "ai_only": src == "bing" or config.get_meta(conn, "webmaster:google:scope") == "ai",
              "pages": [{"url": r["item"], "citations": r["citations"], "clicks": r["clicks"], "impressions": r["impressions"],
                         "tracked_answers": cited.get(_url_key(r["item"]), 0)} for r in pages[:TOP]],
              "queries": [{"query": r["item"], "citations": r["citations"], "share": r["share"], "intent": r["intent"], "topic": r["topic"],
@@ -261,6 +293,11 @@ def summary(conn, cfg, days=30, today=None):
         d["untracked"] = [q for q in d["queries"] if not q["tracked"]][:TOP]
         out[src] = d
     return out
+
+
+def quoted(text):
+    """A query as one shell argument, safe to paste: in double quotes when that is plain, else quoted for the shell."""
+    return f'"{text}"' if re.fullmatch(r"[\w .,:'?&/+-]*", text) else shlex.quote(text)
 
 
 def _url_key(url):
@@ -284,9 +321,12 @@ def text(s, saved=None, skipped=()):
         out += ["", d["label"]]
         span = f" from {d['from']} to {d['to']}" if d["from"] else ""
         if src == "bing":
-            out.append(f"  {d['citations']:,.0f} citations of your pages{span}." if d["citations"] else "  No citation count in the files read.")
-        else:
-            out.append(f"  {d['impressions']:,.0f} impressions and {d['clicks']:,.0f} clicks{span}.")
+            if d["citations"]:
+                out.append(f"  {d['citations']:,.0f} citations of your pages{span}.")
+        elif d["impressions"] is not None:
+            out.append(f"  {d['impressions']:,.0f} impressions and {d['clicks'] or 0:,.0f} clicks{span}"
+                       + (" in AI features." if d["ai_only"] else
+                          ". The export does not say it came from the generative AI report, so these may be every search, not only AI."))
         if d["pages"]:
             out.append("  Pages, with how many of your tracked answers cite each:")
             for p in d["pages"][:8]:
@@ -301,7 +341,7 @@ def text(s, saved=None, skipped=()):
         if src == "bing" and d["untracked"]:
             out.append("  Questions you do not track yet. Add the ones a buyer would ask:")
             for q in d["untracked"][:5]:
-                out.append(f'    marmalade add-prompt "{q["query"]}"')
+                out.append(f"    marmalade add-prompt {quoted(q['query'])}")
     if not any(s.values()):
         out.append("Nothing imported yet. Download Bing Webmaster Tools' AI Performance export or Search Console's generative AI "
                    "report as CSV, then run `marmalade webmaster FILE`.")

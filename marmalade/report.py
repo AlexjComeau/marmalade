@@ -1006,11 +1006,16 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
     w = m.get("webmaster") or {}
     if w.get("bing") or w.get("google"):
         h.append(f'<h2>{L("What Bing and Google report")}</h2><p class="note">{L("From the exports you imported with `marmalade webmaster`. Bing and Google count every AI answer that used your pages; your tracked answers come from your own questions, so the two show different slices.")}</p>')
+        from .webmaster import quoted
         for src, d in (("bing", w.get("bing")), ("google", w.get("google"))):
             if not d:
                 continue
-            head = (L("Bing: {n} citations of your pages", n=f"{d['citations']:,.0f}") if src == "bing"
-                    else L("Google: {n} impressions and {c} clicks in AI features", n=f"{d['impressions']:,.0f}", c=f"{d['clicks']:,.0f}"))
+            if src == "bing":
+                head = L("Bing: {n} citations of your pages", n=f"{d['citations'] or 0:,.0f}")
+            elif d["ai_only"]:
+                head = L("Google: {n} impressions and {c} clicks in AI features", n=f"{d['impressions'] or 0:,.0f}", c=f"{d['clicks'] or 0:,.0f}")
+            else:
+                head = L("Google: {n} impressions and {c} clicks from a Search Console export that may count every search, not only AI", n=f"{d['impressions'] or 0:,.0f}", c=f"{d['clicks'] or 0:,.0f}")
             span = f' ({L("from {a} to {b}", a=e(_date(d["from"], L)), b=e(_date(d["to"], L)))})' if d.get("from") else ""
             h.append(f'<p><b>{e(head)}</b>{span}</p>')
             if d["pages"]:
@@ -1020,7 +1025,7 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
                                    f'<td class="n">{p["tracked_answers"]:,}</td></tr>' for p in d["pages"][:10]) + "</table></div>")
             if src == "bing" and d.get("untracked"):
                 h.append(f'<p class="note">{L("Searches Bing\'s AI ran before citing you that your questions do not cover yet:")}</p><div class="card scroll"><table>'
-                         + "".join(f'<tr><td class="wrap">{e(q["query"])}</td><td class="n">{q["citations"] or 0:,.0f}</td><td><code>marmalade add-prompt &quot;{e(q["query"])}&quot;</code></td></tr>'
+                         + "".join(f'<tr><td class="wrap">{e(q["query"])}</td><td class="n">{q["citations"] or 0:,.0f}</td><td><code>marmalade add-prompt {e(quoted(q["query"]))}</code></td></tr>'
                                    for q in d["untracked"][:6]) + "</table></div>")
 
     if not actions:

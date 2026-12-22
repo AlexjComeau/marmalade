@@ -1160,7 +1160,7 @@ SHORT = {
     "run": "scan, check the site, write the plan and the report",
     "volume": "how often people ask AI about your topics (paid)",
     "traffic": "AI bots and AI visitors in your server logs, free",
-    "webmaster": "Bing's AI citations and Google's AI impressions, from your exports",
+    "webmaster": "Bing's and Google's own AI numbers, from your exports",
     "audit": "can AI bots read your site? Free, no key",
     "llms-txt": "draft an llms.txt for your site, free",
     "identity": "does your site tell AI which company you are? Free",
@@ -1602,7 +1602,7 @@ def _cmd_webmaster(ctx):
     from . import webmaster
     args, cfg, conn = ctx.args, ctx.cfg, ctx.conn
     parsed = webmaster.read_files(args.files) if args.files else []
-    skipped = [(f["name"], f["columns"]) for f in parsed if not f["source"] and not f["name"].lower().endswith("filters.csv")]
+    skipped = [(f["name"], f["columns"]) for f in parsed if not f["source"] and f["kind"] != "filters"]
     saved = webmaster.save(conn, parsed) if parsed else {}
     if args.files and not saved and not skipped:
         raise SystemExit("The files hold no rows to read. Check the export has data for the period you chose.")

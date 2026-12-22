@@ -381,4 +381,5 @@ TABLE = {
     "Google impressions": "Google 展示",
     "Tracked answers citing it": "引用它的跟踪回答",
     "Searches Bing's AI ran before citing you that your questions do not cover yet:": "Bing 的 AI 在引用你之前进行、而你的问题尚未覆盖的搜索：",
+    "Google: {n} impressions and {c} clicks from a Search Console export that may count every search, not only AI": "Google：来自 Search Console 导出的 {n} 次展示和 {c} 次点击，可能统计了所有搜索，而不只是 AI",
 }

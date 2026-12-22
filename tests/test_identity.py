@@ -117,6 +117,33 @@ class Identity(unittest.TestCase):
         self.assertEqual(res["same_name"][0]["domain"], "quillbase.cited.example")
         self.assertEqual(res["same_name"][0]["answers"], 3)
 
+    def test_real_profiles_count_and_posts_shares_and_strangers_do_not(self):
+        for url in ("https://github.com/sharequill", "https://x.com/helpquill", "https://github.com/homequill", "https://x.com/searchquill"):
+            self.assertIsNotNone(identity.profile(url), url)
+        for url in ("https://x.com/quillbase/status/12345", "https://www.facebook.com/sharer.php?u=x", "https://www.linkedin.com/sharearticle?url=x",
+                    "https://github.com/quillbase/inbox/issues/4"):
+            self.assertIsNone(identity.profile(url), url)
+        page = ('<footer><a href="https://play.google.com/store/apps/details?id=com.quillbase.app">Play</a></footer>'
+                '<p><a href="https://x.com/localquill">a fan</a></p>')
+        found = dict(identity.profiles_on(page, "https://quillbase.example/", ["Quill"]))
+        self.assertEqual(found, {"Google Play": "https://play.google.com/store/apps/details?id=com.quillbase.app"})
+
+    def test_nested_structured_data_and_a_list_name_are_read(self):
+        page = ('<script type="application/ld+json">{"@type": "WebSite", "name": "Quillbase", "publisher": {"@type": "Organization", '
+                '"name": ["Quillbase"], "sameAs": "https://github.com/quillbase"}}</script>')
+        org = identity._org(identity._ld_items(page))
+        self.assertEqual((org["name"], org["@type"]), ("Quillbase", "Organization"))
+        self.assertEqual(identity._strings(org["sameAs"]), ["https://github.com/quillbase"])
+
+    def test_a_parked_domain_is_not_a_namesake(self):
+        PAGES["https://quillbase.ai/"] = "<title>quillbase.ai is for sale | Make an offer</title>"
+        self.addCleanup(PAGES.__setitem__, "https://quillbase.ai/", "<title>Quillbase - AI recipes for home cooks</title>")
+        self.assertEqual(identity.read("quillbase.example", get=fake_get)["same_name"], [])
+
+    def test_names_in_other_scripts_stay_apart_and_accents_fold(self):
+        self.assertNotEqual(identity.key("株式会社アクメ"), identity.key("別の名前"))
+        self.assertEqual(identity.key("Müller GmbH"), "muller")
+
     def test_the_command_prints_json_and_writes_the_draft(self):
         here = os.getcwd()
         os.chdir(tempfile.mkdtemp())

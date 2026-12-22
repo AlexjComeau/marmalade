@@ -6,7 +6,7 @@ It is free, needs no key, and nothing leaves your machine.
 
 ```bash
 marmalade webmaster ~/Downloads/bing-ai-queries.csv ~/Downloads/bing-ai-pages.csv
-marmalade webmaster ~/Downloads/yoursite.com-Performance-on-Search-2026-12-22.zip
+marmalade webmaster ~/Downloads/search-console-generative-ai.zip
 marmalade webmaster            # what is already stored
 ```
 
@@ -17,8 +17,12 @@ lists the grounding queries: the searches the AI ran before it answered. Downloa
 queries, the pages, and the daily chart. All three are useful; any one works on its own.
 
 **Search Console, the generative AI report.** It counts impressions and clicks for your pages in Google's AI features.
-Choose the period, then Export and Download CSV. The zip comes as it is: Marmalade reads its pages and dates and passes
-over the countries, devices and filters.
+Choose the period, then Export and Download CSV. The zip comes as it is: Marmalade reads its pages, queries and dates
+and passes over the countries and devices.
+
+Search Console's ordinary Performance report exports in the same layout, with every search in it. Marmalade calls the
+numbers AI impressions only when the zip's Filters.csv says they came from the AI report; otherwise it says they may
+count every search.
 
 Menu names move. If you cannot find the report, look for the export button on any page of Bing's AI Performance or of
 Search Console's generative AI view.

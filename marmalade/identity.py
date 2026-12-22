@@ -11,6 +11,7 @@ import html
 import json
 import re
 import socket
+import unicodedata
 import urllib.parse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -27,13 +28,17 @@ PROFILES = {"github.com": "GitHub", "linkedin.com": "LinkedIn", "x.com": "X", "t
             "registry.modelcontextprotocol.io": "MCP Registry", "chromewebstore.google.com": "Chrome Web Store",
             "marketplace.visualstudio.com": "VS Code Marketplace", "mastodon.social": "Mastodon", "discord.gg": "Discord"}
 # Paths that share, search or sign in rather than point at a profile
-NOT_PROFILE = re.compile(r"(?i)^/(?:share|sharer|intent|home|hashtag|search|login|signup|sign_up|dialog|plugins|embed|watch\b|i/|explore|"
-                         r"settings|about/?$|legal|privacy|terms|help|policies|business/?$|marketplace/?$)")
+NOT_PROFILE = re.compile(r"(?i)^/(?:(?:share|sharer|sharer\.php|sharearticle|intent|home|hashtag|search|login|signup|sign_up|dialog|plugins|"
+                         r"embed|watch|i|explore|settings|legal|privacy|terms|help|policies)(?=[/?]|$)|(?:about|business|marketplace)/?$)"
+                         r"|/(?:status|statuses|posts|post|p|reel|videos|issues|pull|discussions)/")     # a single post or thread, not the profile
 ORG_TYPES = {"organization", "corporation", "localbusiness", "professionalservice", "legalservice", "attorney", "dentist",
              "medicalbusiness", "store", "onlinestore", "onlinebusiness", "ngo", "educationalorganization", "brand",
              "softwareapplication", "webapplication", "mobileapplication", "product", "website", "person"}
+PAGE_LIMIT = 5_000_000      # characters of the home page read: some put their structured data after a megabyte of scripts
 ENDINGS = ("com", "ai", "io", "app", "co", "net", "org")
 LEGAL = re.compile(r"(?i)[\s,]+(?:inc|llc|ltd|limited|corp|corporation|co|company|gmbh|ag|sa|sas|bv|pty|plc|pllc|llp|pc|pa)\.?$")
+PARKED = re.compile(r"(?i)for sale|buy this domain|domain (?:is )?(?:available|parked|owner)|parked (?:free|domain|page)|"
+                    r"this domain (?:may be|is) for|make an offer|\b(?:hugedomains|sedo|afternic|dan\.com|epik|undeveloped)\b")
 SEPARATORS = r"\s+[|\-\u2013\u2014:\u00b7]\s+"
 
 
@@ -50,15 +55,18 @@ def _ld_items(page):
             d = stack.pop(0)
             if isinstance(d, dict):
                 out.append(d)
-                stack += [g for g in (d.get("@graph") or []) if isinstance(g, dict)]
+                stack += [v for k, v in d.items() if k not in ("sameAs", "address", "geo", "offers") and isinstance(v, (dict, list))]   # @graph, publisher, author...
             elif isinstance(d, list):
-                stack += d
+                stack += [x for x in d if isinstance(x, (dict, list))]
+        out = out[:200]
     return out
 
 
 def key(name):
-    """A name in the form two spellings share, legal endings dropped: "Acme Desk, Inc." and "AcmeDesk" are one name."""
-    return score.squeeze(LEGAL.sub("", (name or "").strip()))
+    """A name in the form two spellings share, legal endings dropped: "Acme Desk, Inc." and "AcmeDesk" are one name.
+    Accents are folded ("Müller" is "muller") and letters outside Latin are kept, so two Japanese names stay apart."""
+    folded = "".join(c for c in unicodedata.normalize("NFKD", LEGAL.sub("", (name or "").strip()).casefold()) if not unicodedata.combining(c))
+    return re.sub(r"[\W_]", "", folded)
 
 
 def _types(item):
@@ -75,8 +83,19 @@ def _org(items):
     website itself. None when the page has none."""
     rank = lambda i: (0 if _types(i) & (ORG_TYPES - {"softwareapplication", "webapplication", "mobileapplication", "product", "website", "person"})
                       else 1 if _types(i) & {"softwareapplication", "webapplication", "mobileapplication", "product"} else 2 if _types(i) & {"website"} else 3)
-    named = [i for i in items if isinstance(i.get("name"), str) and i["name"].strip() and (rank(i) < 3 or "sameAs" in i or "logo" in i or "address" in i)]
-    return min(named, key=rank) if named else None
+    named = [i for i in items if _name(i) and (rank(i) < 3 or "sameAs" in i or "logo" in i or "address" in i)]
+    if not named:
+        return None
+    best = dict(min(named, key=lambda i: (rank(i), 0 if i.get("sameAs") else 1)))
+    best["name"] = _name(best)
+    return best
+
+
+def _name(item):
+    """An object's name as one string: the first of a list, or "" when it has none."""
+    n = item.get("name")
+    n = next((x for x in n if isinstance(x, str)), "") if isinstance(n, list) else n
+    return n.strip() if isinstance(n, str) else ""
 
 
 def profile(url):
@@ -88,7 +107,7 @@ def profile(url):
     host = (u.hostname or "").removeprefix("www.").removeprefix("m.")
     label = PROFILES.get(host) or next((v for k, v in PROFILES.items() if host.endswith("." + k) and k in ("wikipedia.org", "substack.com")), None)
     path = u.path.rstrip("/")
-    if not label or not path or NOT_PROFILE.match(path + "/"):
+    if not label or not path or NOT_PROFILE.search(path + "/"):
         return None
     return label
 
@@ -99,7 +118,8 @@ def _clean_profile(url):
     path = u.path.rstrip("/")
     if (u.hostname or "").removeprefix("www.") == "github.com":
         path = "/" + "/".join(path.strip("/").split("/")[:2])
-    return urllib.parse.urlunsplit(("https", (u.hostname or "").removeprefix("www."), path, "", ""))
+    ident = urllib.parse.parse_qs(u.query).get("id")       # play.google.com/store/apps/details?id=..., facebook.com/profile.php?id=...
+    return urllib.parse.urlunsplit(("https", (u.hostname or "").removeprefix("www."), path, f"id={urllib.parse.quote(ident[0])}" if ident else "", ""))
 
 
 def profiles_on(page, base, names=()):
@@ -112,7 +132,8 @@ def profiles_on(page, base, names=()):
     for href in re.findall(r'(?i)<a\s[^>]*?href\s*=\s*["\']([^"\'#]+)', page or ""):
         url = urllib.parse.urljoin(base, html.unescape(href.strip()))
         label = profile(url)
-        ours = href in chrome or any(k in score.squeeze(urllib.parse.urlsplit(url).path) for k in keys)
+        segments = [key(s) for s in urllib.parse.urlsplit(url).path.split("/") if s] + [key(v) for v in urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get("id", [])]
+        ours = href in chrome or any(s == k or (len(k) >= 5 and s.startswith(k)) or s.endswith("." + k) for s in segments for k in keys)
         if label and ours and label not in seen:
             seen.add(label)
             out.append((label, _clean_profile(url)))
@@ -179,7 +200,8 @@ def same_name_sites(names, own, conn=None, cfg=None, get=None, days=90, lookups=
     out = [{"domain": d, "answers": n, "title": ""} for d, n in cited.most_common(5)]
     guessed = []
     if lookups:
-        guessed = [{"domain": d, "answers": 0, "title": ""} for d in dict.fromkeys(f"{k}.{end}" for k in keys[:2] for end in ENDINGS)
+        plain = [k for k in keys if re.fullmatch(r"[a-z0-9]+", k)][:2]       # a name in another script has no address to guess
+        guessed = [{"domain": d, "answers": 0, "title": ""} for d in dict.fromkeys(f"{k}.{end}" for k in plain for end in ENDINGS)
                    if not mine(d) and d not in cited and _resolves(d)][:8]
     get = get or research._get
 
@@ -193,6 +215,8 @@ def same_name_sites(names, own, conn=None, cfg=None, get=None, days=90, lookups=
         if final and mine(final):
             return None                         # it sends visitors to your own site: it is yours
         row["title"] = research._page_title(page) if status == 200 else ""
+        if not row["answers"] and PARKED.search(row["title"] + " " + (page or "")[:3000] if row["title"] else ""):
+            return None                         # a domain for sale or parked: no company to mix you up with
         return row if row["answers"] or row["title"] else None
     with ThreadPoolExecutor(max_workers=6) as pool:
         found = list(pool.map(look, out + guessed))
@@ -204,7 +228,10 @@ def read(site, get=None, conn=None, cfg=None, lookups=True):
     "draft", "reached"}. ok is True, False, or None for a finding to look at rather than a failure."""
     get = get or research._get
     base = f"https://{site.strip('/')}/"
-    status, page = get(base)
+    try:
+        status, page = get(base, limit=PAGE_LIMIT)
+    except TypeError:                           # a stand-in for research._get that takes no limit
+        status, page = get(base)
     if status != 200 or not page:
         return {"site": site, "reached": False, "status": status, "checks": [], "profiles": [], "same_name": [], "draft": "", "name": ""}
     items = _ld_items(page)

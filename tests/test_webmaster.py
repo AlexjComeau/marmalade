@@ -74,7 +74,7 @@ class Webmaster(unittest.TestCase):
         self.assertEqual(kinds["Pages.csv"], ("google", "page"))
         self.assertEqual(kinds["Dates.csv"], ("google", "day"))
         self.assertEqual(kinds["Countries.csv"], ("google", None))
-        self.assertEqual(kinds["Filters.csv"], (None, None))
+        self.assertEqual(kinds["Filters.csv"], (None, "filters"))
 
     def test_the_summary_sits_next_to_the_tracked_answers(self):
         webmaster.save(self.conn, webmaster.read_files([self.write("a.csv", QUERIES), self.write("b.csv", PAGES), self.write("c.csv", OVERVIEW), self.zip()]))
@@ -98,6 +98,42 @@ class Webmaster(unittest.TestCase):
         self.assertEqual(mcp._call("get_webmaster", {}, self.cfg, self.conn)["bing"]["pages"][0]["tracked_answers"], 2)
         empty = report.render(metrics.compute(config.db(Path(tempfile.mkdtemp())), self.cfg, 30), [], [])
         self.assertNotIn("What Bing and Google report", empty)
+
+    def test_search_console_numbers_are_called_ai_only_when_the_export_says_so(self):
+        webmaster.save(self.conn, webmaster.read_files([self.zip()]))
+        google = webmaster.summary(self.conn, self.cfg)["google"]
+        self.assertFalse(google["ai_only"])
+        self.assertIn("may be every search, not only AI", webmaster.text({"bing": None, "google": google}))
+        GSC["Filters.csv"] = "Filter,Value\nSearch type,Web\nSearch appearance,AI Mode\n"
+        self.addCleanup(GSC.__setitem__, "Filters.csv", "Filter,Value\nSearch type,Web\nDate,Last 28 days\n")
+        webmaster.save(self.conn, webmaster.read_files([self.zip()]))
+        self.assertTrue(webmaster.summary(self.conn, self.cfg)["google"]["ai_only"])
+
+    def test_two_lists_in_one_import_both_stay_and_dated_rows_add_up(self):
+        webmaster.save(self.conn, webmaster.read_files([self.write("a.csv", "Grounding Query,Citations\nfirst query,3\n"),
+                                                        self.write("b.csv", "Grounding Query,Citations\nsecond query,4\n"),
+                                                        self.write("p.csv", "Page,Date,Citations\nhttps://quillbase.example/a,12/1/2026,5\nhttps://quillbase.example/a,12/2/2026,6\n")]))
+        bing = webmaster.summary(self.conn, self.cfg)["bing"]
+        self.assertEqual(sorted(q["query"] for q in bing["queries"]), ["first query", "second query"])
+        self.assertEqual(bing["pages"][0]["citations"], 11)
+        self.assertEqual(bing["citations"], 11)                                       # no daily file: the pages' sum
+
+    def test_queries_alone_still_give_a_total_and_a_pasted_command_is_safe(self):
+        webmaster.save(self.conn, webmaster.read_files([self.write("q.csv", "Top queries,Clicks,Impressions\nbest inbox,4,500\n"),
+                                                        self.write("b.csv", "Grounding Query,Citations\nbest $(id) crm,2\n")]))
+        s = webmaster.summary(self.conn, self.cfg)
+        self.assertEqual(s["google"]["impressions"], 500)
+        out = webmaster.text(s)
+        self.assertIn("marmalade add-prompt 'best $(id) crm'", out)
+        self.assertEqual(webmaster.quoted("it's the best crm?"), '"it\'s the best crm?"')
+
+    def test_dotted_dates_are_day_first_and_a_broken_file_is_named(self):
+        self.assertEqual(webmaster._day("01.02.2026"), "2026-02-01")
+        self.assertEqual(webmaster._day("01/02/2026"), "2026-01-02")
+        self.assertEqual(webmaster._day("25/12/2026"), "2026-12-25")
+        with self.assertRaises(SystemExit) as stop:
+            webmaster.parse("bad.csv", b"\xff\xfeG\x00o")
+        self.assertIn("bad.csv", str(stop.exception))
 
     def test_a_new_list_replaces_the_old_and_days_add_up(self):
         webmaster.save(self.conn, webmaster.read_files([self.write("a.csv", QUERIES), self.write("c.csv", OVERVIEW)]))
