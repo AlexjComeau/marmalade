@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.19.0
 
 - `marmalade identity yoursite.com`: does your site tell AI which company you are? It checks the home page for
   structured data that names you, `sameAs` links to your other profiles, one name everywhere and a description. It

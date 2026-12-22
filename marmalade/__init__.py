@@ -1,2 +1,2 @@
 """marmalade: find out which brands AI recommends to your buyers."""
-__version__ = "0.18.0"
+__version__ = "0.19.0"
