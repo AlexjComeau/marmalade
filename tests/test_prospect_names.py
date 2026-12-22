@@ -91,8 +91,13 @@ class OwnQuestions(unittest.TestCase):
 class NotTooEager(unittest.TestCase):
     def test_headings_degrees_and_places_are_not_firms(self):
         for text in ("**Experience and Reviews**: years of experience matter.", "**Location and Hours**", "**Reputation and Track Record**",
-                     "**In Fairview, Pell and Varga**", "- DDS, MD and PhD: degrees to look for"):
+                     "**In Fairview, Pell and Varga**", "- DDS, MD and PhD: degrees to look for", "**Terms and Conditions**",
+                     "**Before and After Photos**"):
             self.assertEqual(score.names_in_lists(text), set(), text)
+
+    def test_a_firm_name_stays_whole_and_its_pieces_are_not_extra_names(self):
+        self.assertEqual(score.names_in_lists("**Osei & Lund Dental**: see black and white photos of lund cases"), {"Osei & Lund Dental"})
+        self.assertEqual(score.names_in_lists("- **Hollin, Pell, Varga & Lund**: Fairview"), {"Hollin, Pell, Varga & Lund"})
 
     def test_two_names_listed_together_split_when_each_is_also_named_alone(self):
         self.assertEqual(score.names_in_lists("Try **Quillbase and Northpeak**. Quillbase is cheaper; Northpeak has more data."),

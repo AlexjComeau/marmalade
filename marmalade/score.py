@@ -290,7 +290,8 @@ _HEADING = {"experience", "experienced", "reviews", "review", "ratings", "rating
             "performance", "customer", "client", "clients", "care", "comfort", "technology", "staff", "team", "size", "style",
             "approach", "process", "scope", "contact", "info", "information", "details", "benefits", "considerations", "factors",
             "tips", "steps", "notes", "conclusion", "what", "how", "when", "where", "who", "top", "access", "convenience",
-            "personal", "attention", "responsiveness", "transparency", "trust", "fit", "focus", "areas", "practice", "history"}
+            "personal", "attention", "responsiveness", "transparency", "trust", "fit", "focus", "areas", "practice", "history",
+            "terms", "conditions", "tax", "taxes", "bookkeeping", "accounting", "before", "after", "photos", "pros", "cons"}
 _DEGREES = {"dds", "dmd", "md", "do", "phd", "jd", "esq", "cpa", "cfp", "llm", "mba", "rn", "np", "pa", "pc", "dvm", "od", "pharmd"}
 _PREPOSITIONS = {"in", "at", "near", "for", "from", "with", "by", "of", "on", "around", "to", "via", "inside", "outside"}
 _JOIN = r",|\s(?:&|and|\+)\s"
@@ -308,7 +309,8 @@ def _joined(name, text):
         return []                               # "Experience and Reviews", "DDS, MD and PhD"
     if low[0].split()[0] in _PREPOSITIONS:
         return []                               # "In Austin, Smith and Jones"
-    if any(re.search(r"\b" + re.escape(x.rstrip("s")) + r"s?\b", text) for x in low if " " not in x and len(x) > 2):
+    firmish = "&" in name or re.search(r"(?i)\b(?:law|legal|dental|dentistry|clinic|group|associates|partners|llp|llc|pllc|cpa|inc)\b", name)
+    if not firmish and any(re.search(r"\b" + re.escape(x.rstrip("s")) + r"s?\b", text) for x in low if " " not in x and len(x) > 2):
         return []                               # a one-word part the answer also writes in lower case is an ordinary word
     rest = text.replace(name, " ")
     if len(set(parts)) > 1 and all(re.search(r"\b" + re.escape(x) + r"\b", rest) for x in parts):
@@ -330,7 +332,8 @@ def names_in_lists(text):
         if (len(name) >= 2 and low not in _GENERIC and words[0] not in _GENERIC and low not in _PLATFORMS and low not in _NOT_NAMES
                 and low not in _ASSISTANTS and squeeze(low) not in _ASSISTANTS and not _category(low) and not (len(words) > 1 and words[0] in _VERBS)):
             found.add(name)
-    return found
+    whole = [n for n in found if re.search(_JOIN, n)]
+    return {n for n in found if not any(n != w and n in w for w in whole)}     # "Hare" and "Newell & Newton" are pieces of "Hare, Wynn, Newell & Newton"
 
 
 def untracked_in(text, brands):
