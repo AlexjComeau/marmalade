@@ -62,5 +62,5 @@ Each setup also gives the tag to add to every page's `<head>`, so a reader that 
 
 `marmalade twins yoursite.com --check` asks up to three twins as GPTBot. A twin passes when it answers 200 with text that
 is not a web page, sent as Markdown or plain text. In a project, after `marmalade twins` has written the brand's twins, the
-site audit (`marmalade audit`, and every `marmalade run`) repeats the check, and a failure joins the plan as "Serve your
+site audit (`marmalade audit`, and `marmalade run` once the last audit is a week old) repeats the check, and a failure joins the plan as "Serve your
 Markdown twins".
