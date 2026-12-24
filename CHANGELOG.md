@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.0
 
 - `marmalade twins`: a plain Markdown copy of each page, the text AI bots and agents read most easily, at the page's
   address with .md on the end (`/pricing.md` for `/pricing`, `/index.md` for the home page). `--from dist` writes each
