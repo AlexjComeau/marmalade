@@ -16,7 +16,6 @@ it was downloaded for. Daily rows are kept day by day, so a new export adds the 
 import csv
 import datetime
 import io
-import json
 import re
 import shlex
 import sqlite3
@@ -225,7 +224,7 @@ def save(conn, parsed, today=None):
                          (src, kind, r["day"] if kind == "day" else "", item, r["page"] if kind == "pair" else "",
                           r["clicks"], r["impressions"], r["citations"], r["share"], r["intent"], r["topic"], now))
         saved[(src, kind)] = saved.get((src, kind), 0) + len(f["rows"])
-        config.set_meta(conn, f"webmaster:{src}:{kind}", json.dumps({"file": f["name"], "imported": now, "rows": len(f["rows"])}))
+        config.set_meta(conn, f"webmaster:{src}:{kind}", {"file": f["name"], "imported": now, "rows": len(f["rows"])})
     conn.commit()
     return saved
 

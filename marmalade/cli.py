@@ -119,6 +119,7 @@ def _audit_if_stale(cfg, conn, days=7):
     if not last or last < (datetime.date.today() - datetime.timedelta(days=days)).isoformat():
         res = research.audit_site(cfg.brand.domain)
         research.save_audit(conn, res)
+        _twins_check(cfg, conn, res)
         skipped = [detail.removeprefix("could not check: ") for ok, detail in res.values() if ok is None]
         if skipped:                             # say what was skipped and why, not the first result
             whole = len(skipped) == len(res)
@@ -982,6 +983,16 @@ COMMANDS = [
             F("site", nargs="?", metavar="SITE", help="the site to draft for, such as yoursite.com; leave it out inside a project"),
             F("--pages", type=_whole(5, 200), default=40, metavar="N", help="how many pages to read for their titles and descriptions (default 40)"),
             F("--out", metavar="FILE", help="write the draft to this file instead of printing it"), JSON]),
+        ("twins", "write a plain Markdown copy of each page, for AI bots and agents to read: /pricing gets /pricing.md. From your live "
+                  "site's sitemap into a folder to upload, or from your own build folder with --from, beside each page. It prints the setup "
+                  "for your host, and --check asks a few twins as GPTBot to see they are served. Free, no key and, with a site name, no project", [
+            F("site", nargs="?", metavar="SITE", help="the site, such as yoursite.com; leave it out inside a project or with --from"),
+            F("--from", dest="build", metavar="DIR", help="your built site on disk (dist, public, _site, out): write each page's twin beside it, with no network"),
+            F("--out", default="twins", metavar="DIR", help="where to write the twins of a live site (default twins/)"),
+            F("--pages", type=_whole(1, 1000), default=100, metavar="N", help="how many pages to read from a live site (default 100)"),
+            F("--host", choices=["static", "github", "netlify", "cloudflare", "vercel", "nextjs", "nginx"], default="static",
+              help="print the setup for this host (default static: any host that serves files)"),
+            F("--check", action="store_true", help="ask a few twins of the live site as GPTBot, and write nothing"), JSON]),
         ("identity", "check that your site tells AI which company you are: structured data that names you, links to your other "
                      "profiles, one name everywhere and a description. It lists sites that share your name, which an engine can mix up "
                      "with you, and drafts the JSON-LD to paste. Free, no key and, with a site name, no project", [
@@ -1164,6 +1175,7 @@ SHORT = {
     "audit": "can AI bots read your site? Free, no key",
     "llms-txt": "draft an llms.txt for your site, free",
     "identity": "does your site tell AI which company you are? Free",
+    "twins": "a Markdown copy of each page, for AI bots, free",
     "rescore": "re-read stored answers after a config change",
     "status": "where the project stands and what to run next",
     "card": "a shareable image of who AI names",
@@ -1438,6 +1450,7 @@ def _cmd_audit(ctx):
     res = research.audit_site(cfg.brand.domain)
     research.save_audit(conn, res)
     _price_check(cfg, conn, res)
+    _twins_check(cfg, conn, res)
     found = _cited_check(cfg, conn, res)
     pages = lambda k: found.get(k) if found else None       # None: the cited pages were not checked this time
     lines = _cited_text(found)
@@ -1510,6 +1523,63 @@ def _cmd_llms_txt(ctx):
         print(text)
         print("\n" + note, file=sys.stderr)
     return 0
+
+
+def _cmd_twins(ctx):
+    """`marmalade twins` (before a project is loaded)."""
+    import datetime
+    from . import twins
+    args, root = ctx.args, ctx.root
+    cfg = config.load(root) if (Path(root) / config.CONFIG).exists() else None
+    site = _site_arg(args.site, "twins") if args.site else (cfg.brand.domain if cfg is not None else "")
+    if cfg is not None and demo.is_demo(cfg) and not args.site and not args.build:
+        raise SystemExit(f"This is the demo project, so {site} is a made-up site with no pages to read. Try a real one: `marmalade twins yoursite.com`.")
+    if args.check:
+        if not site:
+            raise SystemExit("Name the site to check: `marmalade twins yoursite.com --check`.")
+        stored = {}
+        if cfg is not None:
+            conn = config.db(root)
+            try:
+                stored = config.get_meta(conn, "twins") or {}
+            finally:
+                conn.close()
+        urls = stored.get("urls") if stored.get("site") == site else None
+        if not urls:
+            pages, _ = twins.page_urls(site, pages=4)
+            urls = [twins.twin_url(u, site) for u in pages]
+        ok, detail = twins.check(urls)
+        _say(args, {"site": site, "ok": ok, "detail": detail, "checked": urls[:3]},
+             f"{'ok  ' if ok else 'FIX '}  Markdown twins  {detail}" + ("" if ok else "\n\n" + twins.setup_text(args.host)))
+        return 0 if ok else 1
+    if args.build:
+        res = twins.from_build(args.build, site or None)
+    else:
+        if not site:
+            raise SystemExit("Name the site, `marmalade twins yoursite.com`, or make the twins from your build: `marmalade twins --from dist`.")
+        res = twins.from_site(site, args.out, pages=args.pages)
+    if cfg is not None and site == cfg.brand.domain and res["written"]:
+        conn = config.db(root)
+        try:
+            urls = [w["twin"] for w in res["written"] if w["twin"].startswith("http")] or [f"https://{site}{w['twin']}" for w in res["written"]]
+            config.set_meta(conn, "twins", {"site": site, "urls": urls[:5], "made": datetime.date.today().isoformat()})
+            conn.commit()
+        finally:
+            conn.close()
+    _say(args, {**res, "out": None if args.build else args.out}, twins.text(res, None if args.build else args.out, args.host))
+    return 0 if res["written"] else 1
+
+
+def _twins_check(cfg, conn, res):
+    """After a site audit that reached the site, in a project that made twins with `marmalade twins`: do they reach
+    GPTBot as text? What it found joins `res` as "twins"."""
+    from . import twins
+    stored = config.get_meta(conn, "twins") or {}
+    if getattr(res, "found", None) and stored.get("site") == cfg.brand.domain and stored.get("urls"):
+        ok, detail = twins.check(stored["urls"])
+        if ok is not None:
+            res["twins"] = (ok, detail)
+            research.save_audit(conn, {"twins": (ok, detail)})
 
 
 def _cmd_identity(ctx):
@@ -2344,6 +2414,7 @@ _COMMANDS = {
     "gate": _cmd_gate,
     "llms-txt": _cmd_llms_txt,
     "identity": _cmd_identity,
+    "twins": _cmd_twins,
     "doctor": _cmd_doctor,
     "connect": _cmd_connect,
     "status": _cmd_status,
@@ -2384,7 +2455,7 @@ _COMMANDS = {
     "schema": _cmd_schema,
 }
 # These commands run before the project loads. `audit` joins them when `_audit_without_project` says so.
-_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "agency", "schema", "gate"}
+_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "twins", "agency", "schema", "gate"}
 
 
 

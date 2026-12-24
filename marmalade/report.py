@@ -674,7 +674,8 @@ def _also_tile(m, L=EN):
 
 
 SITE_CHECKS = {"robots": "robots.txt", "bots": "CDN or firewall", "llms_txt": "llms.txt", "sitemap": "Sitemap", "renders": "Readable without JavaScript",
-               "schema": "Structured data", "thin": "Pages with text of their own", "pricing": "Prices without JavaScript", "agent_docs": "Docs for coding agents"}
+               "schema": "Structured data", "thin": "Pages with text of their own", "pricing": "Prices without JavaScript", "agent_docs": "Docs for coding agents",
+               "twins": "Markdown twins"}
 
 
 def render(m, actions, site, demo=False, title="", lang="en", brand=None):

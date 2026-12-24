@@ -382,4 +382,5 @@ TABLE = {
     "Tracked answers citing it": "Réponses suivies qui la citent",
     "Searches Bing's AI ran before citing you that your questions do not cover yet:": "Recherches lancées par l'IA de Bing avant de vous citer, que vos questions ne couvrent pas encore :",
     "Google: {n} impressions and {c} clicks from a Search Console export that may count every search, not only AI": "Google : {n} impressions et {c} clics d'un export Search Console qui peut compter toutes les recherches, pas seulement l'IA",
+    "Markdown twins": "Jumeaux Markdown",
 }

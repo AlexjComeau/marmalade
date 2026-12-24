@@ -382,4 +382,5 @@ TABLE = {
     "Tracked answers citing it": "引用している追跡中の回答",
     "Searches Bing's AI ran before citing you that your questions do not cover yet:": "BingのAIがあなたを引用する前に実行した検索のうち、まだ質問でカバーしていないもの：",
     "Google: {n} impressions and {c} clicks from a Search Console export that may count every search, not only AI": "Google: Search Consoleのエクスポートより表示 {n} 回、クリック {c} 回（AIだけでなくすべての検索を含む可能性があります）",
+    "Markdown twins": "Markdown版ページ",
 }

@@ -163,7 +163,7 @@ def doctor_data(cfg, conn):
 
 AUDIT_LABELS = {"robots": "robots.txt", "bots": "CDN or firewall", "llms_txt": "llms.txt", "sitemap": "sitemap",
                 "renders": "text without JavaScript", "schema": "structured data", "thin": "pages with their own text",
-                "pricing": "prices without JavaScript", "agent_docs": "docs for coding agents"}
+                "pricing": "prices without JavaScript", "agent_docs": "docs for coding agents", "twins": "Markdown twins"}
 
 
 def audit_text(site, res, project):
@@ -191,7 +191,7 @@ def site_arg(raw, cmd):
     `llms-txt` and `identity`, a folder typed after the host with a slash at its end is kept (pages.example/tracker/), so the check
     reads the site where it lives; a pasted page address (site.com/pricing?ref=1) still means the site."""
     raw = (raw or "").strip()
-    free = cmd in ("audit", "llms-txt", "gate", "identity")     # the commands that need no project
+    free = cmd in ("audit", "llms-txt", "gate", "identity", "twins")     # the commands that need no project
     try:                                        # the host exactly as typed (www. kept), without a query, port or login
         parts = urllib.parse.urlsplit(raw if "//" in raw else "//" + raw)
         folder = free and parts.path.endswith("/") and bool(parts.path.strip("/"))

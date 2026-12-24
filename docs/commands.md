@@ -162,6 +162,20 @@ Write a draft llms.txt for your site: the plain index of your key pages that AI 
 | `--out` `FILE` | write the draft to this file instead of printing it |
 | `--json` | print the result as JSON, for scripts and agents |
 
+### `marmalade twins [--from DIR] [--out DIR] [--pages N] [--host {static,github,netlify,cloudflare,vercel,nextjs,nginx}] [--check] [--json] [SITE]`
+
+Write a plain Markdown copy of each page, for AI bots and agents to read: /pricing gets /pricing.md. From your live site's sitemap into a folder to upload, or from your own build folder with --from, beside each page. It prints the setup for your host, and --check asks a few twins as GPTBot to see they are served. Free, no key and, with a site name, no project.
+
+| Argument | Meaning |
+| - | - |
+| `site` | the site, such as yoursite.com; leave it out inside a project or with --from |
+| `--from` `DIR` | your built site on disk (dist, public, _site, out): write each page's twin beside it, with no network |
+| `--out` `DIR` | where to write the twins of a live site (default twins/) |
+| `--pages` `N` | how many pages to read from a live site (default 100) |
+| `--host` | print the setup for this host (default static: any host that serves files) |
+| `--check` | ask a few twins of the live site as GPTBot, and write nothing |
+| `--json` | print the result as JSON, for scripts and agents |
+
 ### `marmalade identity [--no-lookups] [--out FILE] [--json] [SITE]`
 
 Check that your site tells AI which company you are: structured data that names you, links to your other profiles, one name everywhere and a description. It lists sites that share your name, which an engine can mix up with you, and drafts the JSON-LD to paste. Free, no key and, with a site name, no project.

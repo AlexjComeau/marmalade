@@ -881,8 +881,12 @@ TECH["agent_docs"] = ("Make your docs easy for coding agents to read", "Coding a
                       "Publish /llms-full.txt for the docs on {domain}: all of the docs in one Markdown file. Serve each docs page as Markdown at its own "
                       "address plus .md, so a page at /docs/start is also at /docs/start.md. If a docs tool builds the docs, check first whether it has "
                       "a setting for this. Show me the change before you make it.")
+TECH["twins"] = ("Serve your Markdown twins", "You made Markdown twins with `marmalade twins`, but AI bots do not get them yet: {detail}.",
+                 "Upload the Markdown twins that `marmalade twins` wrote so each sits beside its page on {domain} (/pricing.md next to /pricing), "
+                 "and send .md files as text/markdown. `marmalade twins --host netlify` (or cloudflare, vercel, nextjs, nginx, github) prints the "
+                 "setup for each host. Then run `marmalade twins --check`. Show me the change before you make it.")
 TECH_SCORE = {"robots": 95.0, "bots": 90.0, "renders": 85.0, "pricing": 60.0, "thin": 40.0, "llms_txt": 22.0, "sitemap": 20.0, "schema": 18.0,
-              "agent_docs": 15.0}
+              "agent_docs": 15.0, "twins": 14.0}
 
 
 # ------------------------------------------------------------------ the finders
