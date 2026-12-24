@@ -62,6 +62,8 @@ class Convert(unittest.TestCase):
             ('<p><a href="/a">Docs</a><a href="/b">Play</a></p>', "[Docs](https://q.example/a) [Play](https://q.example/b)"),
             ("<!-- <main>commented</main> --><body><p>Real body.</p></body>", "Real body."),
             ('<div class="cookie-banner"><p>Cookies!</p></div><p>Main.</p>', "Main."),
+            ('<pre><code><span class="line">a = 1</span><span class="line">b = 2</span></code></pre>', "```\na = 1\nb = 2\n```"),
+            ("<table><tr><th>K<td>v<tr><th>K2<td>v2</table>", "| K | v |\n|---|---|\n| K2 | v2 |"),
         ]
         for html_in, want in cases:
             md, _, _ = twins.to_markdown("<title>T</title>" + html_in, "https://q.example/p")

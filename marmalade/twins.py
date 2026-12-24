@@ -105,8 +105,9 @@ class _Markdown(HTMLParser):
                 self.skip.append(tag)
             return
         if self.pre is not None:
-            if tag == "br":
-                self.pre.append("\n")
+            ends = "".join(self.pre[-1:]).endswith("\n") or not self.pre
+            if tag == "br" or (tag == "span" and "line" in (a.get("class") or "").split() and not ends):
+                self.pre.append("\n")          # highlighters wrap each line of code in <span class="line">
             return
         if self.table is not None:
             if tag == "table":
@@ -116,9 +117,11 @@ class _Markdown(HTMLParser):
                     self.inline.append(" ")
                 return
             elif tag == "tr":
+                self._end_cell()
                 self.table.append([])
                 return
             elif tag in ("td", "th"):
+                self._end_cell()                # a cell whose end tag was left out, as HTML allows
                 if not self.table:
                     self.table.append([])
                 self.inline, self.cell, self.cell_li = [], True, False
@@ -198,12 +201,10 @@ class _Markdown(HTMLParser):
             elif self.nested:
                 return
             elif tag in ("td", "th") and self.cell:
-                if not self.table:
-                    self.table.append([])
-                self.table[-1].append(" ".join("".join(self.inline).split()).replace("|", "\\|"))
-                self.inline, self.cell = [], False
+                self._end_cell()
                 return
             elif tag == "table":
+                self._end_cell()
                 rows = [r for r in self.table if any(c for c in r)]
                 self.table, self.inline, self.cell = None, [], False
                 if rows:
@@ -234,6 +235,14 @@ class _Markdown(HTMLParser):
             text = "".join(self.inline[start:]).strip()
             if href and text and not spans and not text.startswith("!["):
                 self.inline[start:] = [f"[{text}]({href})"]
+
+    def _end_cell(self):
+        """Finish the cell being read, if there is one."""
+        if self.cell:
+            if not self.table:
+                self.table.append([])
+            self.table[-1].append(" ".join("".join(self.inline).split()).replace("|", "\\|"))
+            self.inline, self.cell = [], False
 
     def _close_mark(self, mark):
         """Close a bold, italic or code mark, or drop it when it holds no text."""
@@ -457,7 +466,7 @@ def check(twin_urls, get=None, n=3):
             why.append(f"{_short(u)} answers {status or 'nothing'}")
         elif body.lstrip().startswith("<") and MARK not in body[:200]:
             why.append(f"{_short(u)} comes back as a web page, not Markdown")
-        elif re.search(r"(?i)\b404\b|not found|page (?:does not|doesn't) exist", body[:300]) and MARK not in body:
+        elif len(body) < 1500 and MARK not in body and re.search(r"(?i)\b404\b|not found|page (?:does not|doesn't) exist", body[:300]):
             why.append(f"{_short(u)} is a not-found page sent as text")
         elif kind and not (kind.startswith("text/markdown") or kind.startswith("text/plain") or kind == "text/x-markdown"):
             why.append(f"{_short(u)} is sent as {kind}")
