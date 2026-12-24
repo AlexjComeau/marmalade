@@ -36,7 +36,7 @@ class Convert(unittest.TestCase):
         self.assertIn("- Starter\n  - Email only\n- Team", md)
         self.assertIn("| Team \\| Pro | $19 |", md)
         self.assertIn("```\nquill init --team\n```", md)
-        self.assertTrue(md.rstrip().endswith("Source: https://quillbase.example/pricing"))
+        self.assertTrue(md.rstrip().endswith("Source: https://quillbase.example/pricing\n\n" + twins.MARK))
         for gone in ("cookies", "tracking", "Related", "Footer links", "nav"):
             self.assertNotIn(gone, md)
         self.assertEqual(title, "Pricing | Quillbase")
@@ -47,6 +47,28 @@ class Convert(unittest.TestCase):
         self.assertTrue(md.startswith("# Notes"))
         self.assertIn("Just text.", md)
 
+    def test_real_world_markup_keeps_its_content(self):
+        cases = [
+            ("<ol><li><p>one</p></li><li><p>two</p></li></ol>", "1. one\n2. two"),
+            ('<div class="docs-with-breadcrumbs"><h1>Guide</h1><p>Body text.</p></div>', "# Guide"),
+            ('<div class="modal-enabled"><p>Kept.</p></div>', "Kept."),
+            ("<ul><li hidden>gone? no<li>second</ul><p>After the list.</p>", "After the list."),
+            ('<form id="aspnetForm"><h2>Inside a form</h2><p>Text.</p></form>', "## Inside a form"),
+            ('<p><a href="http://[bad">bad link</a> then the rest.</p><p>Still here.</p>', "Still here."),
+            ("<table><tr><th>A</th></tr><tr><td><a href='/x'>Docs</a> <code>x</code><ul><li>one<li>two</ul></td></tr></table>",
+             "| [Docs](https://q.example/x) `x` one; two |"),
+            ("<pre>line one<br>line two</pre>", "```\nline one\nline two\n```"),
+            ('<a href="/card"><div><h3>Card title</h3></div></a>', "### [Card title](https://q.example/card)"),
+            ('<p><a href="/a">Docs</a><a href="/b">Play</a></p>', "[Docs](https://q.example/a) [Play](https://q.example/b)"),
+            ("<!-- <main>commented</main> --><body><p>Real body.</p></body>", "Real body."),
+            ('<div class="cookie-banner"><p>Cookies!</p></div><p>Main.</p>', "Main."),
+        ]
+        for html_in, want in cases:
+            md, _, _ = twins.to_markdown("<title>T</title>" + html_in, "https://q.example/p")
+            self.assertIn(want, md, html_in)
+        self.assertNotIn("Cookies!", twins.to_markdown('<div class="cookie-banner"><p>Cookies!</p></div><p>Main.</p>', "/p")[0])
+        self.assertNotIn("commented", twins.to_markdown("<!-- <main>commented</main> --><body><p>Real body.</p></body>", "/p")[0])
+
     def test_twin_addresses_and_paths_that_would_leave_the_folder(self):
         cases = {"/": "/index.md", "/pricing": "/pricing.md", "/pricing/": "/pricing.md", "/blog/x/index.html": "/blog/x.md", "/a.html": "/a.md"}
         for page, twin in cases.items():
@@ -56,6 +78,7 @@ class Convert(unittest.TestCase):
         out = Path(tempfile.mkdtemp())
         self.assertIsNone(twins._safe(out, "/../../etc/passwd.md"))
         self.assertIsNone(twins._safe(out, "/a/..%2f/x:y.md"))
+        self.assertIsNone(twins._safe(out, "/x\x00y.md"))
         self.assertEqual(twins._safe(out, "/blog/x.md"), (out / "blog" / "x.md").resolve())
 
 
@@ -114,6 +137,18 @@ class FromSite(unittest.TestCase):
         self.assertTrue((out / "index.md").is_file() and (out / "start.md").is_file())
         self.assertEqual(res["thin"], ["https://q.example/docs/app"])
 
+    def test_a_live_run_never_replaces_your_file_and_two_pages_never_share_a_twin(self):
+        out = Path(tempfile.mkdtemp())
+        (out / "start.md").write_text("# My notes\n", encoding="utf-8")
+        res = twins.from_site("q.example/docs", out, get=fake_get)
+        self.assertEqual((out / "start.md").read_text(encoding="utf-8"), "# My notes\n")
+        self.assertEqual(res["reasons"]["https://q.example/docs/start/"], "a file of your own is there")
+        again = twins.from_site("q.example/docs", out, get=fake_get)                  # its own twin is refreshed
+        self.assertIn("https://q.example/docs/index.md", [w["twin"] for w in again["written"]])
+        taken = set()
+        self.assertEqual(twins._write(out / "p.md", "x " + twins.MARK, "/p.md", taken), "")
+        self.assertEqual(twins._write(out / "P.md", "y " + twins.MARK, "/P.md", taken), "two pages share this twin's address")
+
     def test_the_check_wants_text_not_a_web_page_or_a_404(self):
         ok, detail = twins.check(["https://q.example/docs/index.md"], get=fake_get)
         self.assertEqual((ok, detail), (True, "GPTBot gets 1 of 1 twins as text"))
@@ -122,11 +157,16 @@ class FromSite(unittest.TestCase):
         self.assertIn("comes back as a web page", detail)
         self.assertIn("answers 404", detail)
         self.assertEqual(twins.check([], get=fake_get), (None, "no twins to check"))
+        soft = lambda url, **kw: (200, "Page not found. Try the search.")
+        self.assertIn("not-found page", twins.check(["https://q.example/x.md"], get=soft)[1])
 
     def test_every_host_has_a_setup_with_the_link_tag(self):
         for host in twins.HOSTS:
             self.assertIn('rel="alternate" type="text/markdown"', twins.setup_text(host), host)
         self.assertIn(".nojekyll", twins.setup_text("github"))
+        self.assertIn("For a Jekyll site, leave .nojekyll out", twins.setup_text("github"))
+        for host in ("netlify", "cloudflare", "nextjs"):                               # an HTML page is never sent as Markdown
+            self.assertIn("text\\/(markdown|plain)", twins.setup_text(host), host)
         self.assertIn("env.ASSETS.fetch", twins.setup_text("cloudflare"))
         self.assertIn("default_type \"text/markdown", twins.setup_text("nginx"))
 
@@ -155,7 +195,7 @@ class Command(unittest.TestCase):
         code, out = self.run_cli("twins", "--from", "dist", "--host", "netlify")
         self.assertEqual(code, 0)
         self.assertIn("Wrote 1 twin from the build folder, each beside its page.", out)
-        self.assertIn("netlify.toml", out)
+        self.assertIn("netlify/edge-functions", out)
         self.assertTrue((self.dir / "dist" / "index.md").is_file())
 
     def test_a_live_site_then_the_check(self):

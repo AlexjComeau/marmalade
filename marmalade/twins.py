@@ -23,14 +23,19 @@ from pathlib import Path
 
 from . import research
 
+PAGE_LIMIT = 5_000_000          # characters of a page read
 THIN = 50                       # words: a page with fewer has no text without JavaScript
 MOST_PAGES = 1000
-SKIP = {"script", "style", "noscript", "svg", "template", "iframe", "form", "button", "select", "textarea", "nav", "footer",
+SKIP = {"script", "style", "noscript", "svg", "template", "iframe", "button", "select", "textarea", "input", "nav", "footer",
         "aside", "dialog", "canvas", "video", "audio", "object", "embed", "head", "title", "math"}
 VOID = {"br", "hr", "img", "input", "meta", "link", "source", "wbr", "area", "base", "col", "param", "track"}
 BLOCK = {"p", "div", "section", "article", "main", "header", "figure", "figcaption", "details", "summary", "address", "dl", "dt", "dd",
-         "fieldset", "center", "hgroup"}
-NOISE = re.compile(r"(?i)\b(?:cookie|consent|gdpr|newsletter-popup|modal|popup|skip-link|visually-hidden|sr-only|breadcrumb)")
+         "fieldset", "center", "hgroup", "form", "legend"}
+OPTIONAL_END = {"p", "li", "dt", "dd", "td", "th", "tr", "option"}     # closed by the next one: never skipped, or an unclosed one hides the rest
+# A class or id, as a whole word, that marks a cookie banner, a pop-up or text for screen readers only
+NOISE = re.compile(r"(?i)(?:cookie|consent|gdpr)(?:[-_](?:banner|bar|notice|popup|modal|wall))?|modal|popup|newsletter[-_]popup|skip[-_]link|"
+                   r"visually[-_]hidden|sr[-_]only|breadcrumbs?")
+MARK = "<!-- written by marmalade twins: it rewrites this file -->"     # how a twin is told from a Markdown file of your own
 
 
 class _Markdown(HTMLParser):
@@ -40,21 +45,30 @@ class _Markdown(HTMLParser):
     def __init__(self, base):
         super().__init__(convert_charrefs=True)
         self.base = base
-        self.blocks = []            # finished blocks, joined with blank lines
+        self.blocks = []            # finished blocks as (kind, text), joined with blank lines (list items with one newline)
         self.inline = []            # text of the block being written
         self.prefix = ""            # "## ", "- ", "> " and the like, for the block being written
         self.skip = []              # tags being skipped, innermost last
         self.lists = []             # ["ul" or "ol", count] for each open list
         self.quote = 0
         self.pre = None             # the text of a <pre> being read
-        self.links = []             # [href, index in inline] for each open link
+        self.links = []             # [href, index in inline, spans blocks] for each open link
         self.table = None           # rows of cells while a table is read
-        self.cell = None
+        self.nested = 0             # tables inside a table: their cells are read as text
+        self.cell = False
+        self.cell_li = False        # a list item already in this cell: the next is set off with "; "
 
     # ---------------------------------------------------------------- blocks
+    def _has_text(self):
+        return bool("".join(self.inline).strip())
+
     def _flush(self):
         text = re.sub(r"[ \t]+", " ", "".join(self.inline)).strip()
         text = re.sub(r" *\n *", "\n", text)
+        if text and self.links and self.links[-1][0] and (self.links[-1][1] == 0 or self.links[-1][2]) and "](" not in text:
+            text = f"[{text}]({self.links[-1][0]})"           # a link around a heading or a card: the block is the link
+        for link in self.links:
+            link[1], link[2] = 0, True
         if text:
             quote = "> " * self.quote
             lines = text.split("\n")
@@ -62,11 +76,21 @@ class _Markdown(HTMLParser):
                                 "\n".join(quote + (self.prefix if i == 0 else " " * len(self.prefix)) + ln for i, ln in enumerate(lines))))
         self.inline, self.prefix = [], ""
 
+    def _block(self):
+        """A block starts: finish the one before, unless it holds no text yet (a <p> inside an <li> keeps its bullet)."""
+        if self._has_text():
+            self._flush()
+
     def _url(self, href):
         href = html.unescape((href or "").strip())
-        if not href or href.startswith(("javascript:", "data:", "#", "mailto:", "tel:")):
-            return href if href.startswith(("mailto:", "tel:")) else ""
-        return urllib.parse.urljoin(self.base, href)
+        if not href or href.startswith(("javascript:", "data:", "#")):
+            return ""
+        if href.startswith(("mailto:", "tel:")):
+            return href
+        try:
+            return urllib.parse.urljoin(self.base, href).replace(" ", "%20")
+        except ValueError:                          # a broken address: keep the text, drop the link
+            return ""
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -74,34 +98,46 @@ class _Markdown(HTMLParser):
             if tag not in VOID:
                 self.skip.append(tag)
             return
-        if tag in SKIP or "hidden" in a or a.get("aria-hidden") == "true" or (tag in ("div", "section") and NOISE.search(f'{a.get("class") or ""} {a.get("id") or ""}')):
+        hidden = tag not in OPTIONAL_END and ("hidden" in a or a.get("aria-hidden") == "true")
+        noisy = tag in ("div", "section") and any(NOISE.fullmatch(t) for t in f'{a.get("class") or ""} {a.get("id") or ""}'.split())
+        if tag in SKIP or hidden or noisy:
             if tag not in VOID:
                 self.skip.append(tag)
             return
         if self.pre is not None:
+            if tag == "br":
+                self.pre.append("\n")
             return
         if self.table is not None:
-            if tag == "tr":
+            if tag == "table":
+                self.nested += 1
+            elif self.nested:
+                if tag in ("td", "th", "br", "li", "p", "div"):
+                    self.inline.append(" ")
+                return
+            elif tag == "tr":
                 self.table.append([])
+                return
             elif tag in ("td", "th"):
-                self.cell = []
                 if not self.table:
                     self.table.append([])
-            elif tag == "br" and self.cell is not None:
-                self.cell.append(" ")
-            elif tag == "a" and self.cell is not None:
-                pass
-            return
+                self.inline, self.cell, self.cell_li = [], True, False
+                return
+            elif tag in ("br", "p", "div", "ul", "ol") or re.fullmatch(r"h[1-6]", tag):
+                self.inline.append(" ")
+                return
+            elif tag == "li":
+                self.inline.append("; " if self.cell_li else " ")
+                self.cell_li = True
+                return
         if re.fullmatch(r"h[1-6]", tag):
-            self._flush()
+            self._block()
             self.prefix = "#" * int(tag[1]) + " "
         elif tag in BLOCK:
-            self._flush()
-        elif tag == "p":
-            self._flush()
+            self._block()
         elif tag in ("ul", "ol"):
-            self._flush()
-            self.lists.append([tag, int(a.get("start") or 1) - 1 if (a.get("start") or "1").isdigit() else 0])
+            self._block()
+            self.lists.append([tag, int(a["start"]) - 1 if (a.get("start") or "").isdigit() else 0])
         elif tag == "li":
             self._flush()
             depth = max(len(self.lists) - 1, 0)
@@ -130,9 +166,11 @@ class _Markdown(HTMLParser):
         elif tag == "code":
             self.inline.append("`")
         elif tag == "a":
-            self.links.append([self._url(a.get("href")), len(self.inline)])
+            if self.inline and self.inline[-1].endswith(")") and re.search(r"\]\([^)]*\)$", self.inline[-1]):
+                self.inline.append(" ")                 # two links side by side stay two words
+            self.links.append([self._url(a.get("href")), len(self.inline), False])
         elif tag == "img":
-            alt = " ".join((a.get("alt") or "").split())
+            alt = " ".join((a.get("alt") or "").split()).replace("]", "")
             src = self._url(a.get("src"))
             if alt and src:
                 self.inline.append(f"![{alt}]({src})")
@@ -151,22 +189,31 @@ class _Markdown(HTMLParser):
                 if code.strip():
                     self.blocks.append(("p", ("> " * self.quote) + f"{fence}\n{code}\n{fence}"))
                 self.pre = None
+            elif tag in ("div", "p", "li", "tr"):       # a line wrapper inside the code
+                self.pre.append("\n")
             return
         if self.table is not None:
-            if tag in ("td", "th") and self.cell is not None:
+            if tag == "table" and self.nested:
+                self.nested -= 1
+            elif self.nested:
+                return
+            elif tag in ("td", "th") and self.cell:
                 if not self.table:
                     self.table.append([])
-                self.table[-1].append(" ".join("".join(self.cell).split()).replace("|", "\\|"))
-                self.cell = None
+                self.table[-1].append(" ".join("".join(self.inline).split()).replace("|", "\\|"))
+                self.inline, self.cell = [], False
+                return
             elif tag == "table":
                 rows = [r for r in self.table if any(c for c in r)]
-                self.table = None
+                self.table, self.inline, self.cell = None, [], False
                 if rows:
                     width = max(len(r) for r in rows)
                     rows = [r + [""] * (width - len(r)) for r in rows]
                     lines = ["| " + " | ".join(rows[0]) + " |", "|" + "---|" * width] + ["| " + " | ".join(r) + " |" for r in rows[1:]]
                     self.blocks.append(("p", "\n".join(lines)))
-            return
+                return
+            elif tag not in ("strong", "b", "em", "i", "code", "a"):
+                return
         if re.fullmatch(r"h[1-6]", tag) or tag in BLOCK or tag in ("p", "li"):
             self._flush()
         elif tag in ("ul", "ol"):
@@ -183,12 +230,10 @@ class _Markdown(HTMLParser):
         elif tag == "code":
             self._close_mark("`")
         elif tag == "a" and self.links:
-            href, start = self.links.pop()
+            href, start, spans = self.links.pop()
             text = "".join(self.inline[start:]).strip()
-            if href and text and not text.startswith("!["):
+            if href and text and not spans and not text.startswith("!["):
                 self.inline[start:] = [f"[{text}]({href})"]
-            elif href and text:
-                self.inline[start:] = [text]
 
     def _close_mark(self, mark):
         """Close a bold, italic or code mark, or drop it when it holds no text."""
@@ -207,9 +252,7 @@ class _Markdown(HTMLParser):
             return
         if self.pre is not None:
             self.pre.append(data)
-        elif self.cell is not None:
-            self.cell.append(data)
-        elif self.table is None:
+        elif self.table is None or self.cell or self.nested:
             self.inline.append(re.sub(r"\s+", " ", data))
 
     def markdown(self):
@@ -223,7 +266,9 @@ class _Markdown(HTMLParser):
 
 
 def _main_part(page):
-    """The page's main content: its <main>, else its only <article>, else its <body>."""
+    """The page's main content: its <main>, else its only <article>, else its <body>. Comments, scripts and styles go
+    first, so a <main> written inside one does not count."""
+    page = re.sub(r"(?is)<!--.*?-->|<(script|style|template)\b.*?</\1\s*>", " ", page)
     for tag in ("main", "article"):
         found = re.findall(r"(?is)<" + tag + r"\b[^>]*>(.*)</" + tag + r">", page)
         if found and (tag == "main" or len(re.findall(r"(?i)<article\b", page)) == 1):
@@ -251,7 +296,7 @@ def to_markdown(page, url):
     if about and about not in body:                  # the description as a quote under the first heading
         first, _, rest = body.partition("\n\n") if body.startswith("# ") else ("", "", body)
         body = "\n\n".join(x for x in (first, f"> {about}", rest) if x)
-    text = f"{body.strip()}\n\nSource: {url}\n"
+    text = f"{body.strip()}\n\nSource: {url}\n\n{MARK}\n"
     return text, words, title
 
 
@@ -268,7 +313,7 @@ def twin_path(url_path):
 def _safe(out, rel):
     """The file for a twin's address inside `out`, or None when the address would lead outside it."""
     parts = [x for x in rel.strip("/").split("/") if x not in ("", ".")]
-    if not parts or ".." in parts or any(len(x) > 150 or "\\" in x or ":" in x for x in parts):
+    if not parts or ".." in parts or any(len(x) > 150 or "\\" in x or ":" in x or re.search(r"[\x00-\x1f\x7f]", x) for x in parts):
         return None
     target = (Path(out) / Path(*parts)).resolve()
     return target if str(target).startswith(str(Path(out).resolve()) + os.sep) else None
@@ -294,6 +339,27 @@ def page_urls(site, get=None, pages=100):
     return urls[:max(1, pages)], source
 
 
+def _write(target, text, rel, taken):
+    """Write a twin, unless another page of this run took the address or a file of your own is there -> the reason it
+    was not written, or ""."""
+    key = str(target).lower()                   # README.md and readme.md are one file on most Macs and Windows
+    if key in taken:
+        return "two pages share this twin's address"
+    if target.exists():
+        try:
+            if MARK not in target.read_text(encoding="utf-8", errors="replace"):
+                return "a file of your own is there"
+        except OSError:
+            return "a file of your own is there"
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8", newline="\n")
+    except OSError as err:
+        return err.strerror or "it could not be written"
+    taken.add(key)
+    return ""
+
+
 def from_site(site, out, get=None, pages=100, workers=6):
     """Twins for a live site's pages -> {"written": [{"url", "twin", "file", "words"}], "thin": [url], "failed": [url],
     "source"}."""
@@ -301,11 +367,15 @@ def from_site(site, out, get=None, pages=100, workers=6):
     urls, source = page_urls(site, get, pages)
     folder = "/" + site.partition("/")[2].strip("/") if "/" in site.strip("/") else ""
     base = f"https://{site.strip('/')}"
+    reasons = {}
 
     def one(u):
-        status, page = get(u)
+        try:
+            status, page = get(u, limit=PAGE_LIMIT)
+        except TypeError:                       # a stand-in for research._get that takes no limit
+            status, page = get(u)
         return u, status, page
-    written, thin, failed = [], [], []
+    written, thin, failed, taken = [], [], [], set()
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for u, status, page in pool.map(one, urls):
             if status != 200 or not page or not page.lstrip()[:200].lower().startswith(("<!doctype html", "<html", "<")):
@@ -318,13 +388,13 @@ def from_site(site, out, get=None, pages=100, workers=6):
             path = urllib.parse.urlsplit(u).path
             rel = twin_path(path[len(folder):] if folder and (path + "/").startswith(folder + "/") else path)   # relative to a site in a folder
             target = _safe(out, rel)
-            if target is None:
+            why = "its address cannot be a file name" if target is None else _write(target, text, rel, taken)
+            if why:
                 failed.append(u)
+                reasons[u] = why
                 continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(text, encoding="utf-8", newline="\n")
             written.append({"url": u, "twin": base + rel, "file": str(target), "words": words})
-    return {"written": written, "thin": thin, "failed": failed, "source": source}
+    return {"written": written, "thin": thin, "failed": failed, "reasons": reasons, "source": source}
 
 
 def from_build(folder, site=None):
@@ -333,10 +403,10 @@ def from_build(folder, site=None):
     root = Path(folder).resolve()
     if not root.is_dir():
         raise SystemExit(f"There is no folder {folder}.")
-    files = sorted(p for p in root.rglob("*.html") if p.is_file() and p.name not in ("404.html", "500.html", "200.html")
+    files = sorted(p for p in root.rglob("*.html") if p.is_file() and not p.is_symlink() and p.name not in ("404.html", "500.html", "200.html")
                    and not any(part.startswith((".", "_")) for part in p.relative_to(root).parts[:-1]))[:MOST_PAGES]
     base = f"https://{site}".rstrip("/") if site else ""
-    written, thin, failed = [], [], []
+    written, thin, failed, taken, reasons = [], [], [], set(), {}
     for p in files:
         rel_html = "/" + p.relative_to(root).as_posix()
         path = rel_html[:-len("index.html")] if rel_html.endswith("/index.html") else rel_html[:-5] if rel_html.endswith(".html") else rel_html
@@ -352,15 +422,13 @@ def from_build(folder, site=None):
             continue
         rel = twin_path(path)
         target = _safe(root, rel)
-        if target is None:
+        why = "its address cannot be a file name" if target is None else _write(target, text, rel, taken)
+        if why:
             failed.append(url)
+            reasons[url] = why
             continue
-        if target.exists() and not target.read_text(encoding="utf-8", errors="replace").rstrip().endswith(f"Source: {url if base else path}"):
-            failed.append(url)                  # a Markdown file of your own is already there: never overwrite it
-            continue
-        target.write_text(text, encoding="utf-8", newline="\n")
         written.append({"url": url, "twin": (base or "") + rel, "file": str(target), "words": words})
-    return {"written": written, "thin": thin, "failed": failed, "source": "build folder"}
+    return {"written": written, "thin": thin, "failed": failed, "reasons": reasons, "source": "build folder"}
 
 
 def twin_url(url, site=""):
@@ -387,8 +455,10 @@ def check(twin_urls, get=None, n=3):
         kind = (seen.get("content-type") or "").split(";")[0].strip().lower()
         if status != 200:
             why.append(f"{_short(u)} answers {status or 'nothing'}")
-        elif body.lstrip().startswith("<"):
+        elif body.lstrip().startswith("<") and MARK not in body[:200]:
             why.append(f"{_short(u)} comes back as a web page, not Markdown")
+        elif re.search(r"(?i)\b404\b|not found|page (?:does not|doesn't) exist", body[:300]) and MARK not in body:
+            why.append(f"{_short(u)} is a not-found page sent as text")
         elif kind and not (kind.startswith("text/markdown") or kind.startswith("text/plain") or kind == "text/x-markdown"):
             why.append(f"{_short(u)} is sent as {kind}")
         else:
@@ -408,14 +478,12 @@ LINK = '<link rel="alternate" type="text/markdown" href="/pricing.md">'
 SETUP = {
     "static": """Upload the twins with your site, each beside its page: /pricing.md next to /pricing. Most hosts send .md files as
 text, which is all a bot needs. Check one: curl -sI https://YOURSITE/index.md (look for 200 and text/markdown or text/plain).""",
-    "github": """GitHub Pages turns .md files into web pages unless Jekyll is off. Add an empty file named .nojekyll at the root of what you
-publish, then upload the twins beside their pages. Pages sends them as text/markdown.""",
-    "netlify": """Put the twins in your publish folder, beside their pages. To send them as Markdown, add to netlify.toml:
-
-[[headers]]
-  for = "/*.md"
-  [headers.values]
-    Content-Type = "text/markdown; charset=utf-8"
+    "github": """GitHub Pages runs Jekyll, which turns .md files into web pages. For a site you build with something else (a branch of built
+files, or an Actions workflow that uploads your build), add an empty file named .nojekyll at the root of what you publish, and
+upload the twins beside their pages: Pages then sends them as text/markdown. For a Jekyll site, leave .nojekyll out, as it would
+stop your build: publish with an Actions workflow that runs Jekyll, then copies the twins into _site before the upload.""",
+    "netlify": """Put the twins in your publish folder, beside their pages. Check what Netlify sends with
+curl -sI https://YOURSITE/index.md: text/markdown or text/plain is right.
 
 Optional: give the twin to agents that ask for Markdown, at the page's own address. Save as netlify/edge-functions/twins.js:
 
@@ -425,7 +493,8 @@ export default async (request, context) => {
   const path = url.pathname.replace(/\\/$/, "") || "/index";
   if (path.endsWith(".md")) return;
   const twin = await fetch(new URL(path + ".md", url));
-  return twin.ok ? new Response(twin.body, { headers: { "content-type": "text/markdown; charset=utf-8", "vary": "Accept" } }) : undefined;
+  const text = /^text\\/(markdown|plain)/.test(twin.headers.get("content-type") || "");
+  return twin.ok && text ? new Response(twin.body, { headers: { "content-type": "text/markdown; charset=utf-8", "vary": "Accept" } }) : undefined;
 };
 export const config = { path: "/*", excludedPath: ["/*.md", "/*.*"] };""",
     "cloudflare": """Cloudflare Pages: put the twins in your build output, beside their pages, and add a file named _headers there:
@@ -439,21 +508,23 @@ export async function onRequest({ request, next, env }) {
   const url = new URL(request.url);
   if (!(request.headers.get("accept") || "").includes("text/markdown") || /\\.[a-z0-9]+$/i.test(url.pathname)) return next();
   const twin = await env.ASSETS.fetch(new URL((url.pathname.replace(/\\/$/, "") || "/index") + ".md", url));
-  return twin.ok ? new Response(twin.body, { headers: { "content-type": "text/markdown; charset=utf-8", "vary": "Accept" } }) : next();
+  const text = /^text\\/(markdown|plain)/.test(twin.headers.get("content-type") || "");
+  return twin.ok && text ? new Response(twin.body, { headers: { "content-type": "text/markdown; charset=utf-8", "vary": "Accept" } }) : next();
 }""",
     "vercel": """Put the twins in your output (public/ for most frameworks), beside their pages, and add to vercel.json:
 
 { "headers": [ { "source": "/(.*)\\\\.md", "headers": [ { "key": "Content-Type", "value": "text/markdown; charset=utf-8" } ] } ] }""",
     "nextjs": """Put the twins in public/, beside where their pages live: public/pricing.md for /pricing. Next.js serves them as they are.
 
-Optional: give the twin to agents that ask for Markdown, at the page's own address. As middleware.ts (src/middleware.ts with a src folder):
+Optional: give the twin to agents that ask for Markdown, at the page's own address. As middleware.ts (src/middleware.ts with a src folder;
+Next.js 16 names the file proxy.ts and the function proxy):
 
 import { NextResponse, type NextRequest } from "next/server";
 export async function middleware(req: NextRequest) {
   if (!(req.headers.get("accept") || "").includes("text/markdown")) return NextResponse.next();
   const path = req.nextUrl.pathname.replace(/\\/$/, "") || "/index";
   const twin = await fetch(new URL(path + ".md", req.url));
-  if (!twin.ok) return NextResponse.next();
+  if (!twin.ok || !/^text\\/(markdown|plain)/.test(twin.headers.get("content-type") || "")) return NextResponse.next();
   return new NextResponse(twin.body, { headers: { "content-type": "text/markdown; charset=utf-8", "vary": "Accept" } });
 }
 export const config = { matcher: ["/((?!_next|api|.*\\\\..*).*)"] };""",
@@ -493,8 +564,9 @@ def text(res, out=None, host=None):
                      + (". They draw their text with JavaScript: prerender them, or write their twins by hand." if res["source"] == "build folder"
                         else ". Make their twins from your build folder with --from."))
     if res["failed"]:
-        lines.append(f"Could not write {len(res['failed'])}: " + ", ".join(_short(u) for u in res["failed"][:5])
-                     + (". A file of your own already at a twin's address is never overwritten." if res["source"] == "build folder" else "."))
+        why = res.get("reasons") or {}
+        lines.append(f"Did not write {len(res['failed'])}: " + "; ".join(f"{_short(u)} ({why[u]})" if u in why else _short(u) for u in res["failed"][:5])
+                     + ". A file of your own is never overwritten: only a twin this wrote is replaced.")
     if w:
         lines += ["", setup_text(host or "static"), "",
                   "Once they are live, `marmalade twins --check` (or the site audit, in a project) asks a few as GPTBot."]
