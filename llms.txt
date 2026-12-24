@@ -13,6 +13,7 @@ Install with `pipx install marmalade-ai`. Try it with `marmalade demo`. Check wh
 - [AI on your site](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/traffic.md): AI bots and visits from AI answers, from your server logs
 - [What Bing and Google report](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/webmaster.md): Bing's AI citations and grounding queries, and Search Console's AI impressions, from your own exports
 - [Does your site tell AI who you are?](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/identity.md): structured data, profile links, one name, and sites that share your name
+- [Markdown twins](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/twins.md): a plain Markdown copy of each page, from your build or your live site, with the setup for your host
 - [Did it work?](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/impact.md): measuring the effect of a change across the scans, server logs and analytics; an AI assistants channel for GA4
 - [Command reference](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/commands.md): every command and argument
 - [Configuration](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/configuration.md): every key in marmalade.toml, every file

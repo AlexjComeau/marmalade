@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- `marmalade twins`: a plain Markdown copy of each page, the text AI bots and agents read most easily, at the page's
+  address with .md on the end (`/pricing.md` for `/pricing`, `/index.md` for the home page). `--from dist` writes each
+  twin beside its page in your build folder, with no network and never over a Markdown file of your own; with a site
+  name it reads the live sitemap into a folder to upload. It keeps the main content with headings, lists, links,
+  tables and code, and names pages that have no text before JavaScript. `--host` prints the setup for static hosts,
+  GitHub Pages, Netlify, Cloudflare, Vercel, Next.js and nginx; `--check` asks a few twins as GPTBot, and in a project
+  the site audit repeats the check.
+
 ## 0.19.0
 
 - `marmalade identity yoursite.com`: does your site tell AI which company you are? It checks the home page for
