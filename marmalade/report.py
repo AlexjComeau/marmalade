@@ -93,7 +93,7 @@ a{color:inherit}footer{margin-top:48px;color:var(--muted);font-size:13px}.wrap{w
 mark{background:var(--good-bg);color:var(--good);border-radius:3px;padding:0 2px}mark.lost{background:var(--bad-bg);color:var(--bad)}mark.rival{background:var(--chip);color:var(--ink)}
 .mark text{pointer-events:none}@media print{.proof{grid-template-columns:1fr 1fr}}
 .toc{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:2px;margin:0 -16px 20px;padding:0 16px;background:var(--page);border-bottom:1px solid var(--grid);font-size:13px}
-.toc a{color:var(--ink2);text-decoration:none}.toc a:hover{color:var(--ink)}.toc-row{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;mask-image:linear-gradient(to right,#000 calc(100% - 20px),transparent)}.toc-row::-webkit-scrollbar{display:none}
+.toc a{color:var(--ink2);text-decoration:none}.toc a:hover{color:var(--ink)}.toc-row{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(to right,transparent,#000 10px,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(to right,transparent,#000 10px,#000 calc(100% - 20px),transparent)}.toc-row::-webkit-scrollbar{display:none}
 .toc-row a{padding:12px 10px;white-space:nowrap}.toc-row a[aria-current]{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
 .toc a:focus-visible,.toc summary:focus-visible,.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px}
 .toc-all{margin:0}.toc-all>summary,.fold>summary{list-style:none}.toc-all>summary::-webkit-details-marker,.fold>summary::-webkit-details-marker{display:none}
@@ -105,7 +105,7 @@ padding:14px 16px;background:var(--surface);border:1px solid var(--axis);border-
 .toc-list a{display:block;padding:3px 0}.toc-list b a{color:var(--ink);padding-bottom:5px}.toc-top{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:8px}
 .fold{margin:40px 0 0}.fold>summary{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--axis);font-size:12px;font-weight:600;
 text-transform:uppercase;letter-spacing:.06em;color:var(--ink2)}.fold>summary::before{margin:0 2px 0 3px;transform:rotate(-45deg)}.fold[open]>summary::before{margin:0 2px 3px 3px;transform:rotate(45deg)}
-.fold>summary .note{margin:0;font-weight:400;text-transform:none;letter-spacing:0}.fold>summary+h2{margin-top:12px}h2[id],.fold,.qr,.act{scroll-margin-top:58px}
+.fold>summary .note{margin:0;font-weight:400;text-transform:none;letter-spacing:0}.fold>summary+h2{margin-top:12px}.solo{margin:40px 0 0;border-top:1px solid var(--axis)}.solo>h2:first-child{margin-top:24px}html{scroll-padding-top:58px}
 @media print{.toc{display:none}.fold{margin-top:20px}.fold>summary::before{display:none}}
 """
 
@@ -701,11 +701,11 @@ SITE_CHECKS = {"robots": "robots.txt", "bots": "CDN or firewall", "llms_txt": "l
 class _Page:
     """What every section of one report reads: the metrics, the plan, the language, and the few values worked out once."""
 
-    def __init__(self, m, actions, site, demo, title, lang, brand, letter_for, live):
+    def __init__(self, m, actions, site, demo, title, lang, brand, letter_for, made, live):
         self.m, self.actions, self.site, self.demo, self.title = m, actions, site, demo, title
         self.L = Lang(lang)
         self.brand = brand or {}
-        self.letter_for, self.live = letter_for, live
+        self.letter_for, self.made, self.live = letter_for, made, live
         self.me, self.before = m["me"], m["before"] or {}
         self.demand = m.get("demand")
         self.several = len(m.get("countries") or []) > 1          # questions in more than one country: the report says which is which
@@ -1247,13 +1247,16 @@ def _sec_webmaster(page):
 
 
 def _sec_plan(page):
-    """The plan: a card for each action, with the instructions for your agent and the command for its next step."""
+    """The plan: a card for each action, with the instructions for your agent and the commands that move it on. A
+    report under an agency's name is for its client, who runs nothing: there the cards carry no command and no price."""
     m, L, actions = page.m, page.L, page.actions
     if not actions:
         return f'<h2 id="plan">{L("The plan")}</h2><p class="note">{L("Nothing on the plan yet.")} {e(research.empty_reason(m["prompts"], m["brand"]))}</p>'
-    note = L("{actions}, highest impact first. Each card has the instructions to hand to your agent and the command for its next step. "
-             "Marking an action shipped saves that day's numbers, and marmalade verify measures the change against them.", actions=L.n(len(actions), "action"))
-    return f'<h2 id="plan">{L("The plan")}</h2><p class="note">{note}</p>' + workbench.html(actions, L, page.letter_for)
+    count = L.n(len(actions), "action")
+    note = (L("{actions}, highest impact first. Open one for the instructions to hand to your agent.", actions=count) if page.brand else
+            L("{actions}, highest impact first. Each card has the instructions to hand to your agent and the commands that move the work on. "
+              "Marking an action shipped saves that day's numbers, and marmalade verify measures the change against them.", actions=count))
+    return f'<h2 id="plan">{L("The plan")}</h2><p class="note">{note}</p>' + workbench.html(actions, L, page.letter_for, page.made, terminal=not page.brand)
 
 
 def _sec_footer(page):
@@ -1313,29 +1316,32 @@ def _nav(groups, L):
 
 
 # Vanilla, inline, no network. A link to something inside a folded group opens the group first. The Contents list closes
-# on a pick, on Escape and on a click elsewhere. The bar marks the group on screen. Printing opens every group.
+# on a pick, on Escape and on a click elsewhere. The bar marks the group on screen, and the last one once the page is at
+# its end (a short last group never reaches the top). Printing opens every group.
 NAV_JS = """<script>(function(){var d=document,nav=d.querySelector('.toc');if(!nav)return;var all=nav.querySelector('.toc-all'),row=nav.querySelector('.toc-row'),
-links=[].slice.call(row.querySelectorAll('a')),folds=[].slice.call(d.querySelectorAll('details.fold')),cur;
+links=[].slice.call(row.querySelectorAll('a')),groups=[].slice.call(d.querySelectorAll('[data-g]')),cur;
 function open(id){var t=id&&d.getElementById(id),f=t&&t.closest('details.fold');if(f)f.open=true}
 d.addEventListener('click',function(ev){var a=ev.target.closest&&ev.target.closest('a[href^="#"]');
 if(a){open(a.getAttribute('href').slice(1));if(all.contains(a))all.open=false}else if(all.open&&!all.contains(ev.target))all.open=false});
 d.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&all.open){all.open=false;all.querySelector('summary').focus()}});
 window.addEventListener('hashchange',function(){open(location.hash.slice(1))});open(location.hash.slice(1));
-window.addEventListener('beforeprint',function(){folds.forEach(function(f){f.open=true})});
-function spy(){var y=nav.getBoundingClientRect().bottom+24,now=links[0];folds.forEach(function(f,i){if(f.getBoundingClientRect().top<=y)now=links[i+1]});
-if(now===cur)return;if(cur)cur.removeAttribute('aria-current');cur=now;cur.setAttribute('aria-current','true');row.scrollLeft=Math.max(0,cur.offsetLeft-row.offsetLeft-24)}
+window.addEventListener('beforeprint',function(){groups.forEach(function(g){g.open=true})});
+function spy(){var y=nav.getBoundingClientRect().bottom+24,now=links[0],root=d.documentElement;groups.forEach(function(g,i){if(g.getBoundingClientRect().top<=y)now=links[i+1]});
+if(groups.length&&window.innerHeight+window.scrollY>=root.scrollHeight-2)now=links[links.length-1];
+if(now===cur)return;if(cur)cur.removeAttribute('aria-current');cur=now;cur.setAttribute('aria-current','true');row.scrollLeft=Math.max(0,cur.offsetLeft-row.offsetLeft)}
 window.addEventListener('scroll',spy,{passive:true});window.addEventListener('resize',spy);spy()})();</script>"""
 
 
-def render(m, actions, site, demo=False, title="", lang="en", brand=None, letter_for=None, live=None):
+def render(m, actions, site, demo=False, title="", lang="en", brand=None, letter_for=None, made=None, live=None):
     """The whole report as one HTML page -> str. `m` is metrics.compute, `actions` is the plan, `site` is the site
     check (or None to leave that section out), `demo` adds a "Demo data" label, `title` is the line under the
     heading from `[report] title`, such as a client's name, and `lang` is the language of every label and sentence.
     `brand` is an agency's (workspace.brand_for): its logo or name takes Marmalade's place at the top, its colour the
     accent, its contact the footer, and the call cost leaves the footer; white-label drops the "Made with" line too.
-    `letter_for` is a function that takes an action and returns {"subject", "body", "to"} or None, for the plan's email drafts.
+    `letter_for` is a function that takes an action and returns {"subject", "body", "to"} or None, for the plan's
+    email drafts. `made` is workbench.made(root), the briefs and drafts written so far, so a plan card marks them done.
     `live` is None for the file on disk, or the app's settings when `marmalade ui` serves the page."""
-    page = _Page(m, actions, site, demo, title, lang, brand, letter_for, live)
+    page = _Page(m, actions, site, demo, title, lang, brand, letter_for, made, live)
     L, names = page.L, _group_names(page.L)
     nav, body = [], []
     for key, sections in GROUPS:
@@ -1343,9 +1349,12 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None, letter
         heads = _H2.findall(text)
         if key == "top":
             nav.append((key, names[key], []))
+        elif len(heads) == 1:                           # one section needs no name above its own heading, and nothing to fold
+            nav.append((key, names[key], heads))
+            text = f'<section class="solo" id="g-{key}" data-g>{text}</section>'
         elif heads:                                     # a group with nothing to show has no place in the bar
             nav.append((key, names[key], heads))
-            text = (f'<details class="fold" id="g-{key}" open><summary>{names[key]}{f' <span class="note">{L.n(len(heads), "section")}</span>' if len(heads) > 1 else ""}</summary>'
+            text = (f'<details class="fold" id="g-{key}" data-g open><summary>{names[key]} <span class="note">{L.n(len(heads), "section")}</span></summary>'
                     f'{text}</details>')
         body.append(text)
     return _sec_head(page) + _nav(nav, L) + "".join(body) + NAV_JS + _sec_footer(page)
