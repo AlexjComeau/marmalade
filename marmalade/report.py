@@ -695,7 +695,10 @@ def _also_tile(m, L=EN):
 
 SITE_CHECKS = {"robots": "robots.txt", "bots": "CDN or firewall", "llms_txt": "llms.txt", "sitemap": "Sitemap", "renders": "Readable without JavaScript",
                "schema": "Structured data", "thin": "Pages with text of their own", "pricing": "Prices without JavaScript", "agent_docs": "Docs for coding agents",
-               "twins": "Markdown twins"}
+               "twins": "Markdown twins", "signals": "Signals against AI answers", "snippets": "Limits on quoting",
+               "indexable": "Pages kept out of the index", "identity": "Names who runs the site", "profiles": "Links to your other profiles",
+               "one_name": "One name everywhere", "description": "A description", "llms_full": "llms-full.txt",
+               "sitemap_named": "Sitemap named in robots.txt", "lastmod": "Dates in the sitemap"}
 
 
 class _Page:
@@ -1171,7 +1174,13 @@ def _sec_site(page):
     site = page.site
     h = []
     if site:
-        h.append(f'<h2 id="site">{L("Can the engines read your site?")}</h2><div class="card scroll"><table><tr><th>{L("Check")}</th><th>{L("Result")}</th><th></th></tr>')
+        from . import ready
+        scored = ready.score({r["key"]: (r["ok"], r["detail"]) for r in site})
+        h.append(f'<h2 id="site">{L("Can the engines read your site?")}</h2>')
+        if scored:
+            fixes = " " + L("<code>marmalade audit --kit DIR</code> writes a draft of each fix into one folder.") if scored["failed"] else ""
+            h.append(f'<p class="note"><b>{L("AI-readiness: {n} of 100", n=scored["score"])}</b>.{fixes}</p>')
+        h.append(f'<div class="card scroll"><table><tr><th>{L("Check")}</th><th>{L("Result")}</th><th></th></tr>')
         for r in site:
             h.append(f'<tr><td>{e(L(SITE_CHECKS.get(r["key"], r["key"])))}</td><td>{e(r["detail"])}</td><td>{f'<span class="chip good">{L("Fine")}</span>' if r["ok"] else f'<span class="chip bad">{L("Fix")}</span>'}</td></tr>')
         h.append("</table></div>")
