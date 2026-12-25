@@ -1,40 +1,104 @@
 # Contributing
 
-Issues and pull requests are welcome, small ones most of all.
+Issues and pull requests are welcome, small ones most of all. Not ready to write code?
+[Report a new AI bot](https://github.com/AlexjComeau/marmalade/issues/new?template=new-bot.yml) or pick a
+[good first issue](https://github.com/AlexjComeau/marmalade/labels/good%20first%20issue). Wrong or
+out-of-date docs are worth a pull request too.
 
-## Good first contributions
+## Add a question pack in ten minutes
 
-Each of these takes about ten minutes and needs little or no code. Most have a test that tells you when
-it is right.
+A pack is a TOML file of 20 buyer questions for one kind of business, which `init` copies into a new project.
 
-| What | Where | Check it with |
-| - | - | - |
-| A starter question pack for a kind of business not covered yet | a new file in `marmalade/packs/`, copied from `saas.toml` (20 questions, 5 topics, no brand names) | `python3 -m unittest tests.test_daily -k pack` |
-| An AI crawler or assistant that `marmalade traffic` does not recognise | one line in `BOTS` or `ASSISTANTS` in `marmalade/traffic.py`; if it reads robots.txt under its own name, add it to `AI_BOTS` in `marmalade/research.py` too | `python3 -m unittest tests.test_traffic` |
-| A server log format `marmalade traffic` cannot read | a few sample lines, with made-up addresses, in a new test in `tests/test_traffic.py`, then the reader change | `python3 -m unittest tests.test_traffic` |
-| Anything in the docs that is wrong, unclear or out of date | the page itself | read it on GitHub after you push |
+1. Copy `marmalade/packs/saas.toml` to a new file there. The file name is the pack's name.
+2. Fill in the header and rewrite the questions. This made-up pack is `moonbase.toml`, cut to its first question:
 
-Not ready to write code? [Report a new AI bot](https://github.com/AlexjComeau/marmalade/issues/new?template=new-bot.yml)
-and it will be added, or pick an issue labelled
-[good first issue](https://github.com/AlexjComeau/marmalade/labels/good%20first%20issue).
+```toml
+label = "Lunar greenhouse supplies"
+category_hint = "singular, for example: moon greenhouse supplier"
+example_category = "moon greenhouse supplier"
 
-## Adding a language to the report
+[[prompt]]
+text = "best {category} for a first dome"
+topic = "Small domes"
+intent = "shortlist"
+```
 
-The report's text lives in `marmalade/languages/`, one file per language, keyed by the English text. Copy
-`es.py` to the new two-letter code, translate every value and keep every `{field}` and `<code>` tag, then add
-the code to `LANGUAGES` in `marmalade/i18n.py` and its month names to `MONTHS` and `SHORT_MONTHS`.
-`python3 -m marmalade.i18n` lists what is still missing, and `tests/test_languages.py` renders a page in
-each language.
+Keep exactly 20 different questions across 5 topics, in lower case, with no brand names. `intent` is `problem`,
+`shortlist`, `choosing`, `versus` or `checking_you`. For local businesses, put `{city}` in the questions and add
+`example_city`.
 
-## Before you open a pull request
+3. Try it. Nothing here makes a paid call. Users pick a pack with `--example`:
 
-- Python 3.12 or newer, standard library only. A new dependency needs a strong reason.
-- Run `python3 scripts/verify.py` before you open a pull request. Add a test for what you change. It runs the tests (`python3 -m unittest discover -s tests`), the generated-file checks, ruff, pyright and a build of the wheel. Ruff and pyright run through `uvx`, so there is nothing to install; `--no-lint` skips them, and `--only tests`, `--only drift`, `--only lint` or `--only wheel` runs one group.
-- A new engine is one entry in `ENGINES`, a branch in `request` and `extract` in `marmalade/engines.py`,
-  and a reply shape in `tests/test_marmalade.py`.
-- Anything that spends money is tested with a stub, never a live call.
-- Keep real brands and real answers out of tests and the demo. Use made-up names.
-- `docs/commands.md` is generated: after changing a command, run
-  `python3 -c "from marmalade import cli; open('docs/commands.md', 'w', encoding='utf-8', newline='\n').write(cli.reference_markdown() + '\n')"`.
-- On Windows, type `py` (or `python`) wherever these commands say `python3`.
-- Agents working on the code: read `AGENTS.md` first.
+```sh
+python3 -m marmalade init --example list
+mkdir ../pack-try
+python3 -m marmalade -C ../pack-try init --example moonbase --category "moon greenhouse supplier" --no-agents
+```
+
+4. Run the pack test:
+
+```sh
+python3 -m unittest tests.test_daily.StarterPacks.test_every_pack_is_twenty_fair_questions
+```
+
+5. Regenerate `docs/commands.md`, which lists the pack names:
+
+```sh
+python3 -c "from marmalade import cli; open('docs/commands.md', 'w', encoding='utf-8', newline='\n').write(cli.reference_markdown() + '\n')"
+```
+
+## Other places to extend
+
+Most of these are tables and branches inside a module. There is no plugin system for them.
+
+**AI crawlers and log formats.** A crawler or assistant is one line in `BOTS` or `ASSISTANTS` in
+`marmalade/traffic.py`; if it reads robots.txt under its own name, add it to `AI_BOTS` in `research.py`. For a
+log format, put a few lines with made-up addresses in a test, then change the reader. Test:
+`tests/test_traffic.py`.
+
+**An engine** (`marmalade/engines.py`). Add a row to `ENGINES`, a branch in `request` and one in `_read`, which
+`extract` calls. Without its own branch, `request` sends Claude's payload. A coding agent on your machine also
+needs a row in `LOCAL`. Add a made-up reply to `test_extract_every_shape` in `tests/test_marmalade.py`, and a
+row to `docs/engines.md`. A good pull request says where the reply shape came from.
+
+**A site-audit check** (`marmalade/research.py` and `marmalade/ready.py`). Set `out["name"] = (ok, detail)` in
+`audit_site`, or in `ready.more` for a check that reads sampled pages, with `None` for "could not check". Give
+it a group, a label and a weight in `CHECKS` in `ready.py`: the weights make the score, so say in the pull
+request why yours is what it is. For a plan action, add entries to `TECH` and `TECH_SCORE`. Add the label to
+`SITE_CHECKS` in `report.py` with a translation in each language file. Test a passing and a failing site, as
+`tests/test_ready.py` does.
+
+**A host setup** for Markdown twins (`marmalade/twins.py`). Add the name to `HOSTS` and its instructions to
+`SETUP`. The names are typed a second time under `--host` in `cli.py`, which is awkward; then regenerate
+`docs/commands.md`. Test: `tests/test_twins.py`. A good pull request says what you tried on a real deploy.
+
+**A report language** (`marmalade/languages/`). Copy `es.py`, translate every value and keep each `{field}` and
+`<code>` tag. In `marmalade/i18n.py`, add the code to `LANGUAGES`, `MONTHS` and `SHORT_MONTHS`; date and number
+formats are branches in `Lang`, so adding a language takes more than one file. Add the code to `ALL` in
+`tests/test_languages.py`. `python3 -m marmalade.i18n` lists missing text.
+
+**An agent prompt or plugin command.** `marmalade/prompts/` and `plugin/commands/` hold identical copies, and
+the name goes in `PROJECT_PROMPTS` or `AGENCY_PROMPTS` in `mcp.py`. A new command also needs a hand-written
+version in `plugin-directory/commands/` that uses the command line. Run `python3 scripts/plugin_directory.py`
+after any change under `plugin/`. Tests: `tests/test_agent_surface.py` and `tests/test_plugin_directory.py`.
+
+## Ground rules
+
+- Python 3.12 or newer, standard library only.
+- Before a pull request, run the one check CI also uses:
+
+```sh
+python3 scripts/verify.py
+```
+
+  It runs the tests, checks the generated files, runs ruff and pyright, and builds and tries the wheel. Ruff
+  and pyright need `uvx` and are skipped without it.
+- Add a test for what you change. Tests touch no network and spend nothing: stub anything paid.
+- Use made-up brands on `.example` domains in tests and the demo.
+- A command is declared once, in `COMMANDS` in `marmalade/cli.py`. `docs/commands.md` is generated from it with
+  the command in step 5 above.
+- On Windows, type `py` or `python` for `python3`.
+
+[docs/architecture.md](docs/architecture.md) shows how the code fits together. Coding agents changing the code
+should read [AGENTS.md](AGENTS.md) first. Changing AGENTS.md itself? [evals/agent-onboarding](evals/agent-onboarding/README.md)
+is how its runbook is tested with fresh agents.

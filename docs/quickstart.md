@@ -1,182 +1,178 @@
 # Your first ten minutes
 
-This walks from nothing to a first real report. Through a coding agent you already have, it costs nothing beyond your plan; with a Treg key, the paid steps come to about 6 cents. Product words such as Treg, first look and the plan are explained where they first appear and in the [glossary](glossary.md).
+Four short paths: a [software company](#software-company), a [local business](#local-business), an
+[agency](#agency-with-clients) or an [open-source project](#open-source-project). Read the start, then yours.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="commands-dark.svg">
-  <img src="commands-light.svg" width="1100" alt="The five steps and their commands: set up, scan, read, fix, repeat.">
-</picture>
-
-No terminal? [The template](https://github.com/AlexjComeau/marmalade-template) sets Marmalade up from your browser and runs it every week on GitHub.
-
-## 1. Install and look at a made-up project (free)
+## Before you pick
 
 ```bash
-pipx install marmalade-ai
+pipx install marmalade-ai     # or: uv tool install marmalade-ai
+```
+
+Marmalade needs Python 3.12 or newer and installs nothing else
+([how to get pipx](https://pipx.pypa.io/stable/installation/), [Windows notes](troubleshooting.md#on-windows)).
+There is no Marmalade account. No terminal? [The template](https://github.com/AlexjComeau/marmalade-template)
+runs it from your browser, on GitHub.
+
+Marmalade asks AI engines one of three ways, and one project can mix them:
+
+1. **The coding agent you already have** (Claude Code, Codex or Gemini CLI, signed in). No key and no extra
+   bill: it uses your own plan. It answers from what its model knows, which can differ from the ChatGPT or
+   Gemini app, so the report keeps these answers apart.
+2. **A router key of your own**, such as OpenRouter, billed to you.
+3. **A [Treg](https://treg.to) key**, for the apps buyers use, such as ChatGPT, Perplexity and Google's AI
+   answers. You pay per answer. The key goes in `.env` or the hidden prompt, never into a chat with an AI.
+
+The demo, the site audit with its score and fix kit, `identity`, `llms-txt`, `twins` and reading or planning from
+stored answers are free.
+To see a finished report first:
+
+```bash
 marmalade demo --open
 ```
 
-Marmalade needs Python 3.12 or newer and installs nothing else. `pipx` puts a Python command-line tool
-in its own space ([how to get pipx](https://pipx.pypa.io/stable/installation/)); `pip install` with the
-same address inside a virtual environment works too.
-On Windows, see [the Windows notes](troubleshooting.md#on-windows).
+It makes a folder, `marmalade-demo`, with invented answers about a made-up CRM, and opens its report.
 
-To try the demo without installing Marmalade, use [uv](https://docs.astral.sh/uv/):
-`uvx --from marmalade-ai marmalade demo --open`. Or [open the demo report in your browser](https://alexjcomeau.github.io/marmalade/).
+## Software company
 
-The demo builds a fictional CRM brand with about two months of invented answers and opens its report.
-Nothing is fetched and no key is needed. It is the fastest way to see what you will get. The project
-lands in a new folder, `marmalade-demo`: `cd marmalade-demo`, then try `marmalade next` or `marmalade plan`.
-
-Then run the site audit on your own site, also free: `marmalade audit yoursite.com` shows whether AI bots can read it.
-
-## 2. Pick how Marmalade asks
-
-There is no Marmalade account. Marmalade asks AI engines one of three ways, and one project can mix them:
-
-- **Your coding agent, no key.** If Claude Code, Codex or Gemini CLI is on this machine and signed in,
-  Marmalade can ask through it, on the plan you already have. It answers from what its model knows, not as
-  the ChatGPT or Gemini app does, so the report keeps its answers apart. This is the quickest way to start.
-- **A Treg key, for the apps buyers use.** [Treg](https://treg.to) reaches ChatGPT, Gemini, Perplexity,
-  Google AI Mode and AI Overviews, Copilot and Claude under one key, and charges per call. Sign in at treg.to
-  and create an API key. You paste it into `marmalade start` in the next step, never into a chat with an AI.
-  On 26 November 2026 Treg gave a new verified account $1.00 of free credit, which covers this walk-through.
-- **Your router key.** An OpenRouter key, or any address that speaks the OpenAI chat format, asks any model
-  by API on your own bill.
-- **By hand, free.** `marmalade paste --engine chatgpt` writes this week's questions to
-  `paste-chatgpt-DATE.md`. Ask each one in the app, a new chat for each (logged out or a temporary chat is
-  best), paste the answer under it, then `marmalade paste --import paste-chatgpt-DATE.md`. The answers are
-  stored like a scan's and marked as pasted. The pack holds the same questions every week, so the trend
-  compares like with like. It works for ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode and AI Overviews.
-
-[Your own key](own-key.md) covers the coding agents and routers, and what an answer asked that way does and
-does not measure.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="no-key-dark.svg">
-    <img src="no-key-light.svg" width="1100" alt="marmalade start with no Treg key and Claude Code on the machine: it offers Claude Code, drafts 5 competitors and 25 questions with it, asks 10 questions on your own plan with no Treg cost, and writes your report.">
-  </picture>
-</p>
-
-## 3. Start your project and take a first look
-
-A first look is a small first scan: 10 questions on your coding agent, or on ChatGPT, Google AI Overviews and
-Perplexity for about 5 cents with a Treg key.
+For a team that sells software and wants to know who AI recommends instead.
 
 ```bash
-marmalade start yourdomain.com
+marmalade audit yoursite.com
 ```
 
-It goes through these steps and asks before each one that spends:
-
-1. **Makes a project folder,** `marmalade-yourdomain-com`, inside the folder you are in. If that folder is
-   empty, it uses it instead.
-2. **Finds how to ask.** With no key and a signed-in coding agent here, it offers the agent. Otherwise it asks
-   for your Treg key with the typing hidden, and saves it to `.env` in the project folder, which git leaves
-   out. `marmalade start yourdomain.com --engine claude_code` (or `codex`, `gemini_cli`) picks the agent
-   without asking.
-3. **Reads your home page** for the name and description, and asks before it drafts five competitors and about
-   25 questions a buyer might ask, in one call (under a cent through Treg, or on your agent's plan). It
-   writes two files:
-   - `marmalade.toml`: your brand, competitors, engines and questions. Each question is a `[[prompt]]` entry.
-   - `facts.md`: what is true about your product, so [Jev](glossary.md), the model that grades each answer, can check answers against it.
-
-   It also writes the settings that let Claude Code, Cursor and VS Code use Marmalade when you open the
-   folder, and an `AGENTS.md` for any agent.
-4. **Prices a first look** and asks before it runs it. Ten questions on three engines is 30 answers; on a
-   coding agent it is 10 answers and no Treg cost, and it takes a few minutes.
-5. **Writes the report and opens it,** after two free steps: a site audit that shows whether AI bots can read your
-   site, and a first plan.
-
-Say no at any question and nothing is spent. That is also the moment to edit `marmalade.toml`: answer no to
-the first look, change the questions, and run `marmalade start yourdomain.com` again. It picks up where it
-stopped. The report shows who was named, where you stand and what to do first.
-
-Every other command runs in the project folder, so `cd marmalade-yourdomain-com` first (or put
-`-C marmalade-yourdomain-com` before the command).
-
-**Read both files before the first look if you can.** The draft is a starting point. Delete questions
-nobody would ask, add the ones you hear from customers, and fix any competitor that is wrong.
-`marmalade add-competitor NAME --domain competitor.com` adds a competitor, and
-`marmalade add-prompt --from questions.csv` adds every question in a list you already keep, and
-`marmalade suggest --from calls.txt` hands sales call notes or support tickets to your agent to pull out more. `marmalade doctor` is the setup check: it looks over the project at any time and prices a full scan.
-
-With 30 answers the plan is short. A question needs at least three answers before it can earn a page
-action, so the list fills out after a full scan.
-
-### The same steps by hand
+In seconds: a score out of 100 and 20 checks of what AI bots can and cannot read on your site, with the command
+that drafts the fix under each one that fails.
 
 ```bash
-mkdir my-brand && cd my-brand
-echo "TREG_TOKEN=your-treg-key" > .env
-marmalade init --site yourdomain.com      # one call, under a cent: competitors and questions
-marmalade doctor                          # checks the setup and prices a first look
-marmalade scan --sample 10 --engines chatgpt,overview,perplexity   # the first look, about 5 cents
-marmalade audit                           # the site audit, free: can AI bots read your site?
-marmalade analyse                         # free: reads the answers and writes the plan
-marmalade report --open
+marmalade start yoursite.com --engine claude_code
 ```
 
-With a coding agent instead of a key, skip the `.env` line, run `marmalade init --site yourdomain.com --no-draft`,
-set `engines = ["claude_code"]` and `judge = false` in `marmalade.toml`, write your questions (`marmalade suggest`
-prints a brief for your agent), and run `marmalade scan --sample 10`. `marmalade start yourdomain.com --engine claude_code`
-does all of that for you.
+It reads your home page, drafts competitors and about 25 buyer questions, then asks 10 of them, with your yes
+before each step (`codex` and `gemini_cli` work too). Say no to stop and correct `marmalade.toml`, then run it
+again to carry on. With a Treg key instead, a first look on three apps is about 5 cents.
 
-No site yet, or you would rather not spend the cent? `marmalade init --example saas --category "help desk software"`
-starts you from a ready list of 20 questions. `marmalade init --example list` shows the kinds of business covered.
+```bash
+cd marmalade-yoursite-com     # skip this if you started in an empty folder
+marmalade next
+```
 
-Two optional extras. `marmalade volume` (one call, about a cent) shows how often people ask AI tools
-about each of your topics and each brand you track, and busier topics move their page actions up the
-plan. If you can get your server's access log, `marmalade traffic access.log` adds the AI bots that read
-your site and the visits that came from AI answers, for free: [traffic.md](traffic.md).
+The few things worth doing now, with the command for each.
 
-## 4. Read the report in this order
+**Your first result:** `marmalade-report.html` in your browser: how often AI named you, which competitor it named
+most, what to do first and every answer.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="report-guide-dark.png">
   <img src="report-guide-light.png" width="900" alt="The top of a report with numbered markers on the one-sentence summary, visibility, the first three actions, the change list, the trend and the leaderboard.">
 </picture>
 
-1. **The sentence at the top.** How often AI named you, and the competitor it named most.
-2. **Visibility.** The share of answers that name you. The band next to it is the noise band: treat a move
-   smaller than that as no change.
-3. **Do these first.** The top three actions from the plan.
-4. **Since the last scan.** Each answer you gained or lost, by question and engine.
-5. **The trend.** You against your three most-named competitors, one point per scan.
-6. **Leaderboard.** You against your competitors on the same questions.
+## Local business
 
-Further down: the **questions**, weakest first (open one to read what each engine said, with the brand
-names marked), and **the plan**, ranked actions that each come with instructions you can hand to your own AI agent.
-
-The report is saved as `marmalade-report.html` in the project folder, and `marmalade report --open` opens it again.
-
-## 5. Do the first action
+For a business that serves a town: a plumber, a dentist, a salon.
 
 ```bash
-marmalade next                 # the few things worth doing now, with the command for each
-marmalade brief ID             # a page brief: what the engines say, what they cite, an outline
-marmalade draft ID             # a first draft of that page from the brief and your facts, about 3 cents
-marmalade check draft.md --for ID   # the draft check: does the draft meet the brief?
+marmalade identity yoursite.com
 ```
 
-ID is the short code next to each action in `marmalade next` or `marmalade plan`, such as `wr_0e7dbfd7`.
-Its first letters are enough when no other action starts with them, so `wr_0e` works too.
-
-The whole loop, with examples: [next-steps.md](next-steps.md).
-
-When the work is live, mark it: `marmalade action ID --status shipped --url https://yourdomain.com/new-page`.
-After the next scans, `marmalade verify` tells you whether the answers moved.
-
-## 6. Keep it running
+Whether your site tells AI who you are, other sites found with your name, and markup to paste if yours is
+missing. Then, in a new folder:
 
 ```bash
-marmalade run                  # scan, analysis, report, and Slack, Discord or Teams if set up
-marmalade schedule             # put that on a timer and see the monthly cost
+marmalade init --example local --category plumber --city Austin
 ```
 
-A scan of 50 questions on six engines is about $1.12. Weekly is about $4.80 a month. A new project
-caps one scan at $2.00 (`max_cost` in `marmalade.toml`); `marmalade doctor` says when a scan will not fit.
-Daily reports in Slack, Discord or Teams: [slack.md](slack.md). Running it on GitHub with no machine of your own: [schedule.md](schedule.md).
+It writes `marmalade.toml` with 20 questions a neighbour might ask, plus `facts.md`. Put your name, domain and
+competitors in `marmalade.toml`, then ask ChatGPT yourself, free:
 
-At any point, plain `marmalade` in the project folder tells you where things stand and what to run next.
+```bash
+marmalade paste --engine chatgpt
+```
+
+It writes 10 questions to a file named after today's date. Ask each in a new chat, paste each answer under its
+question, then import the file:
+
+```bash
+marmalade paste --import paste-chatgpt-2026-12-24.md     # the file it named
+marmalade report --open
+```
+
+**Your first result:** how many of the 10 answers name you, and a report holding each one, as a customer saw it.
+
+## Agency with clients
+
+For an agency that tracks several brands and pitches new ones.
+
+```bash
+marmalade agency demo --open
+```
+
+A made-up agency with 8 clients, their reports, one pitch and HQ, the page that says which clients need you.
+Then make your own, in a new folder:
+
+```bash
+marmalade agency setup "Your Agency"
+```
+
+It asks for your brand and first clients, and nothing is spent without your yes.
+
+```bash
+marmalade agency pitch theirsite.com --engine claude_code
+```
+
+It says what it will ask on your plan and waits for your yes.
+
+**Your first result:** `pitches/theirsite-com/snapshot.html`, one page for the sales call: how often AI names the
+prospect, who it names instead and what to fix. [Agency Mode](agencies.md) has the rest.
+
+## Open-source project
+
+For a project with a website or docs site.
+
+```bash
+marmalade audit yoursite.com --kit fixes
+```
+
+The score, then a folder of drafts for what failed: `llms.txt` (a plain index of your key pages), the JSON-LD that
+says who runs the site, Markdown copies of your pages, and `CHECKLIST.md`, which says where each file goes as
+steps that end in one pull request. To write the Markdown copies on every build instead, in your site's repo,
+after a build into `dist`:
+
+```bash
+marmalade twins --from dist
+```
+
+A Markdown copy beside each page, for AI bots to read. Pages with almost no text before JavaScript runs are
+skipped and named.
+
+**Your first result:** a score for your site and `fixes/`, ready to become one pull request.
+
+To see whether AI names a developer tool, start in a new folder with the closest question pack. There is none for
+open-source projects in general, so cut what does not fit.
+
+```bash
+marmalade init --example devtool --category "log parser"
+```
+
+Put your name and domain in `marmalade.toml`, then:
+
+```bash
+marmalade scan --sample 10 --engines claude_code
+marmalade report --open
+```
+
+Ten questions go to Claude Code on your own plan, and the report says who it named. With no key the answers are
+not graded, and the scan says so. `scan` starts at once: with a paid key, add `--dry-run` first to see the price
+and ask nothing. `marmalade badge` then writes a README
+badge, and [the gate](gate.md) fails a pull request that makes your site worse for AI bots.
+
+## Where to go next
+
+In a project folder, plain `marmalade` says what to run next.
+
+- Do an action and check that it worked: [next steps](next-steps.md)
+- Coding agents and router keys: [your own key](own-key.md)
+- Run it weekly: [schedule](schedule.md), and post the report to [Slack, Discord or Teams](slack.md)
+- Your site: [identity](identity.md), [twins](twins.md), [server log traffic](traffic.md),
+  [Bing and Google exports](webmaster.md)
+- [Every command](commands.md), [glossary](glossary.md), [troubleshooting](troubleshooting.md)
