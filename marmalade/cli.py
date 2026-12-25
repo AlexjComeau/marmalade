@@ -72,10 +72,15 @@ def _doctor(cfg, conn):
                                                      else f"NOT FOUND. Install it or take {e} out of engines."))
     if d["niche"]:
         print(f"Niche: {' or '.join(d['niche'])}" + (" (found in your questions; set niche under [brand] to change it)." if d["niche_found"] else "."))
-    print(f"One scan asks {_answers(s_['answers'])}{f' ({cfg.repeats} per question)' if cfg.repeats > 1 else ''}, about ${s_['estimate']:.2f} through {s_['through']}.")
-    print(f"Weekly scans cost about ${s_['weekly_month']:.2f} a month, daily scans about ${s_['daily_month']:.2f}.")
-    print(f"Cap per scan: ${s_['cap']:.2f}." + (_raise_cap(s_["estimate"]) if s_["over_cap"] else ""))
-    print(f"A first look (`{d['first_look']['command']}`) = {_answers(d['first_look']['answers'])}, about ${d['first_look']['estimate']:.2f}.")
+    asks = f"One scan asks {_answers(s_['answers'])}{f' ({cfg.repeats} per question)' if cfg.repeats > 1 else ''}"
+    if engines.on_plan(cfg.engines, cfg.judge, cfg.router):
+        print(f"{asks}, on this machine and your own plan, with no Treg cost.")
+    else:
+        print(f"{asks}, about ${s_['estimate']:.2f} through {s_['through']}.")
+        print(f"Weekly scans cost about ${s_['weekly_month']:.2f} a month, daily scans about ${s_['daily_month']:.2f}.")
+        print(f"Cap per scan: ${s_['cap']:.2f}." + (_raise_cap(s_["estimate"]) if s_["over_cap"] else ""))
+    look_price = "with no Treg cost" if engines.on_plan(build.first_look(cfg), cfg.judge, cfg.router) else f"about ${d['first_look']['estimate']:.2f}"
+    print(f"A first look (`{d['first_look']['command']}`) = {_answers(d['first_look']['answers'])}, {look_price}.")
     print("TREG_TOKEN: " + ("set" + (f", team {d['treg_org']}" if d["treg_org"] else "") if d["treg_token"]
                             else "not needed for the demo." if demo.is_demo(cfg)
                             else "not set, and not needed to ask: none of your engines is asked through Treg." if not d["treg_needed"]
@@ -288,6 +293,8 @@ def _price(cfg, n, est, names=None, judge=False):
     if not n:
         return "Nothing new to ask: every one of these questions already has today's answer."
     local = _local_note(names or []) + _router_note(cfg, names or [])
+    if engines.on_plan(names or [], judge, cfg.router):
+        return f"Asking for {_answers(n)}, with no Treg cost." + local
     return f"Asking for {_answers(n)}, about {_usd(est)} through {_through(cfg, names or [], judge)} (cap ${cfg.max_cost:.2f})." + (_raise_cap(est) if est > cfg.max_cost else "") + local
 
 
@@ -695,7 +702,7 @@ def _start(args, db):
         return 0
     asked = len({job[0]["text"] for job in scan.planned(cfg, look, 10)})
     names = [engines.ENGINES[e]["label"] for e in look]
-    on_plan = not est and engines.local_engines(look) == list(look)      # coding agents only: nothing is billed
+    on_plan = engines.on_plan(look, cfg.judge, cfg.router)               # coding agents only: nothing is billed
     print(f"A first look asks {_plural(asked, 'question')} on {' and '.join(filter(None, [', '.join(names[:-1]), names[-1]]))}: {_answers(n)}, "
           + ("on this machine and your own plan, with no Treg cost." if on_plan else f"about {_usd(est)} through {_through(cfg, look, cfg.judge)}.{_router_note(cfg, look)}"))
     print(_asks_text(scan.asks(cfg, look, 10, conn=conn), cfg))
@@ -2142,8 +2149,10 @@ def _cmd_scan(ctx):
     n, est = scan.estimate(cfg, only, args.sample, args.repeats, judge=judge, conn=conn)
     if args.dry_run:
         a = scan.asks(cfg, only, args.sample, args.repeats, conn=conn)
+        price = ("with no Treg cost" if engines.on_plan(only or cfg.engines, judge, cfg.router)
+                 else f"about {_usd(est)} through {_through(cfg, only or cfg.engines, judge)} (cap ${cfg.max_cost:.2f})")
         _say(args, dict(a, answers=n, estimate=round(est, 4), cap=cfg.max_cost, over_cap=est > cfg.max_cost, asked=False),
-             f"Would ask for {_answers(n)}, about {_usd(est)} through {_through(cfg, only or cfg.engines, judge)} (cap ${cfg.max_cost:.2f}). Nothing was asked."
+             f"Would ask for {_answers(n)}, {price}. Nothing was asked."
              + _local_note(only or cfg.engines) + _router_note(cfg, only or cfg.engines)
              + (("\n" + _asks_text(a, cfg)) if n else ""))
         return 0
@@ -2171,6 +2180,12 @@ def _cmd_scan(ctx):
     return 0
 
 
+def _drop_placeholder(root):
+    """The first real question replaces the template's made-up one, so no scan asks it."""
+    if config.drop_placeholder(root):
+        print("Removed the template's placeholder question.")
+
+
 def _cmd_add_prompt(ctx):
     """`marmalade add-prompt`."""
     args, root = ctx.args, ctx.root
@@ -2182,10 +2197,14 @@ def _cmd_add_prompt(ctx):
                                             country=args.country, language=args.language)
         print(f"Now tracking {_plural(added, 'new question')} from {args.from_file}." + (f" {_plural(len(skipped), 'question')} skipped (blank, too long or already tracked)." if skipped else ""))
         if added:
+            _drop_placeholder(root)
+        if added:
             print("Next: `marmalade doctor` to see what a scan of them costs.")
         return 0
     added = config.add_prompt(root, args.text, args.topic, args.persona, args.intent, args.audience, country=args.country, language=args.language)
     print(f"Now tracking: {args.text}" + (f" (asked in {args.country.upper()})" if args.country else "") if added else "Already tracked, nothing added.")
+    if added:
+        _drop_placeholder(root)
     return 0
 
 

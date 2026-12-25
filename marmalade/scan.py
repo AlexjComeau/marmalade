@@ -74,6 +74,8 @@ def estimate(cfg, only=None, n=None, repeats=None, judge=None, conn=None, today=
         done = _done(conn, (today or datetime.date.today()).isoformat())
         jobs = [j for j in jobs if _key(j) not in done]
     graded = cfg.judge if judge is None else judge
+    if engines.on_plan(list(dict.fromkeys(e for _, e, _ in jobs)), graded, cfg.router):
+        graded = False                                  # no key to grade with: these go on ungraded and cost nothing
     return len(jobs), sum(job_cost(cfg, e, graded) for _, e, _ in jobs)
 
 
