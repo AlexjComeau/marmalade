@@ -26,10 +26,24 @@ def write_report(cfg, conn, days, is_demo=False):
     m = metrics.compute(conn, cfg, days)
     site = config.rows(conn, "select * from site order by ok, key")
     path = Path(cfg.root) / REPORT
+    from . import workbench
     from .agency import workspace  # a client folder inside an agency workspace carries the agency's brand
+    brand = workspace.brand_for(cfg.root)
     config.write_private(path, report.render(m, research.plan(conn), site, demo=is_demo, title=cfg.report_title, lang=cfg.report_language,
-                                             brand=workspace.brand_for(cfg.root)))
+                                             brand=brand, letter_for=None if brand else plan_letter(cfg, conn), made=workbench.made(cfg.root)))
     return path, m
+
+
+def plan_letter(cfg, conn):
+    """The email on a "Get listed" card of the report -> a function of the action. The report is written without
+    fetching anything, so the email comes from the stored answers alone and says to check the page first;
+    `marmalade draft ID` reads the page and writes the fuller one."""
+    from . import letters
+
+    def letter(action):
+        d = letters.for_action(conn, cfg, action, get=lambda url: (0, ""))
+        return d and {**d, "to": d["to"] or "the page's author (check first that the page does not already name you)"}
+    return letter
 
 
 def report_card(cfg, conn, days, path, m):
