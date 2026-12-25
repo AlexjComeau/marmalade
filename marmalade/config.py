@@ -354,6 +354,17 @@ def _section(p):
     return f"/{p}" if p else ""
 
 
+def site_parts(raw):
+    """A site as typed -> (host, "/folder" or "", is it a project page). A folder is kept, with its capitals, when it is
+    typed with a slash at its end (pages.example/tracker/) or the host serves project pages (name.github.io/project),
+    where the host's own root belongs to someone else."""
+    parts = urllib.parse.urlsplit(raw if "//" in raw else "//" + raw)
+    first = parts.path.strip("/").split("/")[0]
+    project = (parts.hostname or "").endswith((".github.io", ".gitlab.io")) and bool(first) and "." not in first
+    folder = bool(first) and (parts.path.endswith("/") or project)
+    return parts.hostname or "", ("/" + (parts.path if parts.path.endswith("/") else first).strip("/")) if folder else "", project
+
+
 def _dom(d):
     """A site as someone typed it -> the bare host: no scheme, path, port or www."""
     d = d.lower().strip().removeprefix("https://").removeprefix("http://")

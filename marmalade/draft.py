@@ -49,10 +49,16 @@ def site_label(domain):
 
 
 def read_site(domain, get=None):
-    """-> {"domain", "name", "description", "ok"} from the home page. Never raises: a dead site gives a guess."""
+    """-> {"domain", "path", "name", "description", "ok"} from the home page. Never raises: a dead site gives a guess.
+    A project page (name.github.io/project) is read where it lives, and "path" is its folder ("" for a whole site)."""
+    try:
+        _, section, project = config.site_parts(str(domain).strip())
+    except ValueError:
+        section, project = "", False
+    section = section if project else ""
     domain = config._dom(domain).split("/")[0]
-    status, page = (get or research._get)(f"https://{domain}/")
-    label = site_label(domain)
+    status, page = (get or research._get)(f"https://{domain}{section}/")
+    label = section.strip("/").split("/")[-1] if section else site_label(domain)
     title = html.unescape(re.sub(r"\s+", " ", (re.search(r"(?is)<title[^>]*>(.*?)</title>", page) or [None, ""])[1])).strip()
     parts = [p.strip() for p in re.split("\\s+[|\\-\\u2013\\u2014\\u00b7:\\u2022]\\s+", title) if p.strip()]
     squash = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
@@ -64,7 +70,7 @@ def read_site(domain, get=None):
     if not desc:
         desc = next((p for p in parts if p != name), "")
     country, language = market(page, domain)
-    return {"domain": domain, "name": name[:60], "description": re.sub(r"\s+", " ", desc)[:300], "ok": status == 200,
+    return {"domain": domain, "path": section, "name": name[:60], "description": re.sub(r"\s+", " ", desc)[:300], "ok": status == 200,
             "country": country, "language": language}
 
 
@@ -230,6 +236,8 @@ def write_project(root, site, drafted=None, engines_=None):
     head, rest = config.TEMPLATE.split("[[competitor]]", 1)
     scan_on = rest[rest.index("[scan]"):rest.index("[[prompt]]")]
     out = head.replace('name = "Your Product"', f"name = {q(site['name'])}").replace('domain = "example.com"', f"domain = {q(site['domain'])}")
+    if site.get("path"):                        # a project page: only its own folder is yours
+        out = re.sub(r'(?m)^# path = "/your-product" .*$', f"path = {q(site['path'])}        # the part of the site that is yours: citations count under it alone", out, count=1)
     if (drafted or {}).get("niche"):
         out = out.replace("niche = []", "niche = [" + ", ".join(q(n) for n in drafted["niche"]) + "]", 1)
     if rivals:

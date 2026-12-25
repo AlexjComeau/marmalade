@@ -45,7 +45,10 @@ def _status(cfg, conn):
     if not last:
         print("No scan yet.")
         missing = d.get("keys_missing") or []
+        look = d.get("first_look") or {}
         print("Next: `marmalade start` prices a first look and asks before it spends anything." if not missing
+              else f"Next: `{look['command']}` asks up to ten of your questions on {look['on'][0]} here, on your own plan, with no key. A Treg key (https://treg.to) adds "
+                   "the apps your buyers use: `marmalade start` in your own terminal sets it up." if missing[0] == "TREG_TOKEN" and look.get("free")
               else "Next: run `marmalade start` in your own terminal to add your Treg key (from https://treg.to)." if missing[0] == "TREG_TOKEN"
               else f"Next: put {missing[0]}=... in .env here. It is the key for the router your {engines.ROUTER}MODEL engines are asked through.")
         return
@@ -84,6 +87,8 @@ def _doctor(cfg, conn):
     print("TREG_TOKEN: " + ("set" + (f", team {d['treg_org']}" if d["treg_org"] else "") if d["treg_token"]
                             else "not needed for the demo." if demo.is_demo(cfg)
                             else "not set, and not needed to ask: none of your engines is asked through Treg." if not d["treg_needed"]
+                            else f"not set. A first look runs on {d['first_look']['on'][0]} here without one. For the apps your buyers use, create a key at "
+                                 "https://treg.to and put TREG_TOKEN=... in a .env file in this folder." if d["first_look"].get("free")
                             else "NOT SET. Create a key at https://treg.to and put TREG_TOKEN=... in a .env file in this folder."))
     r = d["router"]
     if r:
@@ -542,7 +547,8 @@ def _start(args, db):
     """`marmalade start SITE`: steps 2 and 3 in one guided run, and run again it picks up where it stopped.
     At a terminal it asks before each paid call. Run by an agent or a script it never spends: it does
     what is free and prints the next command, with its price, for the person to agree to."""
-    site = config._dom(_site_arg(args.site, "start")) if args.site else None     # the project tracks the site without www.
+    typed = _site_arg(args.site, "start") if args.site else None                 # a project page keeps its folder: name.github.io/project
+    site = config._dom(typed) if typed else None                                 # the project tracks the site without www.
     folder = _start_folder(args, site)
     here = str(folder) == "."
     shown = "this folder" if here else f"{folder.as_posix()}/"
@@ -648,7 +654,7 @@ def _start(args, db):
                       f"Or for free: add --no-draft and write them yourself (`{pre} suggest` prints a brief for your agent).\n"
                       f"Then run `{again}` again for step 3.")
             return 0
-        page = _read_home(site)
+        page = _read_home(typed or site)
         how = (f"{engines.ENGINES[agent]['label']} writes it on this machine, on your own plan, in a minute or two." if agent
                else "One Perplexity call through Treg, under a cent.")
         if not _yes(f"Draft {what}, from your home page? {how}"):
@@ -681,7 +687,7 @@ def _start(args, db):
                   f"That is one paid call, under a cent. Or add them yourself: `{pre} add-competitor \"NAME\" --domain THEIR-SITE`. "
                   "Without competitors, the first report still lists who else the answers name.")
         elif _yes("\nYou track no competitors yet. Draft up to 8 from your home page? One Perplexity call through Treg, under a cent. Your questions stay as they are."):
-            drafted, cost = _draft_now(_read_home(site), env, again, from_shell)
+            drafted, cost = _draft_now(_read_home(typed or site), env, again, from_shell)
             if drafted is None:
                 return cost
             r = draft.fill(folder, drafted, questions=False)[0]
@@ -741,8 +747,9 @@ def _own_route():
 def _read_home(site):
     """Read the home page for a draft, and say what was read."""
     page = draft.read_site(site)
-    print("\n" + (f"Read {page['domain']}: {page['name']}" + (f" - {page['description'][:110]}" if page["description"] else "") if page["ok"]
-                  else f"Could not read {page['domain']} from here. Using the name {page['name']}; fix it later in {config.CONFIG} if it is wrong."))
+    where = page["domain"] + page.get("path", "")
+    print("\n" + (f"Read {where}: {page['name']}" + (f" - {page['description'][:110]}" if page["description"] else "") if page["ok"]
+                  else f"Could not read {where} from here. Using the name {page['name']}; fix it later in {config.CONFIG} if it is wrong."))
     _say_market(page)
     return page
 
@@ -1372,8 +1379,9 @@ def _cmd_init(ctx):
         if (Path(root) / config.CONFIG).exists():
             return _fill_in(args, root, db)
         site = draft.read_site(args.site)
-        print(f"Read {site['domain']}: {site['name']}" + (f" - {site['description'][:110]}" if site["description"] else "") if site["ok"]
-              else f"Could not read {site['domain']}. Using the name {site['name']}; edit it in {config.CONFIG}.")
+        where = site["domain"] + site.get("path", "")
+        print(f"Read {where}: {site['name']}" + (f" - {site['description'][:110]}" if site["description"] else "") if site["ok"]
+              else f"Could not read {where}. Using the name {site['name']}; edit it in {config.CONFIG}.")
         _say_market(site)
         drafted = None
         if args.no_draft or not os.environ.get("TREG_TOKEN"):
@@ -1493,7 +1501,7 @@ def _cmd_audit(ctx):
         in_project = (Path(root) / config.CONFIG).exists()
         _say(args, {"site": site, "score": ready.score(res), "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
                     "kit": _kit(args, site, res), **_ready_badge(args, res)},
-             _audit_text(site, res, project=in_project) + _kit_text(args) + _ready_badge(args, res, said=True))
+             _audit_text(site, res, project=in_project, kit=bool(args.kit)) + _kit_text(args) + _ready_badge(args, res, said=True))
         return 0
     if not cfg.brand.domain:
         raise SystemExit("Set [brand] domain in marmalade.toml first.")
@@ -1507,7 +1515,7 @@ def _cmd_audit(ctx):
     _say(args, {"site": cfg.brand.domain, "score": ready.score(res), "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
                 "dead_pages": pages("dead"), "noindex_pages": pages("noindex"), "canonical_pages": pages("canonical"),
                 "kit": _kit(args, cfg.brand.domain, res, conn), **_ready_badge(args, res)},
-         _audit_text(cfg.brand.domain, res, project=True) + ("\n" + lines if lines else "") + _kit_text(args) + _ready_badge(args, res, said=True))
+         _audit_text(cfg.brand.domain, res, project=True, kit=bool(args.kit)) + ("\n" + lines if lines else "") + _kit_text(args) + _ready_badge(args, res, said=True))
     return 0
 
 
@@ -2038,8 +2046,8 @@ def _draft_email(args, root, cfg, conn):
         raise SystemExit(f"No email to draft for {args.id}: the page already names {cfg.brand.name}, or it is a video, a thread, a social "
                          f"page, a review site or a reference site, where there is no author to ask. `marmalade action {args.id}` shows what to do there.")
     if not made and args.email:
-        raise SystemExit(f"No email to draft for {args.id}. A correction is written only when a graded answer gives the wrong sentence to quote "
-                         f"and a page it cites, not yours or a competitor's, could be read and names {cfg.brand.name}. Other actions have no email.")
+        raise SystemExit(f"No email to draft for {args.id}. A correction email needs two things: a graded answer with the wrong sentence to "
+                         f"quote, and a cited page, not yours or a competitor's, that could be read and names {cfg.brand.name}.")
     if not made:
         raise SystemExit(f"Action {args.id} is not a page, so there is nothing to draft. `marmalade action {args.id}` shows what to do.")
     text = "\n\n---\n\n".join(letters.text(d) for d in made)

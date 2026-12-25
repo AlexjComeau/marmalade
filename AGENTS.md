@@ -82,8 +82,8 @@ checklist names the right folders, and open that pull request only when they ask
 marmalade identity yoursite.com --out identity.html
 ```
 
-Five lines (structured data, other profiles, one name, description, sites with your name), then the JSON-LD to
-paste into the home page's `<head>`, which `--out` also saves. It is the same draft the kit wrote as
+Four lines (structured data, other profiles, one name, description), a fifth when another site shares your name,
+then the JSON-LD to paste into the home page's `<head>`, which `--out` also saves. It is the same draft the kit wrote as
 `fixes/identity.html`; this command adds the sites that share the name. The draft comes from the home page
 alone, so check three things before you hand it over:
 
@@ -143,9 +143,9 @@ It reads the home page and writes `marmalade.toml`, `facts.md`, an `AGENTS.md` f
 for Claude Code, Cursor and VS Code (`--no-agents` leaves the settings out). It says "No paid call was made."
 Then:
 
-1. Open `marmalade.toml`. Check `name` and `domain`. For a site on a path, `init` reads the host alone and says
-   "Could not read user.github.io. Using the name Github": the site is fine. Write the name yourself and set
-   `path = "/project"` under `[brand]`.
+1. Open `marmalade.toml`. Check `name` and `domain`. A project page typed as `user.github.io/project` is read where
+   it lives and gets `path = "/project"` under `[brand]`. For any other site that is one folder of a bigger one, set
+   `path` yourself.
 2. Read `facts.md` and correct it from the site. Add no price or feature the site does not state.
 3. Run `marmalade suggest`. It prints the brief for drafting up to five competitors and about 25 questions:
    five topics, five wordings each, none naming the brand or a competitor. Draft them from what the site
