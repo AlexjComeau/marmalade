@@ -448,4 +448,5 @@ TABLE = {
     "Add --engine with a coding agent on this machine ({agents}) and it is written on your own subscription. Without it, one Claude call through Treg, about {cost}, and it asks before the call.": "Añade --engine con un agente de código de este equipo ({agents}) y se escribe con tu propia suscripción. Sin eso, es una llamada a Claude a través de Treg, unos {cost}, y pide confirmación antes de hacerla.",
     "{actions}, highest impact first. Open one for the instructions to hand to your agent.": "{actions}, de mayor a menor impacto. Abre una para ver las instrucciones que darle a tu agente.",
     "Copy": "Copiar",
+    "Close": "Cerrar",
 }

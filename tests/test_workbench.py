@@ -78,8 +78,10 @@ class Commands(unittest.TestCase):
         self.assertEqual(self.run_lines(fix)[-1], "marmalade action fi_1 --status shipped")
         for other in (LISTING, dict(LISTING, status="pitched"), SETUP, action("th_1", "thread", target="https://forum.example/t?id=7")):
             self.assertEqual(self.run_lines(other), [f"marmalade action {other['id']} --status shipped"])      # a page answers cite already is never named
+        correction = action("fi_2", "fix")                         # "Correct what AI says about you": a fix with no page of its own
+        self.assertEqual(self.run_lines(correction)[-1], "marmalade action fi_2 --status shipped")
         self.assertTrue(workbench.takes_address(action()))
-        self.assertFalse(workbench.takes_address(fix))
+        self.assertFalse(workbench.takes_address(fix) or workbench.takes_address(correction))
 
     def test_an_id_with_shell_characters_is_quoted(self):
         self.assertEqual(self.run_lines(action("a; rm -rf x"))[0], "marmalade brief 'a; rm -rf x'")
@@ -116,6 +118,7 @@ class Cards(unittest.TestCase):
         self.assertEqual(page.count(workbench.draft_note()), 1)
         self.assertLess(page.index(workbench.draft_note()), page.index('<ol class="wb">'))
         self.assertNotIn("Treg", workbench.html([LISTING, SETUP]))                       # no draft on the plan: nothing to price
+        self.assertNotIn("Treg", workbench.html([action()], token="t0ken"))              # the app says it once, in its box at the top
 
     def test_a_report_for_an_agencys_client_has_no_commands_and_no_prices(self):
         page = workbench.html([action(), LISTING] + [action(f"wr_{i}") for i in range(workbench.SHOWN)], terminal=False)

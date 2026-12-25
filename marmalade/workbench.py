@@ -89,10 +89,10 @@ def is_page(a):
 
 
 def takes_address(a):
-    """Does marking this action shipped take the address of a page? Only for a new page. A page being fixed, a
-    roundup or a thread is cited in answers already, and `verify` reads citations of the shipped page as the work's
-    doing, so naming one would call the work proven on day one."""
-    return is_page(a) and not a["target"]
+    """Does marking this action shipped take the address of a page? Only for a page still to be written. A page being
+    fixed or corrected, a roundup or a thread is cited in answers already, and `verify` reads citations of the shipped
+    page as the work's doing, so naming one would call the work proven on day one."""
+    return a["kind"] == "write" and is_page(a) and not a["target"]
 
 
 def status_label(status, L=EN):
@@ -238,13 +238,14 @@ def html(actions, L=EN, letter_for=None, made=None, token=None, terminal=True):
     """The plan's cards under their filters -> HTML, or "" with no actions. `letter_for` is a function that takes an
     action and returns a drafted email as {"subject", "body", "to"}, or None; a card with one offers it to copy.
     `made` is what `made(root)` found, so a brief or a draft that exists is marked done. `token` is set when
-    `marmalade ui` serves the page: each card then has buttons that post its new status back. `terminal` false leaves
-    out the commands and what a draft costs, for a report an agency hands to its client."""
+    `marmalade ui` serves the page: each card then has buttons that post its new status back, and the page says what
+    a draft costs in its own box. `terminal` false leaves out the commands and that cost, for a report an agency hands
+    to its client."""
     shown = actions[:SHOWN]
     if not shown:
         return ""
     cards = "".join(_card(n, a, L, letter_for(a) if letter_for else None, made, token, terminal) for n, a in enumerate(shown, 1))
-    drafts = terminal and any(command.startswith("marmalade draft ") for a in shown for _, command in commands(a, L, made))
+    drafts = terminal and not token and any(command.startswith("marmalade draft ") for a in shown for _, command in commands(a, L, made))
     cost = f'<p class="note"><code>marmalade draft</code> {e(draft_note(L))}</p>' if drafts else ""
     more = (f'<p class="note" style="margin-top:10px">{L("And {n} more. <code>marmalade plan</code> lists every action.", n=len(actions) - SHOWN)}</p>'
             if terminal and len(actions) > SHOWN else "")

@@ -93,7 +93,7 @@ a{color:inherit}footer{margin-top:48px;color:var(--muted);font-size:13px}.wrap{w
 mark{background:var(--good-bg);color:var(--good);border-radius:3px;padding:0 2px}mark.lost{background:var(--bad-bg);color:var(--bad)}mark.rival{background:var(--chip);color:var(--ink)}
 .mark text{pointer-events:none}@media print{.proof{grid-template-columns:1fr 1fr}}
 .toc{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:2px;margin:0 -16px 20px;padding:0 16px;background:var(--page);border-bottom:1px solid var(--grid);font-size:13px}
-.toc a{color:var(--ink2);text-decoration:none}.toc a:hover{color:var(--ink)}.toc-row{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(to right,transparent,#000 10px,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(to right,transparent,#000 10px,#000 calc(100% - 20px),transparent)}.toc-row::-webkit-scrollbar{display:none}
+.toc a{color:var(--ink2);text-decoration:none}.toc a:hover{color:var(--ink)}.toc-row{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 20px),transparent)}.toc-row.cut{-webkit-mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 20px),transparent)}.toc-row::-webkit-scrollbar{display:none}
 .toc-row a{padding:12px 10px;white-space:nowrap}.toc-row a[aria-current]{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
 .toc a:focus-visible,.toc summary:focus-visible,.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px}
 .toc-all{margin:0}.toc-all>summary,.fold>summary{list-style:none}.toc-all>summary::-webkit-details-marker,.fold>summary::-webkit-details-marker{display:none}
@@ -1326,7 +1326,8 @@ def _nav(groups, L):
 
 # Vanilla, inline, no network. A link to something inside a folded group opens the group first. The Contents list closes
 # on a pick, on Escape and on a click elsewhere. The bar marks the group on screen, and the last one once the page is at
-# its end (a short last group never reaches the top). Printing opens every group.
+# its end (a short last group never reaches the top). Printing opens every group. Once the row of groups has scrolled
+# sideways on a phone, its left edge fades, so a label cut in half does not read as a word.
 NAV_JS = """<script>(function(){var d=document,nav=d.querySelector('.toc');if(!nav)return;var all=nav.querySelector('.toc-all'),row=nav.querySelector('.toc-row'),
 links=[].slice.call(row.querySelectorAll('a')),groups=[].slice.call(d.querySelectorAll('[data-g]')),cur;
 function open(id){var t=id&&d.getElementById(id),f=t&&t.closest('details.fold');if(f)f.open=true}
@@ -1338,6 +1339,7 @@ window.addEventListener('beforeprint',function(){groups.forEach(function(g){g.op
 function spy(){var y=nav.getBoundingClientRect().bottom+24,now=links[0],root=d.documentElement;groups.forEach(function(g,i){if(g.getBoundingClientRect().top<=y)now=links[i+1]});
 if(groups.length&&window.innerHeight+window.scrollY>=root.scrollHeight-2)now=links[links.length-1];
 if(now===cur)return;if(cur)cur.removeAttribute('aria-current');cur=now;cur.setAttribute('aria-current','true');row.scrollLeft=Math.max(0,cur.offsetLeft-row.offsetLeft)}
+row.addEventListener('scroll',function(){row.classList.toggle('cut',row.scrollLeft>2)},{passive:true});
 window.addEventListener('scroll',spy,{passive:true});window.addEventListener('resize',spy);spy()})();</script>"""
 
 
