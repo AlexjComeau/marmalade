@@ -3,8 +3,10 @@
 `marmalade gate` runs the free site audit and holds it against a baseline file kept in your repo. It stops (exit 2)
 only on what got worse:
 
-- a check that passed in the baseline and fails now: robots.txt, the CDN or firewall, llms.txt, the sitemap, text
-  without JavaScript, structured data, pages with their own text, docs for coding agents;
+- a check of the site audit that passed in the baseline and fails now. That is any of its 20 checks
+  ([audit.md](audit.md)): robots.txt, the CDN or firewall, noindex, limits on quoting, text without JavaScript, who the
+  site says runs it, llms.txt, Markdown twins, the sitemap and the rest. A baseline saved by an older version holds
+  fewer checks, and a check it never saw stops nothing: save a new one to cover them all;
 - in a project with stored answers, visibility over the last 30 days that fell by more than the noise band, or more
   answers that contradict `facts.md`.
 
