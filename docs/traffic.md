@@ -76,6 +76,32 @@ across two files is counted whole when both are in the same command, which `acce
 Server logs are often readable only by root. Run the command with `sudo`, or copy the files somewhere you
 can read them first.
 
+## No server logs? Use your analytics export
+
+Many hosted sites give no access logs. Your analytics still knows which visits came from an AI assistant, so download
+its sources or referrers report as CSV and pass that file:
+
+```bash
+marmalade traffic sources.csv
+```
+
+```
+15 visitors from AI assistants (sources.csv).
+
+By assistant:
+        12  ChatGPT
+         3  Perplexity
+```
+
+It reads the exports of Google Analytics 4 (Traffic acquisition, or any report with "Session source / medium"),
+Plausible (`sources.csv` or `referrers.csv`), Fathom, Matomo and Simple Analytics, and any other CSV with a source or
+referrer column beside a count of visits. A file is told by its columns, so the name does not matter. When the export
+has landing pages, the top ones are listed.
+
+An export is read and added up on the spot. Nothing from it is stored, so it does not appear in the report, and it
+says nothing about bots: analytics counts people. Plausible's two files describe the same visitors, so pass one of
+them. Visits that arrive with no referrer are in no export, so the real number is higher than any tool shows.
+
 ## Visits that reach a goal
 
 List the pages that mean a visit paid off, a finished signup or a booked call, in `marmalade.toml`:

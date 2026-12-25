@@ -9,7 +9,7 @@ import shlex
 import urllib.parse
 from pathlib import Path
 
-from . import build, config, connect, demand, engines, metrics, notify, report, research, scan
+from . import build, config, connect, demand, engines, metrics, notify, ready, report, research, scan
 
 REPORT = "marmalade-report.html"
 DOCS = "https://github.com/AlexjComeau/marmalade/blob/main/docs/"      # the guides are not installed with the package
@@ -161,41 +161,55 @@ def doctor_data(cfg, conn):
             "volume_checked": d["checked"] if d else None, "agents_connected": agents, "notes": notes}
 
 
-AUDIT_LABELS = {"robots": "robots.txt", "bots": "CDN or firewall", "llms_txt": "llms.txt", "sitemap": "sitemap",
-                "renders": "text without JavaScript", "schema": "structured data", "thin": "pages with their own text",
-                "pricing": "prices without JavaScript", "agent_docs": "docs for coding agents", "twins": "Markdown twins"}
+AUDIT_LABELS = ready.LABELS
 
 
 def audit_text(site, res, project):
-    """The site audit as a few plain lines: each check, and for each one that fails, what to do."""
+    """The site audit as plain lines: the readiness score, then each group of checks, and beside each failure what to do
+    and the command that drafts the fix when there is one."""
     step2 = ("" if project else f"\n\nThis check is free. Step 2 of 3: see which brands ChatGPT, Perplexity and Google's AI answers "
                                 f"name when your buyers ask. `marmalade start {site}` sets it up and asks before it spends anything.")
     if res and all(ok is None for ok, _ in res.values()):    # turned away or down: say so once, judge nothing
         why = "; ".join(sorted({d.removeprefix("could not check: ") for _, d in res.values()}))
         return (f"Could not check {site}: {why}.\nThe site turned this check away or did not answer, so nothing was judged. "
                 "Some sites refuse every automated request; others let it through later." + step2)
-    out = [f"Can AI bots read {site}?", ""]
-    for key, (ok, detail) in sorted(res.items(), key=lambda kv: (kv[1][0] is not False, list(AUDIT_LABELS).index(kv[0]) if kv[0] in AUDIT_LABELS else 99)):
-        out.append(f"  {'SKIP' if ok is None else 'ok  ' if ok else 'FIX '}  {AUDIT_LABELS.get(key, key):<25} {detail}")
-        if ok is False and key in research.TECH:
-            out.append(f"        {'':<25} -> {research.TECH[key][0]}")
+    s = ready.score(res)
+    out = [f"Can AI bots read {site}?"] + ([f"AI-readiness: {s['score']} of 100"] if s else [])
+    for title, rows in ready.groups(res) + [("Other checks", [(k, ok, d) for k, (ok, d) in res.items() if k not in ready.CHECKS])]:
+        if not rows:
+            continue
+        out += ["", title]
+        for key, ok, detail in rows:
+            out.append(f"  {'SKIP' if ok is None else 'ok  ' if ok else 'FIX '}  {AUDIT_LABELS.get(key, key):<30} {detail}")
+            if ok is False:
+                what, command = ready.title(key), ready.fix(key, site)
+                if what or command:
+                    out.append(f"        {'':<30} -> " + (f"{what}: `{command}`" if what and command else what or f"`{command}`"))
     fixes, skipped = (sum(1 for ok, _ in res.values() if ok is v) for v in (False, None))
     note = f" {skipped} could not be checked." if skipped else ""
     out += ["", (f"{fixes} to fix.{note}" if fixes else f"Nothing to fix in what was checked.{note}" if skipped
                  else "Nothing to fix: AI bots can read the site.")]
+    if s and s["capped_by"]:
+        out.append(f"The score is held at {s['score']} until \"{AUDIT_LABELS[s['capped_by']]}\" is fixed: nothing else helps before that.")
+    if fixes:
+        out.append(f"`marmalade audit {ready.typed(site)} --kit DIR` writes every fix it can draft into one folder.")
     return "\n".join(out) + step2
 
 
 def site_arg(raw, cmd):
     """A site as typed (https://www.Site.com/page?x) -> its host with www. kept, or stop. Public sites only. For `audit`,
     `llms-txt` and `identity`, a folder typed after the host with a slash at its end is kept (pages.example/tracker/), so the check
-    reads the site where it lives; a pasted page address (site.com/pricing?ref=1) still means the site."""
+    reads the site where it lives; a pasted page address (site.com/pricing?ref=1) still means the site. A project page on
+    github.io or gitlab.io (name.github.io/project) is kept with or without the slash."""
     raw = (raw or "").strip()
-    free = cmd in ("audit", "llms-txt", "gate", "identity", "twins")     # the commands that need no project
+    free = cmd in ("audit", "llms-txt", "gate", "identity", "twins", "robots", "indexnow")     # the commands that need no project
     try:                                        # the host exactly as typed (www. kept), without a query, port or login
         parts = urllib.parse.urlsplit(raw if "//" in raw else "//" + raw)
-        folder = free and parts.path.endswith("/") and bool(parts.path.strip("/"))
-        site, section = parts.hostname or "", config._section(parts.path) if folder else ""
+        first = parts.path.strip("/").split("/")[0]
+        # a project page (name.github.io/project) is a site in a folder however it is typed: its host's root is someone else's
+        project = (parts.hostname or "").endswith((".github.io", ".gitlab.io")) and bool(first) and "." not in first
+        folder = free and bool(first) and (parts.path.endswith("/") or project)
+        site, section = parts.hostname or "", config._section(parts.path if parts.path.endswith("/") else f"/{first}/") if folder else ""
     except ValueError:
         site, section = "", ""
     if not site or "." not in site:

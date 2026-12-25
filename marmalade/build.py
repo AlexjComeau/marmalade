@@ -104,7 +104,7 @@ def next_steps(conn, cfg, limit=4, today=None):
         if group in seen:
             continue
         seen.add(group)
-        cmd = f"marmalade brief {a['id']}" if group == "page" else f"marmalade action {a['id']}"
+        cmd = f"marmalade brief {a['id']}" if group == "page" else f"marmalade {'draft' if group == 'listing' else 'action'} {a['id']}"
         out.append({"step": a["title"], "why": a["why"], "command": cmd, "action": a["id"]})
     if waiting and 1 <= age < STALE_DAYS:
         out.append({"step": "Scan again", "why": f"{len(waiting)} finished actions are waiting to be checked against new answers.", "command": "marmalade run", "action": None, **paid()})

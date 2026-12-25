@@ -15,7 +15,7 @@ import urllib.parse
 import webbrowser
 from pathlib import Path
 
-from . import __version__, badge, build, card, config, connect, demand, demo, draft, engines, mcp, metrics, notify, packs, report, research, scan, schedule
+from . import __version__, badge, build, card, config, connect, demand, demo, draft, engines, mcp, metrics, notify, packs, ready, report, research, scan, schedule
 from . import overview as rollup       # `overview` is the help text below
 from . import services
 
@@ -964,8 +964,8 @@ COMMANDS = [
         ("volume", "how often people ask AI tools about your topics and the brands you track (one paid call, about a cent)", [
             F("--country", metavar="CC", help="the country to ask about, as two letters (default: country under [scan]). Volumes are per country: the questions asked in that country go with your topics and brands, and a run replaces the last one"),
             F("--dry-run", action="store_true", help="show the price and ask nothing"), JSON]),
-        ("traffic", "which AI bots read your site and how many people arrive from AI answers, from your server logs. Each bot whose company publishes its addresses is checked against them, so a fake GPTBot is caught, and the pages in your sitemap that no AI bot read are listed. It is free, and with no log files it shows what is already stored", [
-            F("logs", nargs="*", metavar="LOG", help="access log files to read. Formats: nginx, Apache or Caddy, JSON lines (Vercel, Cloudflare, Netlify) or CSV, and .gz is fine. Pass every file that covers a day in one go, rotated ones too, such as access.log*. Importing a file again never counts it twice"),
+        ("traffic", "which AI bots read your site and how many people arrive from AI answers, from your server logs. Each bot whose company publishes its addresses is checked against them, so a fake GPTBot is caught, and the pages in your sitemap that no AI bot read are listed. With no logs to hand, pass the sources or referrers CSV from your analytics (Google Analytics 4, Plausible, Fathom, Matomo, Simple Analytics): it shows the visits AI assistants sent. It is free, and with no files it shows what is already stored", [
+            F("logs", nargs="*", metavar="LOG", help="access log files to read. Formats: nginx, Apache or Caddy, JSON lines (Vercel, Cloudflare, Netlify) or CSV, and .gz is fine. Pass every file that covers a day in one go, rotated ones too, such as access.log*. Importing a file again never counts it twice. An analytics export (a CSV of sources or referrers with their visits) is read on its own and stores nothing"),
             F("--no-verify", action="store_true", help="do not check bots against the addresses their companies publish (no lists are fetched)"),
             DAYS, JSON]),
         ("webmaster", "what Bing and Google themselves say about you in their AI answers, from the exports you download: Bing Webmaster Tools' "
@@ -974,10 +974,33 @@ COMMANDS = [
                       "the grounding queries you do not track yet come with the command to add them. Free; nothing leaves your machine. With no "
                       "files it shows what is already stored", [
             F("files", nargs="*", metavar="FILE", help="CSV exports, Search Console's zip, or a folder of them"), JSON]),
-        ("audit", "the site audit: check whether AI bots can read your site. It looks at robots.txt, your CDN or firewall, llms.txt, the sitemap, text without JavaScript, "
-                  "structured data and, for a site with docs, Markdown that coding agents can read. In a project, it also checks that the pages of yours that AI answers "
+        ("audit", "the site audit: check whether AI bots can read your site, and score it out of 100. It runs 20 checks in five groups: whether the bots can get in "
+                  "(robots.txt, your CDN or firewall, noindex, limits on quoting), whether the text is there without JavaScript, whether the site says who runs it, "
+                  "whether agents can read it as plain text (llms.txt, Markdown twins), and whether your pages can be found. Each failure comes with the command that "
+                  "drafts its fix, and --kit writes them all into one folder. In a project, it also checks that the pages of yours that AI answers "
                   "cite are still there and indexable, and that the prices in facts.md show without JavaScript. It is free, and with a site name it needs no project and no key", [
-            F("site", nargs="?", metavar="SITE", help="a site to check without a project, such as yoursite.com"), JSON]),
+            F("site", nargs="?", metavar="SITE", help="a site to check without a project, such as yoursite.com"),
+            F("--kit", metavar="DIR", help="write every fix the audit can draft into this folder, with CHECKLIST.md saying where each goes: "
+              "a corrected robots.txt, llms.txt, identity JSON-LD, Markdown twins, llms-full.txt, an IndexNow key and a pull request check"),
+            F("--repo", metavar="DIR", help="with --kit: the site's own code, so the checklist names the right folders for its framework"),
+            F("--training", choices=["keep", "block", "allow"], default="keep",
+              help="with --kit: what the drafted robots.txt does with bots that only collect training data (default keep: leave them as they are)"),
+            F("--batch", metavar="FILE", help="score every site in this file, one per line, and write the results as CSV (see --csv)"),
+            F("--csv", metavar="FILE", help="with --batch: where the CSV goes (default audit-batch.csv); sites already in it are not asked again"),
+            F("--badge", action="store_true", help="also print a README badge with the score"),
+            JSON]),
+        ("robots", "draft a corrected robots.txt: the AI bots that answer questions get in, every rule you wrote for other crawlers stays, and "
+                   "blocking the bots that only collect training data is your call. It prints the file and what changed. Free, no key, no project needed", [
+            F("site", nargs="?", metavar="SITE", help="the site, such as yoursite.com; leave it out inside a project"),
+            F("--training", choices=["keep", "block", "allow"], default="keep", help="bots that only collect training data: keep them as they are (default), block them, or allow them"),
+            F("--out", metavar="FILE", help="write the file here instead of printing it"), JSON]),
+        ("indexnow", "tell Bing, and the other engines that read IndexNow, that pages are new or changed, so they are read again within minutes. "
+                     "--new-key writes the key file to upload once; after that, give it the addresses. Free, and it only runs when you run it", [
+            F("urls", nargs="*", metavar="URL", help="the pages that are new or changed"),
+            F("--site", metavar="SITE", help="the site, such as yoursite.com (default: the project's)"),
+            F("--key", metavar="KEY", help="the IndexNow key (default: the one this project made with --new-key)"),
+            F("--new-key", action="store_true", help="make a key and write its file, to upload to the site's root"),
+            F("--out", default=".", metavar="DIR", help="with --new-key: where the key file is written (default here)"), JSON]),
         ("llms-txt", "write a draft llms.txt for your site: the plain index of your key pages that AI agents read first, built from your sitemap and each "
                      "page's title and description. It is free, needs no key and, with a site name, no project. It is a draft: read every line before you publish it", [
             F("site", nargs="?", metavar="SITE", help="the site to draft for, such as yoursite.com; leave it out inside a project"),
@@ -992,6 +1015,7 @@ COMMANDS = [
             F("--pages", type=_whole(1, 1000), default=100, metavar="N", help="how many pages to read from a live site (default 100)"),
             F("--host", choices=["static", "github", "netlify", "cloudflare", "vercel", "nextjs", "nginx"], default="static",
               help="print the setup for this host (default static: any host that serves files)"),
+            F("--full", action="store_true", help="also write llms-full.txt: every page in one Markdown file, for an agent that wants the whole site at once"),
             F("--check", action="store_true", help="ask a few twins of the live site as GPTBot, and write nothing"), JSON]),
         ("identity", "check that your site tells AI which company you are: structured data that names you, links to your other "
                      "profiles, one name everywhere and a description. It lists sites that share your name, which an engine can mix up "
@@ -1059,10 +1083,12 @@ COMMANDS = [
             F("id", help="an action id from `marmalade plan` or `marmalade next`. Its first letters are enough when no other id starts with them"),
             F("--no-fetch", action="store_true", help="do not read the cited pages"),
             F("--print", action="store_true", help="print the brief and write no file")]),
-        ("draft", "a first draft of the page for one action, written from its brief and your facts, then held against the brief", [
+        ("draft", "a first draft of the page for one action, written from its brief and your facts, then held against the brief. For a "
+                  "\"Get listed\" or \"Correct what AI says\" action it writes the email to send instead: free, with no model call, and nothing is sent", [
             F("id", help="an action id from `marmalade plan` or `marmalade next`. Its first letters are enough when no other id starts with them"),
             F("--engine", choices=build.WRITERS, default="claude", help="who writes it: Claude through Treg (the default), or a coding agent on this machine"),
-            F("--print", action="store_true", help="print what the writer would be asked and ask nothing"),
+            F("--email", action="store_true", help="for a \"Correct what AI says\" action: write the emails to the pages AI cites, in place of the page"),
+            F("--print", action="store_true", help="print what the writer would be asked and ask nothing; for an email, print it and write no file"),
             F("--yes", action="store_true", help="do not ask before the call")]),
         ("check", "the draft check: compare a draft with its brief and list what is missing", [
             F("draft", help="a Markdown or HTML file, or the URL of the live page"),
@@ -1172,7 +1198,9 @@ SHORT = {
     "volume": "how often people ask AI about your topics (paid)",
     "traffic": "AI bots and AI visitors in your server logs, free",
     "webmaster": "Bing's and Google's own AI numbers, from your exports",
-    "audit": "can AI bots read your site? Free, no key",
+    "audit": "AI-readiness score and every fix drafted. Free, no key",
+    "robots": "draft a robots.txt that lets answer bots in, free",
+    "indexnow": "tell Bing a page changed, free",
     "llms-txt": "draft an llms.txt for your site, free",
     "identity": "does your site tell AI which company you are? Free",
     "twins": "a Markdown copy of each page, for AI bots, free",
@@ -1439,11 +1467,21 @@ def _cmd_audit(ctx):
     """`marmalade audit` (before a project is loaded)."""
     args, root = ctx.args, ctx.root
     cfg, conn = ctx.cfg, ctx.conn
+    if args.batch and (args.site or args.kit or args.badge):
+        raise SystemExit("`--batch` scores the sites in its file: leave out the site, `--kit` and `--badge`.")
+    if args.csv and not args.batch:
+        raise SystemExit("`--csv` names the file a batch writes: add `--batch FILE`.")
+    if (args.repo or args.training != "keep") and not args.kit:
+        raise SystemExit("`--repo` and `--training` shape the kit: add `--kit DIR`.")
+    if args.batch:
+        return _audit_batch(args)
     if _audit_without_project(args, root):
         site = _site_arg(args.site, "audit")
         res = research.audit_site(site)
         in_project = (Path(root) / config.CONFIG).exists()
-        _say(args, {"site": site, "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()}}, _audit_text(site, res, project=in_project))
+        _say(args, {"site": site, "score": ready.score(res), "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
+                    "kit": _kit(args, site, res), **_ready_badge(args, res)},
+             _audit_text(site, res, project=in_project) + _kit_text(args) + _ready_badge(args, res, said=True))
         return 0
     if not cfg.brand.domain:
         raise SystemExit("Set [brand] domain in marmalade.toml first.")
@@ -1454,10 +1492,165 @@ def _cmd_audit(ctx):
     found = _cited_check(cfg, conn, res)
     pages = lambda k: found.get(k) if found else None       # None: the cited pages were not checked this time
     lines = _cited_text(found)
-    _say(args, {"site": cfg.brand.domain, "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
-                "dead_pages": pages("dead"), "noindex_pages": pages("noindex"), "canonical_pages": pages("canonical")},
-         _audit_text(cfg.brand.domain, res, project=True) + ("\n" + lines if lines else ""))
+    _say(args, {"site": cfg.brand.domain, "score": ready.score(res), "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
+                "dead_pages": pages("dead"), "noindex_pages": pages("noindex"), "canonical_pages": pages("canonical"),
+                "kit": _kit(args, cfg.brand.domain, res, conn), **_ready_badge(args, res)},
+         _audit_text(cfg.brand.domain, res, project=True) + ("\n" + lines if lines else "") + _kit_text(args) + _ready_badge(args, res, said=True))
     return 0
+
+
+def _ready_badge(args, res, said=False):
+    """`audit --badge`: the README badge for the score -> {"badge": markdown} for --json, or the lines to print."""
+    s = ready.score(res) if args.badge else None
+    if not s:
+        return "" if said else {}
+    md = badge.ready(s["score"])
+    return f"\n\nA badge for your README, right today (run the audit again after a fix and paste the new one):\n  {md}" if said else {"badge": md}
+
+
+def _kit(args, site, res, conn=None):
+    """`audit --kit DIR`: write the fixes and remember what was written for the text that follows -> the kit, or None.
+    In a project (`conn`) the IndexNow key is the project's: the one it has is used, a new one is kept."""
+    args.kit_made, args.kit_send = None, ""
+    if not args.kit or all(ok is None for ok, _ in res.values()):
+        return None
+    from . import fixkit
+    stored = (config.get_meta(conn, "indexnow") or {}) if conn is not None else {}
+    made = fixkit.write(site, res, args.kit, repo=args.repo, training=args.training, key=stored.get("key") if stored.get("site") == site else None)
+    if conn is not None:
+        config.set_meta(conn, "indexnow", {"key": made["indexnow_key"], "site": site})
+        conn.commit()
+    args.kit_send = "marmalade indexnow URL" if conn is not None else f"marmalade indexnow --site {ready.typed(site)} --key {made['indexnow_key']} URL"
+    args.kit_made = made
+    return made
+
+
+def _kit_text(args):
+    from . import fixkit
+    if not args.kit:
+        return ""
+    made = getattr(args, "kit_made", None)
+    if not made:
+        return "\n\nNo kit was written: the site could not be read, so there is nothing to fix yet."
+    return "\n\n" + fixkit.text(made, args.kit) + f"\nOnce the key file is live, `{args.kit_send}` tells IndexNow a page is new or changed."
+
+
+def _audit_batch(args):
+    """`audit --batch FILE`: score each site once, a few at a time, appending to the CSV as each finishes, so a run that
+    stops can be started again and only asks the sites it has not asked."""
+    import csv
+    from concurrent.futures import ThreadPoolExecutor
+    try:
+        lines = Path(args.batch).read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeError) as err:
+        raise SystemExit(f"Could not read {args.batch}: {getattr(err, 'strerror', None) or err}.")
+    sites = list(dict.fromkeys(x.split("#")[0].strip() for x in lines if x.split("#")[0].strip()))
+    if not sites:
+        raise SystemExit(f"{args.batch} lists no sites: write one per line, such as yoursite.com.")
+    path = Path(args.csv or "audit-batch.csv")
+    rows = []
+    if path.exists() and path.stat().st_size:
+        try:
+            with open(path, newline="", encoding="utf-8-sig") as f:
+                reader = csv.DictReader(f)
+                kept = [r for r in reader if r.get("site")]
+                columns = reader.fieldnames
+        except (OSError, UnicodeError, csv.Error) as err:
+            raise SystemExit(f"Could not read {path}: {getattr(err, 'strerror', None) or err}.")
+        if columns != ready.COLUMNS:
+            raise SystemExit(f"{path} is not a file this command wrote: its columns differ. Pass another name with `--csv`, or move it away.")
+        rows = [r for r in kept if str(r.get("score") or "") != ""]       # a site that could not be checked is asked again
+        if len(rows) != len(kept):
+            with open(path, "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=ready.COLUMNS, extrasaction="ignore")
+                w.writeheader()
+                w.writerows(rows)
+    done = {r["site"] for r in rows}
+
+    def one(raw):
+        try:
+            site = _site_arg(raw, "audit")
+        except SystemExit:
+            return ready.row(raw, {})
+        return ready.row(raw, research.audit_site(site))
+    todo = [s for s in sites if s not in done]
+    fresh = not path.exists() or not path.stat().st_size
+    with open(path, "a", newline="", encoding="utf-8") as f, ThreadPoolExecutor(max_workers=4) as pool:
+        w = csv.DictWriter(f, fieldnames=ready.COLUMNS, extrasaction="ignore")
+        if fresh:
+            w.writeheader()
+        for n, r in enumerate(pool.map(one, todo), 1):
+            w.writerow(r)
+            f.flush()
+            rows.append(r)
+            print(f"  {n}/{len(todo)}  {r['site']}: {r['score'] if str(r['score']) != '' else 'could not check'}", file=sys.stderr, flush=True)
+    mine = [r for r in rows if r["site"] in set(sites)]
+    _say(args, {"csv": str(path), "sites": len(mine), "rows": mine}, f"Wrote {path} ({len(mine)} sites, {len(todo)} asked now).\n" + ready.summary(mine))
+    return 0
+
+
+def _cmd_robots(ctx):
+    """`marmalade robots` (before a project is loaded)."""
+    from . import robots
+    args, root = ctx.args, ctx.root
+    cfg = config.load(root) if (Path(root) / config.CONFIG).exists() and not args.site else None
+    site = _site_arg(args.site, "robots") if cfg is None else cfg.brand.domain
+    if not site:
+        raise SystemExit("marmalade.toml names no site under [brand]. Pass one: `marmalade robots yoursite.com`")
+    host = site.split("/")[0]
+    status, current = research._get(f"https://{host}/robots.txt")
+    if status not in (200, 404, 410):
+        raise SystemExit(f"Could not read https://{host}/robots.txt (it answered {status or 'nothing'}), so there is nothing safe to draft from. Try again later.")
+    current = current if status == 200 and not current.lstrip().startswith("<") else ""
+    s3, sm = research._get(f"https://{site.rstrip('/')}/sitemap.xml")
+    new, changes = robots.draft(current, training=args.training, sitemap=f"https://{site.rstrip('/')}/sitemap.xml" if s3 == 200 and "<loc>" in sm else None)
+    if args.out and changes:
+        Path(args.out).write_text(new, encoding="utf-8", newline="\n")
+    said = robots.text(new, changes) + (f"\n\nWrote {args.out}. Read it against the one you have before you upload it to https://{host}/robots.txt."
+                                        if args.out and changes else "")
+    _say(args, {"site": site, "robots": new, "changes": changes, "out": args.out if changes else None}, said)
+    return 0
+
+
+def _cmd_indexnow(ctx):
+    """`marmalade indexnow` (before a project is loaded)."""
+    from . import indexnow
+    args, root = ctx.args, ctx.root
+    cfg = config.load(root) if (Path(root) / config.CONFIG).exists() else None
+    site = _site_arg(args.site, "indexnow") if args.site else (cfg.brand.domain if cfg is not None else "")
+    if not site:
+        raise SystemExit("Name the site: `marmalade indexnow --site yoursite.com --new-key`.")
+    conn = config.db(root) if cfg is not None else None
+    try:
+        key = args.key or ((config.get_meta(conn, "indexnow") or {}).get("key") if conn is not None else None)
+        if args.new_key:
+            key = indexnow.new_key()
+            name, body = indexnow.key_file(key)
+            Path(args.out).mkdir(parents=True, exist_ok=True)
+            (Path(args.out) / name).write_text(body, encoding="utf-8")
+            if conn is not None:
+                config.set_meta(conn, "indexnow", {"key": key, "site": site})
+                conn.commit()
+            _say(args, {"site": site, "key": key, "file": str(Path(args.out) / name)},
+                 f"Wrote {Path(args.out) / name}. Upload it so it answers at {indexnow.key_url(site, key)} (it is meant to be public), then run "
+                 f"`marmalade indexnow{'' if conn is not None else f' --site {ready.typed(site)} --key {key}'} URL` whenever a page is new or changed.")
+            return 0
+        if not key or not indexnow.valid_key(key):
+            raise SystemExit("No IndexNow key yet. Make one with `marmalade indexnow --new-key`, upload the file it writes, then run this again.")
+        if not args.urls:
+            raise SystemExit("Give the pages that are new or changed: `marmalade indexnow https://yoursite.com/new-page`.")
+        live, why = indexnow.key_live(site, key, research._get)
+        if not live:
+            raise SystemExit(f"{why} Upload the key file first: IndexNow rejects a request it cannot check against it.")
+        try:
+            result = indexnow.submit(site, key, args.urls)
+        except ValueError as err:
+            raise SystemExit(str(err)) from None
+        _say(args, result, indexnow.text(result, site, key))
+        return 0 if result["ok"] else 1
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 def _cmd_gate(ctx):
@@ -1508,7 +1701,8 @@ def _cmd_llms_txt(ctx):
     if not site:
         raise SystemExit("marmalade.toml names no site under [brand]. Pass one: `marmalade llms-txt yoursite.com`")
     text, info = research.llms_txt_draft(site, pages=args.pages)
-    note = (f"A draft from {_plural(info['pages'], 'page')} read from the {info['source']}" + (f", {_plural(len(info['sections']), 'section')}" if info["sections"] else "")
+    note = ((f"A draft from {_plural(info['pages'], 'page')} read from the {info['source']}" if info["pages"] else "A draft that lists the home page alone: no other page was found")
+            + (f", {_plural(len(info['sections']), 'section')}" if info["sections"] else "")
             + f". Read every line, fix what is wrong or missing, then publish it as plain text at https://{site}/llms.txt. "
             "The site audit (`marmalade audit`) will see it.")
     if cfg is not None and demo.is_demo(cfg):
@@ -1566,7 +1760,15 @@ def _cmd_twins(ctx):
             conn.commit()
         finally:
             conn.close()
-    _say(args, {**res, "out": None if args.build else args.out}, twins.text(res, None if args.build else args.out, args.host))
+    whole = None
+    if args.full and res["written"]:
+        whole = Path(args.build if args.build else args.out) / "llms-full.txt"
+        whole.write_text(twins.full(res["written"], site or Path(args.build).name), encoding="utf-8", newline="\n")
+    said = twins.text(res, None if args.build else args.out, args.host)
+    if whole:
+        where = f"https://{site}/llms-full.txt" if site else "/llms-full.txt on your site"
+        said += f"\n\nWrote {whole}: every page in one file, for an agent that wants the whole site at once. It belongs at {where}."
+    _say(args, {**res, "out": None if args.build else args.out, "full": str(whole) if whole else None}, said)
     return 0 if res["written"] else 1
 
 
@@ -1686,23 +1888,38 @@ def _cmd_traffic(ctx):
     """`marmalade traffic`."""
     args = ctx.args
     conn = ctx.conn
-    from . import traffic
+    from . import analytics, traffic
+    exports, logs = [], list(args.logs)
     if args.logs:
         missing = [f for f in args.logs if not Path(f).is_file()]
         if missing:
             raise SystemExit(f"No such file: {', '.join(missing)}.")
+        for f in [f for f in args.logs if f.lower().endswith(".csv")]:
+            try:                                # a CSV with a source and a count of visits is an analytics export, not a log
+                parsed = analytics.parse(f, Path(f).read_bytes())
+            except OSError:
+                continue                        # the log reader below says why it cannot be read
+            if parsed["tool"]:
+                exports.append((parsed, analytics.totals(analytics.ai_rows(parsed))))
+                logs.remove(f)
+    said = "\n\n".join(analytics.text(p, t) for p, t in exports)
+    found = [{"file": p["name"], "tool": analytics.TOOLS[p["tool"]], "metric": p["metric"], **t} for p, t in exports]
+    if exports and not logs:                    # exports alone: say what they hold; the stored log summary is another matter
+        _say(args, {"analytics": found}, said)
+        return 0
+    if logs:
         try:
-            for f in args.logs:                 # every file readable before anything is fetched
+            for f in logs:                      # every file readable before anything is fetched
                 open(f, "rb").close()
             ranges = {} if args.no_verify else traffic.load_ranges(conn)
-            rows = traffic.tally(traffic.read(args.logs), ranges, ctx.cfg.goals)
+            rows = traffic.tally(traffic.read(logs), ranges, ctx.cfg.goals)
         except OSError as e:
             raise SystemExit(f"Could not read {e.filename or 'a log file'}: {e.strerror or e}. Server logs are often readable "
                              "only by root. Copy them somewhere you can read, then run this on the copies: "
                              'sudo cp /var/log/nginx/access.log* ~/ai-logs/ && sudo chown "$USER" ~/ai-logs/*')
         days_written = traffic.save(conn, rows)
         out = sys.stderr if args.json else sys.stdout
-        print(f"Read {_plural(len(args.logs), 'log file')}. AI activity on {_plural(days_written, 'day')} is stored.", file=out)
+        print(f"Read {_plural(len(logs), 'log file')}. AI activity on {_plural(days_written, 'day')} is stored.", file=out)
         if not args.no_verify and not ranges:
             print("The bots' address lists could not be fetched, so no bot was checked this time.", file=out)
         if getattr(rows, "note", None):
@@ -1717,7 +1934,7 @@ def _cmd_traffic(ctx):
         elif not s_["goals"] and s_.get("referrals"):
             extra = ("\nNo visitor from an AI answer reached a goal page in these logs. Goals need the client's address in each log line, "
                      "and logs imported before [report] goals was set need importing again.")
-    _say(args, s_, traffic.text(s_) + extra)
+    _say(args, {**s_, "analytics": found} if found else s_, traffic.text(s_) + extra + ("\n\n" + said if said else ""))
     return 0
 
 
@@ -1752,8 +1969,8 @@ def _cmd_draft(ctx):
         b = build.load_brief(root, conn, cfg, args.id)
     except KeyError:
         raise SystemExit(f"No action {args.id}. See `marmalade plan`.")
-    if "needs" not in b:
-        raise SystemExit(f"Action {args.id} is not a page, so there is nothing to draft. `marmalade action {args.id}` shows what to do.")
+    if "needs" not in b or args.email:
+        return _draft_email(args, root, cfg, conn)
     b = dict(b, facts=cfg.facts_text().strip())          # the facts as they are now, not as they were when the brief was saved
     if args.print:
         print(build.request_text(build.draft_request(b, cfg, args.engine)))
@@ -1780,6 +1997,30 @@ def _cmd_draft(ctx):
     print(f"Wrote {path}" + (f" for ${cost:.2f}" if cost else "") + ". A first draft: read every sentence before it goes live, "
           "and fill each [ADD: ...] note from your own facts.")
     print(build.check_text(build.check(text, b, cfg), b))
+    return 0
+
+
+def _draft_email(args, root, cfg, conn):
+    """`marmalade draft` on a "Get listed" or "Correct what AI says" action: the email to send, written from the stored
+    answers and the page itself. No model is asked, so it is free, and nothing is sent."""
+    from . import letters
+    action = config.rows(conn, "select * from actions where id = ?", (args.id,))[0]
+    made = letters.drafts(conn, cfg, action)
+    if not made and action["kind"] == "listing":
+        raise SystemExit(f"No email to draft for {args.id}: the page already names {cfg.brand.name}, or the action has no page. `marmalade action {args.id}` shows it.")
+    if not made and args.email:
+        raise SystemExit(f"No email to draft for {args.id}: emails are for \"Get listed\" actions, and for \"Correct what AI says\" actions "
+                         "whose answers cite a page that is not yours or a competitor's.")
+    if not made:
+        raise SystemExit(f"Action {args.id} is not a page, so there is nothing to draft. `marmalade action {args.id}` shows what to do.")
+    text = "\n\n---\n\n".join(letters.text(d) for d in made)
+    if args.print:
+        print(text)
+        return 0
+    path = build.save_draft(root, f"{args.id}-email", text + "\n")
+    print(f"Wrote {path}: {'the email' if len(made) == 1 else f'{len(made)} emails, one for each page'} to send. It is free, written from your "
+          "stored answers and the page itself with no model call. Nothing was sent: read every line, check who it goes to, and send it yourself.\n")
+    print(text)
     return 0
 
 
@@ -2347,7 +2588,7 @@ SPENDS = {
     "scan": "always, up to max_cost in marmalade.toml; --dry-run prices it",
     "run": "always: it runs a scan, up to max_cost",
     "volume": "always; --dry-run prices it",
-    "draft": "always, about 3 cents through Treg; free with --engine on a coding agent",
+    "draft": "for a page, about 3 cents through Treg, or free with --engine on a coding agent; the email for a listing or a correction is free",
     "init": "with --site and without --no-draft: drafting, under a cent",
     "start": "only after the person types yes at a terminal; never with --no-input",
     "schedule": "the timer it sets up starts paid runs",
@@ -2414,6 +2655,8 @@ _COMMANDS = {
     "gate": _cmd_gate,
     "llms-txt": _cmd_llms_txt,
     "identity": _cmd_identity,
+    "robots": _cmd_robots,
+    "indexnow": _cmd_indexnow,
     "twins": _cmd_twins,
     "doctor": _cmd_doctor,
     "connect": _cmd_connect,
@@ -2455,7 +2698,7 @@ _COMMANDS = {
     "schema": _cmd_schema,
 }
 # These commands run before the project loads. `audit` joins them when `_audit_without_project` says so.
-_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "twins", "agency", "schema", "gate"}
+_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "twins", "robots", "indexnow", "agency", "schema", "gate"}
 
 
 

@@ -82,7 +82,9 @@ TOOLS = {
     "run_site_check": ("Check whether AI bots can read the brand's site: robots.txt, the CDN or firewall, llms.txt, sitemap, text without JavaScript, structured data and, "
                        "for a site with docs, Markdown that coding agents can read. pricing says whether the prices in facts.md show on the pricing page without JavaScript. "
                        "In a project with answers, dead_pages, noindex_pages and canonical_pages list the pages of the brand's site that AI answers cite and that now "
-                       "return 404 or 410, tell search engines not to index them, or name another page in their canonical tag. Reads public pages; spends nothing.", {}, []),
+                       "return 404 or 410, tell search engines not to index them, or name another page in their canonical tag. readiness holds the AI-readiness score out of 100 "
+                       "(capped_by names the check that holds it down), fix gives the free command that drafts the fix for each failed check, and kit is the command that "
+                       "writes every drafted fix into one folder with a checklist. Reads public pages; spends nothing.", {}, []),
     "get_brand_facts": ("How the engines describe the brand (not facts.md, which holds what is true): the newest sentence naming it from each engine, and the tone mix when answers were graded.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
     "get_webmaster": ("What Bing and Google themselves report about the brand in their AI answers, from exports imported with `marmalade webmaster FILE`: "
                       "Bing's citations of its pages and the grounding queries the AI searched, Search Console's AI impressions and clicks, each page with how many "
@@ -454,6 +456,12 @@ def _call(name, args, cfg, conn):
             out["dead_pages"] = research.check_cited(conn, cfg)     # are the pages of yours that AI cites still there, and indexable?
             found = config.get_meta(conn, "cited_check")
             out["noindex_pages"], out["canonical_pages"] = found["noindex"], found["canonical"]
+        from . import ready
+        scored = ready.score(res)
+        if scored:                                                  # the number, and for each failure the command that drafts its fix
+            site = cfg.brand.domain
+            out["readiness"] = {**scored, "fix": {k: ready.fix(k, site) for k, (ok, _) in res.items() if ok is False and ready.fix(k, site)},
+                                "kit": f"marmalade audit {ready.typed(site)} --kit DIR"}
         return out
     if name == "get_brand_facts":
         return metrics.profile(metrics.scored(metrics.window(conn, days), cfg), cfg)

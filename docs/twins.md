@@ -24,6 +24,9 @@ there is no sitemap, and writes the twins into `twins/` (`--out` to change it), 
 contents to your site's root. For a site in a folder, such as `example.com/docs/`, the twins are written relative to that
 folder.
 
+`--full` also writes `llms-full.txt`, every twin in one Markdown file, for an agent that wants the whole site at once. It
+goes beside the twins, at the root of the site (or of its folder).
+
 Either way, a Markdown file of your own is never overwritten. Each twin ends with a comment, `<!-- written by marmalade
 twins: it rewrites this file -->`, and only a file carrying it is replaced. When two pages would share one twin's address,
 the second is skipped and named.

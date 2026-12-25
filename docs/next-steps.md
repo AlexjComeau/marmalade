@@ -118,6 +118,31 @@ where things stand, the outline, the requirements and your facts, with a long fa
 draft says so where it was cut). A coding agent on your machine gets the whole brief. The first live run, on the
 demo project on 30 Nov 2026, took 25 seconds, billed 2 cents and met both requirements of its brief at 737 words.
 
+## 3c. An action that is an email, not a page
+
+A "Get listed" action names a page that AI answers cite and that leaves you out. The work is one email to whoever
+runs that page:
+
+```bash
+marmalade draft li_32e97f83
+```
+
+writes `drafts/li_32e97f83-email.md` and prints it. The email is built from what is stored: the question people
+asked, how many of your tracked answers link to the page, and, when the page can be read, its title, its author, a
+contact address it gives, and the competitors it names. No model is asked, so it is free, and nothing is sent. Where
+the page gives no author or address, the draft says so and guesses nothing. No email is written for a page that
+already names you.
+
+For a "Correct what AI says" action, `--email` writes one email to each page the wrong answers cite, up to three,
+quoting what the answer said. Pages of yours and of your competitors are left out.
+
+```bash
+marmalade draft fi_c026bb56 --email
+```
+
+Read every line and check who it goes to before you send it. Then mark the action pitched:
+`marmalade action li_32e97f83 --status pitched`.
+
 ## 4. Check the draft
 
 The draft check holds a draft against its brief.

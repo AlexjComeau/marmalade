@@ -185,8 +185,10 @@ class Project(unittest.TestCase):
                  "/llms.txt": (404, ""), "/map.xml": (200, "<urlset><url><loc>https://x.example/</loc></url></urlset>"),
                  "/": (200, "<html><head><script type='application/ld+json'>{}</script></head><body>" + "word " * 200 + "</body></html>")}
         res = research.audit_site("x.example", get=lambda url, timeout=20: pages.get(url.replace("https://x.example", ""), (404, "")))
-        self.assertEqual({k: v[0] for k, v in res.items()}, {"robots": True, "llms_txt": False, "sitemap": True, "renders": True, "schema": True,
-                                                            "thin": None})        # too few pages listed to judge
+        first = ("robots", "llms_txt", "sitemap", "renders", "schema", "thin")
+        self.assertEqual({k: res[k][0] for k in first}, {"robots": True, "llms_txt": False, "sitemap": True, "renders": True, "schema": True,
+                                                        "thin": None})        # too few pages listed to judge
+        self.assertEqual((res["sitemap_named"][0], res["signals"][0], res["llms_full"][0]), (True, True, False))
         self.assertIn("only bots that collect pages for training (GPTBot)", res["robots"][1])   # answers can still read it
         self.assertEqual(res["llms_txt"], (False, "not found"))
         pages["/robots.txt"] = (200, "User-agent: OAI-SearchBot\nDisallow: /\n")
