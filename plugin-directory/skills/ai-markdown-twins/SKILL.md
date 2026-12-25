@@ -3,7 +3,7 @@ name: ai-markdown-twins
 description: "When the user asks for a Markdown copy of each page for AI bots and agents, how to serve .md versions of their pages (/pricing.md), or whether the ones they uploaded reach GPTBot. Uses Marmalade's free twins command: no key, and with a site name or a build folder no project. Not for an llms.txt or for whether AI bots can read the site at all (use ai-crawler-check)."
 license: MIT
 metadata:
-  version: 0.20.0
+  version: 0.21.0
   homepage: https://github.com/AlexjComeau/marmalade
 ---
 

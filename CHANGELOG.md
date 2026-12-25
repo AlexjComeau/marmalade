@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.21.0
 
 - `marmalade audit` gives an AI-readiness score out of 100. It runs 20 checks in five groups: whether AI bots can get
   in, whether the text is there without JavaScript, whether the site says who runs it, whether agents can read it as

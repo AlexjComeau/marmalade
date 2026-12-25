@@ -3,7 +3,7 @@ name: ai-identity-check
 description: "When the user asks whether AI knows which company they are, why ChatGPT or another assistant confuses them with a company or product of the same name, or wants Organization JSON-LD or sameAs links for their home page. Runs Marmalade's free identity check: no key, and with a site name no project. Not for whether AI bots can read the site (use ai-crawler-check) or which brands AI names (use ai-visibility-tracking)."
 license: MIT
 metadata:
-  version: 0.20.0
+  version: 0.21.0
   homepage: https://github.com/AlexjComeau/marmalade
 ---
 
