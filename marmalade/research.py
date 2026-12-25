@@ -348,6 +348,9 @@ def audit_site(domain, get=_get, as_bot=None):
     if docs:                                    # a site with no docs gets no docs check
         out["agent_docs"] = docs
     out.found = {"urls": [u for g in groups for u in g], "pages": rows}
+    from . import ready  # the checks beyond these, and the score: see ready.py
+    out.update(ready.more(domain, base, root, home, robots if is_text(status, robots) else "", sm if s3 == 200 and n else "",
+                          out.found["urls"], get))
     return out
 
 
@@ -881,12 +884,26 @@ TECH["agent_docs"] = ("Make your docs easy for coding agents to read", "Coding a
                       "Publish /llms-full.txt for the docs on {domain}: all of the docs in one Markdown file. Serve each docs page as Markdown at its own "
                       "address plus .md, so a page at /docs/start is also at /docs/start.md. If a docs tool builds the docs, check first whether it has "
                       "a setting for this. Show me the change before you make it.")
-TECH["twins"] = ("Serve your Markdown twins", "You made Markdown twins with `marmalade twins`, but AI bots do not get them yet: {detail}.",
-                 "Upload the Markdown twins that `marmalade twins` wrote so each sits beside its page on {domain} (/pricing.md next to /pricing), "
-                 "and send .md files as text/markdown. `marmalade twins --host netlify` (or cloudflare, vercel, nextjs, nginx, github) prints the "
-                 "setup for each host. Then run `marmalade twins --check`. Show me the change before you make it.")
+TECH["twins"] = ("Give AI a Markdown copy of each page", "AI bots get no plain-text copy of your pages: {detail}.",
+                 "Give each page on {domain} a Markdown twin beside it (/pricing.md next to /pricing). `marmalade twins --from BUILD-FOLDER` "
+                 "writes them after every build, or `marmalade twins {domain}` writes them from the live site into a folder to upload. "
+                 "`marmalade twins --host netlify` (or cloudflare, vercel, nextjs, nginx, github) prints the setup for the host. Then run "
+                 "`marmalade twins {domain} --check`. Show me the change before you make it.")
+TECH["signals"] = ("Stop asking AI to stay out of answers", "Your {detail}.",
+                   "In robots.txt on {domain}, find the Content-Signal line. Change ai-input=no and search=no to yes if you want AI answers "
+                   "to use the site; ai-train can stay no. If a CDN writes that line, change it in the CDN's settings. Show me the change "
+                   "before you make it.")
+TECH["snippets"] = ("Let AI answers quote your pages", "Some pages limit quoting: {detail}.",
+                    "On {domain}, find where a robots meta tag or the X-Robots-Tag header sets nosnippet or max-snippet:0. Remove it from "
+                    "the pages you want AI answers to quote and keep it only where you mean it. Show me the change before you make it.")
+TECH["indexable"] = ("Let your key pages be indexed", "Some pages are kept out of the index: {detail}.",
+                     "On {domain}, some pages are kept out of the index: {detail}. For each one, decide whether it should be found. If yes, "
+                     "remove the noindex or point the canonical at the page itself. Show me the change before you make it.")
+TECH["identity"] = ("Say who runs the site in a form engines read", "The home page does not name you in its structured data: {detail}.",
+                    "Run `marmalade identity {domain}` and paste the JSON-LD it drafts into the home page's head, after checking that each "
+                    "profile link is ours. Show me the change before you make it.")
 TECH_SCORE = {"robots": 95.0, "bots": 90.0, "renders": 85.0, "pricing": 60.0, "thin": 40.0, "llms_txt": 22.0, "sitemap": 20.0, "schema": 18.0,
-              "agent_docs": 15.0, "twins": 14.0}
+              "agent_docs": 15.0, "twins": 14.0, "signals": 70.0, "snippets": 65.0, "indexable": 55.0, "identity": 17.0}
 
 
 # ------------------------------------------------------------------ the finders

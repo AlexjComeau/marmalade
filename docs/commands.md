@@ -142,13 +142,42 @@ What Bing and Google themselves say about you in their AI answers, from the expo
 | `files` | CSV exports, Search Console's zip, or a folder of them |
 | `--json` | print the result as JSON, for scripts and agents |
 
-### `marmalade audit [--json] [SITE]`
+### `marmalade audit [--kit DIR] [--repo DIR] [--training {keep,block,allow}] [--batch FILE] [--csv FILE] [--json] [SITE]`
 
 The site audit: check whether AI bots can read your site. It looks at robots.txt, your CDN or firewall, llms.txt, the sitemap, text without JavaScript, structured data and, for a site with docs, Markdown that coding agents can read. In a project, it also checks that the pages of yours that AI answers cite are still there and indexable, and that the prices in facts.md show without JavaScript. It is free, and with a site name it needs no project and no key.
 
 | Argument | Meaning |
 | - | - |
 | `site` | a site to check without a project, such as yoursite.com |
+| `--kit` `DIR` | write every fix the audit can draft into this folder, with CHECKLIST.md saying where each goes: a corrected robots.txt, llms.txt, identity JSON-LD, Markdown twins, llms-full.txt, an IndexNow key and a pull request check |
+| `--repo` `DIR` | with --kit: the site's own code, so the checklist names the right folders for its framework |
+| `--training` | with --kit: what the drafted robots.txt does with bots that only collect training data (default keep: leave them as they are) |
+| `--batch` `FILE` | score every site in this file, one per line, and write the results as CSV (see --csv) |
+| `--csv` `FILE` | with --batch: where the CSV goes (default audit-batch.csv); sites already in it are not asked again |
+| `--json` | print the result as JSON, for scripts and agents |
+
+### `marmalade robots [--training {keep,block,allow}] [--out FILE] [--json] [SITE]`
+
+Draft a corrected robots.txt: the AI bots that answer questions get in, every rule you wrote for other crawlers stays, and blocking the bots that only collect training data is your call. It prints the file and what changed. Free, no key, no project needed.
+
+| Argument | Meaning |
+| - | - |
+| `site` | the site, such as yoursite.com; leave it out inside a project |
+| `--training` | bots that only collect training data: keep them as they are (default), block them, or allow them |
+| `--out` `FILE` | write the file here instead of printing it |
+| `--json` | print the result as JSON, for scripts and agents |
+
+### `marmalade indexnow [--site SITE] [--key KEY] [--new-key] [--out DIR] [--json] [URL ...]`
+
+Tell Bing, and the other engines that read IndexNow, that pages are new or changed, so they are read again within minutes. --new-key writes the key file to upload once; after that, give it the addresses. Free, and it only runs when you run it.
+
+| Argument | Meaning |
+| - | - |
+| `urls` | the pages that are new or changed |
+| `--site` `SITE` | the site, such as yoursite.com (default: the project's) |
+| `--key` `KEY` | the IndexNow key (default: the one this project made with --new-key) |
+| `--new-key` | make a key and write its file, to upload to the site's root |
+| `--out` `DIR` | with --new-key: where the key file is written (default here) |
 | `--json` | print the result as JSON, for scripts and agents |
 
 ### `marmalade llms-txt [--pages N] [--out FILE] [--json] [SITE]`
@@ -162,7 +191,7 @@ Write a draft llms.txt for your site: the plain index of your key pages that AI 
 | `--out` `FILE` | write the draft to this file instead of printing it |
 | `--json` | print the result as JSON, for scripts and agents |
 
-### `marmalade twins [--from DIR] [--out DIR] [--pages N] [--host {static,github,netlify,cloudflare,vercel,nextjs,nginx}] [--check] [--json] [SITE]`
+### `marmalade twins [--from DIR] [--out DIR] [--pages N] [--host {static,github,netlify,cloudflare,vercel,nextjs,nginx}] [--full] [--check] [--json] [SITE]`
 
 Write a plain Markdown copy of each page, for AI bots and agents to read: /pricing gets /pricing.md. From your live site's sitemap into a folder to upload, or from your own build folder with --from, beside each page. It prints the setup for your host, and --check asks a few twins as GPTBot to see they are served. Free, no key and, with a site name, no project.
 
@@ -173,6 +202,7 @@ Write a plain Markdown copy of each page, for AI bots and agents to read: /prici
 | `--out` `DIR` | where to write the twins of a live site (default twins/) |
 | `--pages` `N` | how many pages to read from a live site (default 100) |
 | `--host` | print the setup for this host (default static: any host that serves files) |
+| `--full` | also write llms-full.txt: every page in one Markdown file, for an agent that wants the whole site at once |
 | `--check` | ask a few twins of the live site as GPTBot, and write nothing |
 | `--json` | print the result as JSON, for scripts and agents |
 

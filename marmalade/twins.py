@@ -406,6 +406,21 @@ def from_site(site, out, get=None, pages=100, workers=6):
     return {"written": written, "thin": thin, "failed": failed, "reasons": reasons, "source": source}
 
 
+def full(written, site):
+    """llms-full.txt: every twin in one Markdown file, each under a rule, for an agent that wants the whole site at once.
+    `written` is the list `from_site` or `from_build` returns."""
+    bodies = []
+    for w in written:
+        try:
+            bodies.append(Path(w["file"]).read_text(encoding="utf-8", errors="replace").replace(MARK, "").strip())
+        except OSError:
+            continue
+    n = len(bodies)
+    top = [f"# {site}: {n} page{'s' if n != 1 else ''} as Markdown",
+           "Written by `marmalade twins`. Each page starts with its own heading and ends with its address."]
+    return "\n\n---\n\n".join(["\n\n".join(top)] + bodies) + "\n"
+
+
 def from_build(folder, site=None):
     """Twins for a built site on disk: each .html file gets a .md beside it, with no network -> the same dict as
     from_site. `site` makes the Source lines and twin addresses absolute."""

@@ -71,8 +71,9 @@ class AgentDocs(unittest.TestCase):
         for docs in ((404, ""), (200, HOME), (200, "<html><head><title>Page not found - Lumen</title></head><body></body></html>")):
             res, asked = self.audit(site(plain, **{"/docs": docs, "/llms-full.txt": (200, FULL)}))   # missing, the home page again, a "not found" page
             self.assertNotIn("agent_docs", res, docs[1][:40])
-            self.assertNotIn(BASE + "/llms-full.txt", asked)
-        self.assertEqual(set(self.audit(site(plain))[0]), {"robots", "llms_txt", "sitemap", "renders", "schema", "thin"})
+            self.assertEqual(asked.count(BASE + "/docs"), 1)                 # the docs are looked for once, then left alone
+        first = {"robots", "llms_txt", "sitemap", "renders", "schema", "thin"}
+        self.assertEqual(set(self.audit(site(plain))[0]) & (first | {"agent_docs"}), first)
 
     def test_with_no_docs_in_the_sitemap_it_tries_docs_in_three_requests_at_most(self):
         front = docs_page(["/docs/", "/blog/hello", "/docs/getting-started?from=nav", "/docs/api"])

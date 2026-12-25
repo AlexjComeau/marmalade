@@ -1,0 +1,169 @@
+# The site audit and the AI-readiness score
+
+`marmalade audit yoursite.com` reads a site the way AI bots do and answers one question: can they use it? It runs 20
+checks in five groups, gives one score out of 100, and prints the command that drafts each fix beside the failure. It is
+free, needs no key and, with a site name, no project. Inside a project, `marmalade audit` checks your own site and puts
+what failed on your plan.
+
+```
+$ marmalade audit quillbase.example
+
+Can AI bots read quillbase.example?
+AI-readiness: 30 of 100
+
+Can AI bots get in?
+  FIX   robots.txt                     blocks OAI-SearchBot
+                                       -> Let AI bots read the site: `marmalade robots quillbase.example`
+  ok    signals against AI answers     nothing asks AI to stay out of answers
+  ok    limits on quoting              no limit on quoting in the 2 pages read
+  ok    pages kept out of the index    the 2 pages read can be indexed
+
+Is the text there without JavaScript?
+  ok    text without JavaScript        336 words readable without JavaScript
+
+Can agents read it as plain text?
+  FIX   llms.txt                       not found
+                                       -> Add an llms.txt: `marmalade llms-txt quillbase.example`
+  FIX   Markdown twins                 no Markdown twin answers for quillbase.example or quillbase.example/pricing
+                                       -> Give AI a Markdown copy of each page: `marmalade twins quillbase.example`
+
+3 to fix.
+The score is held at 30 until "robots.txt" is fixed: nothing else helps before that.
+`marmalade audit quillbase.example --kit DIR` writes every fix it can draft into one folder.
+```
+
+(The sample leaves out two groups to stay short.)
+
+## What it checks
+
+| Group | Check | It fails when | The fix |
+|---|---|---|---|
+| Can AI bots get in? | robots.txt | a bot that answers questions (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User, Bingbot) may not fetch the home page | `marmalade robots` |
+| | CDN or firewall | the same page that a browser gets is refused to a request that says it is one of those bots | a rule in your CDN |
+| | signals against AI answers | robots.txt carries `Content-Signal: ai-input=no` or `search=no` | remove the line |
+| | limits on quoting | the home page or a sampled page carries `nosnippet` or `max-snippet:0` | remove the tag or header |
+| | pages kept out of the index | the home page or a sampled page is `noindex`, or its canonical names another page | remove the tag, or fix the canonical |
+| Is the text there without JavaScript? | text without JavaScript | the home page has almost no text before scripts run | prerender or render on the server |
+| | pages with their own text | pages hold little beyond the shared menu and footer | write them |
+| | prices without JavaScript | in a project: a price from your facts.md does not show on the pricing page before scripts run | render the prices in the HTML |
+| Does the site say who you are? | structured data | the home page has no JSON-LD | `marmalade identity` |
+| | names who runs the site | no JSON-LD names the organization or person behind the site | `marmalade identity` |
+| | links to your other profiles | nothing links your GitHub, LinkedIn and the like (`sameAs`) | `marmalade identity` |
+| | one name everywhere | the title, the structured data and the page use different names | pick one |
+| | a description | the home page has no meta description | add one |
+| Can agents read it as plain text? | llms.txt | there is none | `marmalade llms-txt` |
+| | llms-full.txt | there is none | `marmalade twins --full` |
+| | Markdown twins | `/pricing.md` does not answer for `/pricing` | `marmalade twins` |
+| | docs for coding agents | the docs are not served as Markdown | `marmalade twins` |
+| Can your pages be found? | sitemap | there is no sitemap.xml | publish one |
+| | sitemap named in robots.txt | robots.txt has no `Sitemap:` line | `marmalade robots` |
+| | dates in the sitemap | fewer than half of the entries carry `<lastmod>` | add the dates |
+
+A check that could not run (the site timed out, the sitemap is too small to sample) prints as `SKIP` and counts for
+neither side. The audit reads the home page, robots.txt, the sitemap, llms.txt and a few pages from the sitemap.
+
+Blocking the bots that only collect training data (GPTBot, ClaudeBot, CCBot, Google-Extended) is your choice. It fails nothing and costs no points.
+
+## How the score is computed
+
+Each check has a weight. The score is the weight of the checks that pass, over the weight of the checks that could be
+judged, times 100.
+
+| Group | Weight, of 712 | Checks and weights |
+|---|---|---|
+| Can AI bots get in? | 355 | robots.txt 95, CDN or firewall 90, signals 60, quoting 60, index 50 |
+| Is the text there without JavaScript? | 185 | text 85, prices 60, pages with their own text 40 |
+| Does the site say who you are? | 77 | names who runs it 20, structured data 18, one name 15, profiles 12, description 12 |
+| Can agents read it as plain text? | 61 | llms.txt 22, docs 15, twins 14, llms-full.txt 10 |
+| Can your pages be found? | 34 | sitemap 20, dates 8, named in robots.txt 6 |
+
+Getting in is half of the score, and the text being there without JavaScript is a quarter.
+
+Six facts hold the score down whatever else passes, because the rest cannot help until they are fixed:
+
+| When | The score is at most |
+|---|---|
+| robots.txt turns the answer bots away | 30 |
+| the CDN or firewall refuses them | 30 |
+| the home page is `noindex` | 30 |
+| robots.txt asks AI to stay out of answers | 40 |
+| the home page may not be quoted | 40 |
+| the home page has almost no text before JavaScript runs | 50 |
+
+The weights are in `marmalade/ready.py`, in one table. They are a judgement about what keeps a site out of AI answers,
+ordered by how much each one blocks, and they are the same for every site. The score says how ready a site is to be read.
+It says nothing about whether AI recommends you: that is what a scan measures.
+
+`--json` gives the same result for a script or an agent: `score` (the number, how many checks passed, failed and were
+skipped, and `capped_by` when a cap applies) and `checks`, each with `ok` and `detail`.
+
+## The fix kit
+
+```
+marmalade audit yoursite.com --kit fixes
+```
+
+writes a draft of every fix the audit can make into one folder:
+
+| File | Written when | What it is |
+|---|---|---|
+| `robots.txt` | the answer bots are blocked, or the sitemap is not named | your own file with the smallest change that lets them in (see below) |
+| `llms.txt` | there is none | an index of your key pages, from their titles and descriptions |
+| `identity.html` | the site does not say who runs it | the JSON-LD to paste into your home page's `<head>` |
+| `twins/`, `llms-full.txt` | there are no Markdown copies | a Markdown copy of up to 30 pages, and all of them as one file |
+| a key file, such as `9dc6…7a.txt` | always | the IndexNow key, for `marmalade indexnow` |
+| `marmalade-gate.yml` | always | a workflow that fails a pull request which undoes the fixes |
+| `CHECKLIST.md` | always | where each file goes for your framework, as steps that end in one pull request |
+
+`CHECKLIST.md` is written for a coding agent: open the site's repository, hand it the folder, and it has the steps. It
+knows where files go in Next.js, Astro, Hugo, Jekyll, Docusaurus, Nuxt, SvelteKit, Gatsby, Eleventy, Vite and plain
+HTML. It tells the framework from the page; `--repo DIR` points it at the site's code on disk, which is surer.
+
+The kit also lists what it could not draft, with what to change: a CDN rule, a page that needs JavaScript, a missing
+sitemap. Nothing is uploaded and nothing on your site is changed. Every file is a draft to read before it ships.
+
+`--training block` adds a group to the drafted robots.txt that turns away the bots that only collect training data, and
+`--training allow` lets them in. The default, `keep`, leaves them as your file has them.
+
+## robots.txt on its own
+
+```
+marmalade robots yoursite.com
+marmalade robots yoursite.com --training block --out robots.txt
+```
+
+prints your robots.txt with the smallest change that lets the answer bots read the site, and one sentence for each
+change. Your own rules stay: a path closed to every crawler stays closed to the bots it lets in, the rules written for
+other crawlers are not touched, comments and line endings are kept. A file that needs no change comes back as it was.
+When the file closes the site to every crawler, the draft says so first, as that is usually deliberate.
+
+## Many sites at once
+
+```
+marmalade audit --batch sites.txt --csv scores.csv
+```
+
+scores every site in a file (one per line, `#` starts a comment), four at a time, and appends each to the CSV as it
+finishes: the score, how many checks passed and failed, and one column for each check. Run it again and it asks only the
+sites that have no score yet, so a long list can be stopped and picked up. It ends with the middle score and the checks
+that fail most often.
+
+## Telling search engines a page changed
+
+```
+marmalade indexnow --site yoursite.com --new-key
+marmalade indexnow --site yoursite.com --key KEY https://yoursite.com/new-page
+```
+
+[IndexNow](https://www.indexnow.org/) is how a site tells Bing, and the engines that share its feed, that a page is new
+or changed, so they fetch it now. Copilot answers from Bing's index, and ChatGPT's search draws on it. `--new-key` writes the key file to
+upload; the second command sends up to 10,000 addresses once that file is live, and checks first that it is. In a project
+the key is remembered, so `marmalade indexnow URL` is enough. A site in a folder keeps its key file in that folder and
+sends only the pages under it.
+
+## Related
+
+- [`marmalade twins`](twins.md): the Markdown copies, and how each host serves them
+- [`marmalade identity`](identity.md): who the site says you are
+- [`marmalade gate`](gate.md): the same checks on every pull request
+- [How the numbers are computed](scoring.md): the scores a scan gives, which are a different thing
