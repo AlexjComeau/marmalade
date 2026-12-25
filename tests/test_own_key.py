@@ -288,7 +288,7 @@ class TheEngine(OwnKey):
         self.assertTrue(engines.needs_treg(["chatgpt", MODEL]))
         self.assertFalse(engines.needs_treg([MODEL, "claude_code"]))
         self.assertFalse(engines.needs_treg([MODEL], True))                 # a router's models go on ungraded, and the scan says so
-        self.assertTrue(engines.needs_treg(["claude_code"], True))          # as before: coding agents alone, graded, need the key
+        self.assertFalse(engines.needs_treg(["claude_code"], True))         # coding agents alone go on ungraded too
         self.key()
         self.assertFalse(engines.needs_treg(["claude_code"], True))         # unless an OpenRouter key is here to grade with
 
@@ -581,15 +581,14 @@ class TheFirstRun(OwnKey):
         self.assertNotIn("Router:", out)
         self.assertIn("--engines chatgpt,overview,perplexity", out)
 
-    def test_coding_agents_alone_with_grading_still_ask_for_the_treg_key(self):
+    def test_coding_agents_alone_need_no_key_and_go_on_ungraded(self):
         self.project(names=("claude_code",), judge=True)
         out = run("-C", self.dir, "doctor")[1]
-        self.assertIn("TREG_TOKEN: NOT SET.", out)
-        self.assertIn("Your Treg key.", run("-C", self.dir, "start", "--no-input")[1])
+        self.assertIn("TREG_TOKEN: not set, and not needed to ask", out)
+        self.assertNotIn("Your Treg key.", run("-C", self.dir, "start", "--no-input")[1])
         ready = mock.patch.object(engines, "local_ready", lambda e="claude_code": True)
         ready.start()
         self.addCleanup(ready.stop)
-        self.assertIn("TREG_TOKEN is not set", str(run("-C", self.dir, "scan")[0]))
         self.key()                                                          # an OpenRouter key can grade in its place
         out = run("-C", self.dir, "doctor")[1]
         self.assertIn("TREG_TOKEN: not set, and not needed to ask", out)

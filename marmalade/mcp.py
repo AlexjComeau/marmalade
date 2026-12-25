@@ -390,6 +390,8 @@ def _call(name, args, cfg, conn):
     if name == "add_question":
         added = config.add_prompt(cfg.root, _text(args, "text", required=True), _text(args, "topic") or "General", "newcomer",
                                   config._intent(_text(args, "intent")), _text(args, "audience"), country=_text(args, "country"), language=_text(args, "language"))
+        if added:
+            config.drop_placeholder(cfg.root)
         return {"added": added, "questions": len(config.load(cfg.root).prompts)}
     if name == "add_competitor":
         aliases = args.get("aliases") or []
