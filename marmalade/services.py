@@ -96,11 +96,13 @@ def status_data(cfg, conn):
         missing = keys_missing(cfg)
         out["keys_missing"] = [name for name, _ in missing]
         look = build.first_look(cfg)
-        on_agent = bool(missing) and missing[0][0] == "TREG_TOKEN" and engines.on_plan(look, cfg.judge, cfg.router)   # no key, and a coding agent here
+        # no Treg key, a coding agent here, and real questions to ask it: the first look needs no key
+        on_agent = (bool(missing) and missing[0][0] == "TREG_TOKEN" and bool(look) and engines.local_engines(look) == list(look)
+                    and not config.has_placeholders(cfg) and cfg.brand.domain != "example.com")
         if not missing or on_agent:
             out["next"] = build.next_steps(conn, cfg, 1)[0]
-            if on_agent and out["next"]["command"] == build.first_look_command(cfg):
-                out["first_look"] = {"command": out["next"]["command"], "on": [engines.ENGINES[e]["label"] for e in look], "free": True}
+            if on_agent:
+                out["first_look"] = {"command": build.first_look_command(cfg), "on": [engines.ENGINES[e]["label"] for e in look]}
         elif missing[0][0] == "TREG_TOKEN":
             out["next"] = {"command": "marmalade start", "step": "Add a Treg key (from https://treg.to). Run this in your own terminal, or put TREG_TOKEN=... in .env here yourself", "paid": False}
         else:
@@ -171,6 +173,7 @@ def doctor_data(cfg, conn):
             "first_look": {"answers": look_n, "estimate": round(look, 4), "command": build.first_look_command(cfg),
                            "through": engines.paid_through(build.first_look(cfg), cfg.judge, cfg.router),
                            "free": engines.on_plan(build.first_look(cfg), cfg.judge, cfg.router),
+                           "agent": engines.local_engines(build.first_look(cfg)) == list(build.first_look(cfg)),
                            "on": [engines.ENGINES[e]["label"] for e in build.first_look(cfg)]},
             "treg_token": bool(os.environ.get("TREG_TOKEN")), "treg_org": os.environ.get("TREG_ORG") or None,
             "treg_needed": engines.needs_treg(cfg.engines, cfg.judge, cfg.router), "keys_missing": [name for name, _ in keys_missing(cfg)],

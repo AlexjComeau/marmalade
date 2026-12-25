@@ -47,8 +47,8 @@ def _status(cfg, conn):
         missing = d.get("keys_missing") or []
         look = d.get("first_look") or {}
         print("Next: `marmalade start` prices a first look and asks before it spends anything." if not missing
-              else f"Next: `{look['command']}` asks up to ten of your questions on {look['on'][0]} here, on your own plan, with no key. A Treg key (https://treg.to) adds "
-                   "the apps your buyers use: `marmalade start` in your own terminal sets it up." if missing[0] == "TREG_TOKEN" and look.get("free")
+              else f"Next: `{look['command']}` asks up to ten of your questions on {look['on'][0]} here, on your own plan, with no Treg key. A Treg key "
+                   "(https://treg.to) adds the apps your buyers use: `marmalade start` in your own terminal sets it up." if missing[0] == "TREG_TOKEN" and look
               else "Next: run `marmalade start` in your own terminal to add your Treg key (from https://treg.to)." if missing[0] == "TREG_TOKEN"
               else f"Next: put {missing[0]}=... in .env here. It is the key for the router your {engines.ROUTER}MODEL engines are asked through.")
         return
@@ -88,7 +88,7 @@ def _doctor(cfg, conn):
                             else "not needed for the demo." if demo.is_demo(cfg)
                             else "not set, and not needed to ask: none of your engines is asked through Treg." if not d["treg_needed"]
                             else f"not set. A first look runs on {d['first_look']['on'][0]} here without one. For the apps your buyers use, create a key at "
-                                 "https://treg.to and put TREG_TOKEN=... in a .env file in this folder." if d["first_look"].get("free")
+                                 "https://treg.to and put TREG_TOKEN=... in a .env file in this folder." if d["first_look"].get("agent")
                             else "NOT SET. Create a key at https://treg.to and put TREG_TOKEN=... in a .env file in this folder."))
     r = d["router"]
     if r:
@@ -562,6 +562,8 @@ def _start(args, db):
         raise SystemExit(f"{shown[:1].upper() + shown[1:]} is already the project for {cfg.brand.domain}. "
                          f"Start {site} from another folder.")
     site = site or config._dom(cfg.brand.domain)
+    full = typed or (cfg.brand.domain if cfg else site)
+    where = site + (config.site_parts(full)[1] if config.site_parts(full)[2] else "")     # a project page is named with its folder, here and in every command printed
     from_shell = bool(os.environ.get("TREG_TOKEN"))         # a key in the shell wins over .env (see config.load_env)
     config.load_env(folder)
     live = _interactive(args)
@@ -569,7 +571,7 @@ def _start(args, db):
         print("This shell looks like an agent's or CI's, so nothing is asked and nothing is spent. "
               "In your own terminal, `marmalade start` asks as it goes.\n")
     pre = "marmalade" + ("" if here else f" -C {shlex.quote(folder.as_posix())}")
-    human = "marmalade " + ("" if args.dir == "." else f"-C {shlex.quote(args.dir)} ") + "start" + (f" {site}" if args.site else "")
+    human = "marmalade " + ("" if args.dir == "." else f"-C {shlex.quote(args.dir)} ") + "start" + (f" {where}" if args.site else "")
     agents = " --no-agents" if args.no_agents else ""      # carried into every command it prints, so the next step writes no agent settings either
     agent = getattr(args, "engine", None)                  # a coding agent here asks in place of Treg
     if agent and not engines.local_ready(agent):
@@ -593,8 +595,8 @@ def _start(args, db):
         agent = next(iter(engines.local_engines(cfg.engines)), None)
     need_key = not os.environ.get("TREG_TOKEN") and not keyless and not agent
     if need_key or not cfg or placeholder:
-        print(f"Step 2 of 3: set up tracking for {site}, in {'this folder' if here else f'the folder {shown}'}. "
-              f"(Step 1 is the free site check, `marmalade audit {site}`. Step 3 is a first look at who AI names.)")
+        print(f"Step 2 of 3: set up tracking for {where}, in {'this folder' if here else f'the folder {shown}'}. "
+              f"(Step 1 is the free site check, `marmalade audit {where}`. Step 3 is a first look at who AI names.)")
     if need_key:
         folder.mkdir(parents=True, exist_ok=True)
         _ignore_env(folder)                     # .env is kept out of git before there is a key in it
@@ -645,20 +647,20 @@ def _start(args, db):
         if not live:
             if cfg:
                 print(f"\n{config.CONFIG} still has the template's placeholder question{'' if cfg.competitors else ' and no competitors'}. "
-                      f"Next, one paid call drafts {what} from your home page, in its place. It costs under a cent:\n  {pre} init --site {shlex.quote(site)}{agents}\n"
+                      f"Next, one paid call drafts {what} from your home page, in its place. It costs under a cent:\n  {pre} init --site {shlex.quote(where)}{agents}\n"
                       f"Or for free: write the questions yourself (`{pre} suggest` prints a brief for your agent) and delete the placeholder question.\n"
                       f"Then run `{again}` again for step 3.")
             else:
                 print(f"\nNext, one paid call drafts {what} from your home page. It costs under a cent:\n"
-                      f"  {pre} init --site {shlex.quote(site)}{agents}\n"
+                      f"  {pre} init --site {shlex.quote(where)}{agents}\n"
                       f"Or for free: add --no-draft and write them yourself (`{pre} suggest` prints a brief for your agent).\n"
                       f"Then run `{again}` again for step 3.")
             return 0
-        page = _read_home(typed or site)
+        page = _read_home(where)
         how = (f"{engines.ENGINES[agent]['label']} writes it on this machine, on your own plan, in a minute or two." if agent
                else "One Perplexity call through Treg, under a cent.")
         if not _yes(f"Draft {what}, from your home page? {how}"):
-            print(f"Nothing was written. Run `{again}` again when you want the draft, or set it up by hand for free: `{pre} init --site {shlex.quote(site)}{agents} --no-draft`."
+            print(f"Nothing was written. Run `{again}` again when you want the draft, or set it up by hand for free: `{pre} init --site {shlex.quote(where)}{agents} --no-draft`."
                   if not cfg else f"Nothing was changed. Run `{again}` again when you want the draft, or write the questions yourself: `{pre} suggest` prints a brief for your agent.")
             return 0
         drafted, cost = _draft_now(page, env, again, from_shell, agent)
@@ -683,11 +685,11 @@ def _start(args, db):
               "Without competitors, the first report still lists who else the answers name.")
     elif not cfg.competitors:                   # your own questions, and no competitors yet: drafting them is optional
         if not live:
-            print(f"\nNo competitors tracked yet. `{pre} init --site {shlex.quote(site)}{agents}` drafts them from your home page and leaves your questions as they are. "
+            print(f"\nNo competitors tracked yet. `{pre} init --site {shlex.quote(where)}{agents}` drafts them from your home page and leaves your questions as they are. "
                   f"That is one paid call, under a cent. Or add them yourself: `{pre} add-competitor \"NAME\" --domain THEIR-SITE`. "
                   "Without competitors, the first report still lists who else the answers name.")
         elif _yes("\nYou track no competitors yet. Draft up to 8 from your home page? One Perplexity call through Treg, under a cent. Your questions stay as they are."):
-            drafted, cost = _draft_now(_read_home(typed or site), env, again, from_shell)
+            drafted, cost = _draft_now(_read_home(where), env, again, from_shell)
             if drafted is None:
                 return cost
             r = draft.fill(folder, drafted, questions=False)[0]
