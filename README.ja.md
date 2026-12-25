@@ -82,7 +82,7 @@ pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 
 pipxが初めての場合は、[先にpipxをインストールしてください](https://pipx.pypa.io)。uvを使う場合は `uv tool install marmalade-ai` です。アップグレードは `pipx upgrade marmalade-ai`、削除は `pipx uninstall marmalade-ai` です。Windowsに関する注意点は[FAQ](docs/faq.md)にあります。ターミナルを使わない場合は、[テンプレート](https://github.com/AlexjComeau/marmalade-template)を使うと、GitHubのマシン上で毎週Marmaladeを実行できます。設定はブラウザだけで完了します。[代理店向けテンプレート](https://github.com/AlexjComeau/marmalade-agency-template)は、すべてのクライアントについて同じことをします。
 
-1. **サイトのスコアを無料で出します。** `marmalade audit yoursite.com` は、AIボットがサイトを読み取れるかどうかを20項目でチェックし、100点満点のスコアを1つ出します。`--kit fixes` を付けると、作成できる修正すべての下書きを1つのフォルダに書き出し、最後に1つのプルリクエストにまとめるチェックリストも付けます([監査について](docs/audit.md))。キーもプロジェクトも不要です。`marmalade gate` は同じチェックをすべてのプルリクエストで実行し、状態を悪化させるものを不合格にします([ゲートについて](docs/gate.md))。
+1. **サイトのスコアを無料で出します。** `marmalade audit yoursite.com` は、AIボットがサイトを読み取れるかどうかを最大20項目でチェックし、100点満点のスコアを1つ出します。`--kit fixes` を付けると、作成できる修正すべての下書きを1つのフォルダに書き出し、最後に1つのプルリクエストにまとめるチェックリストも付けます([監査について](docs/audit.md))。キーもプロジェクトも不要です。`marmalade gate` は同じチェックをすべてのプルリクエストで実行し、状態を悪化させるものを不合格にします([ゲートについて](docs/gate.md))。
 2. **Marmaladeの質問方法を選びます。** Marmaladeのアカウントはありません。3つの方法は、1つのプロジェクトで併用できます。
 
    | | 回答するもの | 費用 |

@@ -100,7 +100,7 @@ las [FAQ](docs/faq.md). ¿Sin terminal?
 [La plantilla](https://github.com/AlexjComeau/marmalade-template) ejecuta Marmalade cada semana en las máquinas de GitHub y se configura
 desde el navegador; [la plantilla para agencias](https://github.com/AlexjComeau/marmalade-agency-template) hace lo mismo con cada cliente.
 
-1. **Puntúa tu sitio gratis.** `marmalade audit yoursite.com` hace 20 comprobaciones de si los bots de IA pueden leer
+1. **Puntúa tu sitio gratis.** `marmalade audit yoursite.com` hace hasta 20 comprobaciones de si los bots de IA pueden leer
    tu sitio y da una puntuación sobre 100. Añade `--kit fixes` y escribe en una carpeta un borrador de cada arreglo que
    puede hacer, con una lista de tareas que termina en una sola pull request ([la auditoría](docs/audit.md)). No
    necesita clave ni proyecto. `marmalade gate` ejecuta la misma comprobación en cada pull request y hace fallar

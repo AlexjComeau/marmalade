@@ -41,7 +41,7 @@ For a team that sells software and wants to know who AI recommends instead.
 marmalade audit yoursite.com
 ```
 
-In seconds: a score out of 100 and 20 checks of what AI bots can and cannot read on your site, with the command
+In seconds: a score out of 100 and up to 20 checks of what AI bots can and cannot read on your site, with the command
 that drafts the fix under each one that fails.
 
 ```bash

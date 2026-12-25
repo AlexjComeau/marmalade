@@ -15,7 +15,7 @@ text without JavaScript, missing structured data, and thin pages: pages with alm
 once the menu and footer they share with the rest of the site are set aside. For a site with docs it checks
 for Markdown that coding agents can read, and in a project it also checks the pages AI answers cite (gone,
 noindex, or a canonical pointing elsewhere) and that the prices in facts.md show without JavaScript. It runs
-20 checks in five groups and gives one score out of 100.
+up to 20 checks in five groups and gives one score out of 100.
 
 ## Run it
 

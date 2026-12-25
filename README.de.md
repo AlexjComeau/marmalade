@@ -102,7 +102,7 @@ Neu bei pipx? [Installiere es zuerst](https://pipx.pypa.io). Mit uv stattdessen:
 GitHub aus, eingerichtet im Browser, und [die Agentur-Vorlage](https://github.com/AlexjComeau/marmalade-agency-template)
 macht dasselbe für jeden Kunden.
 
-1. **Bewerte deine Website kostenlos.** `marmalade audit yoursite.com` prüft mit 20 Checks, ob KI-Bots deine Website
+1. **Bewerte deine Website kostenlos.** `marmalade audit yoursite.com` prüft mit bis zu 20 Checks, ob KI-Bots deine Website
    lesen können, und vergibt einen Score von 0 bis 100. Mit `--kit fixes` schreibt der Befehl zusätzlich für jede
    Korrektur, die er selbst erstellen kann, einen Entwurf in einen Ordner, samt einer Checkliste, die in einem
    einzigen Pull Request endet ([das Audit](docs/audit.md)). Es braucht keinen Key und kein Projekt. `marmalade gate`
