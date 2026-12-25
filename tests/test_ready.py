@@ -57,6 +57,11 @@ class Score(unittest.TestCase):
         training = dict(GOOD, **{"/robots.txt": "User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nAllow: /\nSitemap: https://q.example/sitemap.xml\n"})
         self.assertEqual(ready.score(research.audit_site("q.example", get=site(training)))["score"], 100)
 
+    def test_results_read_back_from_the_store_score_the_same(self):
+        self.assertEqual(ready.score({"robots": (0, "blocks OAI-SearchBot"), "llms_txt": (1, "found")}),
+                         ready.score({"robots": (False, "blocks OAI-SearchBot"), "llms_txt": (True, "found")}))
+        self.assertEqual(ready.score({"robots": (0, "blocks OAI-SearchBot"), "renders": (1, "")})["capped_by"], "robots")
+
     def test_a_check_that_could_not_run_counts_for_neither_side(self):
         self.assertIsNone(ready.score({"robots": (None, "could not check")}))
         s = ready.score({"robots": (True, ""), "bots": (None, "could not check"), "llms_txt": (False, "")})

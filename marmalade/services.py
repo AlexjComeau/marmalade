@@ -181,11 +181,12 @@ def audit_text(site, res, project):
         out += ["", title]
         for key, ok, detail in rows:
             out.append(f"  {'SKIP' if ok is None else 'ok  ' if ok else 'FIX '}  {AUDIT_LABELS.get(key, key):<30} {detail}")
-            if ok is False:
+            if ok is not None and not ok:
                 what, command = ready.title(key), ready.fix(key, site)
                 if what or command:
                     out.append(f"        {'':<30} -> " + (f"{what}: `{command}`" if what and command else what or f"`{command}`"))
-    fixes, skipped = (sum(1 for ok, _ in res.values() if ok is v) for v in (False, None))
+    skipped = sum(1 for ok, _ in res.values() if ok is None)
+    fixes = sum(1 for ok, _ in res.values() if ok is not None and not ok)
     note = f" {skipped} could not be checked." if skipped else ""
     out += ["", (f"{fixes} to fix.{note}" if fixes else f"Nothing to fix in what was checked.{note}" if skipped
                  else "Nothing to fix: AI bots can read the site.")]

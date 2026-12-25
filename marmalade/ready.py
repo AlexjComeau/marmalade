@@ -76,7 +76,7 @@ def fix(key, site):
 def score(results):
     """{key: (ok, detail)} -> {"score", "passed", "failed", "skipped", "checks", "capped_by"}, or None when no check
     could be judged."""
-    judged = {k: ok for k, (ok, _) in results.items() if ok is not None and k in CHECKS}
+    judged = {k: bool(ok) for k, (ok, _) in results.items() if ok is not None and k in CHECKS}     # a stored result is 0 or 1
     if not judged:
         return None
     weight = lambda keys: sum(CHECKS[k][2] for k in keys)
@@ -97,7 +97,7 @@ def groups(results):
     for group, title in GROUPS:
         rows = [(k, *results[k]) for k, v in CHECKS.items() if v[0] == group and k in results]
         if rows:
-            out.append((title, sorted(rows, key=lambda r: (r[1] is not False, list(CHECKS).index(r[0])))))
+            out.append((title, sorted(rows, key=lambda r: (r[1] is None or bool(r[1]), list(CHECKS).index(r[0])))))
     return out
 
 

@@ -35,7 +35,7 @@ DRAFTED = {"robots": "robots.txt", "sitemap_named": "robots.txt", "llms_txt": "l
 
 
 def _failed(res, *keys):
-    return any(res.get(k, (None, ""))[0] is False for k in keys)
+    return any(res.get(k, (None, ""))[0] in (False, 0) and res[k][0] is not None for k in keys)
 
 
 def _old_key(out):
@@ -99,7 +99,7 @@ def write(site, res, out, get=None, repo=None, training="keep", key=None):
     written = {f["name"] for f in files}
     manual = []
     for k in ready.CHECKS:
-        if k in res and res[k][0] is False and DRAFTED.get(k) not in written:
+        if _failed(res, k) and DRAFTED.get(k) not in written:
             thin = k in ("twins", "llms_full", "agent_docs") and _failed(res, "renders")
             detail = 'the pages hold too little text to copy until "text without JavaScript" is fixed' if thin else res[k][1]
             how = "" if thin or k not in research.TECH else research.TECH[k][2].format(
