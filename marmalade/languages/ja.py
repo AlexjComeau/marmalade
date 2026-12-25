@@ -436,4 +436,5 @@ TABLE = {
     "Add --engine with a coding agent on this machine ({agents}) and it is written on your own subscription. Without it, one Claude call through Treg, about {cost}, and it asks before the call.": "このマシンのコーディングエージェント（{agents}）を --engine で指定すると、ご自身の契約プランの範囲で作成されます。指定しない場合は Treg 経由で Claude を1回呼び出します（約{cost}）。呼び出す前に確認があります。",
     "{actions}, highest impact first. Open one for the instructions to hand to your agent.": "{actions}、影響の大きい順。開くと、エージェントに渡す指示が見られます。",
     "Copy": "コピー",
+    "Close": "閉じる",
 }

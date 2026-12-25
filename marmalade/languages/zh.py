@@ -436,4 +436,5 @@ TABLE = {
     "Add --engine with a coding agent on this machine ({agents}) and it is written on your own subscription. Without it, one Claude call through Treg, about {cost}, and it asks before the call.": "加上 --engine 并指定本机上的编程智能体（{agents}），即可用你自己的订阅撰写。不加的话，会通过 Treg 调用一次 Claude，费用约{cost}，调用前会先征得你同意。",
     "{actions}, highest impact first. Open one for the instructions to hand to your agent.": "{actions}，影响最大的排在前面。打开一项即可看到交给你的智能体的说明。",
     "Copy": "复制",
+    "Close": "关闭",
 }
