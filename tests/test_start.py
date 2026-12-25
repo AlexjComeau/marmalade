@@ -178,8 +178,12 @@ class Start(unittest.TestCase):
     def test_an_agent_is_offered_the_coding_agent_here_in_place_of_a_key(self):
         self.agents_here.add("claude_code")
         out = run("start", "acmedesk.example", "--no-agents")[1]
-        self.assertIn("No key yet? Run `marmalade start acmedesk.example --no-agents --engine claude_code` in your own terminal.", out)
+        self.assertIn("No key is needed to begin: Claude Code is on this machine. Run `marmalade start acmedesk.example --no-agents --engine claude_code` "
+                      "in your own terminal.", out)
         self.assertIn("no key and no Treg cost", out)
+        self.assertLess(out.index("No key is needed to begin"), out.index("a Treg key asks"), "the way that needs no key comes first")
+        self.assertIn("/AGENTS.md", out)
+        self.assertNotIn("This machine also has", out, "said once")
         self.assertFalse((self.folder / config.CONFIG).exists())
         out = run("start", "acmedesk.example", "--engine", "claude_code", "--no-input")[1]     # an agent's run never asks a coding agent either
         self.assertIn("Run `marmalade start acmedesk.example --engine claude_code` in your own terminal", out)

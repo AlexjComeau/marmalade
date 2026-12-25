@@ -607,10 +607,19 @@ def _start(args, db):
             agent, need_key = ready[0], False   # no key: the coding agent here drafts and answers
             again += f" --engine {agent}"
     if need_key:
-        print("\nYour Treg key. A Treg key asks the apps your buyers use, ChatGPT, Gemini, Perplexity, Google's AI answers and Copilot, "
-              "with one key and one bill. You pay per answer, most under a cent. Get a key at https://treg.to.")
+        agent_first = not live and bool(ready)     # told to an agent or a script: the way that needs no key comes first
+        if agent_first:
+            print(f"\nNo key is needed to begin: {engines.ENGINES[ready[0]]['label']} is on this machine. Run `{human}{agents} --engine {ready[0]}` "
+                  f"in your own terminal. {_agent_offer(ready[0])}\nAn agent setting this up for someone follows the runbook, which needs no "
+                  f"terminal of yours: {DOCS.removesuffix('docs/')}AGENTS.md")
+            print("\nFor the answers buyers get in the apps themselves, a Treg key asks ChatGPT, Gemini, Perplexity, Google's AI answers and "
+                  "Copilot, with one key and one bill. You pay per answer, most under a cent. Get a key at https://treg.to.")
+        else:
+            print("\nYour Treg key. A Treg key asks the apps your buyers use, ChatGPT, Gemini, Perplexity, Google's AI answers and Copilot, "
+                  "with one key and one bill. You pay per answer, most under a cent. Get a key at https://treg.to.")
         also = _own_route()
-        if also and not (live and ready):
+        more = bool(os.environ.get(engines.ROUTER_KEY)) or len(ready) > 1      # something besides the agent just named
+        if also and not (live and ready) and (not agent_first or more):
             print(also)
         if signed_out and not ready:
             e = signed_out[0]
@@ -621,8 +630,6 @@ def _start(args, db):
                   f"  1. Run `{human}{agents}` in your own terminal. It asks for the key with the typing hidden.\n"
                   f"  2. Or put the line TREG_TOKEN=your-key in {env} yourself, in an editor.\n"
                   f"Never paste the key into a chat. Then run `{again}` again: it carries on from here.")
-            if ready:
-                print(f"No key yet? Run `{human}{agents} --engine {ready[0]}` in your own terminal. {_agent_offer(ready[0])}")
             return 0
         print(f"Paste it here, not into a chat. The typing stays hidden, and the key is saved to {env} on this machine. "
               "Marmalade sends it only to Treg.")
