@@ -3,7 +3,7 @@ name: ai-webmaster-reports
 description: "When the user asks what Bing or Google themselves report about their AI answers: Bing Webmaster Tools' AI Performance, grounding queries, citations in Copilot, or Search Console's generative AI impressions and clicks. Reads the exports they download, with Marmalade's free webmaster command: nothing leaves their machine. Not for server logs (use ai-bot-traffic) or for asking the engines which brands they name (use ai-visibility-tracking)."
 license: MIT
 metadata:
-  version: 0.21.0
+  version: 0.21.1
   homepage: https://github.com/AlexjComeau/marmalade
 ---
 

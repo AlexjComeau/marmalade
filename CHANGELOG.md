@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.21.1
 
 - `marmalade start`, run by an agent or a script, leads with the way that needs no key: the coding agent on the machine
   first, then the Treg key for the apps buyers use, with a pointer to the runbook for an agent setting it up for someone.
