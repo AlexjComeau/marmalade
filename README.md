@@ -319,6 +319,9 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
   questions go to that agent on your machine, so a developer tool can see whether coding agents recommend it. Add `api:` and a
   model's name and they go to that model through your own router key. The report lists both apart from the apps' answers
   ([how](docs/own-key.md)).
+- **A report you can click.** `marmalade ui` opens the report as a page on your own computer: set an action's status, add a
+  question or a competitor, update the plan and run the site check, all free. Scans and drafts stay in the terminal
+  with their price ([how](docs/ui.md)).
 - **Your data as files.** `marmalade export` writes the numbers, the plan and every stored answer as CSV, and
   `marmalade report --md` writes a short Markdown version for a pull request or a wiki.
 - **Several clients.** [Agency Mode](#agency-mode) runs a whole book of clients from one folder. Without it,

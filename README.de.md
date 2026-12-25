@@ -341,6 +341,9 @@ ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
   und dieselben Fragen gehen an diesen Agenten auf deinem Rechner, damit ein Entwickler-Tool sieht, ob Coding-Agenten
   es empfehlen. Füge `api:` und den Namen eines Modells hinzu, und die Fragen gehen über deinen eigenen Router-Key an
   dieses Modell. Der Report führt beides getrennt von den Antworten der Apps auf ([so geht es](docs/own-key.md)).
+- **Ein Bericht zum Anklicken.** `marmalade ui` öffnet den Bericht als Seite auf deinem eigenen Rechner: den Status einer
+  Aktion setzen, eine Frage oder einen Wettbewerber hinzufügen, den Plan aktualisieren und den Site-Check starten, alles
+  kostenlos. Scans und Entwürfe bleiben mit ihrem Preis im Terminal ([so geht's](docs/ui.md)).
 - **Deine Daten als Dateien.** `marmalade export` schreibt die Kennzahlen, den Plan und jede gespeicherte
   Antwort als CSV, und `marmalade report --md` schreibt eine kurze Markdown-Fassung für einen Pull Request
   oder ein Wiki.

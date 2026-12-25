@@ -328,6 +328,9 @@ dice si las respuestas cambiaron o si la página nueva fue citada. El ciclo comp
   y las mismas preguntas van a ese agente en tu máquina, para que puedas ver si los agentes de código recomiendan
   una herramienta para desarrolladores. Añade `api:` y el nombre de un modelo y van a ese modelo con tu propia clave de router. El
   informe muestra ambos separados de las respuestas de las apps ([cómo](docs/own-key.md)).
+- **Un informe en el que puedes hacer clic.** `marmalade ui` abre el informe como una página en tu propio ordenador: cambia
+  el estado de una acción, añade una pregunta o un competidor, actualiza el plan y lanza la revisión del sitio, todo gratis.
+  Los escaneos y los borradores se quedan en la terminal con su precio ([cómo](docs/ui.md)).
 - **Tus datos como archivos.** `marmalade export` escribe las cifras, el plan y cada respuesta guardada como CSV, y
   `marmalade report --md` escribe una versión corta en Markdown para un pull request o una wiki.
 - **Varios clientes.** [Agency Mode](#agency-mode) lleva toda una cartera de clientes desde una carpeta. Sin él,

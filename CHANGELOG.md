@@ -38,6 +38,14 @@
   marked, the commands still to run and the instructions for your agent, each with a copy button. Buttons narrow the
   plan by kind and by status. On a phone a card is as wide as the screen. A report under an agency's name shows its
   client the instructions and no commands or prices.
+- `marmalade ui`: your report as a page on this computer that you can act on. It is rebuilt from the project on every
+  load. Set an action's status on its card, add a question or a competitor, update the plan and run the site check,
+  all free. A scan, a draft and search volume are listed with their price and stay in the terminal. It listens on
+  127.0.0.1 only, every form carries a token made at start, and it serves no files. [docs/ui.md](docs/ui.md)
+- The HTML pages are easier to read and to use without a mouse: stronger contrast for red chips, small labels and
+  switched-off filters, a visible focus ring on links, headers on every table, work board commands that show on
+  keyboard focus and on tap, less motion when you ask your system for it, and tidier phone layouts in HQ, the monthly
+  report, the portal and the lead list.
 - For coding agents: AGENTS.md is a nine-step runbook, tested with fresh agents given only the repo and a site. The
   plugin gains `/marmalade:site-check` and three skills (identity check, Markdown twins, Bing's and Google's own
   reports), seven commands and seven skills in all. The README's first screen, the quickstart and the six translated

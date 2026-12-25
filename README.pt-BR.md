@@ -326,6 +326,9 @@ se as respostas mudaram ou se a nova página foi citada. O ciclo completo, passo
   veja se os agentes de código a recomendam. Adicione `api:` e o nome de um modelo e elas vão para esse modelo pela
   sua própria chave de roteador. O relatório lista os dois separados das respostas dos apps
   ([como](docs/own-key.md)).
+- **Um relatório clicável.** `marmalade ui` abre o relatório como uma página no seu próprio computador: mude o status de
+  uma ação, adicione uma pergunta ou um concorrente, atualize o plano e rode a verificação do site, tudo de graça. As
+  varreduras e os rascunhos ficam no terminal, com o preço ([como](docs/ui.md)).
 - **Seus dados em arquivos.** `marmalade export` grava os números, o plano e todas as respostas guardadas em CSV, e
   `marmalade report --md` grava uma versão curta em Markdown para um pull request ou uma wiki.
 - **Vários clientes.** O [Agency Mode](#agency-mode) cuida de uma carteira inteira de clientes a partir de uma

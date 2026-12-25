@@ -331,6 +331,9 @@ si les réponses ont bougé ou si la nouvelle page a été citée. La boucle com
   `engines` et les mêmes questions vont à cet agent sur votre machine, si bien qu'un outil pour développeurs peut savoir
   si les agents de code le recommandent. Ajoutez `api:` et le nom d'un modèle, et elles vont à ce modèle avec votre propre clé
   de routeur. Le rapport liste les deux à part des réponses des applications ([comment faire](docs/own-key.md)).
+- **Un rapport cliquable.** `marmalade ui` ouvre le rapport comme une page sur votre propre ordinateur : changez le statut
+  d'une action, ajoutez une question ou un concurrent, mettez le plan à jour et lancez la vérification du site, le tout
+  gratuitement. Les scans et les brouillons restent dans le terminal avec leur prix ([comment](docs/ui.md)).
 - **Vos données en fichiers.** `marmalade export` écrit les chiffres, le plan et chaque réponse stockée en CSV, et
   `marmalade report --md` écrit une version courte en Markdown pour une pull request ou un wiki.
 - **Plusieurs clients.** [Agency Mode](#agency-mode) gère tout un portefeuille de clients depuis un seul dossier. Sans

@@ -66,6 +66,8 @@ def _action(root, cfg, conn, fields):
         a = research.set_status(conn, cfg, action_id, status, url=url or None)
     except KeyError:
         return f"No action {action_id[:40]}. Reload the page to see the current plan.", "plan"
+    except ValueError:                         # http(s), but no site in it: "https://www."
+        return "The address of the live page starts with https:// or http:// and names a site. Nothing was changed.", "a-" + quote(action_id[:40], safe="")
     if status in ("skipped", "stale"):         # it leaves the plan, so there is no card to land on
         return f"Marked {status}: {a['title']}. It is off the plan; `marmalade action {a['id']} --status open` brings it back.", "plan"
     return f"Marked {status}: {a['title']}", "a-" + quote(a["id"], safe="")
@@ -285,8 +287,9 @@ def serve(root, port=0, open_browser=True):
         why = "is already in use" if getattr(e, "errno", None) == EADDRINUSE else f"cannot be used ({e})"
         raise SystemExit(f"Port {port} {why}. Run `marmalade ui --port 0` to pick a free one.")
     print(f"Marmalade is at {url}\n"
-          "It listens on this computer only. Marking work, adding a question or a competitor, the analysis and the site "
-          "check are free.\nScans, drafts and search volume are never started from the page. Press Ctrl-C to stop.", flush=True)
+          "It listens on this computer only, and anyone signed in to this computer can open it while it runs. Marking work, "
+          "adding a question or a competitor, the analysis and the site check are free.\nScans, drafts and search volume are "
+          "never started from the page. Press Ctrl-C to stop.", flush=True)
     if open_browser:                                  # in a thread: a browser in the terminal would hold up the server
         threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
     try:

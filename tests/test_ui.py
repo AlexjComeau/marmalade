@@ -228,11 +228,13 @@ class Forms(Served):
 
     def test_only_a_web_address_is_kept_for_shipped_work(self):
         a = self.action()
-        for url in ("javascript:alert(1)", "data:text/html,x", "lumen.example/page", "https://lumen.example/" + "x" * 400):
+        for url in ("javascript:alert(1)", "data:text/html,x", "lumen.example/page", "https://lumen.example/" + "x" * 400,
+                    "https://www.", "https:///pricing"):         # the last two have no site in them, and once broke every later page load
             status, headers, _ = self.post("/action", {"id": a["id"], "status": "shipped", "url": url})
             self.assertEqual((status, headers["Location"]), (303, f"/#a-{a['id']}"), url)
             self.notice("starts with https:// or http://")
         self.assertEqual(self.rows("select status from actions where id = ?", (a["id"],))[0]["status"], "open")
+        self.assertEqual(self.ask("GET", "/")[0], 200)
 
     def test_a_competitor_needs_a_name_of_a_sane_length(self):
         before = self.toml()
