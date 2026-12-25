@@ -15,7 +15,7 @@ from errno import EADDRINUSE
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote
 
-from . import config, demo, metrics, report, research, scan, workbench
+from . import config, demo, metrics, report, research, scan, services, workbench
 
 ADDRESS = "127.0.0.1"                      # never "localhost" or "": the first can resolve elsewhere, the second is every network
 DAYS = 30                                  # the period the page and the analysis cover, as `report` and `analyse` do by default
@@ -40,8 +40,9 @@ def _page(root, token, notice):
     try:
         m = metrics.compute(conn, cfg, DAYS)
         site = config.rows(conn, "select * from site order by ok, key")
+        brand = workspace.brand_for(cfg.root)
         return report.render(m, research.plan(conn), site, demo=demo.is_demo(cfg), title=cfg.report_title, lang=cfg.report_language,
-                             brand=workspace.brand_for(cfg.root), made=workbench.made(root),
+                             brand=brand, made=workbench.made(root), letter_for=None if brand else services.plan_letter(cfg, conn),
                              live={"token": token, "notice": notice, "keep": _keep(notice), "scan": scan.estimate(cfg)})
     finally:
         conn.close()

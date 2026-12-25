@@ -1056,6 +1056,10 @@ COMMANDS = [
             F("--month", metavar="YYYY-MM", help="the month (default: the last full month)"),
             F("--pdf", action="store_true", help="also print it to PDF with the Chrome, Edge, Chromium or Brave on this machine"),
             F("--open", action="store_true", help="open it in your browser")]),
+        ("ui", "open the report as a page on this computer that you can click: set an action's status, add a question or a competitor, "
+               "update the plan and run the site check, all free. It listens on 127.0.0.1 only and never starts a scan, a draft or any other paid call", [
+            F("--port", type=int, default=0, help="the port to listen on (default 0: pick a free one)"),
+            F("--no-open", action="store_true", help="print the address without opening a browser")]),
         ("report", "write marmalade-report.html", [
             F("--days", type=int, default=30, choices=(7, 30, 90), help="the period to report on (default 30)"),
             F("--open", action="store_true", help="open the report in your browser"),
@@ -1216,6 +1220,7 @@ SHORT = {
     "card": "a shareable image of who AI names",
     "summary": "six plain lines for someone who skips the report",
     "badge": "a README badge: how often AI names you",
+    "ui": "the report as a page you can click, on this computer",
     "report": "write marmalade-report.html",
     "monthly": "a month's report for a client, printable, PDF",
     "changes": "what moved since the last scan",
@@ -2592,6 +2597,13 @@ def _cmd_monthly(ctx):
     return 0
 
 
+def _cmd_ui(ctx):
+    """`marmalade ui`."""
+    from . import ui
+    ui.serve(ctx.root, port=ctx.args.port, open_browser=not ctx.args.no_open)
+    return 0
+
+
 def _cmd_report(ctx):
     """`marmalade report`."""
     args = ctx.args
@@ -2732,6 +2744,7 @@ _COMMANDS = {
     "card": _cmd_card,
     "summary": _cmd_summary,
     "badge": _cmd_badge,
+    "ui": _cmd_ui,
     "report": _cmd_report,
     "monthly": _cmd_monthly,
     "export": _cmd_export,

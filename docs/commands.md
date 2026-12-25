@@ -278,6 +278,15 @@ The monthly client report: one month on two printable pages, with a written summ
 | `--pdf` | also print it to PDF with the Chrome, Edge, Chromium or Brave on this machine |
 | `--open` | open it in your browser |
 
+### `marmalade ui [--port PORT] [--no-open]`
+
+Open the report as a page on this computer that you can click: set an action's status, add a question or a competitor, update the plan and run the site check, all free. It listens on 127.0.0.1 only and never starts a scan, a draft or any other paid call.
+
+| Argument | Meaning |
+| - | - |
+| `--port` | the port to listen on (default 0: pick a free one) |
+| `--no-open` | print the address without opening a browser |
+
 ### `marmalade report [--days {7,30,90}] [--open] [--md] [--json]`
 
 Write marmalade-report.html.
