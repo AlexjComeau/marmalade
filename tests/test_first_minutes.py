@@ -172,7 +172,7 @@ class FirstSteps(NoKey):
         self.addCleanup(setattr, draft, "read_site", real)
         draft.read_site = lambda site: {"domain": "harbor.example", "name": "Harbor", "description": "Bookkeeping for cafes.", "ok": True}
         out = run("-C", self.dir, "init", "--site", "harbor.example", "--no-agents")[1]
-        self.assertIn("They start from your home page and a placeholder question to replace.", out)
+        self.assertIn("They start from your home page: its name, and its description as the first fact when it has one.", out)
         self.assertIn("Next: replace the placeholder question in marmalade.toml", out)
 
     def test_start_run_by_a_script_names_all_three_steps_and_both_ways_to_add_the_key(self):

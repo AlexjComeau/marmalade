@@ -195,7 +195,8 @@ def _place(item, fw, build, site):
         base = name.rsplit("/", 1)[-1]
         return f"Save `{name}` as `.github/workflows/{base}` (on another CI system, run the same commands there)."
     if build == ".":
-        return f"Copy what is in `{name}` into the published folder, so each .md file sits beside the page it copies."
+        return (f"Copy what is in `{name}` into the published folder, so each .md file sits beside the page it copies. Where a "
+                "Markdown file of your own is already at that address, keep yours.")
     return f"Do not commit `{name}`: the command after the build makes it in `{build}/` on every build."
 
 

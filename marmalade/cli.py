@@ -397,7 +397,7 @@ Do this:
 
 Already tracked, do not repeat:
 {have}"""
-    end = "Then run `marmalade scan --sample 10 --dry-run` to price a first look, and stop for my review before any paid scan."
+    end = f"Then run `{build.first_look_command(cfg)} --dry-run` to price a first look, and stop for my review before any scan."
     if not notes:
         return brief + "\n\n" + end
     steps, tail = _notes_steps(cfg, notes)
@@ -1408,7 +1408,8 @@ def _cmd_init(ctx):
         _ignore_env(root)
         print(f"Wrote {config.CONFIG} and facts.md. Read both and fix anything wrong. "
               + ("One model call drafted them from your home page." if drafted
-                 else "They start from your home page and a placeholder question to replace." if site["ok"]
+                 else "They start from your home page: its name, and its description as the first fact when it has one. The rest of "
+                      "facts.md is a template to fill in, and the question is a placeholder to replace." if site["ok"]
                  else f"{site['domain']} could not be read, so the name is a guess and the question is a placeholder. Replace both."))
         if not args.no_agents:
             _connect(root, quiet=True)
@@ -2311,7 +2312,8 @@ def _cmd_add_competitor(ctx):
         print(f"{args.name} is already tracked, nothing added.")
         return 0
     changed = scan.rescore(conn, config.load(root))
-    print(f"Now tracking {args.name}. Re-read every stored answer with {args.name} tracked: {changed} changed. Nothing was asked.")
+    stored = conn.execute("select 1 from answers limit 1").fetchone()
+    print(f"Now tracking {args.name}." + (f" Re-read every stored answer with {args.name} tracked: {changed} changed. Nothing was asked." if stored else ""))
     return 0
 
 
@@ -2341,8 +2343,8 @@ def _cmd_plan(ctx):
         print(json.dumps([{k: a[k] for k in ("id", "kind", "status", "score", "title", "why", "target", "prompts", "handoff")} for a in rows], indent=1))
         return 0
     if not rows:
-        print("The plan is empty. `marmalade analyse` writes the site's own actions now, free. A scan adds the rest: "
-              "`marmalade scan --dry-run` prices it first.")
+        print("The plan is empty. `marmalade audit` then `marmalade analyse`, both free, write the site's own actions. A scan adds "
+              "the rest: `marmalade scan --dry-run` prices it first.")
     for i, a in enumerate(rows, 1):
         print(f"{i:>3}. [{research.KIND_LABEL[a['kind']]:<9}] {a['title']}  ({a['id']}, {a['status']})\n       {a['why']}")
     return 0
