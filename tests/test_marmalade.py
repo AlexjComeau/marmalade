@@ -115,7 +115,7 @@ class Project(unittest.TestCase):
         self.assertEqual(kinds, set(research.KINDS))
         first = research.plan(self.conn)[0]
         self.assertEqual(first["kind"], "setup")                                          # a blocked crawler outranks everything
-        self.assertIn("GPTBot", first["handoff"])
+        self.assertIn("Claude-SearchBot", first["handoff"])
         target = next(a for a in research.plan(self.conn) if a["kind"] == "write")
         research.set_status(self.conn, self.cfg, target["id"], "doing")
         research.write_plan(self.conn, self.cfg)
