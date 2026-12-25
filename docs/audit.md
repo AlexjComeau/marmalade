@@ -39,7 +39,7 @@ The score is held at 30 until "robots.txt" is fixed: nothing else helps before t
 | Group | Check | It fails when | The fix |
 |---|---|---|---|
 | Can AI bots get in? | robots.txt | a bot that answers questions (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User, Bingbot) may not fetch the home page | `marmalade robots` |
-| | CDN or firewall | the same page that a browser gets is refused to a request that says it is one of those bots | a rule in your CDN |
+| | CDN or firewall | the page a browser gets is refused to a request that says it is OAI-SearchBot or PerplexityBot (refusing only GPTBot or ClaudeBot, which collect training data, passes) | a rule in your CDN |
 | | signals against AI answers | robots.txt carries `Content-Signal: ai-input=no` or `search=no` | remove the line |
 | | limits on quoting | the home page or a sampled page carries `nosnippet` or `max-snippet:0` | remove the tag or header |
 | | pages kept out of the index | the home page or a sampled page is `noindex`, or its canonical names another page | remove the tag, or fix the canonical |

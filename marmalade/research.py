@@ -301,8 +301,12 @@ def audit_site(domain, get=_get, as_bot=None):
                 refused.append(f"{name} ({sb or 'no answer'})")
         plain = "" if refused else (lambda s_, b_: "" if not _turned_away(s_, b_) else
                                      f"; a plain request with no bot name (Python's own) got {s_ or 'no answer'}. That can stop tools that fetch pages without a bot name")(*as_bot(base + "/", PLAIN_UA))
-        out["bots"] = (not refused, ("turned away a request that said it was " + ", ".join(refused) + ", while an ordinary request got the page")
-                       if refused else "a request that says it is GPTBot, OAI-SearchBot, ClaudeBot or PerplexityBot gets the page" + plain)
+        answering = [r for r in refused if r.split(" ")[0] not in TRAINING_BOTS]      # turning away a training bot is the owner's choice, as in robots.txt
+        out["bots"] = (not answering,
+                       "turned away a request that said it was " + ", ".join(refused) + ", while an ordinary request got the page" if answering else
+                       "a request that says it is " + " or ".join(n for n in BOT_UAS if n not in TRAINING_BOTS) + " gets the page; " + " and ".join(refused)
+                       + " collect training data and are turned away, which is your choice" if refused else
+                       "a request that says it is GPTBot, OAI-SearchBot, ClaudeBot or PerplexityBot gets the page" + plain)
     is_text = lambda status, body: status == 200 and body.strip() and not body.lstrip().startswith("<")    # an app that answers every path with its HTML shell has no such file
     absent = lambda status: status in (200, 404, 410)                  # anything else is a refusal or an outage, not a missing file
     refused = lambda what, status: (None, f"could not check: {what} answered {status or 'nothing'}")

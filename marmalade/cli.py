@@ -1545,7 +1545,9 @@ def _kit_text(args):
 def _audit_batch(args):
     """`audit --batch FILE`: score each site once, a few at a time, appending to the CSV as each finishes, so a run that
     stops can be started again and only asks the sites it has not asked."""
+    import collections
     import csv
+    import threading
     from concurrent.futures import ThreadPoolExecutor
     try:
         lines = Path(args.batch).read_text(encoding="utf-8-sig").splitlines()
@@ -1574,12 +1576,15 @@ def _audit_batch(args):
                 w.writerows(rows)
     done = {r["site"] for r in rows}
 
+    busy = collections.defaultdict(threading.Lock)      # one site at a time on a host, however many of its folders are listed
+
     def one(raw):
         try:
             site = _site_arg(raw, "audit")
         except SystemExit:
             return {**ready.row(raw, {}), "why": "not a public site name"}
-        res = research.audit_site(site)
+        with busy[site.split("/")[0]]:
+            res = research.audit_site(site)
         why = "; ".join(sorted({d.removeprefix("could not check: ") for ok, d in res.values() if ok is None}))
         return {**ready.row(raw, res), "why": why or "it did not answer"}
     todo = [s for s in sites if s not in done]
