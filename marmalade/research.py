@@ -1154,8 +1154,10 @@ def _find_technical(ctx):
     conn, me = ctx.conn, ctx.me
     out = []
     # 3 technical: what the site check found
-    for r in config.rows(conn, "select * from site where ok = 0"):
-        if r["key"] in TECH:
+    failed = config.rows(conn, "select * from site where ok = 0")
+    both = {"schema", "identity"} <= {r["key"] for r in failed}        # one piece of JSON-LD fixes both: one action, not two
+    for r in failed:
+        if r["key"] in TECH and not (both and r["key"] == "identity"):
             title, why, prompt = TECH[r["key"]]
             out.append(_action("setup", r["key"], title, why.format(detail=r["detail"]), TECH_SCORE[r["key"]], [], f"https://{me.domain}", {"check": r["key"], "detail": r["detail"]},
                                prompt.format(domain=me.domain, thin=THIN, detail=r["detail"].removeprefix("blocks ") if r["key"] == "robots" else r["detail"])))

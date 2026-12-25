@@ -9,6 +9,7 @@ Nothing here calls a paid engine. `brief` reads public pages over plain HTTP; `c
 import datetime
 import html
 import json
+import os
 import re
 import shlex
 import statistics
@@ -29,16 +30,25 @@ FIRST_LOOK = ("chatgpt", "overview", "perplexity")     # engines for a cheap fir
 DRAFT_COST = 0.01      # one draft call: under a cent
 
 
+def _agents_here():
+    """The coding agents on this machine, in the order a first look would try them."""
+    return [e for e in engines.LOCAL if engines.local_ready(e)]
+
+
 def first_look(cfg):
     """The engines a cheap first look asks: three through Treg, or the project's own when none of them is asked through
-    Treg (models on a router of your own, coding agents here), so a first look needs no Treg key either."""
+    Treg (models on a router of your own, coding agents here), so a first look needs no Treg key either. With no Treg
+    key and a coding agent on this machine, the first look is on that agent: it costs nothing and needs no key."""
     own = [e for e in cfg.engines if e in ENGINES]
-    return list(FIRST_LOOK) if not own or engines.via_treg(own) else own
+    if not own or engines.via_treg(own):
+        here = [] if os.environ.get("TREG_TOKEN") else _agents_here()
+        return here[:1] or list(FIRST_LOOK)
+    return own
 
 
 def first_look_command(cfg):
     look = first_look(cfg)
-    return "marmalade scan --sample 10" + (" --engines " + ",".join(look) if look == list(FIRST_LOOK) else "")
+    return "marmalade scan --sample 10" + (" --engines " + ",".join(look) if look != [e for e in cfg.engines if e in ENGINES] else "")
 
 
 def next_steps(conn, cfg, limit=4, today=None):

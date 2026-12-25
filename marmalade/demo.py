@@ -65,7 +65,13 @@ THIRD = ["https://www.g2.com/demo/best-small-business-crm", "https://www.capterr
          "https://pipewell.example/compare/harborline", "https://www.youtube.com/watch?v=demo-crm-review", "https://docs.tallyrow.example/api"]
 OWN = ["https://lumen.example/pricing", "https://lumen.example/agencies", "https://lumen.example/docs/api"]
 SITE = {"robots": (False, "blocks Claude-SearchBot, Claude-User"), "llms_txt": (False, "not found"), "sitemap": (True, "212 URLs listed"),
-        "renders": (True, "640 words readable without JavaScript"), "schema": (False, "no structured data on the home page")}
+        "renders": (True, "640 words readable without JavaScript"), "schema": (False, "no structured data on the home page"),
+        # the checks that put no action on the plan, so the page shows the whole audit and the plan stays as it was
+        "bots": (True, "a request that says it is GPTBot, OAI-SearchBot, ClaudeBot or PerplexityBot gets the page"),
+        "signals": (True, "nothing asks AI to stay out of answers"), "snippets": (True, "no limit on quoting in the 4 pages read"),
+        "indexable": (True, "the 4 pages read can be indexed"), "one_name": (True, '"Lumen" throughout'), "description": (True, "found"),
+        "profiles": (False, "links no other profiles (sameAs)"), "llms_full": (False, "not found"),
+        "sitemap_named": (True, "robots.txt names the sitemap"), "lastmod": (True, "212 of 212 entries carry a date")}
 
 
 def _answer(rng, prompt, base, engine, lift):
