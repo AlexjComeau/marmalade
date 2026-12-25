@@ -5,22 +5,6 @@ ones worth trying. Each has an open source licence, had a commit in the two mont
 explains how it gets its answers. Checked on 30 November 2026. Features change, so read each repo before you
 choose.
 
-## Start here: OpenAEO
-
-[OpenAEO](https://github.com/wespreadjam/openaeo) by Jam, MIT.
-
-- **What you get:** your agent drafts the buyer questions and gets Claude's answers, and you copy in the rest
-  from ChatGPT, Copilot, Gemini, Google's AI Mode and Perplexity. It then scores who gets named and cited,
-  checks your site for AI crawlers and lists what to fix, with drafts.
-- **Also in the repo:** Jam's notes and worked examples from their client audits, readable without the skill.
-- **What it costs:** your time and your Claude plan. No API key.
-- **Choose it** for a first audit, or to learn the method.
-- **Choose Marmalade** when you want the same questions asked every week on seven engines without copying and
-  pasting, every answer kept, and a noise band on each score so you can tell a real move from chance.
-
-The two work well together. Run OpenAEO once, then keep tracking the questions that mattered with
-`marmalade add-prompt`, one at a time or `--from` a file with one question per line.
-
 ## Trackers you run yourself
 
 In order of GitHub stars on 30 November 2026.

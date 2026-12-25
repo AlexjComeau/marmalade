@@ -499,14 +499,6 @@ frente a Marmalade. Todos los planes y funciones, con cada producto nombrado, es
 
 Marmalade no es la única forma gratuita de ver qué dice la IA sobre ti.
 
-**Para una primera auditoría sin clave de API, empieza con [OpenAEO](https://github.com/wespreadjam/openaeo) de Jam (MIT).**
-Es una skill de Claude Code: obtiene las respuestas de Claude por su cuenta, y tú copias las respuestas de ChatGPT,
-Copilot, Gemini, el AI Mode de Google y Perplexity. Después las puntúa, revisa tu sitio y lista qué corregir. Incluye
-además las notas de Jam y ejemplos resueltos de sus auditorías para clientes.
-
-Marmalade sigue desde ahí: hace las mismas preguntas cada semana en siete motores, recoge las respuestas por ti y
-las guarda todas.
-
 Otros tres rastreadores que puedes alojar tú mismo:
 
 - **[Elmo](https://github.com/elmohq/elmo)** (MIT): una aplicación web que hace cada pregunta varias veces al día y
@@ -572,8 +564,8 @@ Más sobre Treg, para las respuestas propias de las apps:
 ## FAQ
 
 **¿Existe una alternativa gratuita y de código abierto a los rastreadores de visibilidad en IA de pago?** Sí. Marmalade
-tiene licencia MIT y funciona en tu máquina sin suscripción. Solo pagas las llamadas a la API. Para una sola
-auditoría sin clave de API, prueba OpenAEO de Jam. Hay más herramientas de código abierto en [docs/alternatives.md](docs/alternatives.md).
+tiene licencia MIT y funciona en tu máquina sin suscripción. Solo pagas las llamadas a la API.
+Hay más herramientas de código abierto en [docs/alternatives.md](docs/alternatives.md).
 
 **¿Cuánto cuesta seguir la visibilidad de una marca en la búsqueda con IA?** Con Marmalade, nada más allá de tu plan
 si usas un agente de código que ya tienes. Para las apps que usan los compradores, unos $1.12 por escaneo de 50
@@ -598,11 +590,11 @@ Más preguntas, incluidas las de Windows: [docs/faq.md](docs/faq.md). Cuando alg
 
 | Empieza aquí | Úsalo en serio | Referencia |
 | - | - | - |
-| [Tus primeros diez minutos](docs/quickstart.md) | [Un informe en Slack, Discord o Teams cada día](docs/slack.md) | [Todos los comandos](docs/commands.md) |
+| [Tus primeros diez minutos](docs/quickstart.md) | [Un informe en Slack, Discord o Teams cada día](docs/slack.md), [Agency Mode](docs/agencies.md) | [Todos los comandos](docs/commands.md) |
 | [De una respuesta a una página](docs/next-steps.md) | [Prográmalo](docs/schedule.md), [un control en cada pull request](docs/gate.md) | [Todas las claves de configuración](docs/configuration.md) |
 | [FAQ](docs/faq.md) y el [glosario](docs/glossary.md) | [Úsalo desde tu agente](docs/agent.md), [desde Muse](docs/muse.md) | [Cómo se calculan las cifras](docs/scoring.md) |
 | [Solución de problemas](docs/troubleshooting.md) | [Cuánto cuestan los rastreadores de pago](docs/compare.md), [otras herramientas de código abierto](docs/alternatives.md) | [Motores y costos](docs/engines.md), [cómo está construido](docs/architecture.md) |
-| [Un informe de ejemplo real](examples/live-report/), [a quién nombra la IA](examples/who-gets-named/) | [IA en tu sitio](docs/traffic.md), [¿funcionó?](docs/impact.md) | [El manual para agentes de IA](AGENTS.md) |
+| [Un informe de ejemplo real](examples/live-report/), [a quién nombra la IA](examples/who-gets-named/) | [IA en tu sitio](docs/traffic.md), [¿funcionó?](docs/impact.md), [un informe en el que puedes hacer clic](docs/ui.md) | [El manual para agentes de IA](AGENTS.md) |
 | [Añade un paquete de preguntas u otra extensión](CONTRIBUTING.md) | [La auditoría del sitio y la puntuación de preparación para la IA](docs/audit.md), [quién eres para un motor](docs/identity.md), [gemelos en Markdown](docs/twins.md) | [Las cifras de IA de Bing y de Google](docs/webmaster.md) |
 
 ## Hasta dónde llega Marmalade

@@ -337,11 +337,6 @@ Jam、Peec AI、OtterlyAI、Profoundが各社のサイトに掲載している�
 
 AIがあなたについて何と言っているかを無料で確かめる方法は、Marmaladeだけではありません。
 
-**APIキーなしで最初の監査をするなら、Jamの[OpenAEO](https://github.com/wespreadjam/openaeo)(MIT)から始めてください。**
-Claude Codeのスキルで、Claudeの回答はスキル自体が取得し、ChatGPT、Copilot、Gemini、GoogleのAI Mode、Perplexityの回答はあなたが貼り付けます。そのうえで回答を採点し、サイトを点検して、直すべき点を一覧にします。Jamのメモと、顧客監査から起こした実例も付属しています。
-
-Marmaladeはそこから先を担います。同じ質問を毎週7つのエンジンに投げ、回答を代わりに集めて、すべて保存します。
-
 自分でホストできるトラッカーが、ほかに3つあります。
 
 - **[Elmo](https://github.com/elmohq/elmo)**(MIT): 各質問を1日に何度も投げ、回答をPostgreSQLに保存するウェブアプリ。スクレイピングサービスがChatGPT、Gemini、Googleの各アプリを読みます。
@@ -387,7 +382,7 @@ Marmaladeには、独自のサーバーもアカウントもテレメトリー�
 
 ## FAQ
 
-**有料のAI可視性トラッカーに、無料で使えるオープンソースの代替ツールはありますか。** はい。MarmaladeはMITライセンスで、サブスクリプションなしでお使いのマシンで動作します。支払うのはAPI呼び出しの料金だけです。APIキーなしで一度だけ監査するなら、JamのOpenAEOを試してください。ほかのオープンソースのツールは[docs/alternatives.md](docs/alternatives.md)にあります。
+**有料のAI可視性トラッカーに、無料で使えるオープンソースの代替ツールはありますか。** はい。MarmaladeはMITライセンスで、サブスクリプションなしでお使いのマシンで動作します。支払うのはAPI呼び出しの料金だけです。ほかのオープンソースのツールは[docs/alternatives.md](docs/alternatives.md)にあります。
 
 **AI検索でのブランドの可視性を追跡するには、いくらかかりますか。** Marmaladeなら、お使いのコーディングエージェント経由の場合、そのプラン以外の費用はかかりません。購入者が使うアプリの場合は、50個の質問を6つのエンジンに尋ねて1回のスキャンあたり約$1.12、毎週なら月約$4.80、毎日なら約$34です。サブスクリプションはなく、費用はAPI呼び出し分だけで、各スキャンの金額は実行前に表示されます。
 
@@ -403,11 +398,11 @@ Windowsを含む、そのほかの質問: [docs/faq.md](docs/faq.md)。問題が
 
 | はじめに | 本番で使う | リファレンス |
 | - | - | - |
-| [最初の10分](docs/quickstart.md) | [毎日のレポートをSlack、Discord、Teamsで](docs/slack.md) | [すべてのコマンド](docs/commands.md) |
+| [最初の10分](docs/quickstart.md) | [毎日のレポートをSlack、Discord、Teamsで](docs/slack.md)、[Agency Mode](docs/agencies.md) | [すべてのコマンド](docs/commands.md) |
 | [回答からページへ](docs/next-steps.md) | [スケジュール実行](docs/schedule.md)、[プルリクエストのゲート](docs/gate.md) | [すべての設定キー](docs/configuration.md) |
 | [FAQ](docs/faq.md)と[用語集](docs/glossary.md) | [エージェントから使う](docs/agent.md)、[Museから使う](docs/muse.md) | [数値の算出方法](docs/scoring.md) |
 | [トラブルシューティング](docs/troubleshooting.md) | [有料トラッカーの費用](docs/compare.md)、[ほかのオープンソースのツール](docs/alternatives.md) | [エンジンと費用](docs/engines.md)、[内部構成](docs/architecture.md) |
-| [実際のレポート例](examples/live-report/)、[AIが挙げる名前](examples/who-gets-named/) | [サイトに来るAI](docs/traffic.md)、[効果はあったか](docs/impact.md) | [AIエージェント向けの手順書](AGENTS.md) |
+| [実際のレポート例](examples/live-report/)、[AIが挙げる名前](examples/who-gets-named/) | [サイトに来るAI](docs/traffic.md)、[効果はあったか](docs/impact.md)、[クリックできるレポート](docs/ui.md) | [AIエージェント向けの手順書](AGENTS.md) |
 | [質問パックなどの拡張を追加する](CONTRIBUTING.md) | [サイト監査とAI対応スコア](docs/audit.md)、[エンジンから見たあなた](docs/identity.md)、[Markdown版ページ](docs/twins.md) | [BingとGoogleのAI関連の数値](docs/webmaster.md) |
 
 ## Marmaladeが担う範囲

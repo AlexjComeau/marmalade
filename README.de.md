@@ -518,14 +518,6 @@ in [docs/compare.md](docs/compare.md).
 
 Marmalade ist nicht der einzige kostenlose Weg, um zu sehen, was die KI über dich sagt.
 
-**Für ein erstes Audit ohne API-Key fang mit [OpenAEO](https://github.com/wespreadjam/openaeo) von Jam (MIT) an.**
-Es ist ein Claude-Code-Skill: Die Antworten von Claude holt es selbst, die Antworten von ChatGPT, Copilot, Gemini,
-Googles AI Mode und Perplexity kopierst du selbst hinein. Dann bewertet es sie, prüft deine Website und listet auf,
-was du beheben solltest. Dazu kommen Jams Notizen und ausgearbeitete Beispiele aus ihren Kunden-Audits.
-
-Marmalade macht dort weiter: dieselben Fragen jede Woche auf sieben Engines, für dich eingesammelt, und jede
-Antwort wird aufbewahrt.
-
 Drei weitere Tracker, die du selbst hosten kannst:
 
 - **[Elmo](https://github.com/elmohq/elmo)** (MIT): eine Web-App, die jede Frage mehrmals am Tag stellt und jede
@@ -595,7 +587,7 @@ Mehr zu Treg, für die eigenen Antworten der Apps:
 
 **Gibt es eine kostenlose Open-Source-Alternative zu den bezahlten Trackern für KI-Sichtbarkeit?** Ja.
 Marmalade steht unter der MIT-Lizenz und läuft auf deinem Rechner ohne Abo. Du bezahlst nur die
-API-Aufrufe. Für ein einzelnes Audit ohne API-Key probier OpenAEO von Jam. Weitere Open-Source-Werkzeuge
+API-Aufrufe. Weitere Open-Source-Werkzeuge
 stehen in [docs/alternatives.md](docs/alternatives.md).
 
 **Was kostet es, die Sichtbarkeit einer Marke in der KI-Suche zu verfolgen?** Mit Marmalade über einen
@@ -621,11 +613,11 @@ Mehr Fragen, auch zu Windows: [docs/faq.md](docs/faq.md). Wenn etwas schiefgeht:
 
 | Hier anfangen | Im Alltag einsetzen | Referenz |
 | - | - | - |
-| [Deine ersten zehn Minuten](docs/quickstart.md) | [Jeden Tag ein Report in Slack, Discord oder Teams](docs/slack.md) | [Jeder Befehl](docs/commands.md) |
+| [Deine ersten zehn Minuten](docs/quickstart.md) | [Jeden Tag ein Report in Slack, Discord oder Teams](docs/slack.md), [Agency Mode](docs/agencies.md) | [Jeder Befehl](docs/commands.md) |
 | [Von der Antwort zur Seite](docs/next-steps.md) | [Nach Zeitplan ausführen](docs/schedule.md), [ein Gate für Pull Requests](docs/gate.md) | [Jeder Konfigurationsschlüssel](docs/configuration.md) |
 | [FAQ](docs/faq.md) und das [Glossar](docs/glossary.md) | [Aus deinem Agenten nutzen](docs/agent.md), [aus Muse](docs/muse.md) | [Wie die Zahlen berechnet werden](docs/scoring.md) |
 | [Fehlerbehebung](docs/troubleshooting.md) | [Was die bezahlten Tracker kosten](docs/compare.md), [andere Open-Source-Werkzeuge](docs/alternatives.md) | [Engines und Kosten](docs/engines.md), [wie es gebaut ist](docs/architecture.md) |
-| [Ein echter Beispiel-Report](examples/live-report/), [wen die KI nennt](examples/who-gets-named/) | [KI auf deiner Website](docs/traffic.md), [hat es gewirkt?](docs/impact.md) | [Das Runbook für KI-Agenten](AGENTS.md) |
+| [Ein echter Beispiel-Report](examples/live-report/), [wen die KI nennt](examples/who-gets-named/) | [KI auf deiner Website](docs/traffic.md), [hat es gewirkt?](docs/impact.md), [ein Bericht zum Anklicken](docs/ui.md) | [Das Runbook für KI-Agenten](AGENTS.md) |
 | [Ein Fragenpaket oder eine andere Erweiterung hinzufügen](CONTRIBUTING.md) | [Das Website-Audit und der Score für die KI-Tauglichkeit](docs/audit.md), [wer du für eine Engine bist](docs/identity.md), [Markdown-Zwillinge](docs/twins.md) | [Die KI-Zahlen von Bing und Google](docs/webmaster.md) |
 
 ## Wo Marmalade aufhört

@@ -3,7 +3,7 @@ title: Don't want to pay a monthly subscription for AEO tracking? An open source
 description: Marmalade is an MIT-licensed AI visibility tracker that runs on your machine. No subscription: you pay only API calls, or nothing through your coding agent.
 question: i don't want to pay a monthly subscription for aeo tracking, is there an open source tool that does it
 action: wr_a4b454f0
-updated: 2026-12-21
+updated: 2026-12-25
 ---
 
 Yes. Marmalade is an MIT-licensed AI visibility tracker for AEO, meaning tracking how AI answers treat your brand, a job some call GEO: it asks AI engines your buyers' questions and shows which brands they name. It runs on your own machine, keeps every answer in a local SQLite file, and has no account, server or telemetry. There is no subscription. Through your own coding agent it costs nothing beyond your plan, and for the apps buyers use you pay only API calls, about $4.80 a month for 50 questions a week ([cost page](ai-visibility-tracking-cost.md)).
@@ -19,16 +19,15 @@ Marmalade is not the only free option, and some of these suit you better. Checke
 | Tool | Licence | What it is | How it gets answers | What you pay |
 | - | - | - | - | - |
 | Marmalade | MIT | A command line tool with a report, a ranked plan, page briefs and an MCP server. One SQLite file | Your coding agent, your router key or a Treg key | API calls only |
-| [OpenAEO](https://github.com/wespreadjam/openaeo) by Jam | MIT | A Claude Code skill for a first audit | It gets Claude's answers itself; you copy in ChatGPT, Copilot, Gemini, Google's AI Mode and Perplexity | Your time and your Claude plan. No API key |
 | [Elmo](https://github.com/elmohq/elmo) | MIT | A web app you host. Asks each question several times a day, stores every answer in PostgreSQL, with an API and an MCP server | Cloro, a scraping service, reads the ChatGPT, Gemini and Google apps; OpenRouter runs the grading | Cloro and OpenRouter. A hosted version starts at $29 a month, checked 30 November 2026 |
 | [Limelit Open](https://github.com/limelit-co/open) | Apache-2.0 | One program with a SQLite file, a dashboard and an MCP server. A 0.1 pre-release | Claude, ChatGPT, Gemini and Perplexity by API; Copilot and Google's AI answers by scraper | Your own keys. Its makers also sell Limelit Cloud |
 | [GEO/AEO Tracker](https://github.com/danishashko/geo-aeo-tracker) | MIT | A dashboard, a command line and an MCP server for ChatGPT, Gemini, Google AI Mode and Perplexity. Results stay in your browser by default | Bright Data's scraper API | Bright Data and the model calls, per run |
 
-OpenAEO is the better first step if you want one audit with no API key. Elmo is a web app with a database to host. Limelit Open and GEO/AEO Tracker add a dashboard. Marmalade picks up from a first audit: the same questions every week on six engines by default, seven with Claude, every answer kept, and a noise band on each score so you can tell a real move from chance.
+Elmo is a web app with a database to host. Limelit Open and GEO/AEO Tracker add a dashboard. Marmalade asks the same questions every week on six engines by default, seven with Claude, keeps every answer, and puts a noise band on each score so you can tell a real move from chance.
 
 ## Free is not the same as costless
 
-Every tracker needs a way to collect answers. Some run on scraping services, some on your API keys, and OpenAEO on your time. A coding agent's answers are not the ChatGPT app's, so the report labels them "Coding agent"; only a Treg key reaches the apps themselves.
+Every tracker needs a way to collect answers. Some run on scraping services, some on your API keys, and `marmalade paste` on your time. A coding agent's answers are not the ChatGPT app's, so the report labels them "Coding agent"; only a Treg key reaches the apps themselves.
 
 For comparison, the hosted trackers listed plans from €29 a month (OtterlyAI Lite) to $974 a month (Jam At scale) on 26 November 2026, or by quote. What those buy that Marmalade does not do: a hosted dashboard with team logins, AI shopping tracking, and pages written for you.
 
@@ -44,7 +43,7 @@ Marmalade runs on your machine with no server of its own, and keeps everything i
 
 ### What is the best open source AI visibility tracker?
 
-It depends on the job. For a first audit with no key, OpenAEO. For a dashboard you host, Elmo or Limelit Open. For weekly tracking, a ranked plan and page briefs on a command line, Marmalade. They can be used together.
+It depends on the job. For a dashboard you host, Elmo or Limelit Open. For weekly tracking, a ranked plan and page briefs on a command line, Marmalade. They can be used together.
 
 ### How do I check if my product shows up in ChatGPT answers?
 

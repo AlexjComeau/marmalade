@@ -36,5 +36,5 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 - [How answers are graded, and how well](judging.md), with [the grader's report card](../evals/README.md): the labelled cases and the script that scores them.
 - [Engines and what each costs](engines.md)
 - [What the paid trackers cost](compare.md)
-- [Other open source tools](alternatives.md): OpenAEO by Jam, and the trackers you can host yourself.
+- [Other open source tools](alternatives.md): the trackers you can host yourself, and free tools for the site side.
 - [How it is built](architecture.md): modules, the database, and the rules the code keeps.
