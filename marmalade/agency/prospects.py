@@ -286,7 +286,7 @@ def render(meta, d, brand):
     rows = rows or '<tr><td colspan="4" class="note">Every business the answers named is in the bar above.</td></tr>'
     from .. import report
     who = e(brand.get("name") or "")
-    mark = f'<img src="{brand["logo"]}" alt="{who}" style="max-height:34px">' if brand.get("logo") else (f"<b>{who}</b>" if who else "")
+    mark = f'<img src="{brand["logo"]}" alt="{who}" style="max-height:34px;max-width:220px">' if brand.get("logo") else (f"<b>{who}</b>" if who else "")
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>Leads: {where}</title><style>{report.CSS}{report._accent(brand)}code{{font-size:12px;white-space:nowrap}}</style></head><body><main>'
             f'<div style="display:flex;justify-content:space-between;align-items:center">{mark}<span class="note">{e(meta.get("made", ""))}</span></div>'
