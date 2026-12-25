@@ -6,7 +6,6 @@ written, the setup check is built and a site address is read. It imports no comm
 import math
 import os
 import shlex
-import urllib.parse
 from pathlib import Path
 
 from . import build, config, connect, demand, engines, metrics, notify, ready, report, research, scan
@@ -82,8 +81,12 @@ def status_data(cfg, conn):
     if not last:
         missing = keys_missing(cfg)
         out["keys_missing"] = [name for name, _ in missing]
-        if not missing:
+        look = build.first_look(cfg)
+        on_agent = bool(missing) and missing[0][0] == "TREG_TOKEN" and engines.on_plan(look, cfg.judge, cfg.router)   # no key, and a coding agent here
+        if not missing or on_agent:
             out["next"] = build.next_steps(conn, cfg, 1)[0]
+            if on_agent and out["next"]["command"] == build.first_look_command(cfg):
+                out["first_look"] = {"command": out["next"]["command"], "on": [engines.ENGINES[e]["label"] for e in look], "free": True}
         elif missing[0][0] == "TREG_TOKEN":
             out["next"] = {"command": "marmalade start", "step": "Add a Treg key (from https://treg.to). Run this in your own terminal, or put TREG_TOKEN=... in .env here yourself", "paid": False}
         else:
@@ -152,7 +155,9 @@ def doctor_data(cfg, conn):
                      "cap": cfg.max_cost, "over_cap": est > cfg.max_cost, "cap_to_set": math.ceil(est * 4) / 4 if est > cfg.max_cost else None,
                      "through": engines.paid_through(cfg.engines, cfg.judge, cfg.router)},
             "first_look": {"answers": look_n, "estimate": round(look, 4), "command": build.first_look_command(cfg),
-                           "through": engines.paid_through(build.first_look(cfg), cfg.judge, cfg.router)},
+                           "through": engines.paid_through(build.first_look(cfg), cfg.judge, cfg.router),
+                           "free": engines.on_plan(build.first_look(cfg), cfg.judge, cfg.router),
+                           "on": [engines.ENGINES[e]["label"] for e in build.first_look(cfg)]},
             "treg_token": bool(os.environ.get("TREG_TOKEN")), "treg_org": os.environ.get("TREG_ORG") or None,
             "treg_needed": engines.needs_treg(cfg.engines, cfg.judge, cfg.router), "keys_missing": [name for name, _ in keys_missing(cfg)],
             "router": router_data(cfg), "grading": {"on": bool(cfg.judge), "through": route, "host": engines.router_host(cfg.router) if route == "router" else None},
@@ -164,7 +169,7 @@ def doctor_data(cfg, conn):
 AUDIT_LABELS = ready.LABELS
 
 
-def audit_text(site, res, project):
+def audit_text(site, res, project, kit=False):
     """The site audit as plain lines: the readiness score, then each group of checks, and beside each failure what to do
     and the command that drafts the fix when there is one."""
     step2 = ("" if project else f"\n\nThis check is free. Step 2 of 3: see which brands ChatGPT, Perplexity and Google's AI answers "
@@ -192,7 +197,7 @@ def audit_text(site, res, project):
                  else "Nothing to fix: AI bots can read the site.")]
     if s and s["capped_by"]:
         out.append(f"The score is held at {s['score']} until \"{AUDIT_LABELS[s['capped_by']]}\" is fixed: nothing else helps before that.")
-    if fixes:
+    if fixes and not kit:                   # `kit`: this run is writing it
         out.append(f"`marmalade audit {ready.typed(site)} --kit DIR` writes every fix it can draft into one folder.")
     return "\n".join(out) + step2
 
@@ -205,13 +210,9 @@ def site_arg(raw, cmd):
     raw = (raw or "").strip()
     free = cmd in ("audit", "llms-txt", "gate", "identity", "twins", "robots", "indexnow")     # the commands that need no project
     try:                                        # the host exactly as typed (www. kept), without a query, port or login
-        parts = urllib.parse.urlsplit(raw if "//" in raw else "//" + raw)
-        first = parts.path.strip("/").split("/")[0]
-        # a project page (name.github.io/project) is a site in a folder however it is typed: its host's root is someone else's
-        project = (parts.hostname or "").endswith((".github.io", ".gitlab.io")) and bool(first) and "." not in first
-        folder = free and bool(first) and (parts.path.endswith("/") or project)
-        # the path keeps its capitals: name.github.io/MyProject/ is another address than /myproject/
-        site, section = parts.hostname or "", "/" + (parts.path if parts.path.endswith("/") else first).strip("/") if folder else ""
+        site, section, project = config.site_parts(raw)
+        if not (free or (project and cmd == "start")):      # a project to track keeps a folder only for a project page
+            section = ""
     except ValueError:
         site, section = "", ""
     if not site or "." not in site:

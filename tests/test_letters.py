@@ -199,7 +199,7 @@ class Command(unittest.TestCase):
     def test_a_correction_gets_its_emails_only_when_asked_and_only_when_it_can_say_what_is_wrong(self):
         with self.assertRaises(SystemExit) as stop:           # the demo's answers are not graded, so there is no sentence to quote
             self.run_cli("draft", self.fix, "--email", "--print")
-        self.assertIn("A correction is written only when a graded answer gives the wrong sentence to quote", str(stop.exception))
+        self.assertIn("A correction email needs two things: a graded answer with the wrong sentence to quote", str(stop.exception))
         conn = config.db(self.root)
         first = json.loads(conn.execute("select evidence from actions where id = ?", (self.fix,)).fetchone()[0])["answers"][0]
         conn.execute("update answers set text = ?, grade = ? where id = ?", ("Lumen includes email marketing for free.",

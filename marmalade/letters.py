@@ -196,7 +196,7 @@ def listing(cfg, action, conn, get=None):
                  f"I work on {me}{_about(cfg)} I am writing about your page {page_ref}.",
                  " ".join(s for s in cited if s),
                  f"Would you consider adding {me}?" + (f" More about it is at https://{cfg.brand.domain}." if cfg.brand.domain else ""),
-                 "I can send whatever helps you check it: a test account, screenshots, or the facts in the form that suits the page.")
+                 "I can send whatever helps you check it: a test account, screenshots, or any facts you need.")
     return {"subject": f"{me} for your {title or 'list'}", "body": body, "to": _who(found), "read": bool(page)}
 
 

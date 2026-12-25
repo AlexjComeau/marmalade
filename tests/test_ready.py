@@ -132,6 +132,78 @@ class Score(unittest.TestCase):
         self.assertLess(out.index("FIX   llms.txt"), out.index("Can your pages be found?"))
 
 
+class ProjectPages(unittest.TestCase):
+    """A project page (name.github.io/project) set up as a project: its folder is read and kept."""
+    PAGE = '<html><head><title>Tracker | free and open</title><meta name="description" content="Tracks things."></head><body></body></html>'
+
+    def get(self, url, **kw):
+        return (200, self.PAGE) if url == "https://quill.github.io/Tracker/" else (404, "")
+
+    def test_the_page_is_read_where_it_lives_and_its_folder_is_written(self):
+        from marmalade import config, draft
+        site = draft.read_site("quill.github.io/Tracker", get=self.get)
+        self.assertEqual((site["domain"], site["path"], site["name"], site["ok"]), ("quill.github.io", "/Tracker", "Tracker", True))
+        root = Path(tempfile.mkdtemp())
+        draft.write_project(root, site)
+        self.assertIn('path = "/Tracker"', (root / config.CONFIG).read_text(encoding="utf-8"))
+        self.assertEqual(config.load(root).brand.domain, "quill.github.io/tracker")
+        missing = draft.read_site("quill.github.io/Gone", get=self.get)
+        self.assertEqual((missing["name"], missing["ok"]), ("Gone", False), "the folder names it, not the host")
+        whole = draft.read_site("https://www.site.example/pricing/", get=lambda url, **kw: (200, "<title>Site</title>"))
+        self.assertEqual((whole["domain"], whole["path"]), ("site.example", ""), "any other site is set up whole")
+
+    def test_init_and_start_keep_the_folder(self):
+        from marmalade import config
+        here = os.getcwd()
+        root = Path(tempfile.mkdtemp())
+        os.chdir(root)
+        self.addCleanup(os.chdir, here)
+        out = io.StringIO()
+        with mock.patch.object(research, "_get", self.get), mock.patch.object(research, "_public", lambda url: True), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            cli.main(["init", "--site", "quill.github.io/Tracker", "--no-draft", "--no-agents"])
+            self.assertEqual(services_site("quill.github.io/Tracker", "start"), "quill.github.io/Tracker")
+            self.assertEqual(services_site("site.example/pricing/", "start"), "site.example")
+        self.assertIn("Read quill.github.io/Tracker: Tracker", out.getvalue())
+        self.assertEqual(config.load(root).brand.domain, "quill.github.io/tracker")
+
+
+class FirstLook(unittest.TestCase):
+    """With no key and a coding agent on the machine, the first look is offered on the agent."""
+
+    def test_next_status_and_doctor_offer_the_agent_first(self):
+        from marmalade import build, config, draft
+        here = os.getcwd()
+        root = Path(tempfile.mkdtemp())
+        draft.write_project(root, {"domain": "quillbase.example", "name": "Quillbase", "description": "A shared inbox."})
+        config.add_prompt(root, "best shared inbox for a small team", "General")
+        config.drop_placeholder(root)
+        os.chdir(root)
+        self.addCleanup(os.chdir, here)
+
+        def run(*argv):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                cli.main(list(argv))
+            return out.getvalue()
+        with mock.patch.dict(os.environ), mock.patch.object(build, "_agents_here", lambda: ["claude_code"]):
+            os.environ.pop("TREG_TOKEN", None)
+            self.assertIn("Run: marmalade scan --sample 10 --engines claude_code   (on your own plan, with no Treg cost)", run("next"))
+            self.assertIn("`marmalade scan --sample 10 --engines claude_code` asks ten questions on Claude Code here, on your own plan, with no key", run("status"))
+            self.assertIn("TREG_TOKEN: not set. A first look runs on Claude Code here without one.", run("doctor"))
+            self.assertFalse(json.loads(run("next", "--json"))[0]["paid"])
+            os.environ["TREG_TOKEN"] = "test-key-not-real"
+            self.assertIn("--engines chatgpt,overview,perplexity", run("next"), "with a key the first look is on the apps buyers use")
+        with mock.patch.dict(os.environ):
+            os.environ.pop("TREG_TOKEN", None)
+            self.assertIn("--engines chatgpt,overview,perplexity", run("next"), "with no agent here it is the paid one, priced")
+
+
+def services_site(raw, cmd):
+    from marmalade import services
+    return services.site_arg(raw, cmd)
+
+
 class Kit(unittest.TestCase):
     def test_the_kit_holds_only_what_failed_plus_the_checklist(self):
         bare = {"/": HOME.replace('<script type="application/ld+json">', "<!--").replace("</script>", "-->"), "/pricing": PAGE,
