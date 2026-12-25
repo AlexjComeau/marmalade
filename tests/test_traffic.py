@@ -133,6 +133,24 @@ class Formats(Folder):
                                               f'2026-11-26 10:00:00,/a?b=1,"{GPTBOT}",https://example.com/,404\n')
         self.assertEqual(spaced, [rec("/a", GPTBOT, "https://example.com/", "b=1", 404)])
 
+    def test_iis(self):
+        plus = lambda ua: ua.replace(" ", "+")               # IIS writes a space inside a value as "+"
+        start = "#Software: Microsoft Internet Information Services 10.0\n#Version: 1.0\n#Date: 2026-11-26 10:00:00\n"
+        fields = ("#Fields: date time s-ip cs-method cs-uri-stem cs-uri-query s-port cs-username c-ip cs(User-Agent) cs(Referer) "
+                  "sc-status sc-substatus sc-win32-status time-taken\n")
+        rows = (f"2026-11-26 10:00:01 10.0.0.4 GET /pricing plan=pro 443 - 203.0.113.7 {plus(BROWSER)} https://chatgpt.com/ 200 0 0 15\n"
+                f"2026-11-26 10:00:02 10.0.0.4 GET /docs/setup - 443 - 203.0.113.8 {plus(GPTBOT)} - 404 0 2 3\n"
+                "2026-11-26 10:00:03 10.0.0.4 GET /cut-short\n")
+        # IIS writes the header again when it restarts, and the fields can have changed by then
+        again = f"#Fields: date time c-ip cs-uri-stem sc-status cs(User-Agent)\n2026-11-27 00:00:01 203.0.113.9 /blog 200 {plus(CLAUDEBOT)}\n"
+        text = start + fields + rows + start + again
+        got = self.records("u_ex261126.log", text)
+        self.assertEqual(got, [rec("/pricing", plus(BROWSER), "https://chatgpt.com/", "plan=pro"),
+                               rec("/docs/setup", plus(GPTBOT), status=404), rec("/blog", plus(CLAUDEBOT), day="2026-11-27")])
+        self.assertEqual(sorted(traffic.tally(traffic.read(self.write("u_ex.log", text)))),
+                         [("2026-11-26", "bot", "GPTBot", "/docs/setup", 1, 1, 0, 0), ("2026-11-26", "referral", "ChatGPT", "/pricing", 1, 0, 0, 0),
+                          ("2026-11-27", "bot", "ClaudeBot", "/blog", 1, 0, 0, 0)])
+
     def test_gzip(self):
         text = line("/pricing", GPTBOT) + line("/blog", BROWSER, "https://claude.ai/")
         plain = self.records("access.log", text)
@@ -380,6 +398,9 @@ class Address(Folder):
               {"time": "2026-11-26T10:00:00Z", "uri": "/e", "x_forwarded_for": "192.0.2.11, 10.0.0.1"}]
         got = list(traffic.read(self.write("v.json", "\n".join(json.dumps(j) for j in js))))
         self.assertEqual([r["ip"] for r in got], ["192.0.2.10", "198.51.100.3", "192.0.2.11"])
+        iis = ("#Fields: date time s-ip cs-uri-stem c-ip sc-status\n2026-11-26 10:00:00 192.0.2.1 /f 192.0.2.12 200\n"
+               "#Fields: date time s-ip cs-uri-stem c-ip sc-status X-Forwarded-For\n2026-11-26 10:00:00 192.0.2.1 /g 10.0.0.1 200 192.0.2.13,+10.0.0.1\n")
+        self.assertEqual([r["ip"] for r in traffic.read(self.write("iis.log", iis))], ["192.0.2.12", "192.0.2.13"])
 
     def test_address_forms(self):
         for text, want in (("192.0.2.1:5678", None), ("8.8.8.8:5678", "8.8.8.8"), ("[2606:4700::1]:443", "2606:4700::1"),

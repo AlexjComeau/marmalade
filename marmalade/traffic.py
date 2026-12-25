@@ -2,7 +2,8 @@
 from AI answers.
 
 `read` streams access logs one line at a time: the combined and common formats of nginx, Apache and Caddy,
-JSON lines as log drains write them (Vercel, Cloudflare Logpush, Netlify, Caddy), and CSV with a header row.
+JSON lines as log drains write them (Vercel, Cloudflare Logpush, Netlify, Caddy), the W3C extended format of
+IIS, and CSV with a header row.
 Any of them may be gzipped. `classify` names each request: an AI bot by its user agent, or a visit from an
 AI assistant by its referrer or its utm_source. `tally` counts them by day and page, `save` stores the counts
 in marmalade.db, and `summary` and `text` read them back. Nothing is sent anywhere and nothing costs money.
@@ -97,6 +98,9 @@ _FIELDS = {
     "status": ("status", "statuscode", "httpstatus", "edgeresponsestatus"),
     "time": ("time", "timestamp", "date", "datetime", "ts", "edgestarttimestamp", "timelocal", "timeiso8601"),
 }
+# The columns an IIS log names in its own way -> the names above. The client's address becomes "ip", the plainest
+# one, so a logged X-Forwarded-For comes before it.
+_W3C = {"cs(user-agent)": "useragent", "cs(referer)": "referer", "cs-uri-stem": "path", "sc-status": "status", "c-ip": "ip"}
 # Objects that hold the request: Vercel's proxy, Caddy's request and its headers, Google Cloud's httpRequest.
 _NESTED = frozenset({"proxy", "request", "httprequest", "headers", "requestheaders"})
 
@@ -135,7 +139,7 @@ def _file(path):
     with open(path, "rb") as f:
         packed = f.read(2) == b"\x1f\x8b"
     with (gzip.open if packed else open)(path, "rt", encoding="utf-8-sig", errors="replace") as f:
-        header, first = None, True
+        header, fields, first = None, None, True
         try:
             for line in _lines(f):
                 line = line.strip()
@@ -143,6 +147,10 @@ def _file(path):
                     continue
                 if header:
                     rec = _csv_row(line, header)
+                elif line.startswith("#Fields:"):           # IIS writes it again when it restarts or the fields change
+                    fields, rec = [_W3C.get(n.lower()) or _norm(n) for n in line.split()[1:]], None
+                elif fields:
+                    rec = _w3c_row(line, fields)
                 elif line[0] == "{":
                     rec = _json_line(line)
                 else:
@@ -201,6 +209,17 @@ def _csv_row(line, header):
     except (csv.Error, StopIteration):
         return None
     return _from_fields(dict(zip(header, row)))
+
+
+def _w3c_row(line, fields):
+    """A row of an IIS log. Its values hold no spaces, and its date is in UTC."""
+    row = line.split()
+    if line[0] == "#" or len(row) != len(fields):
+        return None
+    d = dict(zip(fields, row))
+    if d.get("csuriquery", "-") != "-":
+        d["path"] = d.get("path", "") + "?" + d["csuriquery"]
+    return _from_fields(d)
 
 
 def _norm(key):

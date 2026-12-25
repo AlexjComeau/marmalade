@@ -62,6 +62,7 @@ linked, in the sitemap the bots read, and not blocked.
 | nginx | `/var/log/nginx/access.log`, and the rotated `access.log.1`, `access.log.*.gz` |
 | Apache | `/var/log/apache2/access.log` (Debian, Ubuntu) or `/var/log/httpd/access_log`, in the combined format |
 | Caddy | its access log, as JSON lines |
+| IIS | the `u_ex*.log` files in `C:\inetpub\logs\LogFiles\W3SVC1` (the number is the site's), in the default W3C format |
 | cPanel and most shared hosting | download the raw access log from the control panel |
 | Vercel | a log drain to a file or service you can export as JSON lines |
 | Cloudflare | Logpush or Instant Logs as JSON lines, on the plans that have them |

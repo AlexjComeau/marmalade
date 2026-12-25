@@ -76,7 +76,7 @@ your config. There is no account with us and no telemetry. This is everything th
 Yes, from your own server logs, for free: `marmalade traffic access.log`. It counts requests from AI
 crawlers (GPTBot, ClaudeBot, PerplexityBot and others), the live fetches assistants make when a person
 asks them something, the pages they get errors on, and visits that arrive from ChatGPT, Perplexity,
-Gemini, Copilot and Claude answers. The logs are read on your machine only. How to get the logs from nginx, Apache,
+Gemini, Copilot and Claude answers. The logs are read on your machine only. How to get the logs from nginx, Apache, IIS,
 Vercel, Cloudflare or Netlify: [traffic.md](traffic.md).
 
 ## How are the questions made?
