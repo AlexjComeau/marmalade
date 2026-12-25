@@ -74,4 +74,4 @@ python3 evals/agent-onboarding/trace.py TRANSCRIPT.jsonl
 
 | Date | Rounds | Result |
 | - | - | - |
-| [24 December 2026](runs/2026-12-24.md) | 3 rounds, 6 runs | Round 3: both agents through the free steps unaided, in about 2 minutes. The first look ran in one round-2 run; its two faults are fixed in the runbook and not yet rerun |
+| [24 December 2026](runs/2026-12-24.md) | 5 rounds, 10 runs | From round 3 on, both agents went through the free steps with no workaround, in about 2 minutes. The first look ran in one round-2 run; its two faults are fixed in the command line, and it has not been rerun |
