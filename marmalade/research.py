@@ -1369,6 +1369,8 @@ def _plural(n, word):
 
 def _short(url):
     d = score.domain(url)
+    if not d:                                   # "https:///pricing", or text that is no address: nothing to shorten around
+        return url if len(url) <= 40 else url[:38] + "..."
     path = url.split(d, 1)[-1].rstrip("/")
     return d + (path if len(path) <= 28 else path[:26] + "...")
 
@@ -1432,7 +1434,8 @@ def set_status(conn, cfg, action_id, status, today=None, url=None):
     over the last 30 days, and `url`, the page you shipped) for `verify`."""
     if status not in STATUSES:
         raise ValueError(f"status must be one of {', '.join(STATUSES)}")
-    if url is not None and not re.fullmatch(r"https?://[^\s<>\"']+", str(url).strip()):     # it is shown as a link in the report
+    # it is shown as a link in the report, so it must be one: http(s), and a host with a dot in it
+    if url is not None and (not re.fullmatch(r"https?://[^\s<>\"']+", str(url).strip()) or "." not in score.domain(str(url).strip())):
         raise ValueError("the shipped page must be a web address that starts with http:// or https://")
     url = str(url).strip() if url is not None else None
     r = config.rows(conn, "select * from actions where id = ?", (action_id,))
