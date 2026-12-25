@@ -1,5 +1,6 @@
-"""Every `marmalade ...` example in the READMEs, AGENTS.md and docs/ parses with the real argument parser, so a reader
-who copies one is never told the command or a flag does not exist. Parse only: no command runs. No network.
+"""Every `marmalade ...` example in the READMEs, AGENTS.md, CONTRIBUTING.md, docs/ and the answer pages in pages/ parses
+with the real argument parser, so a reader who copies one is never told the command or a flag does not exist. Parse
+only: no command runs. No network.
 
 An example is a command line inside a fenced code block, or an inline code span (single backticks, outside the blocks)
 that starts with `marmalade `. A fenced line counts when, after any leading `NAME=value` words (the value may be
@@ -158,7 +159,8 @@ def inline_error(line):
 
 class DocsExamples(unittest.TestCase):
     def test_every_example_parses(self):
-        files = sorted(ROOT.glob("README*.md")) + [ROOT / "AGENTS.md"] + sorted((ROOT / "docs").glob("*.md"))
+        files = (sorted(ROOT.glob("README*.md")) + [ROOT / "AGENTS.md", ROOT / "CONTRIBUTING.md"]
+                 + sorted((ROOT / "docs").glob("*.md")) + sorted((ROOT / "pages").glob("*.md")))
         parsed, broken = {"fenced": 0, "inline": 0}, []
         for path in files:
             text = path.read_text(encoding="utf-8")
