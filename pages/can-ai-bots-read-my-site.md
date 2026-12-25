@@ -16,7 +16,7 @@ marmalade audit yoursite.com
 
 **robots.txt.** There are three kinds of AI bot. Training crawlers such as GPTBot, ClaudeBot and CCBot collect pages for models. Search crawlers such as OAI-SearchBot, Claude-SearchBot and PerplexityBot build the index an assistant searches. Live fetchers such as ChatGPT-User, Claude-User and Perplexity-User read a page because someone asked a question just now. The audit marks `FIX` when a bot that answers depend on is blocked. Blocking only training crawlers costs no points, since that can be a fair choice. `marmalade robots yoursite.com` prints your `robots.txt` with the smallest change that lets the answer bots in.
 
-**Your CDN or firewall.** A site can allow a bot in `robots.txt` and still turn it away. The audit requests the home page as GPTBot, OAI-SearchBot, ClaudeBot and PerplexityBot and reports any that get an error or a challenge page.
+**Your CDN or firewall.** A site can allow a bot in `robots.txt` and still turn it away. The audit requests the home page as GPTBot, OAI-SearchBot, ClaudeBot and PerplexityBot and reports any that get an error or a challenge page. It marks `FIX` when OAI-SearchBot or PerplexityBot is turned away. A site that refuses only GPTBot and ClaudeBot, the two that collect training data, passes with a note.
 
 ## What the output looks like
 
