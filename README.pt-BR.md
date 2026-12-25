@@ -47,7 +47,7 @@ Cerca de 15 minutos depois, por $0, seu agente volta com:
 
 | | |
 | - | - |
-| **Uma nota de prontidão para IA, com as correções** | 20 verificações para saber se os bots de IA conseguem acessar e ler o seu site, uma nota de 0 a 100 e um rascunho de cada correção que ele consegue escrever, com um checklist que termina em um só pull request |
+| **Uma nota de prontidão para IA, com as correções** | Até 19 verificações para saber se os bots de IA conseguem acessar e ler o seu site, uma nota de 0 a 100 e um rascunho de cada correção que ele consegue escrever, com um checklist que termina em um só pull request |
 | **Uma verificação de identidade** | Se a sua página inicial diz a um mecanismo qual empresa você é, os sites que usam o mesmo nome que você e o JSON-LD para colar |
 | **Um rascunho de llms.txt** | O índice simples das suas páginas principais, que os agentes leem primeiro, redigido a partir do seu sitemap |
 | **Gêmeos em Markdown** | Uma cópia em Markdown de cada página, o texto que os bots de IA leem com mais facilidade |
@@ -99,7 +99,7 @@ remova com `pipx uninstall marmalade-ai`. As notas sobre Windows estão no [FAQ]
 [O template](https://github.com/AlexjComeau/marmalade-template) roda o Marmalade toda semana nas máquinas do GitHub, configurado
 pelo navegador, e [o template para agências](https://github.com/AlexjComeau/marmalade-agency-template) faz o mesmo para cada cliente.
 
-1. **Dê uma nota ao seu site, de graça.** `marmalade audit yoursite.com` faz até 20 verificações para saber se os bots de
+1. **Dê uma nota ao seu site, de graça.** `marmalade audit yoursite.com` faz até 19 verificações para saber se os bots de
    IA conseguem ler o seu site e dá uma nota de 0 a 100. Acrescente `--kit fixes` e ele grava em uma pasta um
    rascunho de cada correção que consegue fazer, com um checklist que termina em um só pull request
    ([a auditoria](docs/audit.md)). Não precisa de chave nem de projeto. `marmalade gate` roda a mesma verificação em

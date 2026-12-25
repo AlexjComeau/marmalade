@@ -47,7 +47,7 @@ Nach etwa 15 Minuten liefert dir dein Agent für $0:
 
 | | |
 | - | - |
-| **Einen Score für die KI-Tauglichkeit samt Korrekturen** | 20 Prüfungen, ob KI-Bots deine Website erreichen und lesen können, ein Score von 0 bis 100 und ein Entwurf für jede Korrektur, die sich automatisch schreiben lässt, mit einer Checkliste, die in einem einzigen Pull Request endet |
+| **Einen Score für die KI-Tauglichkeit samt Korrekturen** | Bis zu 19 Prüfungen, ob KI-Bots deine Website erreichen und lesen können, ein Score von 0 bis 100 und ein Entwurf für jede Korrektur, die sich automatisch schreiben lässt, mit einer Checkliste, die in einem einzigen Pull Request endet |
 | **Einen Identitätscheck** | Ob deine Startseite einer Engine sagt, welche Firma du bist, welche Websites deinen Namen teilen, und das JSON-LD zum Einfügen |
 | **Einen Entwurf für llms.txt** | Den schlichten Index deiner wichtigsten Seiten, den Agenten zuerst lesen, entworfen aus deiner Sitemap |
 | **Markdown-Zwillinge** | Eine Markdown-Kopie jeder Seite, in der Form, die KI-Bots am leichtesten lesen |
@@ -102,7 +102,7 @@ Neu bei pipx? [Installiere es zuerst](https://pipx.pypa.io). Mit uv stattdessen:
 GitHub aus, eingerichtet im Browser, und [die Agentur-Vorlage](https://github.com/AlexjComeau/marmalade-agency-template)
 macht dasselbe für jeden Kunden.
 
-1. **Bewerte deine Website kostenlos.** `marmalade audit yoursite.com` prüft mit bis zu 20 Checks, ob KI-Bots deine Website
+1. **Bewerte deine Website kostenlos.** `marmalade audit yoursite.com` prüft mit bis zu 19 Checks, ob KI-Bots deine Website
    lesen können, und vergibt einen Score von 0 bis 100. Mit `--kit fixes` schreibt der Befehl zusätzlich für jede
    Korrektur, die er selbst erstellen kann, einen Entwurf in einen Ordner, samt einer Checkliste, die in einem
    einzigen Pull Request endet ([das Audit](docs/audit.md)). Es braucht keinen Key und kein Projekt. `marmalade gate`

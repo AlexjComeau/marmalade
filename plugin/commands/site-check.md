@@ -8,7 +8,7 @@ free and needs no key. Change nothing on the site.
 
 1. Run `marmalade --version`. If the command is missing, tell me the install line
    (`pipx install marmalade-ai`, which needs Python 3.12 or newer) and wait for me to run it.
-2. Run `marmalade audit <domain>`. It prints a score out of 100 and up to 20 checks in five groups. Tell me the
+2. Run `marmalade audit <domain>`. It prints a score out of 100 and up to 19 checks in five groups. Tell me the
    score and what holds it down, then explain each `FIX` line in plain words with its fix. A `SKIP` could not
    be checked, so never call it a pass. Blocking the bots that only collect training data is my choice and
    costs no points. If I ask for the fixes as files, run `marmalade audit <domain> --kit fixes`: it writes a

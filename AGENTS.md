@@ -46,7 +46,7 @@ the checkout untouched? Install from a copy of it.
 marmalade audit yoursite.com --kit fixes
 ```
 
-About five seconds. It prints a score, then the checks that apply to the site, up to 20 in five groups, each
+About five seconds. It prints a score, then the checks that apply to the site, up to 19 in five groups, each
 marked `ok`, `FIX` or `SKIP`, with the command that drafts the fix under each `FIX`:
 
 ```text
