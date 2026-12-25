@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- `marmalade start`, run by an agent or a script, leads with the way that needs no key: the coding agent on the machine
+  first, then the Treg key for the apps buyers use, with a pointer to the runbook for an agent setting it up for someone.
+- Clearer messages where a fresh agent stumbled: the kit's checklist says to keep a Markdown file of your own when it
+  copies twins, `suggest` ends with the first look your project would run, `init` says what it wrote into facts.md, an
+  empty plan names the two free commands that fill it, and `add-competitor` says nothing about stored answers when
+  there are none.
+- Docs: the audit runs up to 20 checks, 19 for a site you name and the price check inside a project. The gate page says
+  it covers every check of the audit.
+
 ## 0.21.0
 
 - `marmalade audit` gives an AI-readiness score out of 100. It runs 20 checks in five groups: whether AI bots can get

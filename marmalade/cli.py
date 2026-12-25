@@ -997,7 +997,7 @@ COMMANDS = [
                       "the grounding queries you do not track yet come with the command to add them. Free; nothing leaves your machine. With no "
                       "files it shows what is already stored", [
             F("files", nargs="*", metavar="FILE", help="CSV exports, Search Console's zip, or a folder of them"), JSON]),
-        ("audit", "the site audit: check whether AI bots can read your site, and score it out of 100. It runs 20 checks in five groups: whether the bots can get in "
+        ("audit", "the site audit: check whether AI bots can read your site, and score it out of 100. It runs up to 20 checks in five groups (19 for a site you name; the price check needs a project): whether the bots can get in "
                   "(robots.txt, your CDN or firewall, noindex, limits on quoting), whether the text is there without JavaScript, whether the site says who runs it, "
                   "whether agents can read it as plain text (llms.txt, Markdown twins), and whether your pages can be found. Each failure comes with the command that "
                   "drafts its fix, and --kit writes them all into one folder. In a project, it also checks that the pages of yours that AI answers "

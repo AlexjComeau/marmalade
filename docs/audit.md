@@ -1,7 +1,8 @@
 # The site audit and the AI-readiness score
 
-`marmalade audit yoursite.com` reads a site the way AI bots do and answers one question: can they use it? It runs 20
-checks in five groups, gives one score out of 100, and prints the command that drafts each fix beside the failure. It is
+`marmalade audit yoursite.com` reads a site the way AI bots do and answers one question: can they use it? It runs up
+to 20 checks in five groups (19 for a site you name; the price check needs a project), gives one score out of 100, and
+prints the command that drafts each fix beside the failure. It is
 free, needs no key and, with a site name, no project. Inside a project, `marmalade audit` checks your own site and puts
 what failed on your plan.
 

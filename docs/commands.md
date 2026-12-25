@@ -144,7 +144,7 @@ What Bing and Google themselves say about you in their AI answers, from the expo
 
 ### `marmalade audit [--kit DIR] [--repo DIR] [--training {keep,block,allow}] [--batch FILE] [--csv FILE] [--badge] [--json] [SITE]`
 
-The site audit: check whether AI bots can read your site, and score it out of 100. It runs 20 checks in five groups: whether the bots can get in (robots.txt, your CDN or firewall, noindex, limits on quoting), whether the text is there without JavaScript, whether the site says who runs it, whether agents can read it as plain text (llms.txt, Markdown twins), and whether your pages can be found. Each failure comes with the command that drafts its fix, and --kit writes them all into one folder. In a project, it also checks that the pages of yours that AI answers cite are still there and indexable, and that the prices in facts.md show without JavaScript. It is free, and with a site name it needs no project and no key.
+The site audit: check whether AI bots can read your site, and score it out of 100. It runs up to 20 checks in five groups (19 for a site you name; the price check needs a project): whether the bots can get in (robots.txt, your CDN or firewall, noindex, limits on quoting), whether the text is there without JavaScript, whether the site says who runs it, whether agents can read it as plain text (llms.txt, Markdown twins), and whether your pages can be found. Each failure comes with the command that drafts its fix, and --kit writes them all into one folder. In a project, it also checks that the pages of yours that AI answers cite are still there and indexable, and that the prices in facts.md show without JavaScript. It is free, and with a site name it needs no project and no key.
 
 | Argument | Meaning |
 | - | - |
