@@ -189,7 +189,7 @@ class FirstLook(unittest.TestCase):
         with mock.patch.dict(os.environ), mock.patch.object(build, "_agents_here", lambda: ["claude_code"]):
             os.environ.pop("TREG_TOKEN", None)
             self.assertIn("Run: marmalade scan --sample 10 --engines claude_code   (on your own plan, with no Treg cost)", run("next"))
-            self.assertIn("`marmalade scan --sample 10 --engines claude_code` asks ten questions on Claude Code here, on your own plan, with no key", run("status"))
+            self.assertIn("`marmalade scan --sample 10 --engines claude_code` asks up to ten of your questions on Claude Code here, on your own plan, with no key", run("status"))
             self.assertIn("TREG_TOKEN: not set. A first look runs on Claude Code here without one.", run("doctor"))
             self.assertFalse(json.loads(run("next", "--json"))[0]["paid"])
             os.environ["TREG_TOKEN"] = "test-key-not-real"
