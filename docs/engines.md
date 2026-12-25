@@ -54,15 +54,18 @@ questions on ChatGPT, Google AI Overviews and Perplexity, about 5 cents.
   2.2 cents for all six. It is off by default. Add `"claude"` to `engines` if you want it.
 - **Your own coding agents can be engines.** Add `"claude_code"`, `"codex"` or `"gemini_cli"` to `engines` and every
   question also goes to that agent's command on your machine (`claude -p`, `codex exec` or `gemini -p`), run in an empty
-  folder so no project's instructions shape the answer. A developer tool can then see whether coding agents recommend
+  folder so no project's instructions shape the answer. Claude Code also gets a clean start (`--safe-mode` and
+  `--strict-mcp-config`, on versions that have them), so your own instructions, memory, plugins, hooks and MCP
+  connectors stay out of the answer. A developer tool can then see whether coding agents recommend
   it. Nothing is billed through Treg: each answer uses your own plan with that agent and takes ten seconds or more.
   `MARMALADE_CLAUDE_CODE_ARGS`, `MARMALADE_CODEX_ARGS` and `MARMALADE_GEMINI_ARGS` in `.env` add flags, such as a model.
   A local agent runs in an empty folder with a short environment: its own sign-in variables, never your Treg key,
   webhook addresses or other `MARMALADE_*` settings, because it reads answers and pages other people wrote. Marmalade
   does not limit the agent's tools; when the questions could carry instructions, give it a read-only mode through those
   flags, such as `MARMALADE_CLAUDE_CODE_ARGS=--disallowedTools Bash,Edit,Write`.
-  Grading still goes through Treg, so a key is needed unless `judge = false`. With no Treg key and an OpenRouter key
-  (`OPENROUTER_API_KEY`), grading goes through OpenRouter in its place, and the price line says so. Claude Code was run for real on 29 November
+  Grading goes through Treg. With no Treg key and an OpenRouter key (`OPENROUTER_API_KEY`), it goes through OpenRouter
+  in its place, and the price line says so. With neither key, a scan of coding agents alone goes on without grading
+  and says so. Claude Code was run for real on 29 November
   2026; Codex and Gemini CLI follow the flags their help pages document (Codex 0.172, Gemini CLI 0.71) and were not run
   with an account here, so tell us if your version answers differently.
 - **A router of your own can be an engine.** Name a model as `api:` and its name at the router, such as

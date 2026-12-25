@@ -72,10 +72,15 @@ def _doctor(cfg, conn):
                                                      else f"NOT FOUND. Install it or take {e} out of engines."))
     if d["niche"]:
         print(f"Niche: {' or '.join(d['niche'])}" + (" (found in your questions; set niche under [brand] to change it)." if d["niche_found"] else "."))
-    print(f"One scan asks {_answers(s_['answers'])}{f' ({cfg.repeats} per question)' if cfg.repeats > 1 else ''}, about ${s_['estimate']:.2f} through {s_['through']}.")
-    print(f"Weekly scans cost about ${s_['weekly_month']:.2f} a month, daily scans about ${s_['daily_month']:.2f}.")
-    print(f"Cap per scan: ${s_['cap']:.2f}." + (_raise_cap(s_["estimate"]) if s_["over_cap"] else ""))
-    print(f"A first look (`{d['first_look']['command']}`) = {_answers(d['first_look']['answers'])}, about ${d['first_look']['estimate']:.2f}.")
+    asks = f"One scan asks {_answers(s_['answers'])}{f' ({cfg.repeats} per question)' if cfg.repeats > 1 else ''}"
+    if engines.on_plan(cfg.engines, cfg.judge, cfg.router):
+        print(f"{asks}, on this machine and your own plan, with no Treg cost.")
+    else:
+        print(f"{asks}, about ${s_['estimate']:.2f} through {s_['through']}.")
+        print(f"Weekly scans cost about ${s_['weekly_month']:.2f} a month, daily scans about ${s_['daily_month']:.2f}.")
+        print(f"Cap per scan: ${s_['cap']:.2f}." + (_raise_cap(s_["estimate"]) if s_["over_cap"] else ""))
+    look_price = "with no Treg cost" if engines.on_plan(build.first_look(cfg), cfg.judge, cfg.router) else f"about ${d['first_look']['estimate']:.2f}"
+    print(f"A first look (`{d['first_look']['command']}`) = {_answers(d['first_look']['answers'])}, {look_price}.")
     print("TREG_TOKEN: " + ("set" + (f", team {d['treg_org']}" if d["treg_org"] else "") if d["treg_token"]
                             else "not needed for the demo." if demo.is_demo(cfg)
                             else "not set, and not needed to ask: none of your engines is asked through Treg." if not d["treg_needed"]
@@ -288,6 +293,8 @@ def _price(cfg, n, est, names=None, judge=False):
     if not n:
         return "Nothing new to ask: every one of these questions already has today's answer."
     local = _local_note(names or []) + _router_note(cfg, names or [])
+    if engines.on_plan(names or [], judge, cfg.router):
+        return f"Asking for {_answers(n)}, with no Treg cost." + local
     return f"Asking for {_answers(n)}, about {_usd(est)} through {_through(cfg, names or [], judge)} (cap ${cfg.max_cost:.2f})." + (_raise_cap(est) if est > cfg.max_cost else "") + local
 
 
@@ -695,7 +702,7 @@ def _start(args, db):
         return 0
     asked = len({job[0]["text"] for job in scan.planned(cfg, look, 10)})
     names = [engines.ENGINES[e]["label"] for e in look]
-    on_plan = not est and engines.local_engines(look) == list(look)      # coding agents only: nothing is billed
+    on_plan = engines.on_plan(look, cfg.judge, cfg.router)               # coding agents only: nothing is billed
     print(f"A first look asks {_plural(asked, 'question')} on {' and '.join(filter(None, [', '.join(names[:-1]), names[-1]]))}: {_answers(n)}, "
           + ("on this machine and your own plan, with no Treg cost." if on_plan else f"about {_usd(est)} through {_through(cfg, look, cfg.judge)}.{_router_note(cfg, look)}"))
     print(_asks_text(scan.asks(cfg, look, 10, conn=conn), cfg))
@@ -1571,8 +1578,10 @@ def _audit_batch(args):
         try:
             site = _site_arg(raw, "audit")
         except SystemExit:
-            return ready.row(raw, {})
-        return ready.row(raw, research.audit_site(site))
+            return {**ready.row(raw, {}), "why": "not a public site name"}
+        res = research.audit_site(site)
+        why = "; ".join(sorted({d.removeprefix("could not check: ") for ok, d in res.values() if ok is None}))
+        return {**ready.row(raw, res), "why": why or "it did not answer"}
     todo = [s for s in sites if s not in done]
     fresh = not path.exists() or not path.stat().st_size
     with open(path, "a", newline="", encoding="utf-8") as f, ThreadPoolExecutor(max_workers=4) as pool:
@@ -1583,7 +1592,7 @@ def _audit_batch(args):
             w.writerow(r)
             f.flush()
             rows.append(r)
-            print(f"  {n}/{len(todo)}  {r['site']}: {r['score'] if str(r['score']) != '' else 'could not check'}", file=sys.stderr, flush=True)
+            print(f"  {n}/{len(todo)}  {r['site']}: {r['score'] if str(r['score']) != '' else 'could not check (' + r['why'] + ')'}", file=sys.stderr, flush=True)
     mine = [r for r in rows if r["site"] in set(sites)]
     _say(args, {"csv": str(path), "sites": len(mine), "rows": mine}, f"Wrote {path} ({len(mine)} sites, {len(todo)} asked now).\n" + ready.summary(mine))
     return 0
@@ -1608,6 +1617,9 @@ def _cmd_robots(ctx):
         Path(args.out).write_text(new, encoding="utf-8", newline="\n")
     said = robots.text(new, changes) + (f"\n\nWrote {args.out}. Read it against the one you have before you upload it to https://{host}/robots.txt."
                                         if args.out and changes else "")
+    if "/" in site:
+        said += (f"\n\nrobots.txt only counts at https://{host}/robots.txt, the root of the host, which a site in a folder may not publish. "
+                 f"For a GitHub project page that is the `{host}` repository.")
     _say(args, {"site": site, "robots": new, "changes": changes, "out": args.out if changes else None}, said)
     return 0
 
@@ -1889,7 +1901,7 @@ def _cmd_traffic(ctx):
     args = ctx.args
     conn = ctx.conn
     from . import analytics, traffic
-    exports, logs = [], list(args.logs)
+    exports, skipped, logs = [], [], list(args.logs)
     if args.logs:
         missing = [f for f in args.logs if not Path(f).is_file()]
         if missing:
@@ -1902,11 +1914,14 @@ def _cmd_traffic(ctx):
             if parsed["tool"]:
                 exports.append((parsed, analytics.totals(analytics.ai_rows(parsed))))
                 logs.remove(f)
-    said = "\n\n".join(analytics.text(p, t) for p, t in exports)
+            elif traffic._csv_header(",".join(parsed["columns"])) is None:      # no log either: say so, and read it as nothing
+                skipped.append(analytics.text(parsed, None))
+                logs.remove(f)
+    said = "\n\n".join([analytics.text(p, t) for p, t in exports] + skipped)
     found = [{"file": p["name"], "tool": analytics.TOOLS[p["tool"]], "metric": p["metric"], **t} for p, t in exports]
-    if exports and not logs:                    # exports alone: say what they hold; the stored log summary is another matter
-        _say(args, {"analytics": found}, said)
-        return 0
+    if (exports or skipped) and not logs:       # exports alone: say what they hold; the stored log summary is another matter
+        _say(args, {"analytics": found, "skipped": len(skipped)}, said)
+        return 0 if exports else 1
     if logs:
         try:
             for f in logs:                      # every file readable before anything is fetched
@@ -2007,10 +2022,11 @@ def _draft_email(args, root, cfg, conn):
     action = config.rows(conn, "select * from actions where id = ?", (args.id,))[0]
     made = letters.drafts(conn, cfg, action)
     if not made and action["kind"] == "listing":
-        raise SystemExit(f"No email to draft for {args.id}: the page already names {cfg.brand.name}, or the action has no page. `marmalade action {args.id}` shows it.")
+        raise SystemExit(f"No email to draft for {args.id}: the page already names {cfg.brand.name}, or it is a video, a thread or a social "
+                         f"page with no list to be added to. `marmalade action {args.id}` shows it.")
     if not made and args.email:
-        raise SystemExit(f"No email to draft for {args.id}: emails are for \"Get listed\" actions, and for \"Correct what AI says\" actions "
-                         "whose answers cite a page that is not yours or a competitor's.")
+        raise SystemExit(f"No email to draft for {args.id}. A correction is written only when a graded answer gives the wrong sentence to quote "
+                         f"and a page it cites, not yours or a competitor's, could be read and names {cfg.brand.name}. Other actions have no email.")
     if not made:
         raise SystemExit(f"Action {args.id} is not a page, so there is nothing to draft. `marmalade action {args.id}` shows what to do.")
     text = "\n\n---\n\n".join(letters.text(d) for d in made)
@@ -2018,8 +2034,10 @@ def _draft_email(args, root, cfg, conn):
         print(text)
         return 0
     path = build.save_draft(root, f"{args.id}-email", text + "\n")
-    print(f"Wrote {path}: {'the email' if len(made) == 1 else f'{len(made)} emails, one for each page'} to send. It is free, written from your "
-          "stored answers and the page itself with no model call. Nothing was sent: read every line, check who it goes to, and send it yourself.\n")
+    source = ("your stored answers and the page itself" if all(d["read"] for d in made) else
+              f"your stored answers alone, as the page could not be read: check first that it does not already name {cfg.brand.name}")
+    print(f"Wrote {path}: {'the email' if len(made) == 1 else f'{len(made)} emails, one for each page'} to send. It is free, written from "
+          f"{source}, with no model call. Nothing was sent: read every line, check who it goes to, and send it yourself.\n")
     print(text)
     return 0
 
@@ -2196,8 +2214,10 @@ def _cmd_scan(ctx):
     n, est = scan.estimate(cfg, only, args.sample, args.repeats, judge=judge, conn=conn)
     if args.dry_run:
         a = scan.asks(cfg, only, args.sample, args.repeats, conn=conn)
+        price = ("with no Treg cost" if engines.on_plan(only or cfg.engines, judge, cfg.router)
+                 else f"about {_usd(est)} through {_through(cfg, only or cfg.engines, judge)} (cap ${cfg.max_cost:.2f})")
         _say(args, dict(a, answers=n, estimate=round(est, 4), cap=cfg.max_cost, over_cap=est > cfg.max_cost, asked=False),
-             f"Would ask for {_answers(n)}, about {_usd(est)} through {_through(cfg, only or cfg.engines, judge)} (cap ${cfg.max_cost:.2f}). Nothing was asked."
+             f"Would ask for {_answers(n)}, {price}. Nothing was asked."
              + _local_note(only or cfg.engines) + _router_note(cfg, only or cfg.engines)
              + (("\n" + _asks_text(a, cfg)) if n else ""))
         return 0
@@ -2225,6 +2245,12 @@ def _cmd_scan(ctx):
     return 0
 
 
+def _drop_placeholder(root):
+    """The first real question replaces the template's made-up one, so no scan asks it."""
+    if config.drop_placeholder(root):
+        print("Removed the template's placeholder question.")
+
+
 def _cmd_add_prompt(ctx):
     """`marmalade add-prompt`."""
     args, root = ctx.args, ctx.root
@@ -2236,10 +2262,14 @@ def _cmd_add_prompt(ctx):
                                             country=args.country, language=args.language)
         print(f"Now tracking {_plural(added, 'new question')} from {args.from_file}." + (f" {_plural(len(skipped), 'question')} skipped (blank, too long or already tracked)." if skipped else ""))
         if added:
+            _drop_placeholder(root)
+        if added:
             print("Next: `marmalade doctor` to see what a scan of them costs.")
         return 0
     added = config.add_prompt(root, args.text, args.topic, args.persona, args.intent, args.audience, country=args.country, language=args.language)
     print(f"Now tracking: {args.text}" + (f" (asked in {args.country.upper()})" if args.country else "") if added else "Already tracked, nothing added.")
+    if added:
+        _drop_placeholder(root)
     return 0
 
 

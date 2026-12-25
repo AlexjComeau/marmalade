@@ -558,6 +558,8 @@ def drop_placeholder(root):
         j = i + 1
         while j < len(lines) and not lines[j].lstrip().startswith("["):
             j += 1
+        while lines[j - 1].lstrip().startswith("#"):    # a comment above the next block is that block's
+            j -= 1
         if re.search(r'(?m)^\s*text\s*=\s*"%s"\s*(#.*)?$' % re.escape(PLACEHOLDER), "".join(lines[i:j])):
             _write(root, "".join(lines[:i] + lines[j:]).rstrip("\n") + "\n")
             return True

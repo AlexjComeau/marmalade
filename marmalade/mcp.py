@@ -11,7 +11,7 @@ import json
 import math
 import sys
 
-from . import __version__, build, config, metrics, paste, research, scan, services
+from . import __version__, build, config, engines, metrics, paste, research, scan, services
 
 TOOLS = {
     "get_overview": ("Visibility, citation share, average position, the leaderboard, engines (each with where its citations come from, by kind of site), topics and the closest misses (questions nearly won) for the last N days.",
@@ -384,12 +384,17 @@ def _call(name, args, cfg, conn):
         n, est = scan.estimate(cfg, only, sample, repeats, judge=judge)
         n_now, est_now = scan.estimate(cfg, only, sample, repeats, judge=judge, conn=conn)
         command = "marmalade scan" + (f" --engines {','.join(only)}" if only else "") + (f" --sample {sample}" if sample else "") + (f" --repeats {repeats}" if repeats else "") + ({True: " --judge" if not cfg.judge else "", False: " --no-judge"}.get(judge, ""))
-        return {"answers": n, "estimate": round(est, 4), "cap": cfg.max_cost, "over_cap": est > cfg.max_cost, "command": command, "paid": True,
+        free = engines.on_plan(only or cfg.engines, cfg.judge if judge is None else judge, cfg.router)
+        return {"answers": n, "estimate": round(est, 4), "cap": cfg.max_cost, "over_cap": est > cfg.max_cost, "command": command, "paid": not free,
                 "today": {"answers": n_now, "estimate": round(est_now, 4), "why": "a scan run today asks only what has no answer yet today"},
-                "note": "A paid scan. Tell the user the command and the price and let them run it."}
+                "note": ("Not billed through Treg: every engine is a coding agent on this machine, on the user's own plan. It still uses that plan, "
+                         "so tell the user the command and how many answers it asks, and let them run it.") if free else
+                        "A paid scan. Tell the user the command and the price and let them run it."}
     if name == "add_question":
         added = config.add_prompt(cfg.root, _text(args, "text", required=True), _text(args, "topic") or "General", "newcomer",
                                   config._intent(_text(args, "intent")), _text(args, "audience"), country=_text(args, "country"), language=_text(args, "language"))
+        if added:
+            config.drop_placeholder(cfg.root)
         return {"added": added, "questions": len(config.load(cfg.root).prompts)}
     if name == "add_competitor":
         aliases = args.get("aliases") or []

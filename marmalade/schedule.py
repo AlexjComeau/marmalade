@@ -124,7 +124,12 @@ def github_workflow(daily=False, hour=7, minute=17):
 
 
 def program():
-    """The command a scheduler should call, as a list: the marmalade executable by its absolute path."""
+    """The command a scheduler or an agent's MCP file should call, as a list: the marmalade executable by its absolute
+    path. The one running now comes first, so a virtual environment's install is not swapped for an older one on PATH."""
+    names = ("marmalade", "marmalade.exe")
+    for path in [sys.argv[0]] + [os.path.join(os.path.dirname(sys.executable), n) for n in names]:
+        if os.path.basename(path) in names and os.path.isfile(path) and os.access(path, os.X_OK):
+            return [os.path.abspath(path)]
     found = shutil.which("marmalade")
     return [os.path.abspath(found)] if found else [sys.executable, "-m", "marmalade"]
 
