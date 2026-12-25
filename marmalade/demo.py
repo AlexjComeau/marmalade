@@ -64,7 +64,7 @@ THIRD = ["https://www.g2.com/demo/best-small-business-crm", "https://www.capterr
          "https://crmroundup.example/best-crm-2026", "https://agencytools.example/crm-comparison", "https://harborline.example/blog/gmail-crm-guide",
          "https://pipewell.example/compare/harborline", "https://www.youtube.com/watch?v=demo-crm-review", "https://docs.tallyrow.example/api"]
 OWN = ["https://lumen.example/pricing", "https://lumen.example/agencies", "https://lumen.example/docs/api"]
-SITE = {"robots": (False, "blocks GPTBot, ClaudeBot"), "llms_txt": (False, "not found"), "sitemap": (True, "212 URLs listed"),
+SITE = {"robots": (False, "blocks Claude-SearchBot, Claude-User"), "llms_txt": (False, "not found"), "sitemap": (True, "212 URLs listed"),
         "renders": (True, "640 words readable without JavaScript"), "schema": (False, "no structured data on the home page")}
 
 
