@@ -210,7 +210,8 @@ def site_arg(raw, cmd):
         # a project page (name.github.io/project) is a site in a folder however it is typed: its host's root is someone else's
         project = (parts.hostname or "").endswith((".github.io", ".gitlab.io")) and bool(first) and "." not in first
         folder = free and bool(first) and (parts.path.endswith("/") or project)
-        site, section = parts.hostname or "", config._section(parts.path if parts.path.endswith("/") else f"/{first}/") if folder else ""
+        # the path keeps its capitals: name.github.io/MyProject/ is another address than /myproject/
+        site, section = parts.hostname or "", "/" + (parts.path if parts.path.endswith("/") else first).strip("/") if folder else ""
     except ValueError:
         site, section = "", ""
     if not site or "." not in site:

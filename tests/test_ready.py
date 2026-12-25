@@ -115,6 +115,7 @@ class Score(unittest.TestCase):
             self.assertEqual(services.site_arg("quill.github.io/index.html", "audit"), "quill.github.io")
             self.assertEqual(services.site_arg("site.example/pricing?ref=1", "audit"), "site.example", "a pasted page address is still the site")
             self.assertEqual(services.site_arg("site.example/docs/", "audit"), "site.example/docs")
+            self.assertEqual(services.site_arg("Quill.GitHub.io/MyTracker", "audit"), "quill.github.io/MyTracker", "the path keeps its capitals")
 
     def test_a_built_app_is_told_from_plain_html(self):
         page = '<html><head><script type="module" crossorigin src="/assets/index-B1x9QzAb.js"></script></head><body><div id="root"></div></body></html>'

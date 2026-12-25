@@ -186,7 +186,8 @@ def _place(item, fw, build, site):
             return (f"`{name}` only counts at https://{host}/robots.txt, the root of the host, which the repository for "
                     f"/{section}/ may not publish. Put it in whatever serves that address (for a GitHub project page, the "
                     f"`{host}` repository).")
-        folder = "the repository root" if fw["static_dir"] == "." else f"`{fw['static_dir']}/`"
+        folder = ("the folder the site is published from (the repository root, unless a build writes the site elsewhere)"
+                  if fw["static_dir"] == "." else f"`{fw['static_dir']}/`")
         return f"Put `{name}` in {folder}, so it is served at https://{site}/{name}."
     if goes == "head":
         return f"Add the contents of `{name}` to every page's <head> (see \"The head\" below)."
