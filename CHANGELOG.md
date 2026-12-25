@@ -9,7 +9,7 @@
   empty plan names the two free commands that fill it, and `add-competitor` says nothing about stored answers when
   there are none.
 - Docs: the audit runs up to 20 checks, 19 for a site you name and the price check inside a project. The gate page says
-  it covers every check of the audit.
+  it covers every check the audit makes on a site you name, which leaves the price check out.
 
 ## 0.21.0
 

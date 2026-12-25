@@ -645,10 +645,10 @@ class TheFirstRun(OwnKey):
         fresh = str(Path(self.dir, "new"))
         self.key()
         code, out, err = run("-C", fresh, "start", "harbor.example", "--no-input")
-        self.assertIn("This machine also has an OpenRouter key (OPENROUTER_API_KEY) and Codex. Marmalade can ask through those with no Treg key:", out)
+        self.assertIn("This machine also has an OpenRouter key (OPENROUTER_API_KEY). Marmalade can ask through that with no Treg key:", out)
         self.assertIn("docs/own-key.md", out)
         self.assertIn("a Treg key asks ChatGPT", out)                       # the Treg route is still there, after the one that needs no key
-        self.assertLess(out.index("No key is needed to begin: Codex is on this machine."), out.index("a Treg key asks ChatGPT"))
+        self.assertLess(out.index("Start with Codex, which is on this machine"), out.index("a Treg key asks ChatGPT"))
         self.assertFalse(Path(fresh, config.CONFIG).exists())
         self.assertNotIn(KEY, out + err)
         os.environ.pop(engines.ROUTER_KEY)

@@ -609,7 +609,7 @@ def _start(args, db):
     if need_key:
         agent_first = not live and bool(ready)     # told to an agent or a script: the way that needs no key comes first
         if agent_first:
-            print(f"\nNo key is needed to begin: {engines.ENGINES[ready[0]]['label']} is on this machine. Run `{human}{agents} --engine {ready[0]}` "
+            print(f"\nStart with {engines.ENGINES[ready[0]]['label']}, which is on this machine: run `{human}{agents} --engine {ready[0]}` "
                   f"in your own terminal. {_agent_offer(ready[0])}\nAn agent setting this up for someone follows the runbook, which needs no "
                   f"terminal of yours: {DOCS.removesuffix('docs/')}AGENTS.md")
             print("\nFor the answers buyers get in the apps themselves, a Treg key asks ChatGPT, Gemini, Perplexity, Google's AI answers and "
@@ -617,16 +617,15 @@ def _start(args, db):
         else:
             print("\nYour Treg key. A Treg key asks the apps your buyers use, ChatGPT, Gemini, Perplexity, Google's AI answers and Copilot, "
                   "with one key and one bill. You pay per answer, most under a cent. Get a key at https://treg.to.")
-        also = _own_route()
-        more = bool(os.environ.get(engines.ROUTER_KEY)) or len(ready) > 1      # something besides the agent just named
-        if also and not (live and ready) and (not agent_first or more):
+        also = _own_route(skip=ready[0] if agent_first else None)             # the agent just named is not named again
+        if also and not (live and ready):
             print(also)
         if signed_out and not ready:
             e = signed_out[0]
             print(f"{engines.ENGINES[e]['label']} is on this machine but not signed in. Run `{engines.LOCAL[e]['exe']}` once and sign in, "
                   f"then `{human}{agents} --engine {e}` sets up your project through it, with no key.")
         if not live:
-            print(f"To add it, one of two ways:\n"
+            print(f"To add a Treg key, one of two ways:\n"
                   f"  1. Run `{human}{agents}` in your own terminal. It asks for the key with the typing hidden.\n"
                   f"  2. Or put the line TREG_TOKEN=your-key in {env} yourself, in an editor.\n"
                   f"Never paste the key into a chat. Then run `{again}` again: it carries on from here.")
@@ -742,11 +741,12 @@ def _start(args, db):
     return _start_done(cfg, conn, folder, live, args)
 
 
-def _own_route():
+def _own_route(skip=None):
     """What this machine already has that asks without a Treg key, as one line for the key step, or "". It only
-    informs: nothing is read beyond whether the variable is set and the commands are on PATH, and nothing is set up."""
+    informs: nothing is read beyond whether the variable is set and the commands are on PATH, and nothing is set up.
+    `skip` is a coding agent the text has just named."""
     have = ([f"an OpenRouter key ({engines.ROUTER_KEY})"] if os.environ.get(engines.ROUTER_KEY) else []) \
-        + [engines.ENGINES[e]["label"] for e in engines.LOCAL if engines.local_ready(e)]
+        + [engines.ENGINES[e]["label"] for e in engines.LOCAL if engines.local_ready(e) and e != skip]
     if not have:
         return ""
     return (f"This machine also has {' and '.join(filter(None, [', '.join(have[:-1]), have[-1]]))}. Marmalade can ask through "
