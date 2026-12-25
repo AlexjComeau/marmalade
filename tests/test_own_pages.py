@@ -154,7 +154,7 @@ class Covers(unittest.TestCase):
         self.assertFalse(n["detected"])
         self.assertEqual(n["in"]["answers"] + n["out"]["answers"], m["answers"])
         page = report.render(m, [], [])
-        self.assertIn("<h2>Your niche and the rest</h2>", page)
+        self.assertIn('<h2 id="niche">Your niche and the rest</h2>', page)
         self.assertIn("<td>Questions that name gmail</td>", page)
         self.assertIn("| Questions that name gmail |", report.markdown(m, []))
         cfg.niche = []

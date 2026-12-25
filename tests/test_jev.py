@@ -125,7 +125,7 @@ class Jev(unittest.TestCase):
         self.assertEqual([r["brand"] for r in cm["rows"] if r["own"]], ["Lumen"])
         self.assertTrue(all(0 <= v <= 1 for r in cm["rows"] for v in r["share"].values()))
         page = report.render(m, research.plan(self.conn), [])
-        self.assertIn("<h2>Competitor map</h2>", page)
+        self.assertIn('<h2 id="map">Competitor map</h2>', page)
         self.assertIn('<table class="map">', page)
         self.assertIn("color-mix(in srgb,var(--s1)", page)                  # your row shaded in your colour
         md = report.markdown(m, research.plan(self.conn))

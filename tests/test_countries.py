@@ -230,7 +230,7 @@ class Report(unittest.TestCase):
     def test_the_page_shows_the_split_the_chips_and_a_country_filter(self):
         page = report.render(self.m, [], None)
         self.assertIn("The questions were asked in the US (English) and Germany (German).", page)
-        self.assertIn("<h2>By country</h2>", page)
+        self.assertIn('<h2 id="by-country">By country</h2>', page)
         self.assertIn('data-k="country" data-v="DE"', page)
         self.assertEqual(page.count('data-country="DE"'), 1)
         self.assertEqual(page.count('data-country="US"'), 2)
@@ -249,7 +249,7 @@ class Report(unittest.TestCase):
         self.assertIn("asked in the US, the UK and Australia, in English", report.covers(m))
         self.assertIn("gestellt in den USA, Großbritannien und Australien, auf Englisch", report.covers(m, report.Lang("de")))
         page = report.render(self.m, [], None, lang="de")
-        self.assertIn("<h2>Nach Land</h2>", page)
+        self.assertIn('<h2 id="by-country">Nach Land</h2>', page)
         self.assertIn('title="Gestellt in Deutschland"', page)
         self.assertIn("gestellt in den USA (Englisch) und Deutschland (Deutsch)", page)
 

@@ -131,7 +131,7 @@ class Look(unittest.TestCase):
         self.assertIn("<th>Who AI named</th>", page)
         self.assertIn('<div class="also">also named: Northpeak CRM</div>', page)
         self.assertIn('<span class="note">also names</span><span class="chip x">Northpeak CRM</span>', page)
-        mapped, board, engine = page.index("<h2>Competitor map"), page.index("<h2>Leaderboard"), page.index("<h2>By engine")
+        mapped, board, engine = page.index(">Competitor map</h2>"), page.index(">Leaderboard</h2>"), page.index(">By engine</h2>")
         self.assertLess(board, mapped)                                         # right under the leaderboard
         self.assertLess(mapped, engine)
         self.assertIn('Northpeak CRM <span class="chip x">not tracked</span>', page)

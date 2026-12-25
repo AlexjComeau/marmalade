@@ -34,12 +34,12 @@ class WhoIsAsking(unittest.TestCase):
                          [(NEWCOMER, *want["newcomer"]), (SHOPPER, *want["shopper"])])
         self.assertEqual(sum(s["answers"] for s in m["segments"]["persona"]), m["answers"])     # every scored answer, once
         page, md = report.render(m, [], []), report.markdown(m, [])
-        self.assertIn(f'<h2>By who is asking</h2><p class="note">{report.WHO_NOTE}</p>', page)
+        self.assertIn(f'<h2 id="by-persona">By who is asking</h2><p class="note">{report.WHO_NOTE}</p>', page)
         self.assertIn("<th>Who is asking</th>", page)
         new = m["segments"]["persona"][0]
         self.assertIn(f'<tr><td>{NEWCOMER}</td><td class="n">{report.pct(new["visibility"])}</td>', page)
         self.assertNotIn("By who is asking", md)                           # the Markdown keeps only the engine split, as for intent and audience
-        self.assertLess(page.index("<h2>By engine"), page.index("<h2>By who is asking"))
+        self.assertLess(page.index(">By engine</h2>"), page.index(">By who is asking</h2>"))
         self.assertNotIn(chr(0x2014), report.WHO_NOTE)                     # house style: no em dashes
 
     def test_the_demo_has_three_in_order_and_never_the_unscored_types(self):
@@ -63,7 +63,7 @@ class WhoIsAsking(unittest.TestCase):
         scan.rescore(self.conn, self.cfg)
         m = metrics.compute(self.conn, self.cfg, 30)
         want = self.counted("Zorblax")
-        line = (f"<h2>By who is asking</h2><p class=\"note\">No answer named you, whoever was asking. Answers: newcomer (new to the category) "
+        line = (f"<h2 id=\"by-persona\">By who is asking</h2><p class=\"note\">No answer named you, whoever was asking. Answers: newcomer (new to the category) "
                 f"{want['newcomer'][0]}, shopper (comparing options) {want['shopper'][0]}, expert {want['expert'][0]}.</p>")
         self.assertIn(line, report.render(m, [], []))
 
