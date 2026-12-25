@@ -220,6 +220,14 @@ class Command(unittest.TestCase):
         code, out = self.run_cli("next")
         self.assertIn(f"Run: marmalade draft {self.listing}", out)
 
+    def test_only_a_web_address_is_stored_as_the_shipped_page(self):
+        with self.assertRaises(SystemExit) as stop:
+            self.run_cli("action", self.page, "--status", "shipped", "--url", "javascript:alert(1)")
+        self.assertIn("must be a web address that starts with http:// or https://", str(stop.exception))
+        code, out = self.run_cli("action", self.page, "--status", "shipped", "--url", "https://lumen.example/gmail-crm")
+        self.assertEqual(code, 0)
+        self.assertIn("| shipped |", out)
+
     def test_a_video_or_a_thread_gets_no_listing_email(self):
         conn = config.db(self.root)
         self.addCleanup(conn.close)

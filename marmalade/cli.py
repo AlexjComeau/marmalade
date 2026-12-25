@@ -2331,6 +2331,8 @@ def _cmd_action(ctx):
         a = research.set_status(conn, cfg, args.id, args.status, url=args.url) if args.status else config.rows(conn, "select * from actions where id = ?", (args.id,))[0]
     except (KeyError, IndexError):
         raise SystemExit(f"No action {args.id}. See `marmalade plan`.")
+    except ValueError as err:
+        raise SystemExit(f"Nothing changed: {err}.")
     print(f"{a['title']}\n{research.KIND_LABEL[a['kind']]} | {a['status']} | {a['id']}\n\nWhy: {a['why']}\n\nInstructions for your agent:\n{a['handoff']}")
     if a["kind"] == "setup" and not args.status:        # site work is often someone else's job: the same words, ready to send
         site = cfg.brand.domain or "our site"
