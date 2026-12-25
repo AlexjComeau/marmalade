@@ -2027,8 +2027,8 @@ def _draft_email(args, root, cfg, conn):
     action = config.rows(conn, "select * from actions where id = ?", (args.id,))[0]
     made = letters.drafts(conn, cfg, action)
     if not made and action["kind"] == "listing":
-        raise SystemExit(f"No email to draft for {args.id}: the page already names {cfg.brand.name}, or it is a video, a thread or a social "
-                         f"page with no list to be added to. `marmalade action {args.id}` shows it.")
+        raise SystemExit(f"No email to draft for {args.id}: the page already names {cfg.brand.name}, or it is a video, a thread, a social "
+                         f"page, a review site or a reference site, where there is no author to ask. `marmalade action {args.id}` shows what to do there.")
     if not made and args.email:
         raise SystemExit(f"No email to draft for {args.id}. A correction is written only when a graded answer gives the wrong sentence to quote "
                          f"and a page it cites, not yours or a competitor's, could be read and names {cfg.brand.name}. Other actions have no email.")

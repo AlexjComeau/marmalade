@@ -231,7 +231,7 @@ class Command(unittest.TestCase):
     def test_a_video_or_a_thread_gets_no_listing_email(self):
         conn = config.db(self.root)
         self.addCleanup(conn.close)
-        for url in ("https://www.youtube.com/watch?v=abc", "https://www.reddit.com/r/crm/comments/1"):
+        for url in ("https://www.youtube.com/watch?v=abc", "https://www.reddit.com/r/crm/comments/1", "https://www.g2.com/categories/crm"):
             self.assertIsNone(letters.listing(self.cfg, {"kind": "listing", "target": url}, conn, unread), url)
 
 

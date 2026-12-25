@@ -16,9 +16,9 @@ _ROUTES = ("contact", "write for us", "submit", "suggest", "about")     # the li
 _ROUTE_TEXT = re.compile(r"(contact( us| me)?|write for us|submit( a| your)?( \w+)?|suggest( a| an)?( \w+)?|about( us| me)?)")
 _NOT_A_PERSON = {"the", "team", "staff", "editors", "editor", "editorial", "admin", "magazine", "media", "blog", "news",
                  "reviews", "crew", "group", "inc", "llc", "ltd"}
-# video, forum and social pages have no list to be added to and no author who edits what the page says
-_NOT_A_PAGE_TO_WRITE_TO = ("youtube.com", "youtu.be", "reddit.com", "x.com", "twitter.com", "facebook.com", "instagram.com",
-                           "tiktok.com", "linkedin.com", "quora.com")
+# A video, a thread, a social page, a review site (a vendor adds its own profile there) and a reference site (a pull
+# request or an edit, not an email) have no author to write to.
+_NO_AUTHOR = (*score.COMMUNITY, *score.REVIEW, *score.VIDEO, *score.REFERENCE, "instagram.com")
 _ATTR = re.compile(r"""([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 
 
@@ -165,7 +165,8 @@ def _body(author, *paragraphs):
 
 
 def _writable(url):
-    return not any(score.on_site(url, host) for host in _NOT_A_PAGE_TO_WRITE_TO)
+    """Is there an author to write to?"""
+    return not any(score.on_site(url, host) for host in _NO_AUTHOR)
 
 
 def listing(cfg, action, conn, get=None):

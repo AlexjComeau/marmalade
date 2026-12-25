@@ -131,13 +131,14 @@ writes `drafts/li_32e97f83-email.md` and prints it. The email is built from what
 asked, how many of your tracked answers link to the page, and, when the page can be read, its title, its author, a
 contact address it gives, and the competitors it names. No model is asked, so it is free, and nothing is sent. Where
 the page gives no author or address, the draft says so and guesses nothing. No email is written for a page that
-already names you, or for a video, a thread or a social page. When the page cannot be read, the command says so: check
+already names you, or for a video, a thread, a social page, a review site (you add your own profile there) or a reference
+site such as GitHub or Wikipedia. When the page cannot be read, the command says so: check
 that it does not name you before you send anything.
 
 For a "Correct what AI says" action, `--email` writes one email to each page the wrong answers cite, up to three,
 quoting what the answer said. A page gets one only when it could be read and names you, and only when a graded answer
 gives the wrong sentence to quote: an email that cannot say what is wrong is one nobody can act on. Pages of yours and
-of your competitors are left out, and so are videos, threads and social pages.
+of your competitors are left out, and so are videos, threads, social pages, review sites and reference sites.
 
 ```bash
 marmalade draft fi_c026bb56 --email
