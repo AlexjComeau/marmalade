@@ -45,18 +45,26 @@ class Nav(unittest.TestCase):
         self.assertEqual([t for t in targets if t != "top" and t not in ids], [])
         headings = re.findall(r'<h2 id="([^"]+)"', page)
         self.assertEqual([t for t in targets if t in headings], headings)                        # each section once, in page order
-        groups = re.findall(r'<details class="fold" id="(g-[a-z]+)" open>', page)
+        groups = re.findall(r'<(?:details class="fold"|section class="solo") id="(g-[a-z]+)" data-g', page)
         row = re.findall(r'href="#([^"]+)"', re.search(r'<div class="toc-row">.*?</div>', nav, re.S).group(0))
         self.assertEqual(row, ["top"] + groups)
         self.assertEqual(groups[0], "g-changes")
         self.assertEqual(groups[-1], "g-plan")
         self.assertIn('aria-label="Back to top"', nav)
 
-    def test_a_group_says_how_many_sections_it_holds_and_a_group_of_one_says_nothing(self):
+    def test_a_group_folds_under_its_name_and_a_group_of_one_section_has_no_name_above_its_heading(self):
         page = self.page()
-        rivals = re.search(r'<details class="fold" id="g-rivals" open><summary>(.*?)</summary>(.*?)</details>\s*<details class="fold"', page, re.S)
+        rivals = re.search(r'<details class="fold" id="g-rivals" data-g open><summary>(.*?)</summary>(.*?)</details>\s*<details class="fold"', page, re.S)
         self.assertEqual(rivals.group(1), f'Rivals <span class="note">{rivals.group(2).count("<h2 id=")} sections</span>')
-        self.assertIn('<details class="fold" id="g-plan" open><summary>Plan</summary><h2 id="plan">', page)
+        self.assertIn('<section class="solo" id="g-plan" data-g><h2 id="plan">', page)       # "Plan" over "The plan" would say it twice
+
+    def test_a_report_under_an_agencys_name_shows_its_client_no_commands_and_no_prices(self):
+        page = self.page(brand={"name": "Northlight Growth", "contact": "hello@northlight.example", "whitelabel": True})
+        plan = page[page.index('<h2 id="plan">'):page.index("<footer>")].split("<script>")[0]
+        for word in ('class="cmds"', "marmalade brief", "marmalade draft", "marmalade action", "marmalade verify", "Treg", "$0.03"):
+            self.assertNotIn(word, plan)
+        self.assertIn("highest impact first. Open one for the instructions to hand to your agent.", plan)
+        self.assertIn("marmalade brief", self.page())                 # your own report keeps them
 
     def test_a_first_look_has_no_empty_group_in_the_bar_or_on_the_page(self):
         self.first_look()
