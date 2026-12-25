@@ -1,7 +1,8 @@
 """`marmalade indexnow`: tell search engines that pages are new or changed, with the IndexNow protocol.
 
-You make a key, put a text file holding it at the root of your site, and send the addresses that changed. The key
-file is how the engines know the request comes from someone who controls the site. One POST to the shared endpoint is
+You make a key, put a text file holding it at the root of your site (or of its folder, for a site that lives in one),
+and send the addresses that changed. The key file is how the engines know the request comes from someone who controls
+the site. One POST to the shared endpoint is
 passed on to every search engine taking part. Free, and no account.
 """
 import http.client
@@ -18,7 +19,7 @@ STATUS = {
     200: "The addresses were received.",
     202: "The addresses were received, and the key is still being checked. Keep the key file where it is.",
     400: "The endpoint could not read the request. Check the site and the addresses, then send again.",
-    403: "The endpoint rejected the key. Check that the key file is live at the root of your site and holds the key, then send again.",
+    403: "The endpoint rejected the key. Check that the key file is live and holds the key, then send again.",
     422: "The endpoint refused the addresses: they are not on your site, or the key does not fit the protocol. "
          "Check both, then send again.",
     429: "Too many requests, which the endpoint may treat as spam. Wait a while before you send again.",

@@ -47,7 +47,7 @@ def _status(cfg, conn):
         missing = d.get("keys_missing") or []
         look = d.get("first_look") or {}
         print("Next: `marmalade start` prices a first look and asks before it spends anything." if not missing
-              else f"Next: `{look['command']}` asks ten questions on {look['on'][0]} here, on your own plan, with no key. A Treg key (https://treg.to) adds "
+              else f"Next: `{look['command']}` asks up to ten of your questions on {look['on'][0]} here, on your own plan, with no key. A Treg key (https://treg.to) adds "
                    "the apps your buyers use: `marmalade start` in your own terminal sets it up." if missing[0] == "TREG_TOKEN" and look.get("free")
               else "Next: run `marmalade start` in your own terminal to add your Treg key (from https://treg.to)." if missing[0] == "TREG_TOKEN"
               else f"Next: put {missing[0]}=... in .env here. It is the key for the router your {engines.ROUTER}MODEL engines are asked through.")
