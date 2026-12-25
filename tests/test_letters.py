@@ -228,6 +228,25 @@ class Command(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("| shipped |", out)
 
+    def test_an_address_with_no_site_in_it_is_refused_and_never_breaks_the_report(self):
+        for bad in ("https://www.", "https:///pricing", "https://"):
+            with self.assertRaises(SystemExit, msg=bad) as stop:
+                self.run_cli("action", self.page, "--status", "shipped", "--url", bad)
+            self.assertIn("must be a web address", str(stop.exception))
+        self.assertEqual(research._short("https:///pricing"), "https:///pricing")
+        self.assertEqual(research._short("https://" + "/x" * 30), "https://" + "/x" * 15 + "...")
+
+    def test_a_planted_link_is_not_written_through_when_the_config_changes(self):
+        outside = self.root.parent / "outside.txt"
+        outside.write_text("mine\n", encoding="utf-8")
+        try:
+            os.symlink(outside, self.root / (config.CONFIG + ".tmp"))
+        except (OSError, NotImplementedError):
+            self.skipTest("this system makes no symlinks here")
+        self.assertTrue(config.add_prompt(self.root, "which crm is easiest to leave", "General"))
+        self.assertEqual(outside.read_text(encoding="utf-8"), "mine\n")
+        self.assertFalse((self.root / (config.CONFIG + ".tmp")).exists())
+
     def test_a_video_or_a_thread_gets_no_listing_email(self):
         conn = config.db(self.root)
         self.addCleanup(conn.close)

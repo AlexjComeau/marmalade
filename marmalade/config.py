@@ -586,7 +586,13 @@ def _write(root, new):
     except (tomllib.TOMLDecodeError, UnicodeEncodeError):
         raise SystemExit(f"That change would leave {CONFIG} unreadable (not valid TOML, or a character that cannot be saved), so nothing was changed. Type the text again as plain text.")
     tmp = path.with_name(CONFIG + ".tmp")
-    tmp.write_bytes(data)
+    try:
+        os.unlink(tmp)              # a leftover, or a link someone planted: never written through
+    except FileNotFoundError:
+        pass
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0), 0o666)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
     os.replace(tmp, path)
     load(root)                      # and it must still load as a project
 
