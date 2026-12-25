@@ -153,7 +153,8 @@ marmalade audit --batch sites.txt --csv scores.csv
 ```
 
 scores every site in a file (one per line, `#` starts a comment), four at a time, and appends each to the CSV as it
-finishes: the score, how many checks passed and failed, and one column for each check. Run it again and it asks only the
+finishes: the score, the check that caps it if one does, how many checks passed and failed, and one column for each
+check (`pass`, `fix` or `skip`). Run it again and it asks only the
 sites that have no score yet, so a long list can be stopped and picked up. It ends with the middle score and the checks
 that fail most often.
 

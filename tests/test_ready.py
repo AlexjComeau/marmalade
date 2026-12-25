@@ -260,6 +260,26 @@ class Commands(unittest.TestCase):
         self.assertIn("pages as Markdown", (self.dir / "tw" / "llms-full.txt").read_text(encoding="utf-8"))
         self.assertIn("It belongs at https://q.example/llms-full.txt.", out)
 
+    def test_twins_full_from_a_build_folder_holds_your_own_markdown_too(self):
+        dist = self.dir / "dist"
+        dist.mkdir()
+        (dist / "index.html").write_text(HOME, encoding="utf-8")
+        (dist / "pricing.html").write_text(PAGE, encoding="utf-8")
+        (dist / "pricing.md").write_text("# My own pricing notes\n", encoding="utf-8")
+        self.run_cli("twins", "--from", "dist", "--full", "q.example")
+        whole = (dist / "llms-full.txt").read_text(encoding="utf-8")
+        self.assertIn("# q.example: 2 pages as Markdown", whole)
+        self.assertIn("# My own pricing notes", whole)
+        self.assertEqual((dist / "pricing.md").read_text(encoding="utf-8"), "# My own pricing notes\n")
+
+    def test_a_batch_names_the_check_that_caps_a_score(self):
+        self.pages["/robots.txt"] = "User-agent: OAI-SearchBot\nDisallow: /\n"
+        (self.dir / "sites.txt").write_text("q.example\n", encoding="utf-8")
+        self.run_cli("audit", "--batch", "sites.txt", "--csv", "out.csv")
+        with open(self.dir / "out.csv", newline="", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual((rows[0]["score"], rows[0]["capped_by"], rows[0]["robots"]), ("30", "robots", "fix"))
+
     def test_audit_json_carries_the_score_and_the_kit(self):
         code, out = self.run_cli("audit", "q.example", "--kit", "kit", "--json")
         data = json.loads(out)
