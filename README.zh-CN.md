@@ -82,7 +82,7 @@ pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 
 没用过 pipx？[先安装它](https://pipx.pypa.io)。如果用 uv：`uv tool install marmalade-ai`。之后用 `pipx upgrade marmalade-ai` 升级，用 `pipx uninstall marmalade-ai` 卸载。Windows 的说明见 [FAQ](docs/faq.md)。不用终端？[这个模板](https://github.com/AlexjComeau/marmalade-template)在 GitHub 的服务器上每周运行 Marmalade，全程在浏览器里设置；[代理机构模板](https://github.com/AlexjComeau/marmalade-agency-template)为每个客户做同样的事。
 
-1. **免费给你的网站打分。** `marmalade audit yoursite.com` 会用 20 项检查看 AI 机器人能否读取你的网站，并给出一个满分 100 的得分。加上 `--kit fixes`，它会把能做的每一处修复都起草好，写进一个文件夹，并附一份最后合成一个拉取请求的清单（[检查说明](docs/audit.md)）。无需密钥，无需项目。`marmalade gate` 在每个拉取请求上运行同样的检查，哪个请求让情况变差，就判它不通过（[门禁说明](docs/gate.md)）。
+1. **免费给你的网站打分。** `marmalade audit yoursite.com` 会用最多 20 项检查看 AI 机器人能否读取你的网站，并给出一个满分 100 的得分。加上 `--kit fixes`，它会把能做的每一处修复都起草好，写进一个文件夹，并附一份最后合成一个拉取请求的清单（[检查说明](docs/audit.md)）。无需密钥，无需项目。`marmalade gate` 在每个拉取请求上运行同样的检查，哪个请求让情况变差，就判它不通过（[门禁说明](docs/gate.md)）。
 2. **选择 Marmalade 怎么提问。** 没有 Marmalade 账户，三种方式可以在同一个项目里混用。
 
    | | 回答来自 | 费用 |

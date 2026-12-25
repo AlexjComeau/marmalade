@@ -97,7 +97,7 @@ remove it with `pipx uninstall marmalade-ai`. Windows notes are in the [FAQ](doc
 [The template](https://github.com/AlexjComeau/marmalade-template) runs Marmalade every week on GitHub's machines, set up
 from your browser, and [the agency template](https://github.com/AlexjComeau/marmalade-agency-template) does the same for every client.
 
-1. **Score your site for free.** `marmalade audit yoursite.com` runs 20 checks of whether AI bots can read your
+1. **Score your site for free.** `marmalade audit yoursite.com` runs up to 20 checks of whether AI bots can read your
    site and gives one score out of 100. Add `--kit fixes` and it writes a draft of every fix it can make into one
    folder, with a checklist that ends in one pull request ([the audit](docs/audit.md)). It needs no key and no
    project. `marmalade gate` runs the same check on every pull request and fails the ones that make it worse

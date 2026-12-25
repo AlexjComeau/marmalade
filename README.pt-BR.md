@@ -99,7 +99,7 @@ remova com `pipx uninstall marmalade-ai`. As notas sobre Windows estão no [FAQ]
 [O template](https://github.com/AlexjComeau/marmalade-template) roda o Marmalade toda semana nas máquinas do GitHub, configurado
 pelo navegador, e [o template para agências](https://github.com/AlexjComeau/marmalade-agency-template) faz o mesmo para cada cliente.
 
-1. **Dê uma nota ao seu site, de graça.** `marmalade audit yoursite.com` faz 20 verificações para saber se os bots de
+1. **Dê uma nota ao seu site, de graça.** `marmalade audit yoursite.com` faz até 20 verificações para saber se os bots de
    IA conseguem ler o seu site e dá uma nota de 0 a 100. Acrescente `--kit fixes` e ele grava em uma pasta um
    rascunho de cada correção que consegue fazer, com um checklist que termina em um só pull request
    ([a auditoria](docs/audit.md)). Não precisa de chave nem de projeto. `marmalade gate` roda a mesma verificação em

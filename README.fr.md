@@ -100,7 +100,7 @@ désinstallez avec `pipx uninstall marmalade-ai`. Les notes pour Windows sont da
 [Le dépôt modèle](https://github.com/AlexjComeau/marmalade-template) exécute Marmalade chaque semaine sur les machines de GitHub, qui se configure
 depuis votre navigateur, et [le dépôt modèle pour agences](https://github.com/AlexjComeau/marmalade-agency-template) fait de même pour chaque client.
 
-1. **Notez votre site, gratuitement.** `marmalade audit yoursite.com` effectue 20 vérifications pour savoir si les
+1. **Notez votre site, gratuitement.** `marmalade audit yoursite.com` effectue jusqu'à 20 vérifications pour savoir si les
    robots d'IA peuvent lire votre site et donne un score sur 100. Ajoutez `--kit fixes` et la commande écrit dans un
    seul dossier un brouillon de chaque correctif qu'elle sait produire, avec une liste de contrôle qui se termine par
    une seule pull request ([l'audit](docs/audit.md)). Aucune clé ni aucun projet n'est nécessaire. `marmalade gate`
