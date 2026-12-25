@@ -16,6 +16,9 @@ _ROUTES = ("contact", "write for us", "submit", "suggest", "about")     # the li
 _ROUTE_TEXT = re.compile(r"(contact( us| me)?|write for us|submit( a| your)?( \w+)?|suggest( a| an)?( \w+)?|about( us| me)?)")
 _NOT_A_PERSON = {"the", "team", "staff", "editors", "editor", "editorial", "admin", "magazine", "media", "blog", "news",
                  "reviews", "crew", "group", "inc", "llc", "ltd"}
+# video, forum and social pages have no list to be added to and no author who edits what the page says
+_NOT_A_PAGE_TO_WRITE_TO = ("youtube.com", "youtu.be", "reddit.com", "x.com", "twitter.com", "facebook.com", "instagram.com",
+                           "tiktok.com", "linkedin.com", "quora.com")
 _ATTR = re.compile(r"""([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 
 
@@ -161,11 +164,16 @@ def _body(author, *paragraphs):
     return "\n\n".join([_greeting(author), *(p for p in paragraphs if p), "Thanks,"]) + "\n"
 
 
+def _writable(url):
+    return not any(score.on_site(url, host) for host in _NOT_A_PAGE_TO_WRITE_TO)
+
+
 def listing(cfg, action, conn, get=None):
-    """The email asking a page's author to add you -> {"subject", "body", "to"}. None when the action has no page,
-    or when the page already names you."""
+    """The email asking a page's author to add you -> {"subject", "body", "to", "read"}. None when the action has no
+    page, when the page already names you, or when it is a video, a thread or a social page. "read" is False when the
+    page could not be read, so nothing in the email comes from it."""
     url, me = action.get("target"), cfg.brand.name
-    if not url:
+    if not url or not _writable(url):
         return None
     page = _read(url, get)
     shown = _line(research._strip(page))
@@ -188,7 +196,7 @@ def listing(cfg, action, conn, get=None):
                  " ".join(s for s in cited if s),
                  f"Would you consider adding {me}?" + (f" More about it is at https://{cfg.brand.domain}." if cfg.brand.domain else ""),
                  "I can send whatever helps you check it: a test account, screenshots, or the facts in the form that suits the page.")
-    return {"subject": f"{me} for your {title or 'list'}", "body": body, "to": _who(found)}
+    return {"subject": f"{me} for your {title or 'list'}", "body": body, "to": _who(found), "read": bool(page)}
 
 
 def _said(conn, ids):
@@ -203,11 +211,13 @@ def _said(conn, ids):
 
 
 def correction(cfg, action, conn, get=None):
-    """One email per cited page that is not yours, at most three -> [{"subject", "body", "to"}]."""
+    """One email per cited page that could carry the mistake, at most three -> [{"subject", "body", "to", "read"}].
+    A page gets one only when the wrong sentence can be quoted, the page was read and it names you: an email that
+    cannot say what is wrong, or goes to a page that never mentions you, is one nobody can act on."""
     me, ids = cfg.brand.name, _ids(action)
     theirs = [c.domain for c in cfg.competitors if c.domain]         # a rival will not correct its own page for you
     pages = [u for u in (action.get("evidence") or {}).get("cited_pages") or []
-             if not score.on_site(u, cfg.brand.domain) and not any(score.on_site(u, d) for d in theirs)][:3]
+             if not score.on_site(u, cfg.brand.domain) and not any(score.on_site(u, d) for d in theirs) and _writable(u)]
     if not pages:
         return []
     asked = re.search(r'"(.*)"', action.get("title") or "")
@@ -217,8 +227,14 @@ def correction(cfg, action, conn, get=None):
              else f"{n} of the answers I track get a fact about {me} wrong{clause}." if n else "")
     facts = f"The correct facts are at https://{cfg.brand.domain}." if cfg.brand.domain else ""
     drafts = []
+    if not said:
+        return []
     for url in pages:
+        if len(drafts) == 3:
+            break
         page = _read(url, get)
+        if not page or not score.brands_in(_line(research._strip(page)), [cfg.brand]):
+            continue
         found, title = _contact(page, url), _quoted(_title(page))
         page_ref = f'"{title}" ({url})' if title else f"({url})"
         source = f' is one of the sources AI assistants cite when people ask "{question}".' if question else " is one of the sources AI assistants cite."
@@ -226,7 +242,7 @@ def correction(cfg, action, conn, get=None):
                      f"I work on {me}. Your page {page_ref}{source}",
                      " ".join(s for s in (wrong, facts) if s),
                      "If your page says the same, would you update it? I can send a source for anything on the page that mentions us.")
-        drafts.append({"subject": f"A correction for {title or score.domain(url)}", "body": body, "to": _who(found)})
+        drafts.append({"subject": f"A correction for {title or score.domain(url)}", "body": body, "to": _who(found), "read": True})
     return drafts
 
 

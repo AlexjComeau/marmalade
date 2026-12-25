@@ -1571,8 +1571,10 @@ def _audit_batch(args):
         try:
             site = _site_arg(raw, "audit")
         except SystemExit:
-            return ready.row(raw, {})
-        return ready.row(raw, research.audit_site(site))
+            return {**ready.row(raw, {}), "why": "not a public site name"}
+        res = research.audit_site(site)
+        why = "; ".join(sorted({d.removeprefix("could not check: ") for ok, d in res.values() if ok is None}))
+        return {**ready.row(raw, res), "why": why or "it did not answer"}
     todo = [s for s in sites if s not in done]
     fresh = not path.exists() or not path.stat().st_size
     with open(path, "a", newline="", encoding="utf-8") as f, ThreadPoolExecutor(max_workers=4) as pool:
@@ -1583,7 +1585,7 @@ def _audit_batch(args):
             w.writerow(r)
             f.flush()
             rows.append(r)
-            print(f"  {n}/{len(todo)}  {r['site']}: {r['score'] if str(r['score']) != '' else 'could not check'}", file=sys.stderr, flush=True)
+            print(f"  {n}/{len(todo)}  {r['site']}: {r['score'] if str(r['score']) != '' else 'could not check (' + r['why'] + ')'}", file=sys.stderr, flush=True)
     mine = [r for r in rows if r["site"] in set(sites)]
     _say(args, {"csv": str(path), "sites": len(mine), "rows": mine}, f"Wrote {path} ({len(mine)} sites, {len(todo)} asked now).\n" + ready.summary(mine))
     return 0
@@ -1608,6 +1610,9 @@ def _cmd_robots(ctx):
         Path(args.out).write_text(new, encoding="utf-8", newline="\n")
     said = robots.text(new, changes) + (f"\n\nWrote {args.out}. Read it against the one you have before you upload it to https://{host}/robots.txt."
                                         if args.out and changes else "")
+    if "/" in site:
+        said += (f"\n\nrobots.txt only counts at https://{host}/robots.txt, the root of the host, which a site in a folder may not publish. "
+                 f"For a GitHub project page that is the `{host}` repository.")
     _say(args, {"site": site, "robots": new, "changes": changes, "out": args.out if changes else None}, said)
     return 0
 
@@ -1889,7 +1894,7 @@ def _cmd_traffic(ctx):
     args = ctx.args
     conn = ctx.conn
     from . import analytics, traffic
-    exports, logs = [], list(args.logs)
+    exports, skipped, logs = [], [], list(args.logs)
     if args.logs:
         missing = [f for f in args.logs if not Path(f).is_file()]
         if missing:
@@ -1902,11 +1907,14 @@ def _cmd_traffic(ctx):
             if parsed["tool"]:
                 exports.append((parsed, analytics.totals(analytics.ai_rows(parsed))))
                 logs.remove(f)
-    said = "\n\n".join(analytics.text(p, t) for p, t in exports)
+            elif traffic._csv_header(",".join(parsed["columns"])) is None:      # no log either: say so, and read it as nothing
+                skipped.append(analytics.text(parsed, None))
+                logs.remove(f)
+    said = "\n\n".join([analytics.text(p, t) for p, t in exports] + skipped)
     found = [{"file": p["name"], "tool": analytics.TOOLS[p["tool"]], "metric": p["metric"], **t} for p, t in exports]
-    if exports and not logs:                    # exports alone: say what they hold; the stored log summary is another matter
-        _say(args, {"analytics": found}, said)
-        return 0
+    if (exports or skipped) and not logs:       # exports alone: say what they hold; the stored log summary is another matter
+        _say(args, {"analytics": found, "skipped": len(skipped)}, said)
+        return 0 if exports else 1
     if logs:
         try:
             for f in logs:                      # every file readable before anything is fetched
@@ -2007,10 +2015,11 @@ def _draft_email(args, root, cfg, conn):
     action = config.rows(conn, "select * from actions where id = ?", (args.id,))[0]
     made = letters.drafts(conn, cfg, action)
     if not made and action["kind"] == "listing":
-        raise SystemExit(f"No email to draft for {args.id}: the page already names {cfg.brand.name}, or the action has no page. `marmalade action {args.id}` shows it.")
+        raise SystemExit(f"No email to draft for {args.id}: the page already names {cfg.brand.name}, or it is a video, a thread or a social "
+                         f"page with no list to be added to. `marmalade action {args.id}` shows it.")
     if not made and args.email:
-        raise SystemExit(f"No email to draft for {args.id}: emails are for \"Get listed\" actions, and for \"Correct what AI says\" actions "
-                         "whose answers cite a page that is not yours or a competitor's.")
+        raise SystemExit(f"No email to draft for {args.id}. A correction is written only when a graded answer gives the wrong sentence to quote "
+                         f"and a page it cites, not yours or a competitor's, could be read and names {cfg.brand.name}. Other actions have no email.")
     if not made:
         raise SystemExit(f"Action {args.id} is not a page, so there is nothing to draft. `marmalade action {args.id}` shows what to do.")
     text = "\n\n---\n\n".join(letters.text(d) for d in made)
@@ -2018,8 +2027,10 @@ def _draft_email(args, root, cfg, conn):
         print(text)
         return 0
     path = build.save_draft(root, f"{args.id}-email", text + "\n")
-    print(f"Wrote {path}: {'the email' if len(made) == 1 else f'{len(made)} emails, one for each page'} to send. It is free, written from your "
-          "stored answers and the page itself with no model call. Nothing was sent: read every line, check who it goes to, and send it yourself.\n")
+    source = ("your stored answers and the page itself" if all(d["read"] for d in made) else
+              f"your stored answers alone, as the page could not be read: check first that it does not already name {cfg.brand.name}")
+    print(f"Wrote {path}: {'the email' if len(made) == 1 else f'{len(made)} emails, one for each page'} to send. It is free, written from "
+          f"{source}, with no model call. Nothing was sent: read every line, check who it goes to, and send it yourself.\n")
     print(text)
     return 0
 

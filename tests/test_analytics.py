@@ -183,6 +183,21 @@ class Command(unittest.TestCase):
         found = json.loads(out)["analytics"]
         self.assertEqual((found[0]["tool"], found[0]["visits"], found[0]["by_assistant"]), ("Plausible", 15, {"ChatGPT": 12, "Perplexity": 3}))
 
+    def test_a_csv_that_is_neither_an_export_nor_a_log_is_named_and_not_read_as_a_log(self):
+        for name, body in (("pages.csv", "Source,Pageviews\nchatgpt.com,9\n"), ("empty.csv", ""), ("events.csv", "Session source,Event name,Sessions\nchatgpt.com,click,4\n")):
+            (self.root / name).write_text(body, encoding="utf-8")
+            code, out = self.run_cli("traffic", name)
+            self.assertEqual(code, 1, name)
+            self.assertTrue(out.startswith(f"Skipped {name}: its columns"), out)
+            self.assertNotIn("log file", out)
+
+    def test_a_broken_row_does_not_stop_the_file(self):
+        bad = analytics.parse("x.csv", b"Source,Visits,Landing page\nchatgpt.com,2,http://[bad\nperplexity.ai,nan,/a\nperplexity.ai,inf,/b\n")
+        self.assertEqual([(r["assistant"], r["visits"], r["landing"]) for r in bad["rows"]], [("ChatGPT", 2.0, "")])
+        short = analytics.parse("sa.csv", b"referrer_hostname,is_unique,path\nchatgpt.com\nchatgpt.com,true,/p\n")
+        self.assertEqual(len(analytics.ai_rows(short)), 1)
+        self.assertIn("Simple Analytics' own count", analytics.text(short, analytics.totals(short["rows"])))
+
 
 if __name__ == "__main__":
     unittest.main()

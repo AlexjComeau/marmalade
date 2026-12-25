@@ -102,7 +102,10 @@ def _path(value):
     value = value.strip()
     if not value or value.startswith("("):      # GA4 writes "(not set)"
         return ""
-    return urllib.parse.urlsplit(value).path or "/"
+    try:
+        return urllib.parse.urlsplit(value).path or "/"
+    except ValueError:                          # a broken address in one row is no reason to lose the file
+        return ""
 
 
 def _day(value):
@@ -145,7 +148,7 @@ def _rows(columns, lines, layout, decimal_comma):
         day = cells.get("date", "")
         if tool == "simpleanalytics":
             # One row per page view or event. A "unique" page view is one that began a visit.
-            if (cells["isunique"].lower() not in ("true", "1") or cells.get("isrobot", "").lower() in ("true", "1")
+            if (cells.get("isunique", "").lower() not in ("true", "1") or cells.get("isrobot", "").lower() in ("true", "1")
                     or cells.get("datapoint", "pageview") not in ("", "pageview")):
                 continue
             utm = cells.get("utmsource", "")      # ChatGPT adds it to its links, with or without a referrer
@@ -158,7 +161,7 @@ def _rows(columns, lines, layout, decimal_comma):
             if tool == "fathom":
                 day = cells.get("timestamp", day)[:10]
             total = any(c.lower() == "grand total" for c in cells.values()) or source.lower() in ("total", "totals")
-            if not source or total or not visits or visits < 0:
+            if not source or total or not visits or not 0 < visits < float("inf"):     # nan fails both comparisons
                 continue
         out.append({"day": _day(day), "source": source, "assistant": _assistant(source), "landing": _path(landing),
                     "visits": visits})
@@ -198,7 +201,7 @@ def text(parsed, totals):
         return (f"Skipped {name}: its columns ({', '.join(c for c in parsed['columns'][:8] if c) or 'none'}) do not "
                 f"give a source with a count of visits. {hint}")
     metric = parsed["metric"]
-    if not totals["visits"]:
+    if round(totals["visits"]) < 1:
         out = [f"{name}: no source in it is an AI assistant (rows read: {len(parsed['rows']):,})."]
     else:
         span = f", {totals['from']} to {totals['to']}" if totals["from"] else ""
@@ -208,7 +211,7 @@ def text(parsed, totals):
         if totals["by_landing"]:
             out += ["", "Top landing pages:"]
             out += [f"  {n:>8,.0f}  {p}" for p, n in list(totals["by_landing"].items())[:TOP]]
-    who = "the export's" if tool == "generic" else f"{TOOLS[tool]}'s"
+    who = "the export's" if tool == "generic" else f"{TOOLS[tool]}'" if TOOLS[tool].endswith("s") else f"{TOOLS[tool]}'s"
     out += ["", f"This is {who} own count of {metric} whose source was an AI assistant; visits that arrive with no "
                 "referrer are not in it."]
     return "\n".join(out)

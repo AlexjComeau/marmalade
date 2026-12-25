@@ -4,6 +4,7 @@ except ImportError:                     # run as tests.test_x from the top folde
     from tests import tidy  # noqa: F401
 import contextlib
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -96,25 +97,44 @@ class Correction(unittest.TestCase):
         found = next(a for a in research.plan(self.conn, kind="fix") if a["title"].startswith("Correct what AI says"))
         return {**found, "evidence": {**found["evidence"], **evidence}}
 
-    def test_skips_own_pages_and_stops_at_three(self):
-        pages = ["https://lumen.example/pricing", "https://a.example/1", "https://docs.lumen.example/x",
-                 "https://b.example/2", "https://c.example/3", "https://d.example/4"]
-        drafts = letters.correction(self.cfg, self.action(cited_pages=pages), self.conn, unread)
-        self.assertEqual([d["subject"] for d in drafts], [f"A correction for {h}" for h in ("a.example", "b.example", "c.example")])
-        n = len(self.action()["evidence"]["answers"])
-        self.assertIn(f"{n} of the answers I track get a fact about Lumen wrong.", drafts[0]["body"])
-        self.assertIn('when people ask "cheap crm for a small business".', drafts[0]["body"])
-
-    def test_quotes_the_answer_and_never_the_fact_it_contradicts(self):
+    def graded(self):
+        """A demo project where the first answer is graded as stating a wrong fact -> (cfg, conn, that answer's id)."""
         cfg, conn = demo.build(Path(tempfile.mkdtemp()) / "demo")
-        action = {"kind": "fix", "title": 'Correct what AI says about you for "crm"', "why": "1 answer states something.",
-                  "evidence": {"answers": [1], "cited_pages": ["https://a.example/1"]}}
+        self.addCleanup(conn.close)
         grade = '{"wrong_fact": true, "wrong_lines": [{"line": "Lumen does not include email marketing.", "p": 0.9}]}'
         conn.execute("update answers set text = ?, grade = ? where id = (select min(id) from answers)",
                      ("Lumen includes email marketing for free.", grade))
-        action["evidence"]["answers"] = [conn.execute("select min(id) from answers").fetchone()[0]]
-        body = letters.for_action(conn, cfg, action, unread)["body"]
-        conn.close()
+        return cfg, conn, conn.execute("select min(id) from answers").fetchone()[0]
+
+    def test_skips_own_rival_and_social_pages_and_stops_at_three(self):
+        cfg, conn, wrong = self.graded()
+        rival = next(c for c in cfg.competitors if c.domain)
+        pages = ["https://lumen.example/pricing", "https://a.example/1", "https://docs.lumen.example/x", f"https://{rival.domain}/compare",
+                 "https://www.youtube.com/watch?v=abc", "https://www.reddit.com/r/crm/comments/1", "https://b.example/2",
+                 "https://c.example/3", "https://d.example/4"]
+        action = {**self.action(cited_pages=pages), "evidence": {"answers": [wrong], "cited_pages": pages}}
+        drafts = letters.correction(cfg, action, conn, serve("<title>CRM notes</title><p>Lumen includes email marketing.</p>"))
+        self.assertEqual([d["subject"] for d in drafts], ["A correction for CRM notes"] * 3)
+        self.assertEqual([d["body"].count("https://") for d in drafts], [2, 2, 2])
+        self.assertIn("(https://a.example/1)", drafts[0]["body"])
+        self.assertIn("(https://c.example/3)", drafts[2]["body"])
+
+    def test_no_email_without_the_wrong_sentence_or_a_page_that_names_you(self):
+        cfg, conn, wrong = self.graded()
+        pages = ["https://a.example/1"]
+        names_us = serve("<p>Lumen includes email marketing.</p>")
+        ungraded = self.action(cited_pages=pages)
+        self.assertEqual(letters.correction(self.cfg, ungraded, self.conn, names_us), [], "no graded answer gives a sentence to quote")
+        action = {**ungraded, "evidence": {"answers": [wrong], "cited_pages": pages}}
+        self.assertEqual(letters.correction(cfg, action, conn, unread), [], "the page could not be read")
+        self.assertEqual(letters.correction(cfg, action, conn, serve("<p>Harborline and Pipewell</p>")), [], "the page never names you")
+        self.assertEqual(len(letters.correction(cfg, action, conn, names_us)), 1)
+
+    def test_quotes_the_answer_and_never_the_fact_it_contradicts(self):
+        cfg, conn, wrong = self.graded()
+        action = {"kind": "fix", "title": 'Correct what AI says about you for "crm"', "why": "1 answer states something.",
+                  "evidence": {"answers": [wrong], "cited_pages": ["https://a.example/1"]}}
+        body = letters.for_action(conn, cfg, action, serve("<p>Lumen includes email marketing.</p>"))["body"]
         self.assertIn('One answer I track gets a fact about Lumen wrong: it says "Lumen includes email marketing for free".', body)
         self.assertNotIn("does not include", body)
 
@@ -171,14 +191,26 @@ class Command(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("Nothing was sent", out)
         self.assertIn("with no model call", out)
+        self.assertIn("as the page could not be read: check first that it does not already name Lumen", out)
         self.assertTrue(saved.startswith("To: find the author on the page\nSubject: Lumen for your list\n"))
         self.assertIn("Would you consider adding Lumen?", saved)
         self.assertNotIn("It names", saved, "the page could not be read, so the email says nothing about what is on it")
 
-    def test_a_correction_gets_its_emails_only_when_asked(self):
-        code, out = self.run_cli("draft", self.fix, "--email", "--print")
+    def test_a_correction_gets_its_emails_only_when_asked_and_only_when_it_can_say_what_is_wrong(self):
+        with self.assertRaises(SystemExit) as stop:           # the demo's answers are not graded, so there is no sentence to quote
+            self.run_cli("draft", self.fix, "--email", "--print")
+        self.assertIn("A correction is written only when a graded answer gives the wrong sentence to quote", str(stop.exception))
+        conn = config.db(self.root)
+        first = json.loads(conn.execute("select evidence from actions where id = ?", (self.fix,)).fetchone()[0])["answers"][0]
+        conn.execute("update answers set text = ?, grade = ? where id = ?", ("Lumen includes email marketing for free.",
+                     '{"wrong_fact": true, "wrong_lines": [{"line": "Lumen does not include email marketing.", "p": 0.9}]}', first))
+        conn.commit()
+        conn.close()
+        with mock.patch.object(research, "_get", lambda url, **kw: (200, "<title>CRM notes</title><p>Lumen includes email marketing.</p>")):
+            code, out = self.run_cli("draft", self.fix, "--email", "--print")
         self.assertEqual(code, 0)
-        self.assertIn("Subject: A correction for ", out)
+        self.assertIn("Subject: A correction for CRM notes", out)
+        self.assertIn('say "Lumen includes email marketing for free"', out)
         self.assertFalse((self.root / "drafts").exists(), "--print writes no file")
         with self.assertRaises(SystemExit) as stop:
             self.run_cli("draft", self.page, "--email")
@@ -188,13 +220,11 @@ class Command(unittest.TestCase):
         code, out = self.run_cli("next")
         self.assertIn(f"Run: marmalade draft {self.listing}", out)
 
-    def test_a_rival_is_not_asked_to_correct_its_own_page(self):
+    def test_a_video_or_a_thread_gets_no_listing_email(self):
         conn = config.db(self.root)
         self.addCleanup(conn.close)
-        rival = next(c for c in self.cfg.competitors if c.domain)
-        action = {"kind": "fix", "title": 'Correct what AI says about you for "crm"', "why": "2 answers state something.",
-                  "evidence": {"answers": [], "cited_pages": [f"https://{rival.domain}/compare", "https://a.example/1"]}}
-        self.assertEqual([d["subject"] for d in letters.drafts(conn, self.cfg, action, unread)], ["A correction for a.example"])
+        for url in ("https://www.youtube.com/watch?v=abc", "https://www.reddit.com/r/crm/comments/1"):
+            self.assertIsNone(letters.listing(self.cfg, {"kind": "listing", "target": url}, conn, unread), url)
 
 
 if __name__ == "__main__":
