@@ -25,8 +25,9 @@
 - `marmalade twins --full` also writes llms-full.txt, every twin in one file.
 - `marmalade draft ID` on a "Get listed" action writes the email to the page's author, from your stored answers and
   the page itself. It is free, asks no model and sends nothing. `--email` does the same for a "Correct what AI says"
-  action, for each cited page that could be read and names you, quoting the wrong sentence. `marmalade next` sends a
-  listing to it, and the report's plan shows the email on the action's card.
+  action, for each cited page that could be read and names you, quoting the wrong sentence. No email is written where
+  there is no author to ask: review sites, reference sites, videos and threads. `marmalade next` sends a listing to it,
+  and the report's plan shows the email on the action's card.
 - `marmalade traffic export.csv`: with no server logs, the sources or referrers CSV from Google Analytics 4,
   Plausible, Fathom, Matomo or Simple Analytics shows the visits AI assistants sent.
 - The report is easier to move around. A bar stays at the top with a link to each group of sections (Summary, Changes,
@@ -46,11 +47,13 @@
   get and no private context is stored with them.
 - A scan on coding agents alone needs no key: with grading on and no key it goes on ungraded and says so. Its price
   lines say "on your own plan, with no Treg cost" in `scan --dry-run`, `doctor`, `next`, `start` and the `price_scan`
-  tool. The first `add-prompt` removes the template's placeholder question, and `init` and `connect` write the running
+  tool. With no Treg key and a coding agent on the machine, `next`, `status` and `doctor` offer the first look on the
+  agent. The first `add-prompt` removes the template's placeholder question, and `init` and `connect` write the running
   install into the agent settings, so a virtual environment's install is not swapped for an older one on PATH.
 - The CDN check follows the robots.txt rule: a CDN that refuses only the bots that collect training data fails
   nothing. A project page (`name.github.io/project`) is read as a site in a folder with or without the slash at its
-  end, and its path keeps its capitals. Only a web address is stored as an action's shipped page.
+  end: the free checks keep its capitals, and `init --site` and `start` read it where it lives and write its `path`.
+  Only a web address is stored as an action's shipped page.
 
 ## 0.20.0
 
