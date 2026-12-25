@@ -974,8 +974,10 @@ COMMANDS = [
                       "the grounding queries you do not track yet come with the command to add them. Free; nothing leaves your machine. With no "
                       "files it shows what is already stored", [
             F("files", nargs="*", metavar="FILE", help="CSV exports, Search Console's zip, or a folder of them"), JSON]),
-        ("audit", "the site audit: check whether AI bots can read your site. It looks at robots.txt, your CDN or firewall, llms.txt, the sitemap, text without JavaScript, "
-                  "structured data and, for a site with docs, Markdown that coding agents can read. In a project, it also checks that the pages of yours that AI answers "
+        ("audit", "the site audit: check whether AI bots can read your site, and score it out of 100. It runs 20 checks in five groups: whether the bots can get in "
+                  "(robots.txt, your CDN or firewall, noindex, limits on quoting), whether the text is there without JavaScript, whether the site says who runs it, "
+                  "whether agents can read it as plain text (llms.txt, Markdown twins), and whether your pages can be found. Each failure comes with the command that "
+                  "drafts its fix, and --kit writes them all into one folder. In a project, it also checks that the pages of yours that AI answers "
                   "cite are still there and indexable, and that the prices in facts.md show without JavaScript. It is free, and with a site name it needs no project and no key", [
             F("site", nargs="?", metavar="SITE", help="a site to check without a project, such as yoursite.com"),
             F("--kit", metavar="DIR", help="write every fix the audit can draft into this folder, with CHECKLIST.md saying where each goes: "
@@ -985,6 +987,7 @@ COMMANDS = [
               help="with --kit: what the drafted robots.txt does with bots that only collect training data (default keep: leave them as they are)"),
             F("--batch", metavar="FILE", help="score every site in this file, one per line, and write the results as CSV (see --csv)"),
             F("--csv", metavar="FILE", help="with --batch: where the CSV goes (default audit-batch.csv); sites already in it are not asked again"),
+            F("--badge", action="store_true", help="also print a README badge with the score"),
             JSON]),
         ("robots", "draft a corrected robots.txt: the AI bots that answer questions get in, every rule you wrote for other crawlers stays, and "
                    "blocking the bots that only collect training data is your call. It prints the file and what changed. Free, no key, no project needed", [
@@ -1464,8 +1467,8 @@ def _cmd_audit(ctx):
     """`marmalade audit` (before a project is loaded)."""
     args, root = ctx.args, ctx.root
     cfg, conn = ctx.cfg, ctx.conn
-    if args.batch and (args.site or args.kit):
-        raise SystemExit("`--batch` scores the sites in its file: leave out the site and `--kit`.")
+    if args.batch and (args.site or args.kit or args.badge):
+        raise SystemExit("`--batch` scores the sites in its file: leave out the site, `--kit` and `--badge`.")
     if args.csv and not args.batch:
         raise SystemExit("`--csv` names the file a batch writes: add `--batch FILE`.")
     if (args.repo or args.training != "keep") and not args.kit:
@@ -1477,8 +1480,8 @@ def _cmd_audit(ctx):
         res = research.audit_site(site)
         in_project = (Path(root) / config.CONFIG).exists()
         _say(args, {"site": site, "score": ready.score(res), "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
-                    "kit": _kit(args, site, res)},
-             _audit_text(site, res, project=in_project) + _kit_text(args))
+                    "kit": _kit(args, site, res), **_ready_badge(args, res)},
+             _audit_text(site, res, project=in_project) + _kit_text(args) + _ready_badge(args, res, said=True))
         return 0
     if not cfg.brand.domain:
         raise SystemExit("Set [brand] domain in marmalade.toml first.")
@@ -1491,9 +1494,18 @@ def _cmd_audit(ctx):
     lines = _cited_text(found)
     _say(args, {"site": cfg.brand.domain, "score": ready.score(res), "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
                 "dead_pages": pages("dead"), "noindex_pages": pages("noindex"), "canonical_pages": pages("canonical"),
-                "kit": _kit(args, cfg.brand.domain, res, conn)},
-         _audit_text(cfg.brand.domain, res, project=True) + ("\n" + lines if lines else "") + _kit_text(args))
+                "kit": _kit(args, cfg.brand.domain, res, conn), **_ready_badge(args, res)},
+         _audit_text(cfg.brand.domain, res, project=True) + ("\n" + lines if lines else "") + _kit_text(args) + _ready_badge(args, res, said=True))
     return 0
+
+
+def _ready_badge(args, res, said=False):
+    """`audit --badge`: the README badge for the score -> {"badge": markdown} for --json, or the lines to print."""
+    s = ready.score(res) if args.badge else None
+    if not s:
+        return "" if said else {}
+    md = badge.ready(s["score"])
+    return f"\n\nA badge for your README, right today (run the audit again after a fix and paste the new one):\n  {md}" if said else {"badge": md}
 
 
 def _kit(args, site, res, conn=None):

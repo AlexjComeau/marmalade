@@ -11,6 +11,7 @@ COLOR = "b85a00"
 LABEL = "named by AI"
 LINK = "https://github.com/AlexjComeau/marmalade"     # where the badge leads unless --link says otherwise
 FILE = "marmalade-badge.json"
+READY_LABEL = "AI-readiness"
 
 
 def message(m):
@@ -32,6 +33,13 @@ def _part(text):
 
 def static_url(m, label=LABEL):
     return f"https://img.shields.io/badge/{_part(label)}-{_part(message(m))}-{COLOR}"
+
+
+def ready(score, link=None):
+    """The Markdown for a README badge with a site's AI-readiness score from `marmalade audit`. It is static: right on
+    the day of the audit, so paste it again after a fix. A click leads to how the score is computed."""
+    link = link or LINK + "/blob/main/docs/audit.md"
+    return f"[![{READY_LABEL}: {score} of 100](https://img.shields.io/badge/{_part(READY_LABEL)}-{_part(f'{score}/100')}-{COLOR})]({link})"
 
 
 def live_url(json_url):

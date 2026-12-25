@@ -259,6 +259,10 @@ class Commands(unittest.TestCase):
         data = json.loads(out)
         self.assertEqual(data["score"]["score"], 100)
         self.assertTrue((self.dir / "kit" / "CHECKLIST.md").is_file())
+        code, out = self.run_cli("audit", "q.example", "--badge", "--json")
+        self.assertEqual(json.loads(out)["badge"], "[![AI-readiness: 100 of 100](https://img.shields.io/badge/AI--readiness-100%2F100-b85a00)]"
+                                                   "(https://github.com/AlexjComeau/marmalade/blob/main/docs/audit.md)")
+        self.assertNotIn("badge", json.loads(self.run_cli("audit", "q.example", "--json")[1]))
         code, out = self.run_cli("audit", "q.example", "--kit", "kit")
         self.assertIn(f"`marmalade indexnow --site q.example --key {data['kit']['indexnow_key']} URL` tells IndexNow", out)
 

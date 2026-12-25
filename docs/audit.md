@@ -97,6 +97,15 @@ It says nothing about whether AI recommends you: that is what a scan measures.
 `--json` gives the same result for a script or an agent: `score` (the number, how many checks passed, failed and were
 skipped, and `capped_by` when a cap applies) and `checks`, each with `ok` and `detail`.
 
+## A badge for your README
+
+```
+marmalade audit yoursite.com --badge
+```
+
+also prints the Markdown for a badge with the score, such as `AI-readiness | 86/100`. It is static: right on the day of
+the audit, so paste it again after a fix. A click on it leads here, to how the score is computed.
+
 ## The fix kit
 
 ```
