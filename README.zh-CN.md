@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="https://alexjcomeau.github.io/marmalade/">演示报告</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://alexjcomeau.github.io/marmalade/demo/">演示报告</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://alexjcomeau.github.io/marmalade/guides/">指南</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/README.md">文档</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/compare.md">对比</a>&nbsp;&nbsp;·&nbsp;&nbsp;
@@ -70,7 +70,7 @@ https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
   <img src="docs/demo.gif" width="800" alt="一条命令生成示例项目，然后打开报告：得分、趋势线和排行榜">
 </p>
 
-安装之前先看看效果：[演示报告](https://alexjcomeau.github.io/marmalade/)，或者[PostHog 的一份真实报告](https://alexjcomeau.github.io/marmalade/posthog/)（[它的文件](examples/live-report/)），它来自五个引擎的 118 条回答，花费 20 美分。还有几张卡片，展示了在产品分析、CRM 和邮件营销方面[AI 提到了谁](examples/who-gets-named/)。
+安装之前先看看效果：[演示报告](https://alexjcomeau.github.io/marmalade/demo/)，或者[PostHog 的一份真实报告](https://alexjcomeau.github.io/marmalade/posthog/)（[它的文件](examples/live-report/)），它来自五个引擎的 118 条回答，花费 20 美分。还有几张卡片，展示了在产品分析、CRM 和邮件营销方面[AI 提到了谁](examples/who-gets-named/)。
 
 ## 开始使用
 

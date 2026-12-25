@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="https://alexjcomeau.github.io/marmalade/">デモレポート</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://alexjcomeau.github.io/marmalade/demo/">デモレポート</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://alexjcomeau.github.io/marmalade/guides/">ガイド</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/README.md">ドキュメント</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/compare.md">比較</a>&nbsp;&nbsp;·&nbsp;&nbsp;
@@ -70,7 +70,7 @@ AEO(アンサーエンジン最適化)向けでは、Profound、Peec AI、Jamの
   <img src="docs/demo.gif" width="800" alt="1つのコマンドでサンプルプロジェクトを作成すると、レポートが開きます。スコア、推移グラフ、ランキングが表示されます">
 </p>
 
-インストールする前に中身を確認できます。[デモレポート](https://alexjcomeau.github.io/marmalade/)と、[PostHogの実際のレポート](https://alexjcomeau.github.io/marmalade/posthog/)([レポートのファイル一式](examples/live-report/))があります。後者は5つのエンジンからの118件の回答をもとにしていて、費用は20セントでした。プロダクト分析、CRM、メールマーケティングの分野で[AIが挙げる名前](examples/who-gets-named/)を示すカードもあります。
+インストールする前に中身を確認できます。[デモレポート](https://alexjcomeau.github.io/marmalade/demo/)と、[PostHogの実際のレポート](https://alexjcomeau.github.io/marmalade/posthog/)([レポートのファイル一式](examples/live-report/))があります。後者は5つのエンジンからの118件の回答をもとにしていて、費用は20セントでした。プロダクト分析、CRM、メールマーケティングの分野で[AIが挙げる名前](examples/who-gets-named/)を示すカードもあります。
 
 ## はじめに
 

@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="https://alexjcomeau.github.io/marmalade/">Demo report</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://alexjcomeau.github.io/marmalade/demo/">Demo report</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://alexjcomeau.github.io/marmalade/guides/">Guides</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/README.md">Docs</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/compare.md">Compare</a>&nbsp;&nbsp;·&nbsp;&nbsp;
@@ -79,7 +79,7 @@ at $144 a month ([every plan compared](docs/compare.md)).
   <img src="docs/demo.gif" width="800" alt="One command builds a sample project, then the report opens: scores, a trend line and a leaderboard">
 </p>
 
-See it before you install: [the demo report](https://alexjcomeau.github.io/marmalade/), or
+See it before you install: [the demo report](https://alexjcomeau.github.io/marmalade/demo/), or
 [a real report on PostHog](https://alexjcomeau.github.io/marmalade/posthog/) ([its files](examples/live-report/)),
 which took 118 answers from five engines and cost 20 cents. There are also cards showing
 [who AI names](examples/who-gets-named/) for product analytics, CRMs and email marketing.

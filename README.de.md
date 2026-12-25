@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="https://alexjcomeau.github.io/marmalade/">Demo-Report</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://alexjcomeau.github.io/marmalade/demo/">Demo-Report</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://alexjcomeau.github.io/marmalade/guides/">Anleitungen</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/README.md">Doku</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/compare.md">Vergleich</a>&nbsp;&nbsp;·&nbsp;&nbsp;
@@ -82,7 +82,7 @@ API-Aufrufe: etwa **$4.80 im Monat** für
   <img src="docs/demo.gif" width="800" alt="Ein Befehl baut ein Beispielprojekt, dann öffnet sich der Report: Scores, eine Trendlinie und eine Rangliste">
 </p>
 
-Sieh es dir an, bevor du es installierst: [der Demo-Report](https://alexjcomeau.github.io/marmalade/) oder
+Sieh es dir an, bevor du es installierst: [der Demo-Report](https://alexjcomeau.github.io/marmalade/demo/) oder
 [ein echter Report zu PostHog](https://alexjcomeau.github.io/marmalade/posthog/) ([seine Dateien](examples/live-report/)),
 der 118 Antworten von fünf Engines enthält und 20 Cent gekostet hat. Außerdem zeigen Karten,
 [wen die KI nennt](examples/who-gets-named/), wenn es um Produktanalyse, CRMs und E-Mail-Marketing geht.

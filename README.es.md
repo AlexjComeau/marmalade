@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="https://alexjcomeau.github.io/marmalade/">Informe de demostración</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://alexjcomeau.github.io/marmalade/demo/">Informe de demostración</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://alexjcomeau.github.io/marmalade/guides/">Guías</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/README.md">Documentación</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/compare.md">Comparativa</a>&nbsp;&nbsp;·&nbsp;&nbsp;
@@ -81,7 +81,7 @@ ofrece el mismo seguimiento por $144 al mes ([todos los planes comparados](docs/
   <img src="docs/demo.gif" width="800" alt="Un comando crea un proyecto de ejemplo y luego se abre el informe: puntuaciones, una línea de tendencia y una clasificación">
 </p>
 
-Míralo antes de instalarlo: [el informe de demostración](https://alexjcomeau.github.io/marmalade/), o
+Míralo antes de instalarlo: [el informe de demostración](https://alexjcomeau.github.io/marmalade/demo/), o
 [un informe real sobre PostHog](https://alexjcomeau.github.io/marmalade/posthog/) ([sus archivos](examples/live-report/)),
 que reunió 118 respuestas de cinco motores y costó 20 céntimos. También hay tarjetas que muestran
 [a quién nombra la IA](examples/who-gets-named/) en analítica de producto, CRM y email marketing.

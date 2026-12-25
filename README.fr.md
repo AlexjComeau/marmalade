@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="https://alexjcomeau.github.io/marmalade/">Rapport de démonstration</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://alexjcomeau.github.io/marmalade/demo/">Rapport de démonstration</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://alexjcomeau.github.io/marmalade/guides/">Guides</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/README.md">Documentation</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/compare.md">Comparatif</a>&nbsp;&nbsp;·&nbsp;&nbsp;
@@ -82,7 +82,7 @@ Jam affiche le même suivi à $144 par mois ([tous les forfaits comparés](docs/
   <img src="docs/demo.gif" width="800" alt="Une commande crée un projet d'exemple, puis le rapport s'ouvre : des scores, une courbe de tendance et un classement">
 </p>
 
-Pour voir le résultat avant d'installer : [le rapport de démonstration](https://alexjcomeau.github.io/marmalade/), ou
+Pour voir le résultat avant d'installer : [le rapport de démonstration](https://alexjcomeau.github.io/marmalade/demo/), ou
 [un vrai rapport sur PostHog](https://alexjcomeau.github.io/marmalade/posthog/) ([ses fichiers](examples/live-report/)),
 qui a rassemblé 118 réponses de cinq moteurs pour 20 cents. Il y a aussi des cartes montrant
 [qui l'IA nomme](examples/who-gets-named/) pour l'analytique produit, les CRM et l'emailing.
