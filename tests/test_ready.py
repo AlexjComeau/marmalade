@@ -167,6 +167,22 @@ class ProjectPages(unittest.TestCase):
         self.assertIn("Read quill.github.io/Tracker: Tracker", out.getvalue())
         self.assertEqual(config.load(root).brand.domain, "quill.github.io/tracker")
 
+    def test_start_names_the_project_page_with_its_folder_in_what_it_prints(self):
+        here = os.getcwd()
+        root = Path(tempfile.mkdtemp())
+        os.chdir(root)
+        self.addCleanup(os.chdir, here)
+        out = io.StringIO()
+        with mock.patch.object(research, "_get", self.get), mock.patch.object(research, "_public", lambda url: True), \
+                mock.patch.dict(os.environ), contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            os.environ.pop("TREG_TOKEN", None)
+            cli.main(["start", "quill.github.io/Tracker", "--no-input", "--no-agents"])
+        said = out.getvalue()
+        self.assertIn("set up tracking for quill.github.io/Tracker", said)
+        self.assertIn("`marmalade audit quill.github.io/Tracker`", said)
+        self.assertNotIn("init --site quill.github.io ", said + " ")
+        self.assertNotIn("start quill.github.io\n", said)
+
 
 class FirstLook(unittest.TestCase):
     """With no key and a coding agent on the machine, the first look is offered on the agent."""
@@ -189,7 +205,7 @@ class FirstLook(unittest.TestCase):
         with mock.patch.dict(os.environ), mock.patch.object(build, "_agents_here", lambda: ["claude_code"]):
             os.environ.pop("TREG_TOKEN", None)
             self.assertIn("Run: marmalade scan --sample 10 --engines claude_code   (on your own plan, with no Treg cost)", run("next"))
-            self.assertIn("`marmalade scan --sample 10 --engines claude_code` asks up to ten of your questions on Claude Code here, on your own plan, with no key", run("status"))
+            self.assertIn("`marmalade scan --sample 10 --engines claude_code` asks up to ten of your questions on Claude Code here, on your own plan, with no Treg key", run("status"))
             self.assertIn("TREG_TOKEN: not set. A first look runs on Claude Code here without one.", run("doctor"))
             self.assertFalse(json.loads(run("next", "--json"))[0]["paid"])
             os.environ["TREG_TOKEN"] = "test-key-not-real"
