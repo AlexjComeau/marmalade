@@ -36,7 +36,7 @@ LOGO = f'<svg viewBox="0 0 {LOGO_W} 148" role="img" aria-label="Marmalade">{LOGO
 
 CSS = """
 :root{--page:#fafafa;--surface:#ffffff;--ink:#09090b;--ink2:#52525b;--muted:#71717a;--grid:#e4e4e7;--axis:#d4d4d8;--accent:#e26f00;--accent-text:#c2410c;--bar:#82828c;
---s1:%s;--s2:%s;--s3:%s;--s4:%s;--good:#15803d;--bad:#dc2626;--good-bg:#dcfce7;--bad-bg:#fee2e2;--chip:#f4f4f5;--shadow:0 1px 2px rgba(9,9,11,.05)}
+--s1:%s;--s2:%s;--s3:%s;--s4:%s;--good:#15803d;--bad:#b91c1c;--good-bg:#dcfce7;--bad-bg:#fee2e2;--chip:#f4f4f5;--shadow:0 1px 2px rgba(9,9,11,.05)}
 @media (prefers-color-scheme:dark){:root{--page:#09090b;--surface:#131316;--ink:#fafafa;--ink2:#a1a1aa;--muted:#8b8b94;--grid:#27272a;--axis:#3f3f46;--accent-text:#fb923c;--bar:#62626c;
 --s1:%s;--s2:%s;--s3:%s;--s4:%s;--good:#4ade80;--bad:#f87171;--good-bg:rgba(74,222,128,.13);--bad-bg:rgba(248,113,113,.15);--chip:#1f1f23;--shadow:none}}
 *{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
@@ -74,19 +74,19 @@ mark{background:var(--chip);color:inherit;border-radius:3px;padding:0 3px;font-w
 .headline{font-size:20px;font-weight:500;line-height:1.45;margin:0 0 20px;max-width:760px;letter-spacing:-.2px}.tile .v.quiet{font-size:22px;letter-spacing:0;padding:8px 0 4px}
 .first{margin-top:12px}.first ol{margin:8px 0 6px;padding-left:22px}.first li{margin:4px 0;overflow-wrap:anywhere}.first a{color:var(--accent-text);font-size:13px}.first li a{color:inherit;font-size:inherit}
 a{color:inherit}footer{margin-top:48px;color:var(--muted);font-size:13px}.wrap{word-break:break-word}
-.client{font-size:15px;color:var(--ink2);margin:-8px 0 12px}.filters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:0 0 8px}.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.lbl{font-size:12px;color:var(--muted)}.tog{font:inherit;font-size:11.5px;background:var(--chip);color:var(--ink2);border:1px solid var(--grid);border-radius:999px;padding:1px 9px;cursor:pointer}.tog[aria-pressed="false"]{opacity:.45;text-decoration:line-through}.tog:focus-visible,.find:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.find{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--grid);border-radius:8px;background:var(--surface);color:var(--ink);min-width:230px}.hide{display:none}#count{font-size:12.5px;color:var(--muted);margin:0 0 8px;min-height:1.2em}.quote{margin:0 0 14px;padding:0 0 0 14px;border-left:3px solid var(--s1)}.quote:last-child{margin-bottom:0}.quote p{margin:0 0 3px}.quote cite{font-style:normal;font-size:12.5px;color:var(--muted)}
+.client{font-size:15px;color:var(--ink2);margin:-8px 0 12px}.filters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:0 0 8px}.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.lbl{font-size:12px;color:var(--muted)}.tog{font:inherit;font-size:11.5px;background:var(--chip);color:var(--ink2);border:1px solid var(--muted);border-radius:999px;padding:1px 9px;cursor:pointer}.tog[aria-pressed="false"]{background:transparent;border-style:dashed;text-decoration:line-through}.tog:focus-visible,.find:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.find{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink);min-width:230px}.hide{display:none}#count{font-size:12.5px;color:var(--muted);margin:0 0 8px;min-height:1.2em}.quote{margin:0 0 14px;padding:0 0 0 14px;border-left:3px solid var(--s1)}.quote:last-child{margin-bottom:0}.quote p{margin:0 0 3px}.quote cite{font-style:normal;font-size:12.5px;color:var(--muted)}
 .brand.agency{color:var(--ink);font-size:17px;font-weight:700;letter-spacing:-.2px}.brand.agency img{display:block;max-height:36px;max-width:220px}
-@media print{:root{--page:#fff;--surface:#fff;--ink:#09090b;--ink2:#52525b;--muted:#71717a;--grid:#e4e4e7;--axis:#d4d4d8;--accent-text:#c2410c;--bar:#82828c;--s1:%s;--s2:%s;--s3:%s;--s4:%s;--good:#15803d;--bad:#dc2626;--good-bg:#dcfce7;--bad-bg:#fee2e2;--chip:#f4f4f5;--shadow:none}body{font-size:12.5px}main{max-width:none;padding:0}#tip,.filters,#count,.find{display:none}.card,.tile,tr,figure,svg,.quote,li{break-inside:avoid}h2,h3,h2+.note{break-after:avoid}.scroll{overflow:visible}a{color:inherit;text-decoration:none}}
+@media print{:root{--page:#fff;--surface:#fff;--ink:#09090b;--ink2:#52525b;--muted:#71717a;--grid:#e4e4e7;--axis:#d4d4d8;--accent-text:#c2410c;--bar:#82828c;--s1:%s;--s2:%s;--s3:%s;--s4:%s;--good:#15803d;--bad:#b91c1c;--good-bg:#dcfce7;--bad-bg:#fee2e2;--chip:#f4f4f5;--shadow:none}body{font-size:12.5px}main{max-width:none;padding:0}#tip,.filters,#count,.find{display:none}.card,.tile,tr,figure,svg,.quote,li{break-inside:avoid}h2,h3,h2+.note{break-after:avoid}.scroll{overflow:visible}a{color:inherit;text-decoration:none}}
 """ % (*LIGHT, *DARK, *LIGHT) + """
 .proof{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}.pf{display:flex;flex-direction:column;gap:10px}
-.pf-h{display:flex;gap:10px;align-items:flex-start}.pf-n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:600;display:grid;place-items:center}
+.pf-h{display:flex;gap:10px;align-items:flex-start}.pf-n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);color:var(--ink);font-size:12px;font-weight:600;display:grid;place-items:center}
 .pf-m{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.pf-m>div{display:flex;flex-direction:column}.pf-l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .pf-v{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.1}.pf-arrow{color:var(--muted);font-size:18px}
 .pf-q{border-left:3px solid var(--grid);padding:2px 0 2px 10px;font-size:13.5px}.pf-q.now{border-left-color:var(--good)}.pf-q q{display:block;margin-top:2px;color:var(--ink2)}
 .spark{display:block;margin-top:8px;width:100%;max-width:220px;height:34px}.spark-cap{font-size:11px;color:var(--muted)}.hm td.c>b{display:block;padding:7px 4px}
 .hm td.c{text-align:center;font-variant-numeric:tabular-nums;font-size:13px;padding:0;min-width:64px}.hm td.c a{display:block;padding:7px 4px;color:inherit;text-decoration:none;border-radius:6px}
-.hm td.c a:hover,.hm td.c a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.hm th.c{text-align:center;font-size:12px}.hm td.q{max-width:340px;min-width:160px;position:sticky;left:0;background:var(--surface);z-index:1}.hm td.c.few a{opacity:.5}
-.hm .lead{display:block;font-size:10.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90px;margin:0 auto}
+.hm td.c a:hover,.hm td.c a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.hm th.c{text-align:center;font-size:12px}.hm td.q{max-width:340px;min-width:160px;position:sticky;left:0;background:var(--surface);z-index:1}.hm td.c.few a{opacity:.65}
+.hm .lead{display:block;font-size:10.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90px;margin:0 auto}
 .hm-key{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin:8px 0 0}.hm-key i{display:inline-block;width:22px;height:12px;border-radius:3px}
 .qr:target,.qr:target+.arow{outline:2px solid var(--accent);outline-offset:-2px}
 .rv{display:flex;flex-direction:column;gap:8px}.rv-h{display:flex;justify-content:space-between;align-items:center;gap:8px}.rv ul{margin:0;padding-left:18px;font-size:13.5px}.rv li{margin:0 0 4px}
@@ -103,9 +103,19 @@ mark{background:var(--good-bg);color:var(--good);border-radius:3px;padding:0 2px
 .toc-list{position:absolute;left:16px;right:16px;top:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px 22px;max-height:70vh;overflow:auto;
 padding:14px 16px;background:var(--surface);border:1px solid var(--axis);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
 .toc-list a{display:block;padding:3px 0}.toc-list b a{color:var(--ink);padding-bottom:5px}.toc-top{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:8px}
+.live{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 12px}.live .note{margin:0}
+.live input{font:inherit;font-size:13px;min-height:34px;padding:5px 10px;border:1px solid var(--axis);border-radius:8px;background:var(--surface);color:var(--ink);flex:1 1 200px;max-width:320px;min-width:0}
+.live button{font:inherit;font-size:13px;font-weight:600;min-height:34px;padding:5px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--surface);cursor:pointer}
+.live button:focus-visible,.live input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.busy button{opacity:.55;pointer-events:none}.busy{cursor:progress}
+.live-note{margin:0 0 16px}.live-note ul{margin:6px 0 0;padding-left:18px;font-size:13.5px}.live-note li{margin:3px 0}.live-note p{margin:4px 0 0}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;display:flex;gap:10px;align-items:flex-start;width:max-content;max-width:min(92vw,640px);margin:0;padding:10px 10px 10px 16px;border-radius:10px;
+background:var(--ink);color:var(--surface);font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.2);animation:toast .3s 9s forwards}@keyframes toast{to{opacity:0;visibility:hidden}}.toast.stay{animation:none}.toast[hidden]{display:none}.toast code{font-size:12.5px;overflow-wrap:anywhere}.toast button{flex:none;font:inherit;font-size:16px;line-height:1;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:inherit;cursor:pointer}.toast button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){.toast{animation-duration:.01s}}@media print{.live,.live-note,.toast,.act-set{display:none}}
 .fold{margin:40px 0 0}.fold>summary{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--axis);font-size:12px;font-weight:600;
 text-transform:uppercase;letter-spacing:.06em;color:var(--ink2)}.fold>summary::before{margin:0 2px 0 3px;transform:rotate(-45deg)}.fold[open]>summary::before{margin:0 2px 3px 3px;transform:rotate(45deg)}
 .fold>summary .note{margin:0;font-weight:400;text-transform:none;letter-spacing:0}.fold>summary+h2{margin-top:12px}.solo{margin:40px 0 0;border-top:1px solid var(--axis)}.solo>h2:first-child{margin-top:24px}html{scroll-padding-top:58px}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+@media (pointer:coarse){.tog,.find,.live input,.live button{min-height:40px}.tog{padding:6px 14px}.toc-top{width:40px;height:40px}details>summary{padding:8px 0}.toc-all>summary{padding:12px 12px 12px 0}}
 @media print{.toc{display:none}.fold{margin-top:20px}.fold>summary::before{display:none}}
 """
 
@@ -375,8 +385,8 @@ def _trend(m, L=EN, key="trend", id_="trend", label="Share of answers naming eac
             continue
         mx = x(i)
         out.append(f'<g class="mark"><line x1="{mx:.1f}" x2="{mx:.1f}" y1="{T + 10}" y2="{H - B}" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="3 3"/>'
-                   f'<circle cx="{mx:.1f}" cy="{T + 9}" r="9" fill="var(--accent)"/><text x="{mx:.1f}" y="{T + 13}" text-anchor="middle" '
-                   f'style="fill:#fff;font-size:11px;font-weight:600">{n_}</text><title>{e(L("Shipped on {day}: {title}", day=_day(mk["day"], L), title=mk["title"]))}</title></g>')
+                   f'<circle cx="{mx:.1f}" cy="{T + 9}" r="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/><text x="{mx:.1f}" y="{T + 13}" text-anchor="middle" '
+                   f'style="fill:var(--ink);font-size:11px;font-weight:600">{n_}</text><title>{e(L("Shipped on {day}: {title}", day=_day(mk["day"], L), title=mk["title"]))}</title></g>')
     out.append(f'<line id="{id_}-cross" x1="0" x2="0" y1="{T}" y2="{H - B}" stroke="var(--axis)" style="display:none"/></svg>')
     legend = "".join(f'<span><i{" class=\"ring\"" if s == 3 else ""} style="background:var(--s{s + 1})"></i>{e(n)}</span>' for s, n in enumerate(names))
     data = json.dumps({"rows": rows, "names": names, "L": L_, "R": R, "W": W, "id": id_}).replace("<", "\\u003c")     # a name with </script> in it stays inside the script
@@ -743,6 +753,41 @@ def _sec_head(page):
     return "".join(h)
 
 
+def _form(page, path, fields, button, note):
+    """One of the app's forms, or "" in the file on disk. It posts back to `marmalade ui` with the token that proves
+    the click came from this page; `note` says what the button does."""
+    if not page.live:
+        return ""
+    return (f'<form class="live" method="post" action="{path}"><input type="hidden" name="token" value="{e(page.live["token"])}">{fields}'
+            f'<button type="submit">{button}</button><span class="note">{note}</span></form>')
+
+
+def _field(name, label, required=False):
+    """A text box in one of the app's forms, named for screen readers by its placeholder."""
+    return f'<input name="{name}" placeholder="{e(label)}" aria-label="{e(label)}"{" required" if required else ""} maxlength="400">'
+
+
+def _sec_live(page):
+    """In the app only: what the last click did, then what is free on this page and what stays in the terminal with its price."""
+    live, L = page.live, page.L
+    if not live:
+        return ""
+    answers, cost = live["scan"]
+    paid = (("marmalade run", L("a scan of {answers}, about {cost}", answers=L.n(answers, "answer"), cost=f"${cost:.2f}") if cost
+             else L("a scan of {answers}, asked on your own coding agents", answers=L.n(answers, "answer"))),
+            ("marmalade draft ID", workbench.draft_note(L)),
+            ("marmalade volume", L("how often people ask AI about your topics: one call, about a cent, and --dry-run shows the price first")))
+    close = e(L("Close"))
+    said = (f'<p class="toast{" stay" if live.get("keep") else ""}" role="status"><span>{re.sub("`([^`]+)`", r"<code>\1</code>", e(live["notice"]))}</span>'
+            f'<button type="button" aria-label="{close}" title="{close}">&times;</button></p>') if live.get("notice") else ""
+    return (f'{said}<div class="card live-note"><b>{L("Live on this computer")}</b><p class="note">'
+            + L("What you click on this page is free: marking work, adding a question or a competitor, updating the plan and checking the site. "
+                "What spends money stays in the terminal:")
+            + "</p><ul>" + "".join(f'<li><code>{c}</code> <span class="note">{e(what)}</span></li>' for c, what in paid) + "</ul></div>"
+            "<script>document.addEventListener('submit',function(ev){ev.target.classList.add('busy')});"
+            "document.addEventListener('click',function(ev){var t=ev.target.closest&&ev.target.closest('.toast button');if(t)t.parentNode.hidden=true})</script>")
+
+
 def _sec_alerts(page):
     """The "Needs a look" card, when something fell or failed."""
     m, L = page.m, page.L
@@ -869,6 +914,8 @@ def _sec_leaderboard(page):
         listed = ", ".join(f'{e(s["brand"])} {_num(v)}' for s in sorted(m["board"], key=lambda s: -(demand_["brands"].get(s["brand"].lower()) or 0))
                            for v in [demand_["brands"].get(s["brand"].lower())] if v is not None)
         h.append(f'<p class="note" style="margin-top:8px">{L("Times a month each name is searched in AI tools: {list}. A name that is also an ordinary word counts every use of the word.", list=listed)} {_demand_note(demand_, L)}</p>')
+    h.append(_form(page, "/competitor", _field("name", L("Competitor name"), True) + _field("domain", L("Its site (optional)")), L("Add competitor"),
+                   L("Free. The stored answers are read again with it tracked, and nothing is asked.")))
     return "".join(h)
 
 
@@ -1036,7 +1083,9 @@ def _sec_questions(page):
     m, L = page.m, page.L
     demand_, several, flag = page.demand, page.several, page.flag
     h = []
-    h.append(f'<h2 id="questions">{L("Questions")}</h2><p class="note">{L(QUESTIONS_NOTE)}</p>'
+    add = _form(page, "/question", _field("text", L("A question a buyer would ask"), True) + _field("topic", L("Topic (optional)")), L("Add question"),
+                L("Free. It is asked from the next scan on."))
+    h.append(f'<h2 id="questions">{L("Questions")}</h2><p class="note">{L(QUESTIONS_NOTE)}</p>{add}'
              + _filters(m, L) + f'<div class="card scroll"><table><tr><th>{L("Question")}</th><th>{L("Topic")}</th><th class="n">{L("Visibility")}</th><th class="n">{L("Citation share")}</th><th>{L("Who AI named")}</th></tr>')
     latest = (m.get("latest") or {}).get("answers", {})
     for p in m["prompts"]:
@@ -1169,21 +1218,25 @@ def _sec_accuracy(page):
 
 
 def _sec_site(page):
-    """Whether the engines can read your site."""
-    L = page.L
-    site = page.site
-    h = []
+    """Whether the engines can read your site. The app can run the check, so there the section shows before the first one."""
+    L, site = page.L, page.site
+    if not site and not page.live:
+        return ""
+    h = [f'<h2 id="site">{L("Can the engines read your site?")}</h2>']
     if site:
         from . import ready
         scored = ready.score({r["key"]: (r["ok"], r["detail"]) for r in site})
-        h.append(f'<h2 id="site">{L("Can the engines read your site?")}</h2>')
         if scored:
             fixes = " " + L("<code>marmalade audit --kit DIR</code> writes a draft of each fix into one folder.") if scored["failed"] else ""
             h.append(f'<p class="note"><b>{L("AI-readiness: {n} of 100", n=scored["score"])}</b>.{fixes}</p>')
         h.append(f'<div class="card scroll"><table><tr><th>{L("Check")}</th><th>{L("Result")}</th><th></th></tr>')
         for r in site:
-            h.append(f'<tr><td>{e(L(SITE_CHECKS.get(r["key"], r["key"])))}</td><td>{e(r["detail"])}</td><td>{f'<span class="chip good">{L("Fine")}</span>' if r["ok"] else f'<span class="chip bad">{L("Fix")}</span>'}</td></tr>')
+            mark = f'<span class="chip good">{L("Fine")}</span>' if r["ok"] else f'<span class="chip bad">{L("Fix")}</span>'
+            h.append(f'<tr><td>{e(L(SITE_CHECKS.get(r["key"], r["key"])))}</td><td>{e(r["detail"])}</td><td>{mark}</td></tr>')
         h.append("</table></div>")
+    else:
+        h.append(f'<p class="note">{L("The site has not been checked yet.")}</p>')
+    h.append(_form(page, "/audit", "", L("Check the site now"), L("Free. It fetches a few pages of your own site.")))
     return "".join(h)
 
 
@@ -1259,13 +1312,15 @@ def _sec_plan(page):
     """The plan: a card for each action, with the instructions for your agent and the commands that move it on. A
     report under an agency's name is for its client, who runs nothing: there the cards carry no command and no price."""
     m, L, actions = page.m, page.L, page.actions
+    again = _form(page, "/analyse", "", L("Update the plan"), L("Free. It works the plan out again from the stored answers."))
     if not actions:
-        return f'<h2 id="plan">{L("The plan")}</h2><p class="note">{L("Nothing on the plan yet.")} {e(research.empty_reason(m["prompts"], m["brand"]))}</p>'
+        return f'<h2 id="plan">{L("The plan")}</h2><p class="note">{L("Nothing on the plan yet.")} {e(research.empty_reason(m["prompts"], m["brand"]))}</p>{again}'
     count = L.n(len(actions), "action")
     note = (L("{actions}, highest impact first. Open one for the instructions to hand to your agent.", actions=count) if page.brand else
             L("{actions}, highest impact first. Each card has the instructions to hand to your agent and the commands that move the work on. "
               "Marking an action shipped saves that day's numbers, and marmalade verify measures the change against them.", actions=count))
-    return f'<h2 id="plan">{L("The plan")}</h2><p class="note">{note}</p>' + workbench.html(actions, L, page.letter_for, page.made, terminal=not page.brand)
+    return (f'<h2 id="plan">{L("The plan")}</h2><p class="note">{note}</p>{again}'
+            + workbench.html(actions, L, page.letter_for, page.made, (page.live or {}).get("token"), terminal=not page.brand))
 
 
 def _sec_footer(page):
@@ -1291,7 +1346,7 @@ def _sec_footer(page):
 # The report from top to bottom, in groups: each group's key and its sections. The first group is the top of the page
 # and stays open; each of the others folds under its name, and the bar at the top links to them all.
 GROUPS = (
-    ("top", (_sec_alerts, _sec_tiles, _sec_first)),
+    ("top", (_sec_live, _sec_alerts, _sec_tiles, _sec_first)),
     ("changes", (_sec_changes, _sec_proof, _sec_trends)),
     ("rivals", (_sec_leaderboard, _sec_grid, _sec_openings, _sec_rivals, _sec_map, _sec_profile)),
     ("breakdowns", (_sec_engines, _sec_countries, _sec_segments, _sec_topics, _sec_niche)),
@@ -1351,7 +1406,9 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None, letter
     accent, its contact the footer, and the call cost leaves the footer; white-label drops the "Made with" line too.
     `letter_for` is a function that takes an action and returns {"subject", "body", "to"} or None, for the plan's
     email drafts. `made` is workbench.made(root), the briefs and drafts written so far, so a plan card marks them done.
-    `live` is None for the file on disk, or the app's settings when `marmalade ui` serves the page."""
+    `live` is None for the file on disk. When `marmalade ui` serves the page it is {"token", "notice", "keep",
+    "scan"}: the token its forms post back, what the last click did, whether that message stays on screen (a refusal,
+    or a command to copy), and what a scan would ask and cost, (answers, dollars)."""
     page = _Page(m, actions, site, demo, title, lang, brand, letter_for, made, live)
     L, names = page.L, _group_names(page.L)
     nav, body = [], []
