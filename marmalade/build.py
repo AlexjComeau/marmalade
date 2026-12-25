@@ -46,7 +46,8 @@ def next_steps(conn, cfg, limit=4, today=None):
     carries "paid": True and "cost", the estimate in dollars, so an agent can say so before anyone runs it."""
     today = today or datetime.date.today()
     last = metrics.last_scan(conn)
-    paid = lambda n=None, only=None: {"paid": True, "cost": round(scan.estimate(cfg, only, n)[1], 2),
+    paid = lambda n=None, only=None: {"paid": not engines.on_plan(only or cfg.engines, cfg.judge, cfg.router),
+                                      "cost": round(scan.estimate(cfg, only, n)[1], 2),
                                       "through": engines.paid_through(only or cfg.engines, cfg.judge, cfg.router)}
     if not last:
         if cfg.brand.name == "Your Product" or cfg.brand.domain == "example.com":
@@ -112,7 +113,7 @@ def next_steps(conn, cfg, limit=4, today=None):
 
 
 def next_text(steps):
-    cost = lambda s: f"   (paid: about ${s['cost']:.2f} through {s.get('through', 'Treg')})" if s.get("paid") else ""
+    cost = lambda s: f"   (paid: about ${s['cost']:.2f} through {s.get('through', 'Treg')})" if s.get("paid") else "   (on your own plan, with no Treg cost)" if s.get("paid") is False else ""
     return "\n".join(f"{i}. {s['step']}\n   {s['why']}\n   Run: {s['command']}{cost(s)}" for i, s in enumerate(steps, 1))
 
 

@@ -5,6 +5,7 @@ Each Treg engine is one tool in Treg's catalog. `request` builds the call, `extr
 answer text, cited URLs). Treg reports what each call cost in a response header and a router reports it in the reply,
 so the amounts stored per answer are the billed ones, not estimates.
 """
+import functools
 import http.client
 import json
 import random
@@ -85,6 +86,9 @@ LOCAL = {
                         after=[], env="MARMALADE_CODEX_ARGS"),
     "gemini_cli":  dict(exe="gemini", before=["-p"], after=["-o", "json"], env="MARMALADE_GEMINI_ARGS"),
 }
+# Claude Code loads the person's own instructions, memory, plugins, hooks and connectors unless told not to, so its answers
+# would not be a buyer's and private context would be stored with them. Older versions lack these flags.
+CLEAN_START = ("--safe-mode", "--strict-mcp-config")
 LOCAL_TIMEOUT = 300       # seconds one local answer may take
 LOCAL_ARGS = LOCAL["claude_code"]["env"]
 _RUNNER = subprocess.run  # replaced in tests
@@ -295,11 +299,16 @@ def via_treg(names):
     return any(not ENGINES[e].get("local") and not ENGINES[e].get("router") for e in names if e in ENGINES)
 
 
+def on_plan(names, judge=False, router=None):
+    """Is nothing billed for a scan of these engines: coding agents on this machine only, with no key in hand to grade with?"""
+    return bool(names) and local_engines(names) == list(names) and not (judge and judge_route(router))
+
+
 def paid_through(names, judge=False, router=None):
     """Who bills for a scan of these engines, in words: "Treg", the router's host, "Treg and" the host, or
     that nothing goes through Treg (coding agents and a router on this machine)."""
     route = judge_route(router) if judge else None
-    treg = via_treg(names) or (bool(judge) and route != "router")
+    treg = via_treg(names) or (bool(judge) and route != "router" and not on_plan(names, judge, router))
     own = (any(ENGINES[e].get("router") for e in names if e in ENGINES) and not router_local(router)) or route == "router"
     if own:
         return f"Treg and {router_host(router)}" if treg else router_host(router)
@@ -320,8 +329,9 @@ def judge_route(router=None):
 
 def needs_treg(names, judge=False, router=None):
     """Does a scan of these engines need the Treg key? An engine asked through Treg does. So does grading, unless
-    OpenRouter can do it on the key in hand, or the scan asks a router's models, which go on ungraded and say so."""
-    own = any(ENGINES[e].get("router") for e in names if e in ENGINES)
+    OpenRouter can do it on the key in hand, or the scan asks only a router's models and coding agents, which go on
+    ungraded and say so."""
+    own = any(ENGINES[e].get("router") or ENGINES[e].get("local") for e in names if e in ENGINES)
     return via_treg(names) or (bool(judge) and not own and judge_route(router) != "router")
 
 
@@ -576,13 +586,31 @@ def local_env(env=None):
     return {k: v for k, v in env.items() if k in _ENV_KEEP or k.startswith(_ENV_PREFIXES)}
 
 
+@functools.cache
+def _help_text(exe):
+    """What `exe --help` prints, read once per process. "" when it cannot be run, so no optional flag is added."""
+    try:
+        r = subprocess.run([exe, "--help"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30, env=local_env())
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return ""
+    return r.stdout if r.returncode == 0 else ""
+
+
+def _clean_flags(exe, given):
+    """The CLEAN_START flags this Claude Code lists in its help and `given` does not already hold."""
+    listed = _help_text(exe)
+    return [f for f in CLEAN_START if f not in given and re.search(r"(?m)^\s*%s(?![\w-])" % f, listed)]
+
+
 def local_command(prompt, engine="claude_code", out=""):
     """The command that asks a local engine one question. `{out}` in its flags is the file Codex writes its answer to.
     A question that starts with a dash gets a space in front, so no agent reads it as one of its own flags."""
     e = LOCAL[engine]
     if prompt.startswith("-"):
         prompt = " " + prompt
-    return [e["exe"]] + [a.replace("{out}", out) for a in e["before"]] + [prompt] + e["after"] + shlex.split(os.environ.get(e["env"], ""))
+    given = shlex.split(os.environ.get(e["env"], ""))
+    clean = _clean_flags(e["exe"], given) if engine == "claude_code" else []
+    return [e["exe"]] + [a.replace("{out}", out) for a in e["before"]] + [prompt] + e["after"] + clean + given
 
 
 def ask_local(prompt, engine="claude_code", run=None):

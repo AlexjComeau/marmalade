@@ -37,6 +37,8 @@ class LocalEngines(unittest.TestCase):
         for e in engines.LOCAL.values():
             os.environ.pop(e["env"], None)
             self.addCleanup(os.environ.pop, e["env"], None)
+        self.help = mock.patch.object(engines, "_help_text", return_value="").start()     # an older claude unless a test says otherwise
+        self.addCleanup(mock.patch.stopall)
 
     def stand_in(self, stdout=None, returncode=0, stderr="", raises=None, file_text=None):
         """A fake command: records the call, writes `file_text` to the file after -o (Codex), prints `stdout`."""
@@ -94,6 +96,64 @@ class LocalEngines(unittest.TestCase):
         engines.ask("codex", Q)
         self.assertEqual(self.calls[0][0][-4:], ["--model", "opus", "--allowedTools", "WebSearch"])
         self.assertEqual(self.calls[1][0][-2:], ["-m", "o3"])
+
+    def test_claude_code_starts_clean_when_its_help_lists_the_flags(self):
+        self.help.return_value = "Options:\n  --safe-mode   Start with all customizations off\n  --strict-mcp-config   Only the MCP servers given\n"
+        self.assertEqual(engines.local_command(Q), ["claude", "-p", Q, "--output-format", "json", "--safe-mode", "--strict-mcp-config"])
+        os.environ[engines.LOCAL["claude_code"]["env"]] = "--safe-mode --model opus"
+        cmd = engines.local_command(Q)
+        self.assertEqual((cmd.count("--safe-mode"), cmd.count("--strict-mcp-config"), cmd[-2:]), (1, 1, ["--model", "opus"]))
+        self.assertNotIn("--safe-mode", engines.local_command(Q, "codex") + engines.local_command(Q, "gemini_cli"))
+        os.environ.pop(engines.LOCAL["claude_code"]["env"])
+        self.help.return_value = "Options:\n  --model <m>   use with --safe-mode\n"          # named in passing, not offered
+        self.assertEqual(engines.local_command(Q), ["claude", "-p", Q, "--output-format", "json"])
+
+    def test_help_that_cannot_be_read_means_no_extra_flags(self):
+        mock.patch.stopall()
+        engines._help_text.cache_clear()
+        self.addCleanup(engines._help_text.cache_clear)
+        with mock.patch.object(subprocess, "run", side_effect=OSError("no claude")) as ran:
+            self.assertEqual(engines._clean_flags("claude", []), [])
+            self.assertEqual(engines._clean_flags("claude", []), [])
+        self.assertEqual(ran.call_count, 1)                                               # asked once per process
+
+    def only_claude_code(self):
+        path = Path(self.dir) / config.CONFIG
+        toml = path.read_text(encoding="utf-8")
+        path.write_text(toml.replace('engines = ["chatgpt", "gemini", "perplexity", "aimode", "overview", "copilot"]', 'engines = ["claude_code"]', 1), encoding="utf-8")
+
+    def test_coding_agents_with_no_key_are_asked_ungraded_and_priced_on_your_plan(self):
+        self.only_claude_code()
+        self.stand_in(json.dumps({"result": ANSWER}))
+        with mock.patch.object(engines, "local_ready", lambda e="claude_code": True), mock.patch.dict(os.environ, {}, clear=False):
+            for key in ("TREG_TOKEN", "OPENROUTER_API_KEY"):
+                os.environ.pop(key, None)
+            self.assertTrue(config.load(self.dir).judge)
+            dry = run("-C", self.dir, "scan", "--sample", "10", "--dry-run")[1]
+            self.assertIn("with no Treg cost", dry)
+            self.assertNotIn("through Treg", dry)
+            doctor = run("-C", self.dir, "doctor")[1]
+            self.assertIn("on this machine and your own plan, with no Treg cost", doctor)
+            self.assertNotIn("through Treg,", doctor)
+            self.assertNotIn("$0.00", doctor)
+            code, out = run("-C", self.dir, "scan", "--sample", "10", "--engines", "claude_code")
+        self.assertEqual(code, 0, out)
+        self.assertIn(cli.NOT_GRADED, out)
+        self.assertIn("with no Treg cost", out)
+        self.assertTrue(self.calls)
+
+    def test_next_does_not_call_a_coding_agent_first_look_paid(self):
+        self.only_claude_code()
+        self.conn.execute("delete from answers")
+        self.conn.commit()
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("TREG_TOKEN", None)
+            step = json.loads(run("-C", self.dir, "next", "--json")[1])
+            text = run("-C", self.dir, "next")[1]
+        first = (step["next"] if isinstance(step, dict) else step)[0]
+        self.assertFalse(first["paid"])
+        self.assertIn("on your own plan, with no Treg cost", text)
+        self.assertNotIn("(paid", text.split("2. ")[0])
 
     def test_a_failure_is_an_answer_that_failed_never_a_crash(self):
         for kw in (dict(returncode=1, stderr="not logged in"), dict(stdout=json.dumps({"is_error": True, "result": "x"})),

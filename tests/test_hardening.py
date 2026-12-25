@@ -11,10 +11,13 @@ import io
 import json
 import os
 import tempfile
+import shutil
 import socket
+import sys
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from marmalade import build, cli, config, demo, draft, engines, mcp, metrics, notify, report, research, scan, schedule, score
 
@@ -417,6 +420,32 @@ class CommandLine(unittest.TestCase):
         flow = schedule.github_workflow()
         self.assertEqual(flow.count("if: always()"), 2)
         self.assertIn('if [ -f "$f" ]; then git add -f "$f"; fi', flow)
+
+    def test_the_install_that_is_running_is_the_one_written_down(self):
+        venv = Path(tempfile.mkdtemp())
+        for name in ("marmalade", "python"):
+            (venv / name).write_text("#!/bin/sh\n")
+            (venv / name).chmod(0o755)
+        older = mock.patch.object(shutil, "which", return_value="/usr/local/bin/marmalade")
+        with older, mock.patch.object(sys, "argv", [str(venv / "marmalade")]):
+            self.assertEqual(schedule.program(), [str(venv / "marmalade")])
+        with older, mock.patch.object(sys, "argv", ["-m"]), mock.patch.object(sys, "executable", str(venv / "python")):
+            self.assertEqual(schedule.program(), [str(venv / "marmalade")])
+        (venv / "marmalade").unlink()
+        with older, mock.patch.object(sys, "argv", ["-m"]), mock.patch.object(sys, "executable", str(venv / "python")):
+            self.assertEqual(schedule.program(), [os.path.abspath("/usr/local/bin/marmalade")])
+
+    def test_the_first_real_question_replaces_the_placeholder(self):
+        d = tempfile.mkdtemp()
+        run("-C", d, "init", "--no-agents")
+        path = Path(d) / config.CONFIG
+        self.assertIn(config.PLACEHOLDER, path.read_text(encoding="utf-8"))
+        before = path.read_text(encoding="utf-8").split("[[prompt]]")[0]
+        out = run("-C", d, "add-prompt", "help desk for a small team")[1]
+        self.assertIn("Removed the template's placeholder question.", out)
+        self.assertEqual([p["text"] for p in config.load(d).prompts], ["help desk for a small team"])
+        self.assertTrue(path.read_text(encoding="utf-8").startswith(before))
+        self.assertNotIn("Removed", run("-C", d, "add-prompt", "help desk that works offline")[1])
 
     def test_the_demo_says_where_to_go_next(self):
         d = tempfile.mkdtemp()
