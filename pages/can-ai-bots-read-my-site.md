@@ -20,7 +20,7 @@ marmalade audit yoursite.com
 
 ## What the output looks like
 
-A score, such as `AI-readiness: 50 of 100`, then up to 20 checks on access, readable text, who runs the site, plain-text copies and sitemaps. A `FIX` line has an arrow under it with the change and, where there is one, the command that drafts it. A `SKIP` could not run, so treat it as unknown.
+A score, such as `AI-readiness: 50 of 100`, then up to 19 checks on access, readable text, who runs the site, plain-text copies and sitemaps. A `FIX` line has an arrow under it with the change and, where there is one, the command that drafts it. A `SKIP` could not run, so treat it as unknown.
 
 The score says whether AI can read your site, not whether AI recommends it. To get the drafts in one folder:
 
