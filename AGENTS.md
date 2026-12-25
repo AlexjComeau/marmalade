@@ -20,7 +20,8 @@ account and no money. Step 7 asks AI engines through the coding agent they alrea
 runs on their plan, so it needs their yes. The whole run takes about 15 minutes.
 
 Where a command says `yoursite.com`, use their domain. A site that lives on a path, such as a GitHub Pages
-project, is written with its path: `user.github.io/project`.
+project, is written with its path: `user.github.io/project`. Make one new folder named for the brand and work in
+it from step 2 on, so the drafts and the project end up together.
 
 ### 1. Install it and check the version
 
@@ -45,8 +46,8 @@ the checkout untouched? Install from a copy of it.
 marmalade audit yoursite.com --kit fixes
 ```
 
-About five seconds. It prints a score, then 20 checks in five groups, each marked `ok`, `FIX` or `SKIP`, with
-the command that drafts the fix under each `FIX`:
+About five seconds. It prints a score, then the checks that apply to the site, up to 20 in five groups, each
+marked `ok`, `FIX` or `SKIP`, with the command that drafts the fix under each `FIX`:
 
 ```text
 Can AI bots read yoursite.com?
@@ -132,7 +133,7 @@ site, so that no twin replaces one of those.
 
 ### 6. Make the project, with its competitors and questions
 
-In a new, empty folder named for the brand:
+In the brand's folder:
 
 ```bash
 marmalade init --site yoursite.com --no-draft
