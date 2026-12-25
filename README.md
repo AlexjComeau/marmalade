@@ -26,7 +26,7 @@
   <a href="CHANGELOG.md">Changelog</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/AlexjComeau/marmalade/discussions">Discussions</a>
 </p>
-<p align="center"><sub>0.21.0, 25 December 2026 · 29 releases since 29 November</sub></p>
+<p align="center"><sub>0.21.1, 25 December 2026 · 30 releases since 29 November</sub></p>
 
 https://github.com/user-attachments/assets/89be7be2-8307-465d-964a-f535dbd8c31f
 
