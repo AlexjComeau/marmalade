@@ -678,19 +678,35 @@ SITE_CHECKS = {"robots": "robots.txt", "bots": "CDN or firewall", "llms_txt": "l
                "twins": "Markdown twins"}
 
 
-def render(m, actions, site, demo=False, title="", lang="en", brand=None):
-    """The whole report as one HTML page -> str. `m` is metrics.compute, `actions` is the plan, `site` is the site
-    check (or None to leave that section out), `demo` adds a "Demo data" label, `title` is the line under the
-    heading from `[report] title`, such as a client's name, and `lang` is the language of every label and sentence.
-    `brand` is an agency's (workspace.brand_for): its logo or name takes Marmalade's place at the top, its colour the
-    accent, its contact the footer, and the call cost leaves the footer; white-label drops the "Made with" line too."""
-    L = Lang(lang)
-    brand = brand or {}
-    me, before = m["me"], m["before"] or {}
-    demand_ = m.get("demand")
-    several = len(m.get("countries") or []) > 1          # questions in more than one country: the report says which is which
-    flag = lambda code: f' <span class="chip" title="{e(L("Asked in {country}", country=L.country(code)))}">{e(code)}</span>' if several and code else ""
-    top = max((s["visibility"] for s in m["board"]), default=0) or 1
+class _Page:
+    """What every section of one report reads: the metrics, the plan, the language, and the few values worked out once."""
+
+    def __init__(self, m, actions, site, demo, title, lang, brand, letter_for, live):
+        self.m, self.actions, self.site, self.demo, self.title = m, actions, site, demo, title
+        self.L = Lang(lang)
+        self.brand = brand or {}
+        self.letter_for, self.live = letter_for, live
+        self.me, self.before = m["me"], m["before"] or {}
+        self.demand = m.get("demand")
+        self.several = len(m.get("countries") or []) > 1          # questions in more than one country: the report says which is which
+        self.jev = _jev((m.get("jev") or {}).get("model"))
+        self.failed = {x["engine"]: x for x in m.get("health") or []}
+
+    def flag(self, code):
+        """A country chip for a question, when the report covers more than one country."""
+        L = self.L
+        return f' <span class="chip" title="{e(L("Asked in {country}", country=L.country(code)))}">{e(code)}</span>' if self.several and code else ""
+
+    def engine(self, x):
+        """An engine's name as people read it."""
+        return ENGINES.get(x, {}).get("label", x)
+
+
+def _sec_head(page):
+    """The top of the page: the brand mark, the title, what was asked, the one-sentence headline and what the answers cover."""
+    m, L = page.m, page.L
+    title, demo, brand = page.title, page.demo, page.brand
+    h = []
     page_title = L("{brand} on the AI shortlist", brand=e(m["brand"]))
     h = [f'<!doctype html><html lang="{L.code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title}</title><style>{CSS}{_accent(brand)}</style></head><body><main><div id="tip"></div>']
     h.append(_brand_mark(brand))
@@ -701,9 +717,24 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
     h.append(f'<p class="headline">{e(headline(m, L))}</p>')
     if covers(m, L):
         h.append(f'<p class="note">{e(covers(m, L))}</p>')
+    return "".join(h)
+
+
+def _sec_alerts(page):
+    """The "Needs a look" card, when something fell or failed."""
+    m, L = page.m, page.L
+    h = []
     if m.get("alerts"):
         h.append(f'<div class="card alert"><b>{L("Needs a look")}</b>' + "".join(f"<div>{e(a)}</div>" for a in m["alerts"])
                  + f'<div class="note" style="margin-top:8px">{L("This list appears when a question is lost on 3 or more engines, visibility falls by more than 5 points and more than the normal swing between scans, favourable mentions fall by more than 10 points against the period before, answers contradict facts.md, or an engine fails on half or more of its questions.")}</div></div>')
+    return "".join(h)
+
+
+def _sec_tiles(page):
+    """Visibility, citation share and average position, with how to read them."""
+    m, L = page.m, page.L
+    me, before = page.me, page.before
+    h = []
     noise = None
     if me.get("margin") is not None and before.get("margin") is not None:
         noise = (me["margin"] ** 2 + before["margin"] ** 2) ** 0.5
@@ -723,6 +754,14 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
         how += L.sp + L("Jev is a model from TypeSafe that grades every answer naming a tracked brand: which brands it really means, how it describes them, "
                        "which one it recommends, and whether it gets your facts right.")
     h.append(f'<p class="note" style="margin-top:12px"><b>{L("How to read this.")}</b>{L.sp}{e(how)}</p>')
+    return "".join(h)
+
+
+def _sec_first(page):
+    """The first actions on the plan still to do, and how much repeated questions agreed."""
+    m, L = page.m, page.L
+    actions = page.actions
+    h = []
     todo = [a for a in actions if a["status"] not in ("shipped", "worked", "no_change", "skipped", "stale")][:3]
     if todo:
         h.append(f'<div class="card first"><b>{L("Do these first")}</b><ol>' + "".join(
@@ -731,9 +770,17 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
             + f'</ol><a href="#plan">{L("The whole plan, with instructions for your agent for each action")}</a></div>')
     if m.get("stability"):
         h.append(f'<p class="note" style="margin-top:10px">{L("Each question was asked more than once per scan. For {share}% of the {questions}, every repeat agreed on whether you were named.", share=f"{m["stability"]["agree"] * 100:.0f}", questions=L.n(m["stability"]["groups"], "repeated question"))}</p>')
+    return "".join(h)
+
+
+def _sec_changes(page):
+    """Since the last scan: questions gained and lost, first citations and new or fading pages."""
+    m, L = page.m, page.L
+    flag = page.flag
+    h = []
     c = m.get("changes")
     if c:
-        engine = lambda x: ENGINES.get(x, {}).get("label", x)
+        engine = page.engine
         items = []
         for label, key, tone in (("Gained", "gained", "good"), ("Lost", "lost", "bad")):
             for x in c[key][:6]:
@@ -750,7 +797,18 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
         h.append(f'<h2>{L("Since the last scan")}</h2><p class="note">{L("{day} against {previous}: {gained} gained, {lost} lost. Gained is a question that an engine now answers with your name and did not in the previous scan. Lost is the reverse.", day=e(_date(c["day"], L)), previous=e(_date(c["previous"], L)), gained=len(c["gained"]), lost=len(c["lost"]))}{more}</p>')
         if items:
             h.append(f'<div class="card scroll"><table><tr><th>{L("Change")}</th><th>{L("Question or page")}</th><th>{L("Where")}</th></tr>' + "".join(items) + "</table></div>")
-    h.append(_proof(m, L))
+    return "".join(h)
+
+
+def _sec_proof(page):
+    """What the shipped work changed."""
+    return _proof(page.m, page.L)
+
+
+def _sec_trends(page):
+    """Share of answers and favourable mentions over time, or a line saying the trend starts with the next scan."""
+    m, L = page.m, page.L
+    h = []
     if len(m["trend"]) >= 2:
         h.append(f'<h2>{L("Share of answers over time")}</h2><p class="note">{L("How often each brand is named, per scan day. You and your three most-named competitors.")}{(L.sp + L("The lines are your share across every question; a card above covers only its own questions.")) if (m.get("proof") or {}).get("timeline") else ""}</p><div class="card chart">{_trend(m, L, marks=(m.get("proof") or {}).get("timeline"))}</div>')
     elif m["answers"]:
@@ -758,7 +816,15 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
     if len(m.get("tone_trend") or []) >= 2:
         h.append(f'<h2>{L("Favourable mentions over time")}</h2><p class="note">{L("The share of graded mentions that are favourable, per scan day, for you and your three most-named competitors. A brand with no graded mention on a day has no point.")}</p>'
                  f'<div class="card chart">{_trend(m, L, key="tone_trend", id_="mood", label="Share of favourable mentions of each brand, by scan day")}</div>')
+    return "".join(h)
 
+
+def _sec_leaderboard(page):
+    """Every tracked brand by share of answers, and how often each name is searched in AI tools."""
+    m, L = page.m, page.L
+    demand_ = page.demand
+    h = []
+    top = max((s["visibility"] for s in m["board"]), default=0) or 1
     h.append(f'<h2>{L("Leaderboard")}</h2><p class="note">' + (L("Every tracked brand, by share of answers that name it.") + " " + L(SOV_NOTE) if m.get("rivals_n", 1) else
              L('You track no competitors yet, so this shows only you. The competitor map below lists who else the answers name. Track one with <code>marmalade add-competitor "NAME"</code>.'))
              + f'</p><div class="card scroll"><table><tr><th>#</th><th>{L("Brand")}</th><th class="barcell"></th><th class="n">{L("Visibility")}</th><th class="n">{L("Share of voice")}</th><th class="n">{L("Citation share")}</th><th class="n">{L("Avg position")}</th>')
@@ -778,10 +844,28 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
         listed = ", ".join(f'{e(s["brand"])} {_num(v)}' for s in sorted(m["board"], key=lambda s: -(demand_["brands"].get(s["brand"].lower()) or 0))
                            for v in [demand_["brands"].get(s["brand"].lower())] if v is not None)
         h.append(f'<p class="note" style="margin-top:8px">{L("Times a month each name is searched in AI tools: {list}. A name that is also an ordinary word counts every use of the word.", list=listed)} {_demand_note(demand_, L)}</p>')
+    return "".join(h)
 
-    h.append(_grid(m, L))
-    h.append(_openings(m, L))
-    h.append(_rivals(m, L))
+
+def _sec_grid(page):
+    """Where AI names you: each question against each engine."""
+    return _grid(page.m, page.L)
+
+
+def _sec_openings(page):
+    """The topics where you trail the brand named most."""
+    return _openings(page.m, page.L)
+
+
+def _sec_rivals(page):
+    """The rival board."""
+    return _rivals(page.m, page.L)
+
+
+def _sec_map(page):
+    """Who the answers name in each topic, or else the names they list that you do not track."""
+    m, L = page.m, page.L
+    h = []
     cm = m.get("map") or {}
     if len(cm.get("topics") or []) >= 2:
         shown = {r["brand"] for r in cm["rows"]}
@@ -796,7 +880,13 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
         for u in m["untracked"][:10]:
             h.append(f'<tr><td>{e(u["name"])}</td><td class="n">{u["answers"]}</td><td class="n">{u["engines"]}</td></tr>')
         h.append("</table></div>")
+    return "".join(h)
 
+
+def _sec_profile(page):
+    """How the engines describe you, in their own sentences."""
+    m, L = page.m, page.L
+    h = []
     prof = m.get("profile") or {}
     if prof.get("quotes"):
         tones = sorted((prof.get("tones") or {}).items(), key=lambda kv: -kv[1])
@@ -806,9 +896,14 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
         for q in prof["quotes"]:
             h.append(f'<blockquote class="quote"><p>{e(q["sentence"])}</p><cite>{L("{engine}, which named you in {answers}", engine=e(q["label"]), answers=L.n(q["answers"], "answer"))}</cite></blockquote>')
         h.append("</div>")
+    return "".join(h)
 
-    failed = {x["engine"]: x for x in m.get("health") or []}
-    label = lambda x: ENGINES.get(x, {}).get("label", x)
+
+def _sec_engines(page):
+    """Your numbers on each engine."""
+    m, L = page.m, page.L
+    failed, label = page.failed, page.engine
+    h = []
     if m["engines"] and not any(s["visibility"] or s["citation"] for s in m["engines"]):     # a table of zeros says less than one line
         h.append(f'<h2>{L("By engine")}</h2><p class="note">{L("No engine named you or cited your site. Answers from each: {list}.", list=", ".join(
             f'{e(label(s["engine"]))} {s["answers"]}' + (" (" + L("{failed} of {asked} failed in the last scan", failed=failed[s["engine"]]["failed"], asked=failed[s["engine"]]["asked"]) + ")" if failed.get(s["engine"], {}).get("failed") else "")
@@ -824,7 +919,14 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
         note = _lanes_note(m, L)
         if note:
             h.append(f'<p class="note">{note}</p>')
+    return "".join(h)
 
+
+def _sec_countries(page):
+    """Your numbers in each country, when the questions were asked in more than one."""
+    m, L = page.m, page.L
+    several = page.several
+    h = []
     if several:
         h.append(f'<h2>{L("By country")}</h2><p class="note">{L("The numbers for each country the questions were asked in.")}</p><div class="card scroll"><table><tr><th>{L("Country")}</th>'
                  f'<th class="n">{L("Questions")}</th><th class="n">{L("Visibility")}</th><th class="n">{L("Citation share")}</th><th class="n">{L("Avg position")}</th><th class="n">{L("Answers")}</th></tr>')
@@ -833,7 +935,13 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
             h.append(f'<tr><td><span class="chip" title="{e(L("Asked in {country}", country=L.country(s["country"])))}">{e(s["country"])}</span></td><td class="n">{s["questions"]}</td>'
                      f'<td class="n">{pct(s["visibility"])}</td><td class="n">{pct(s["citation"])}</td><td class="n">{pos}</td><td class="n">{s["answers"]}</td></tr>')
         h.append("</table></div>")
+    return "".join(h)
 
+
+def _sec_segments(page):
+    """Your numbers by buyer intent, by audience and by who is asking."""
+    m, L = page.m, page.L
+    h = []
     for key, title_, column, whoever in (("intent", "By buyer intent", "Buyer intent", "whatever the buyer intent"), ("audience", "By audience", "Audience", "whatever the audience"),
                                          ("persona", "By who is asking", "Who is asking", "whoever was asking")):
         rows_ = (m.get("segments") or {}).get(key) or []
@@ -848,6 +956,14 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
             for s_ in rows_:
                 h.append(f'<tr><td>{e(seg(s_))}</td><td class="n">{pct(s_["visibility"])}</td><td class="n">{pct(s_["citation"])}</td><td class="n">{s_["answers"]}</td></tr>')
             h.append("</table></div>")
+    return "".join(h)
+
+
+def _sec_topics(page):
+    """Your rank and visibility in each topic, and who is named most there."""
+    m, L = page.m, page.L
+    demand_ = page.demand
+    h = []
     asked = (lambda t: (demand_ or {}).get("topics", {}).get(t.lower()))
     ranked = bool(m.get("rivals_n", 1))
     topic_note = ((L("Your rank is your place among the brands you track in that topic.") + " " if ranked else "")
@@ -866,8 +982,19 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
                  + f'<td class="n">{pct(t["visibility"])}</td><td>{lead}</td><td class="n">{t["answers"]}</td>'
                  + (f'<td class="n">{_num(asked(t["topic"]))}</td>' if demand_ else "") + "</tr>")
     h.append("</table></div>")
+    return "".join(h)
 
-    h.append(_niche(m, L))
+
+def _sec_niche(page):
+    """The questions that name your niche against the rest."""
+    return _niche(page.m, page.L)
+
+
+def _sec_misses(page):
+    """The questions you nearly have."""
+    m, L = page.m, page.L
+    flag = page.flag
+    h = []
     if m.get("misses"):
         h.append(f'<h2>{L("Closest misses")}</h2><p class="note">{L("Questions you nearly have: the engines cite your site but do not name you, or a competitor is named only a little more often than you. The cheapest ground to win.")}</p>'
                  f'<div class="card scroll"><table><tr><th>{L("Question")}</th><th>{L("Why it is close")}</th><th class="n">{L("Visibility")}</th></tr>')
@@ -876,6 +1003,14 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
                    else L("{winner} is named in {theirs} of the answers, you in {yours}.", winner=e(r["winner"]), theirs=pct(r["winner_visibility"]), yours=pct(r["visibility"])))
             h.append(f'<tr><td class="wrap">{e(r["prompt"])}{flag(r.get("country"))}</td><td class="wrap">{why}</td><td class="n">{pct(r["visibility"])}</td></tr>')
         h.append("</table></div>")
+    return "".join(h)
+
+
+def _sec_questions(page):
+    """Every question with its numbers, who AI named and the answers to read."""
+    m, L = page.m, page.L
+    demand_, several, flag = page.demand, page.several, page.flag
+    h = []
     h.append(f'<h2>{L("Questions")}</h2><p class="note">{L(QUESTIONS_NOTE)}</p>'
              + _filters(m, L) + f'<div class="card scroll"><table><tr><th>{L("Question")}</th><th>{L("Topic")}</th><th class="n">{L("Visibility")}</th><th class="n">{L("Citation share")}</th><th>{L("Who AI named")}</th></tr>')
     latest = (m.get("latest") or {}).get("answers", {})
@@ -889,14 +1024,27 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
         h.append(f'<tr class="qr{" q" if read else ""}"{tags} id="{_qid(p["prompt"], p.get("country") if several else None)}"><td class="wrap">{e(p["prompt"])}{flag(p.get("country"))}{chip}</td><td class="topic">{e(p["topic"])}</td><td class="n">{pct(p["visibility"])}</td>'
                  f'<td class="n">{pct(p["citation"])}</td><td class="who">{_who(p, L)}</td></tr>' + (f'<tr class="arow"><td colspan="5">{read}</td></tr>' if read else ""))
     h.append("</table></div>" + (FILTER_JS if len(m["prompts"]) > 1 else ""))
+    return "".join(h)
 
+
+def _sec_searches(page):
+    """The web searches ChatGPT ran for your questions."""
+    m, L = page.m, page.L
+    h = []
     if m.get("searches"):
         h.append(f'<h2>{L("What ChatGPT searched for")}</h2><p class="note">{L("ChatGPT runs its own web searches before it answers. These are the searches it reported for your questions. A page that matches one has a better chance of being read.")}</p>'
                  f'<div class="card scroll"><table><tr><th>{L("Search")}</th><th class="n">{L("Answers")}</th><th>{L("For questions")}</th></tr>')
         for q in m["searches"][:20]:
             h.append(f'<tr><td class="wrap">{e(q["query"])}</td><td class="n">{q["answers"]}</td><td class="wrap note">{e("; ".join(q["prompts"]))}</td></tr>')
         h.append("</table></div>")
+    return "".join(h)
 
+
+def _sec_cited(page):
+    """What the engines cite: kinds of sites, each engine's mix and the most-cited sites."""
+    m, L = page.m, page.L
+    label = page.engine
+    h = []
     src = m["sources"]
     ktop = max((k["share"] for k in src["kinds"]), default=0) or 1
     h.append(f'<h2>{L("What the engines cite")}</h2><p class="note">{L("The kinds of sites the answers list as sources, then the most-cited sites.")}</p><div class="card scroll"><table><tr><th>{L("Kind of source")}</th><th class="barcell"></th><th class="n">{L("Share of citations")}</th></tr>')
@@ -916,12 +1064,32 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
     for d in src["domains"][:15]:
         h.append(f'<tr><td>{e(d["domain"])}</td><td><span class="chip">{e(L(score.KIND_LABEL[d["kind"]]))}</span></td><td class="n">{d["answers"]}</td></tr>')
     h.append("</table></div>")
+    return "".join(h)
+
+
+def _sec_own_pages(page):
+    """Your pages the engines cite."""
+    m, L = page.m, page.L
+    src = m["sources"]
+    h = []
     if src["own_pages"]:
         h.append(f'<h2>{L("Your pages the engines cite")}</h2><div class="card scroll"><table><tr><th>{L("Page")}</th><th class="n">{L("Answers")}</th></tr>')
         for p in src["own_pages"][:15]:
             h.append(f'<tr><td class="wrap">{e(re.sub(r"^https?://(www[.])?", "", p["url"]))}</td><td class="n">{p["answers"]}</td></tr>')
         h.append("</table></div>")
-    h.append(_outreach(m, L))
+    return "".join(h)
+
+
+def _sec_outreach(page):
+    """Who the cited sites point to."""
+    return _outreach(page.m, page.L)
+
+
+def _sec_leaned_on(page):
+    """The most-cited pages that are not yours, and who the answers citing them name."""
+    m, L = page.m, page.L
+    src = m["sources"]
+    h = []
     grid = [p for p in src["pages"] if p["kind"] != "own" and p.get("names")][:12]
     if grid:
         cols = [m["brand"]] + [s["brand"] for s in m["board"] if not s["own"]][:4]
@@ -933,10 +1101,16 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
             h.append(f'<tr><td class="wrap">{e(re.sub(r"^https?://(www[.])?", "", p["url"]))}</td><td><span class="chip">{e(L(score.KIND_LABEL[p["kind"]]))}</span></td><td class="n">{p["answers"]}</td>'
                      + "".join(f'<td class="n">{p["names"].get(b) or "-"}</td>' for b in cols) + "</tr>")
         h.append("</table></div>")
+    return "".join(h)
 
+
+def _sec_accuracy(page):
+    """What Jev graded, and the answers that got something about you wrong."""
+    m, L = page.m, page.L
+    jev = page.jev
+    h = []
     acc, jv = m["accuracy"], m.get("jev") or {}
     h.append(f'<h2>{L("Accuracy")}</h2>')
-    jev = _jev((m.get("jev") or {}).get("model"))
     if jv.get("graded"):
         odd = jv.get("namesakes") or {}
         h.append('<p class="note">' + L.one(jv["graded"], "{n} answer was graded by {jev}.", "{n} answers were graded by {jev}.", n=f"{jv['graded']:,}", jev=_jev(jv.get("model"))) + L.sp
@@ -966,13 +1140,26 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
             h.append('<p class="note">' + L.one(len(acc["unsure"]), "{n} more answer may contradict facts.md: Jev was unsure (a score between {lo} and {hi}), so it is not flagged.",
                                                 "{n} more answers may contradict facts.md: Jev was unsure (a score between {lo} and {hi}), so they are not flagged.",
                                                 n=len(acc["unsure"]), lo=f"{engines.UNSURE[0]:.2f}", hi=f"{engines.UNSURE[1]:.2f}") + "</p>")
+    return "".join(h)
 
+
+def _sec_site(page):
+    """Whether the engines can read your site."""
+    L = page.L
+    site = page.site
+    h = []
     if site:
         h.append(f'<h2>{L("Can the engines read your site?")}</h2><div class="card scroll"><table><tr><th>{L("Check")}</th><th>{L("Result")}</th><th></th></tr>')
         for r in site:
             h.append(f'<tr><td>{e(L(SITE_CHECKS.get(r["key"], r["key"])))}</td><td>{e(r["detail"])}</td><td>{f'<span class="chip good">{L("Fine")}</span>' if r["ok"] else f'<span class="chip bad">{L("Fix")}</span>'}</td></tr>')
         h.append("</table></div>")
+    return "".join(h)
 
+
+def _sec_traffic(page):
+    """AI bots and visits from AI answers, from your server logs."""
+    m, L = page.m, page.L
+    h = []
     t = m.get("traffic") or {}
     if t.get("bot_hits") or t.get("referrals"):
         from .traffic import PURPOSES
@@ -1003,7 +1190,13 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
             h.append(f'<br><div class="card scroll"><table><tr><th>{L("Pages in your sitemap no AI bot read")}</th></tr>'
                      + "".join(f'<tr><td class="wrap"><a href="{e(u)}">{e(u)}</a></td></tr>' for u in nr["pages"][:8])
                      + f'</table><p class="note">{L("{n} of the {total} pages in your sitemap were not read by any AI bot in this period.", n=f"{nr["unread"]:,}", total=f"{nr["sitemap"]:,}")}</p></div>')
+    return "".join(h)
 
+
+def _sec_webmaster(page):
+    """What Bing and Google report from your imported exports."""
+    m, L = page.m, page.L
+    h = []
     w = m.get("webmaster") or {}
     if w.get("bing") or w.get("google"):
         h.append(f'<h2>{L("What Bing and Google report")}</h2><p class="note">{L("From the exports you imported with `marmalade webmaster`. Bing and Google count every AI answer that used your pages; your tracked answers come from your own questions, so the two show different slices.")}</p>')
@@ -1028,7 +1221,14 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
                 h.append(f'<p class="note">{L("Searches Bing\'s AI ran before citing you that your questions do not cover yet:")}</p><div class="card scroll"><table>'
                          + "".join(f'<tr><td class="wrap">{e(q["query"])}</td><td class="n">{q["citations"] or 0:,.0f}</td><td><code>marmalade add-prompt {e(quoted(q["query"]))}</code></td></tr>'
                                    for q in d["untracked"][:6]) + "</table></div>")
+    return "".join(h)
 
+
+def _sec_plan(page):
+    """The plan, with the instructions for your agent under each action."""
+    m, L = page.m, page.L
+    actions = page.actions
+    h = []
     if not actions:
         h.append(f'<h2 id="plan">{L("The plan")}</h2><p class="note">{L("Nothing on the plan yet.")} {e(research.empty_reason(m["prompts"], m["brand"]))}</p>')
     else:
@@ -1039,6 +1239,14 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
                      f'<details><summary>{L("Instructions for your agent")} <span class="note">({e(a["id"])})</span></summary><pre>{e(a["handoff"])}</pre></details></td>'
                      f'<td><span class="chip">{e(L(research.KIND_LABEL[a["kind"]]))}</span></td><td>{e(L(a["status"].replace("_", " ")))}</td></tr>')
         h.append("</table></div>")
+    return "".join(h)
+
+
+def _sec_footer(page):
+    """Where the answers came from, what the period cost, who made the report, and the end of the page."""
+    m, L = page.m, page.L
+    brand, jev = page.brand, page.jev
+    h = []
     said = []
     if through_treg(m):
         said.append(L('Every question goes to the engines through <a href="https://treg.to">Treg</a>, one key for every engine.'))
@@ -1052,6 +1260,25 @@ def render(m, actions, site, demo=False, title="", lang="en", brand=None):
         said.append(f'<b>{e(brand["name"])}</b>: {e(brand["contact"])}')
     h.append('<footer>' + L.sp.join(said) + '</footer></main></body></html>')
     return "".join(h)
+
+
+# The report from top to bottom. render() joins the sections in this order.
+SECTIONS = (_sec_head, _sec_alerts, _sec_tiles, _sec_first, _sec_changes, _sec_proof, _sec_trends, _sec_leaderboard, _sec_grid, _sec_openings,
+            _sec_rivals, _sec_map, _sec_profile, _sec_engines, _sec_countries, _sec_segments, _sec_topics, _sec_niche, _sec_misses, _sec_questions,
+            _sec_searches, _sec_cited, _sec_own_pages, _sec_outreach, _sec_leaned_on, _sec_accuracy, _sec_site, _sec_traffic, _sec_webmaster,
+            _sec_plan, _sec_footer)
+
+
+def render(m, actions, site, demo=False, title="", lang="en", brand=None, letter_for=None, live=None):
+    """The whole report as one HTML page -> str. `m` is metrics.compute, `actions` is the plan, `site` is the site
+    check (or None to leave that section out), `demo` adds a "Demo data" label, `title` is the line under the
+    heading from `[report] title`, such as a client's name, and `lang` is the language of every label and sentence.
+    `brand` is an agency's (workspace.brand_for): its logo or name takes Marmalade's place at the top, its colour the
+    accent, its contact the footer, and the call cost leaves the footer; white-label drops the "Made with" line too.
+    `letter_for` is a function that takes an action and returns {"subject", "body", "to"} or None, for the plan's email drafts.
+    `live` is None for the file on disk, or the app's settings when `marmalade ui` serves the page."""
+    page = _Page(m, actions, site, demo, title, lang, brand, letter_for, live)
+    return "".join(section(page) for section in SECTIONS)
 
 
 def as_written(text):
