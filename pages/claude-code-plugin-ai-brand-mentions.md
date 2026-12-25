@@ -1,12 +1,12 @@
 ---
 title: A Claude Code plugin for tracking brand mentions in AI answers
-description: Install the Marmalade plugin in Claude Code: two commands, six slash commands, four skills, one approval prompt. Also available for Codex and Cursor.
+description: Install the Marmalade plugin in Claude Code: two commands, seven slash commands, seven skills, one approval prompt. Also available for Codex and Cursor.
 question: claude code plugin for tracking brand mentions in ai answers
 action: wr_9c72aea2
-updated: 2026-12-21
+updated: 2026-12-24
 ---
 
-Yes, there is one: the Marmalade plugin for Claude Code. Marmalade is a free, open source (MIT) AI visibility tracker, and the plugin gives Claude its MCP server, four skills and six slash commands, so you can set up tracking, read which brands AI engines name and build the page that fixes a gap from inside Claude Code. Marmalade itself must be installed first.
+Yes, there is one: the Marmalade plugin for Claude Code. Marmalade is a free, open source (MIT) AI visibility tracker, and the plugin gives Claude its MCP server, seven skills and seven slash commands, so you can set up tracking, read which brands AI engines name and build the page that fixes a gap from inside Claude Code. Marmalade itself must be installed first.
 
 ## Install
 
@@ -34,6 +34,7 @@ The first time, Claude Code asks you to approve the project's MCP server. Say ye
 | Command | What it does |
 | - | - |
 | `/marmalade:setup yourdomain.com` | Sets up a project step by step. It makes no paid call and never asks for your key in chat. |
+| `/marmalade:site-check yourdomain.com` | Runs the free checks of your site: the audit and its score, who the site says you are, a draft llms.txt. It changes nothing on the site. |
 | `/marmalade:report` | Summarises the latest numbers and what changed. |
 | `/marmalade:next-action` | Takes the top action on the plan, explains it, does the work and shows you the diff. |
 | `/marmalade:build-page ID` | Writes the page for an action from its brief, checks its own draft and shows you the diff. It opens a pull request only if you ask. |
@@ -46,14 +47,17 @@ Claude Code uses these when your request matches:
 
 - **ai-visibility-tracking:** set up tracking, price a first scan, run it with your yes, read the report.
 - **ai-crawler-check:** check whether AI bots can read your site and fix what blocks them. Free.
+- **ai-identity-check:** check that your home page says which company you are, and draft the JSON-LD. Free.
+- **ai-markdown-twins:** check or write a Markdown copy of each page for AI bots. Free.
 - **ai-bot-traffic:** read which AI bots visit and who arrives from AI answers, from your logs. Free.
+- **ai-webmaster-reports:** read Bing's and Google's own AI numbers from the exports you download. Free.
 - **ai-answer-to-page:** turn a question you lose into a brief, a page and a checked draft.
 
 ## Codex and Cursor
 
 - **Codex:** `codex plugin marketplace add AlexjComeau/marmalade`, then install Marmalade from `/plugins`.
-- **Cursor:** copy the `plugin` folder from the repo to `~/.cursor/plugins/local/marmalade`, then run Developer: Reload Window. Cursor's plugin has the skills, the six commands and the MCP server. The "Add to Cursor" button in the README adds the server alone.
-- **Other agents:** `npx skills add AlexjComeau/marmalade` runs the skills CLI, which copies the four skills into any agent it supports, and needs Node.js 22.20 or newer. Without Node, copy the folders in `plugin/skills` into `.claude/skills/` in your project.
+- **Cursor:** copy the `plugin` folder from the repo to `~/.cursor/plugins/local/marmalade`, then run Developer: Reload Window. Cursor's plugin has the skills, the seven commands and the MCP server. The "Add to Cursor" button in the README adds the server alone.
+- **Other agents:** `npx skills add AlexjComeau/marmalade` runs the skills CLI, which copies the seven skills into any agent it supports, and needs Node.js 22.20 or newer. Without Node, copy the folders in `plugin/skills` into `.claude/skills/` in your project.
 
 A second copy, in `plugin-directory/` in the repo, is built for the Claude plugin directory. It runs the `marmalade` command line and reads its `--json` output instead of calling MCP tools, because the directory refuses plugin text that adds a server.
 

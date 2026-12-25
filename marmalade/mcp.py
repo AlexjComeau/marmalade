@@ -160,7 +160,7 @@ def _agency_call(name, args, root):
 
 # Prompts: the plugin's slash commands, served by the server itself so any MCP client has them without the plugin.
 # marmalade/prompts/*.md are the source; plugin/commands/ holds the same files (a test keeps them identical).
-PROJECT_PROMPTS = ("setup", "report", "next-action", "build-page")
+PROJECT_PROMPTS = ("setup", "site-check", "report", "next-action", "build-page")
 AGENCY_PROMPTS = ("setup", "monday", "pitch")
 
 

@@ -3,7 +3,7 @@ title: Which tool lets my Claude Code agent see what ChatGPT says about us?
 description: Marmalade is an open source AI visibility tracker. Your coding agent can be an engine or run it through MCP and JSON, and a Treg key shows what ChatGPT says.
 question: i use claude code for marketing work, which tool lets my agent see what chatgpt says about us
 action: wr_bed4bc04
-updated: 2026-12-21
+updated: 2026-12-24
 ---
 
 Marmalade, a free, open source (MIT) AI visibility tracker, does this, with one catch: to see the ChatGPT app's own answers you need a Treg key, because a coding agent answers from its own model, not from the app. Claude Code, Codex and Gemini CLI can still be the engine with no key, and any agent can run Marmalade through its MCP server. AEO, the work of getting named in AI answers, is what this tracker measures.
@@ -27,7 +27,7 @@ In the order Marmalade offers them: your coding agent first, then a router key o
 
 The tools read answers (`read_answers`, `read_sources`, `read_questions`), work the plan (`read_actions`, `get_brief`), check a draft (`check_page`) and audit your site (`run_site_check`). No tool can start a scan or spend money. A paid step comes back marked `paid` with its estimated cost, and your agent runs it only after you say yes.
 
-Four skills also install in other agents; the steps are on [the plugin page](claude-code-plugin-ai-brand-mentions.md).
+Seven skills also install in other agents; the steps are on [the plugin page](claude-code-plugin-ai-brand-mentions.md).
 
 ## Frequently asked questions
 

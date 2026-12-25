@@ -2,10 +2,10 @@
 
 The directory accepts a bundled local MCP server only from verified organizations, and refuses plugin text that
 tells Claude or the user to add one, directly or through a command that writes one into the project (`init` and
-`start` without --no-agents), or that gives the install command or address of the fuller plugin that has one. So the copy has no .mcp.json and its four commands drive the `marmalade`
+`start` without --no-agents), or that gives the install command or address of the fuller plugin that has one. So the copy has no .mcp.json and its commands drive the `marmalade`
 command line instead of MCP tools; they live in plugin-directory/commands/ and are written by hand. Everything
 else is derived from plugin/ by this script: the manifest (with its own description and no "mcp" keyword), the
-four skills, the logo and a README. A test fails when the derived files are out of step, when the commands do not
+skills, the logo and a README. A test fails when the derived files are out of step, when the commands do not
 match plugin/commands/ by name, or when any file in the copy mentions a server.
 
     python3 scripts/plugin_directory.py            # refresh the derived files
@@ -28,7 +28,7 @@ FORBIDDEN = re.compile(r"(?i)\bmcp\b|\.mcp\.json|\bmcpServers\b|marmalade connec
 SETUP = re.compile(r"marmalade(?: -C \S+)? (?:init|start)\b[^`\n]*")
 README = """# Marmalade for the Claude plugin directory
 
-The same four skills as the `plugin/` folder of this repository, and six commands that work through the
+The same seven skills as the `plugin/` folder of this repository, and seven commands that work through the
 `marmalade` command line alone: they run it in the project folder and read its `--json` output. Install the
 command with `pipx install marmalade-ai`.
 

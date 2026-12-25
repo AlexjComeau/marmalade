@@ -14,7 +14,8 @@ rules, a CDN or firewall that turns AI crawlers away, a missing llms.txt or site
 text without JavaScript, missing structured data, and thin pages: pages with almost no text of their own
 once the menu and footer they share with the rest of the site are set aside. For a site with docs it checks
 for Markdown that coding agents can read, and in a project it also checks the pages AI answers cite (gone,
-noindex, or a canonical pointing elsewhere) and that the prices in facts.md show without JavaScript.
+noindex, or a canonical pointing elsewhere) and that the prices in facts.md show without JavaScript. It runs
+20 checks in five groups and gives one score out of 100.
 
 ## Run it
 
@@ -31,9 +32,17 @@ uvx --from marmalade-ai marmalade audit THEIR-SITE.com
 Add `--json` to read the result as data. It makes ordinary web requests only, so it is free. In a
 Marmalade project, plain `marmalade audit` checks the project's own site and keeps the result for the plan.
 
+When the user asks for the fixes as files, add `--kit fixes`. It writes a draft of every fix it can make
+into the folder `fixes/`, with `CHECKLIST.md` saying where each one goes, and changes nothing on the site.
+
 ## Explain each result
 
-Each line is `ok`, `FIX` or `SKIP`. For each `FIX`, explain it in plain words and offer the change:
+The first line is the score: "AI-readiness: N of 100". It says how ready the site is to be read by AI,
+not whether AI recommends it. When one failure holds the score down, such as answer bots that are blocked
+or a home page with no text before JavaScript runs, the last lines name it: that fix comes first.
+
+Each line is `ok`, `FIX` or `SKIP`, and a `FIX` shows the command that drafts its fix. For each `FIX`,
+explain it in plain words and offer the change:
 
 - **robots.txt blocks AI crawlers.** The check flags this only when crawlers that AI answers use are
   blocked; blocking training crawlers alone shows as `ok` with a note. Show the lines that block them.
@@ -41,8 +50,9 @@ Each line is `ok`, `FIX` or `SKIP`. For each `FIX`, explain it in plain words an
   training. Search crawlers (OAI-SearchBot, Claude-SearchBot, PerplexityBot) build the index an
   assistant searches. Live fetchers (ChatGPT-User, Claude-User, Perplexity-User) read a page because
   someone asked a question just now. Blocking training
-  is a reasonable choice. Blocking search crawlers or live fetchers keeps the site out of answers. Let
-  the user decide, then draft the robots.txt change.
+  is a reasonable choice, and it costs no points. Blocking search crawlers or live fetchers keeps the site
+  out of answers. Let the user decide. `marmalade robots THEIR-SITE.com` prints their robots.txt with the
+  smallest change that lets the answer bots in, and keeps every rule they wrote for other crawlers.
 - **A CDN or firewall turns AI crawlers away.** robots.txt allows them, but requests that name an AI
   crawler get an error or a challenge page. Point the user to their CDN's bot or firewall settings (many
   have a setting that blocks AI crawlers by name) and to any rule that matches those user agents. The
@@ -65,11 +75,17 @@ Each line is `ok`, `FIX` or `SKIP`. For each `FIX`, explain it in plain words an
 - **Cited pages that are gone or hidden.** A page AI answers cite that returns 404, says noindex, or names
   another page as its canonical goes on the plan. Name each page and offer to draft the fix.
 - **No structured data.** Offer to draft JSON-LD for the home page: Organization, and Product with the
-  real prices from the user's own pages. Never invent a price or a feature.
+  real prices from the user's own pages. Never invent a price or a feature. `marmalade identity THEIR-SITE.com`
+  drafts the Organization part from the home page, for free (the ai-identity-check skill).
 - **Thin pages.** The check reads up to 12 pages the sitemap lists and counts the words each has of its
   own, leaving out the menu and footer every page shares. Under 60 is thin: a page like that gives an AI
   answer little to quote. Name the pages it lists and offer to draft fuller text for each from the facts
   the user gives you. Never pad a page with words that say nothing.
+- **No Markdown twins.** No `.md` copy answered for the pages it tried (`/pricing.md` for `/pricing`). The
+  ai-markdown-twins skill has the check and the host setup.
+- **Who runs the site.** The home page does not name the company or person behind it in a form engines
+  read, links none of its other profiles, uses more than one name, or has no description. The
+  ai-identity-check skill drafts the JSON-LD.
 
 `SKIP` means the check could not run, often because the site turned the request away. Suggest trying
 again later or from another network. Never call a skipped check a pass.
