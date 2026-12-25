@@ -97,7 +97,8 @@ def next_steps(conn, cfg, limit=4, today=None):
                     "command": "marmalade report --open", "action": None})
     for a in [a for a in actions if a["status"] in ("doing", "pitched")][:2]:
         out.append({"step": f"Finish: {a['title']}", "why": "You started this and it is not marked shipped.",
-                    "command": f"marmalade check YOUR-DRAFT --for {a['id']}" if a["kind"] in ("write", "fix") and a["prompts"] else f"marmalade action {a['id']} --status shipped --url URL",
+                    # only a new page ships with its address: a listing's or a thread's page is cited already, and verify would count that as the work
+                    "command": f"marmalade check YOUR-DRAFT --for {a['id']}" if a["kind"] in ("write", "fix") and a["prompts"] else f"marmalade action {a['id']} --status shipped" + (" --url URL" if a["kind"] == "write" else ""),
                     "action": a["id"]})
     seen = set()
     for a in [a for a in actions if a["status"] == "open"]:    # the best site fix, the best page, the best listing, the best thread
