@@ -389,15 +389,16 @@ Write a page brief for one action: what the engines say, what they cite, an outl
 | `--no-fetch` | do not read the cited pages |
 | `--print` | print the brief and write no file |
 
-### `marmalade draft [--engine {claude,claude_code,codex,gemini_cli}] [--print] [--yes] id`
+### `marmalade draft [--engine {claude,claude_code,codex,gemini_cli}] [--email] [--print] [--yes] id`
 
-A first draft of the page for one action, written from its brief and your facts, then held against the brief.
+A first draft of the page for one action, written from its brief and your facts, then held against the brief. For a "Get listed" or "Correct what AI says" action it writes the email to send instead: free, with no model call, and nothing is sent.
 
 | Argument | Meaning |
 | - | - |
 | `id` | an action id from `marmalade plan` or `marmalade next`. Its first letters are enough when no other id starts with them |
 | `--engine` | who writes it: Claude through Treg (the default), or a coding agent on this machine |
-| `--print` | print what the writer would be asked and ask nothing |
+| `--email` | for a "Correct what AI says" action: write the emails to the pages AI cites, in place of the page |
+| `--print` | print what the writer would be asked and ask nothing; for an email, print it and write no file |
 | `--yes` | do not ask before the call |
 
 ### `marmalade check --for ID draft`

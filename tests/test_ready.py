@@ -102,6 +102,15 @@ class Score(unittest.TestCase):
         self.assertIn("run `marmalade audit pages.example/tracker/`", steps)
         self.assertNotIn("## The head", steps)
 
+    def test_a_project_page_is_a_site_in_a_folder_however_it_is_typed(self):
+        from marmalade import services
+        with mock.patch.object(research, "_public", lambda url: True):
+            for typed in ("quill.github.io/tracker", "quill.github.io/tracker/", "https://quill.github.io/tracker/docs/start.html"):
+                self.assertEqual(services.site_arg(typed, "audit"), "quill.github.io/tracker", typed)
+            self.assertEqual(services.site_arg("quill.github.io/index.html", "audit"), "quill.github.io")
+            self.assertEqual(services.site_arg("site.example/pricing?ref=1", "audit"), "site.example", "a pasted page address is still the site")
+            self.assertEqual(services.site_arg("site.example/docs/", "audit"), "site.example/docs")
+
     def test_a_built_app_is_told_from_plain_html(self):
         page = '<html><head><script type="module" crossorigin src="/assets/index-B1x9QzAb.js"></script></head><body><div id="root"></div></body></html>'
         self.assertEqual(kit.detect(html=page)["framework"], "vite")

@@ -199,13 +199,17 @@ def audit_text(site, res, project):
 def site_arg(raw, cmd):
     """A site as typed (https://www.Site.com/page?x) -> its host with www. kept, or stop. Public sites only. For `audit`,
     `llms-txt` and `identity`, a folder typed after the host with a slash at its end is kept (pages.example/tracker/), so the check
-    reads the site where it lives; a pasted page address (site.com/pricing?ref=1) still means the site."""
+    reads the site where it lives; a pasted page address (site.com/pricing?ref=1) still means the site. A project page on
+    github.io or gitlab.io (name.github.io/project) is kept with or without the slash."""
     raw = (raw or "").strip()
     free = cmd in ("audit", "llms-txt", "gate", "identity", "twins", "robots", "indexnow")     # the commands that need no project
     try:                                        # the host exactly as typed (www. kept), without a query, port or login
         parts = urllib.parse.urlsplit(raw if "//" in raw else "//" + raw)
-        folder = free and parts.path.endswith("/") and bool(parts.path.strip("/"))
-        site, section = parts.hostname or "", config._section(parts.path) if folder else ""
+        first = parts.path.strip("/").split("/")[0]
+        # a project page (name.github.io/project) is a site in a folder however it is typed: its host's root is someone else's
+        project = (parts.hostname or "").endswith((".github.io", ".gitlab.io")) and bool(first) and "." not in first
+        folder = free and bool(first) and (parts.path.endswith("/") or project)
+        site, section = parts.hostname or "", config._section(parts.path if parts.path.endswith("/") else f"/{first}/") if folder else ""
     except ValueError:
         site, section = "", ""
     if not site or "." not in site:

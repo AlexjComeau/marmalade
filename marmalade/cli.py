@@ -1080,10 +1080,12 @@ COMMANDS = [
             F("id", help="an action id from `marmalade plan` or `marmalade next`. Its first letters are enough when no other id starts with them"),
             F("--no-fetch", action="store_true", help="do not read the cited pages"),
             F("--print", action="store_true", help="print the brief and write no file")]),
-        ("draft", "a first draft of the page for one action, written from its brief and your facts, then held against the brief", [
+        ("draft", "a first draft of the page for one action, written from its brief and your facts, then held against the brief. For a "
+                  "\"Get listed\" or \"Correct what AI says\" action it writes the email to send instead: free, with no model call, and nothing is sent", [
             F("id", help="an action id from `marmalade plan` or `marmalade next`. Its first letters are enough when no other id starts with them"),
             F("--engine", choices=build.WRITERS, default="claude", help="who writes it: Claude through Treg (the default), or a coding agent on this machine"),
-            F("--print", action="store_true", help="print what the writer would be asked and ask nothing"),
+            F("--email", action="store_true", help="for a \"Correct what AI says\" action: write the emails to the pages AI cites, in place of the page"),
+            F("--print", action="store_true", help="print what the writer would be asked and ask nothing; for an email, print it and write no file"),
             F("--yes", action="store_true", help="do not ask before the call")]),
         ("check", "the draft check: compare a draft with its brief and list what is missing", [
             F("draft", help="a Markdown or HTML file, or the URL of the live page"),
@@ -1939,8 +1941,8 @@ def _cmd_draft(ctx):
         b = build.load_brief(root, conn, cfg, args.id)
     except KeyError:
         raise SystemExit(f"No action {args.id}. See `marmalade plan`.")
-    if "needs" not in b:
-        raise SystemExit(f"Action {args.id} is not a page, so there is nothing to draft. `marmalade action {args.id}` shows what to do.")
+    if "needs" not in b or args.email:
+        return _draft_email(args, root, cfg, conn)
     b = dict(b, facts=cfg.facts_text().strip())          # the facts as they are now, not as they were when the brief was saved
     if args.print:
         print(build.request_text(build.draft_request(b, cfg, args.engine)))
@@ -1967,6 +1969,30 @@ def _cmd_draft(ctx):
     print(f"Wrote {path}" + (f" for ${cost:.2f}" if cost else "") + ". A first draft: read every sentence before it goes live, "
           "and fill each [ADD: ...] note from your own facts.")
     print(build.check_text(build.check(text, b, cfg), b))
+    return 0
+
+
+def _draft_email(args, root, cfg, conn):
+    """`marmalade draft` on a "Get listed" or "Correct what AI says" action: the email to send, written from the stored
+    answers and the page itself. No model is asked, so it is free, and nothing is sent."""
+    from . import letters
+    action = config.rows(conn, "select * from actions where id = ?", (args.id,))[0]
+    made = letters.drafts(conn, cfg, action)
+    if not made and action["kind"] == "listing":
+        raise SystemExit(f"No email to draft for {args.id}: the page already names {cfg.brand.name}, or the action has no page. `marmalade action {args.id}` shows it.")
+    if not made and args.email:
+        raise SystemExit(f"No email to draft for {args.id}: emails are for \"Get listed\" actions, and for \"Correct what AI says\" actions "
+                         "whose answers cite a page that is not yours or a competitor's.")
+    if not made:
+        raise SystemExit(f"Action {args.id} is not a page, so there is nothing to draft. `marmalade action {args.id}` shows what to do.")
+    text = "\n\n---\n\n".join(letters.text(d) for d in made)
+    if args.print:
+        print(text)
+        return 0
+    path = build.save_draft(root, f"{args.id}-email", text + "\n")
+    print(f"Wrote {path}: {'the email' if len(made) == 1 else f'{len(made)} emails, one for each page'} to send. It is free, written from your "
+          "stored answers and the page itself with no model call. Nothing was sent: read every line, check who it goes to, and send it yourself.\n")
+    print(text)
     return 0
 
 
@@ -2534,7 +2560,7 @@ SPENDS = {
     "scan": "always, up to max_cost in marmalade.toml; --dry-run prices it",
     "run": "always: it runs a scan, up to max_cost",
     "volume": "always; --dry-run prices it",
-    "draft": "always, about 3 cents through Treg; free with --engine on a coding agent",
+    "draft": "for a page, about 3 cents through Treg, or free with --engine on a coding agent; the email for a listing or a correction is free",
     "init": "with --site and without --no-draft: drafting, under a cent",
     "start": "only after the person types yes at a terminal; never with --no-input",
     "schedule": "the timer it sets up starts paid runs",
