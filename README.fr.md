@@ -47,7 +47,7 @@ Environ 15 minutes plus tard, pour $0, votre agent revient avec :
 
 | | |
 | - | - |
-| **Un score de préparation à l'IA, avec les correctifs** | 20 vérifications pour savoir si les robots d'IA peuvent atteindre et lire votre site, un score sur 100 et un brouillon de chaque correctif qu'il sait rédiger, avec une liste de contrôle qui se termine par une seule pull request |
+| **Un score de préparation à l'IA, avec les correctifs** | Jusqu'à 19 vérifications pour savoir si les robots d'IA peuvent atteindre et lire votre site, un score sur 100 et un brouillon de chaque correctif qu'il sait rédiger, avec une liste de contrôle qui se termine par une seule pull request |
 | **Une vérification d'identité** | Savoir si votre page d'accueil indique à un moteur quelle entreprise vous êtes, avec les sites qui portent le même nom que vous et le JSON-LD à coller |
 | **Un brouillon de llms.txt** | L'index simple de vos pages clés que les agents lisent en premier, rédigé à partir de votre sitemap |
 | **Des copies Markdown** | Une copie Markdown de chaque page, le texte que les robots d'IA lisent le plus facilement |
@@ -100,7 +100,7 @@ désinstallez avec `pipx uninstall marmalade-ai`. Les notes pour Windows sont da
 [Le dépôt modèle](https://github.com/AlexjComeau/marmalade-template) exécute Marmalade chaque semaine sur les machines de GitHub, qui se configure
 depuis votre navigateur, et [le dépôt modèle pour agences](https://github.com/AlexjComeau/marmalade-agency-template) fait de même pour chaque client.
 
-1. **Notez votre site, gratuitement.** `marmalade audit yoursite.com` effectue jusqu'à 20 vérifications pour savoir si les
+1. **Notez votre site, gratuitement.** `marmalade audit yoursite.com` effectue jusqu'à 19 vérifications pour savoir si les
    robots d'IA peuvent lire votre site et donne un score sur 100. Ajoutez `--kit fixes` et la commande écrit dans un
    seul dossier un brouillon de chaque correctif qu'elle sait produire, avec une liste de contrôle qui se termine par
    une seule pull request ([l'audit](docs/audit.md)). Aucune clé ni aucun projet n'est nécessaire. `marmalade gate`
