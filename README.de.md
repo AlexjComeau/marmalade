@@ -22,6 +22,7 @@
 
 <p align="center">
   <a href="https://alexjcomeau.github.io/marmalade/">Demo-Report</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://alexjcomeau.github.io/marmalade/guides/">Anleitungen</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/README.md">Doku</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="docs/compare.md">Vergleich</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="CHANGELOG.md">Changelog</a>&nbsp;&nbsp;·&nbsp;&nbsp;
@@ -32,54 +33,63 @@ https://github.com/user-attachments/assets/89be7be2-8307-465d-964a-f535dbd8c31f
 
 ## Hör auf, Hunderte von Dollar für AEO / GEO zu zahlen.
 
-**Marmalade stellt ChatGPT, Gemini, Perplexity und vier weiteren KI-Engines die Fragen, die deine Käufer
-stellen, und zeigt dir, welche Marken sie empfehlen.** Dann bekommst du einen nach Priorität geordneten Plan
-mit Seiten, die du schreiben oder korrigieren solltest, damit sie auch dich nennen. Starte ohne Key über den
-Coding-Agenten, den du schon hast, Claude Code, Codex oder Gemini CLI, und füge einen Key hinzu, wenn du die
-Antworten der Apps selbst willst.
+**Marmalade ist ein kostenloser Open-Source-Tracker für KI-Sichtbarkeit: Er stellt ChatGPT, Gemini, Perplexity
+und vier weiteren KI-Engines die Fragen, die deine Käufer stellen, zeigt dir, welche Marken sie empfehlen, und
+ordnet nach Priorität, was du schreiben oder korrigieren solltest, damit sie auch dich nennen.**
 
-So richtest du es in Claude Code ein, von Anfang bis Ende (1:37):
-
-https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
-
-Für AEO (Answer Engine Optimization) ist es eine Open-Source-Alternative zu Profound, Peec AI und Jam. Es läuft auf deinem Rechner und speichert
-jede Antwort. Ein erster Blick über deinen Coding-Agenten kostet nichts über den Plan hinaus, den du schon hast.
-Um die Apps zu tracken, die Käufer nutzen, bezahlst du nur die API-Aufrufe: etwa **$4.80 im Monat** für
-50 Fragen auf sechs Engines, jede Woche. Der Einstiegsplan von Jam listet dasselbe Tracking für $144 im Monat
-([alle Pläne im Vergleich](docs/compare.md)).
-
-Mit einem Treg- oder OpenRouter-Key bewertet [Jev](docs/judging.md), ein Entscheidungsmodell von TypeSafe, jede
-Antwort, für etwa $0.0001 pro Antwort. Jev entscheidet, welche Marken eine Antwort wirklich meint, damit ein gewöhnliches Wort oder eine
-andere Firma mit deinem Namen nicht als deine Nennung zählt. Es bewertet auch, wie die Antwort jede Marke
-darstellt, welche sie empfiehlt und ob sie deine Fakten richtig wiedergibt. Jev gibt Labels und
-Wahrscheinlichkeiten zurück, nie einen eigenen Text.
-
-<p align="center">
-  <img src="docs/demo.gif" width="800" alt="Ein Befehl baut ein Beispielprojekt, dann öffnet sich der Report: Scores, eine Trendlinie und ein Leaderboard">
-</p>
-
-Sieh es dir an, bevor du es installierst: [der Demo-Report](https://alexjcomeau.github.io/marmalade/) oder
-[ein echter Report zu PostHog](https://alexjcomeau.github.io/marmalade/posthog/) ([seine Dateien](examples/live-report/)),
-der 118 Antworten von fünf Engines enthält und 20 Cent gekostet hat. Dazu gibt es Karten, die zeigen,
-[wen die KI nennt](examples/who-gets-named/), bei Produktanalyse, CRMs und E-Mail-Marketing.
-
-## Loslegen
-
-**Gib es deinem Agenten.** Füge eine Zeile in Claude Code, Codex, Cursor oder einen anderen Coding-Agenten ein:
+**Überlass es deinem Agenten.** Füge eine Zeile in Claude Code, Codex, Cursor oder einen anderen Coding-Agenten ein:
 
 ```text
 Set up Marmalade for mysite.com from github.com/AlexjComeau/marmalade
 ```
 
-Du führst eine Agentur, die Arbeit für die KI-Suche verkauft?
+Nach etwa 15 Minuten liefert dir dein Agent für $0:
+
+| | |
+| - | - |
+| **Einen Score für die KI-Tauglichkeit samt Korrekturen** | 20 Prüfungen, ob KI-Bots deine Website erreichen und lesen können, ein Score von 0 bis 100 und ein Entwurf für jede Korrektur, die sich automatisch schreiben lässt, mit einer Checkliste, die in einem einzigen Pull Request endet |
+| **Einen Identitätscheck** | Ob deine Startseite einer Engine sagt, welche Firma du bist, welche Websites deinen Namen teilen, und das JSON-LD zum Einfügen |
+| **Einen Entwurf für llms.txt** | Den schlichten Index deiner wichtigsten Seiten, den Agenten zuerst lesen, entworfen aus deiner Sitemap |
+| **Markdown-Zwillinge** | Eine Markdown-Kopie jeder Seite, in der Form, die KI-Bots am leichtesten lesen |
+| **Eine erste Stichprobe** | Zehn Fragen deiner Käufer, gestellt über den Coding-Agenten, den du schon hast, und ein Report darüber, wer genannt wird |
+| **Den Plan** | Was du zuerst schreiben oder korrigieren solltest, geordnet danach, wie viele Antworten jede Aktion betrifft |
+
+Kein Konto, keine Karte und kein Key. Für die erste Stichprobe muss Claude Code, Codex oder Gemini CLI auf deinem
+Rechner angemeldet sein. Sie läuft über den Tarif, den du dort hast, deshalb fragt dein Agent, bevor er loslegt.
+Die Antworten kommen aus dem eigenen Modell des Agenten und können von dem abweichen, was die ChatGPT-App zeigt;
+der Report kennzeichnet sie entsprechend. Eine Website, die ohne JavaScript keinen Text zeigt, bekommt zuerst diese
+Korrektur und danach ihre Markdown-Zwillinge. Wenn du die Antworten der Apps selbst willst, füge einen Key hinzu.
+In [AGENTS.md](AGENTS.md) steht das Runbook, dem dein Agent Schritt für Schritt folgt.
+
+Du führst eine Agentur, die Leistungen rund um die KI-Suche verkauft? Dann füge stattdessen diese Zeile ein, und dein
+Agent richtet den [Agency Mode](#agency-mode) mit deinen ersten Kunden ein:
 
 ```text
 Set up Marmalade Agency Mode for my agency from github.com/AlexjComeau/marmalade
 ```
 
-Dein Agent installiert Marmalade, stellt dir ein paar Fragen und öffnet deinen Report, oder für eine Agentur HQ mit deinen ersten Kunden. Kein Konto, keine Karte und kein Schlüssel für den Anfang. In [AGENTS.md](AGENTS.md) stehen die Schritte, denen er folgt.
+So richtest du es in Claude Code ein, von Anfang bis Ende (1:37):
 
-Kein Terminal? [Die Vorlage](https://github.com/AlexjComeau/marmalade-template) führt Marmalade jede Woche auf den Rechnern von GitHub aus, eingerichtet im Browser.
+https://github.com/user-attachments/assets/80189378-9026-47c6-b2e4-c12914fc2c3f
+
+Für AEO (Answer Engine Optimization) ist Marmalade eine Open-Source-Alternative zu Profound, Peec AI und Jam. Es läuft
+auf deinem Rechner und speichert jede Antwort. Um die Apps zu verfolgen, die Käufer nutzen, bezahlst du nur die
+API-Aufrufe: etwa **$4.80 im Monat** für
+50 Fragen auf sechs Engines, jede Woche. Jam führt dasselbe Tracking im Einstiegstarif mit $144 im Monat auf
+([alle Tarife im Vergleich](docs/compare.md)).
+
+<p align="center">
+  <img src="docs/demo.gif" width="800" alt="Ein Befehl baut ein Beispielprojekt, dann öffnet sich der Report: Scores, eine Trendlinie und eine Rangliste">
+</p>
+
+Sieh es dir an, bevor du es installierst: [der Demo-Report](https://alexjcomeau.github.io/marmalade/) oder
+[ein echter Report zu PostHog](https://alexjcomeau.github.io/marmalade/posthog/) ([seine Dateien](examples/live-report/)),
+der 118 Antworten von fünf Engines enthält und 20 Cent gekostet hat. Außerdem zeigen Karten,
+[wen die KI nennt](examples/who-gets-named/), wenn es um Produktanalyse, CRMs und E-Mail-Marketing geht.
+
+## Loslegen
+
+Wenn du es selbst ausführen willst, installiere es im Terminal:
 
 ```bash
 pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
@@ -87,33 +97,42 @@ pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 
 Neu bei pipx? [Installiere es zuerst](https://pipx.pypa.io). Mit uv stattdessen: `uv tool install marmalade-ai`. Aktualisieren kannst du später mit
 `pipx upgrade marmalade-ai`, entfernen mit `pipx uninstall marmalade-ai`. Hinweise zu Windows stehen in den
-[FAQ](docs/faq.md).
+[FAQ](docs/faq.md). Kein Terminal?
+[Die Vorlage](https://github.com/AlexjComeau/marmalade-template) führt Marmalade jede Woche auf den Rechnern von
+GitHub aus, eingerichtet im Browser, und [die Agentur-Vorlage](https://github.com/AlexjComeau/marmalade-agency-template)
+macht dasselbe für jeden Kunden.
 
-1. **Prüfe deine Website kostenlos.** `marmalade audit yoursite.com` prüft, ob KI-Bots deine Website lesen
-   können. Es braucht keinen Key und kein Projekt.
+1. **Bewerte deine Website kostenlos.** `marmalade audit yoursite.com` prüft mit 20 Checks, ob KI-Bots deine Website
+   lesen können, und vergibt einen Score von 0 bis 100. Mit `--kit fixes` schreibt der Befehl zusätzlich für jede
+   Korrektur, die er selbst erstellen kann, einen Entwurf in einen Ordner, samt einer Checkliste, die in einem
+   einzigen Pull Request endet ([das Audit](docs/audit.md)). Es braucht keinen Key und kein Projekt. `marmalade gate`
+   führt dieselbe Prüfung bei jedem Pull Request aus und lässt die durchfallen, die es schlechter machen
+   ([das Gate](docs/gate.md)).
 2. **Wähle, wie Marmalade fragt.** Es gibt kein Marmalade-Konto, und du kannst alle drei in einem Projekt
    mischen.
 
    | | Wer antwortet | Was es kostet |
    | - | - | - |
-   | **Dein Coding-Agent**: Claude Code, Codex oder Gemini CLI | das eigene Modell des Agenten, aus seinem Wissen | nichts über deinen Plan hinaus, kein Key |
-   | **Ein [Treg](https://treg.to)-Key** | die Apps, die Käufer nutzen: ChatGPT, Gemini, Perplexity, Google AI Mode und AI Overviews, Copilot, Claude | pro Antwort, die meisten unter einem Cent |
+   | **Dein Coding-Agent**: Claude Code, Codex oder Gemini CLI | das eigene Modell des Agenten, aus seinem Wissen | nichts über deinen Tarif hinaus, kein Key |
    | **Dein Router-Key**: OpenRouter oder dein eigener | jedes Modell per API | die Preise deines Routers |
+   | **Ein [Treg](https://treg.to)-Key** | die Apps, die Käufer nutzen: ChatGPT, Gemini, Perplexity, Google AI Mode und AI Overviews, Copilot, Claude | pro Antwort, die meisten unter einem Cent |
 
    Die Antworten eines Coding-Agenten sind nicht die der ChatGPT-App, deshalb führt der Report sie getrennt auf.
-   Nur ein Treg-Key erreicht die Apps selbst ([was jeder Weg misst](docs/own-key.md)).
-3. **Richte alles ein und wirf einen ersten Blick darauf.** `marmalade start yoursite.com` findet heraus, was du
+   Nur ein Treg-Key erreicht die Apps selbst ([was jeder Weg misst](docs/own-key.md)). Oder stell die Fragen selbst, kostenlos: `marmalade paste`
+   schreibt die Fragen dieser Woche in eine Datei, du stellst jede in ChatGPT, Gemini oder Google und fügst die
+   Antworten wieder ein, und `marmalade paste --import FILE` speichert sie wie die eines Scans.
+3. **Richte alles ein und mach eine erste Stichprobe.** `marmalade start yoursite.com` findet heraus, was du
    hast. Ist Claude Code, Codex oder Gemini CLI angemeldet und kein Key vorhanden, bietet es an, den Agenten zu
-   nutzen (`--engine claude_code`, `codex` oder `gemini_cli` wählt ihn selbst); mit einem Treg-Key fragt es danach, die Eingabe bleibt verdeckt, und speichert ihn in der
+   nutzen (`--engine claude_code`, `codex` oder `gemini_cli` wählt ihn ohne Nachfrage); nutzt du einen Treg-Key, fragt es danach (die Eingabe bleibt verdeckt) und speichert ihn in der
    `.env`-Datei des Projekts. Nachdem du zugestimmt hast, entwirft es aus deiner Startseite deine Wettbewerber
-   und etwa 25 Fragen. Dann bietet es einen ersten Blick an: 10 Fragen an deinen Agenten, oder mit einem Key an
+   und etwa 25 Fragen. Dann bietet es eine erste Stichprobe an: 10 Fragen an deinen Agenten, oder mit einem Key an
    ChatGPT, Google AI Overviews und Perplexity, für etwa 5 Cent. Vor jedem Schritt, der Geld kostet, fragt es
    nach, und am Ende öffnet es deinen Report.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/no-key-dark.svg">
-    <img src="docs/no-key-light.svg" width="1100" alt="marmalade start ohne Treg-Key und mit Claude Code auf dem Rechner: Es bietet Claude Code an, entwirft damit 5 Wettbewerber und 25 Fragen, stellt 10 Fragen über deinen eigenen Plan ohne Treg-Kosten und schreibt deinen Report. Codex und Gemini CLI funktionieren genauso.">
+    <img src="docs/no-key-light.svg" width="1100" alt="marmalade start ohne Treg-Key und mit Claude Code auf dem Rechner: Es bietet Claude Code an, entwirft damit 5 Wettbewerber und 25 Fragen, stellt 10 Fragen über deinen eigenen Tarif ohne Treg-Kosten und schreibt deinen Report. Codex und Gemini CLI funktionieren genauso.">
   </picture>
 </p>
 
@@ -127,8 +146,8 @@ Neu bei pipx? [Installiere es zuerst](https://pipx.pypa.io). Mit uv stattdessen:
    marmalade run       # every question on every engine, then the plan and the report
    ```
 
-   `marmalade run` nennt zuerst seinen Preis und hält bei `max_cost` aus marmalade.toml an. `marmalade schedule` legt es auf
-   einen Timer: eine Cron-Zeile, einen macOS-launchd-Job, eine geplante Windows-Aufgabe oder einen
+   `marmalade run` nennt zuerst seinen Preis und hält bei `max_cost` aus marmalade.toml an. `marmalade schedule` richtet dafür
+   einen Zeitplan ein: eine Cron-Zeile, einen macOS-launchd-Job, eine geplante Windows-Aufgabe oder einen
    [GitHub-Actions-Workflow](examples/scheduled-scan/marmalade.yml), der läuft, während dein Rechner aus ist.
    Trage einen Webhook für Slack, Discord oder Teams in `.env` ein, und jeder Lauf postet die wichtigsten Kennzahlen dorthin
    ([zwei Minuten Einrichtung](docs/slack.md)).
@@ -142,8 +161,8 @@ Neu bei pipx? [Installiere es zuerst](https://pipx.pypa.io). Mit uv stattdessen:
 
 Noch kein Key? `marmalade demo --open` baut ein erfundenes Projekt und öffnet seinen Report. In einem Projekt
 zeigt dir ein einfaches `marmalade`, wo du stehst und was du als Nächstes ausführen sollst.
-[Deine ersten zehn Minuten](docs/quickstart.md) führt dich durch jeden Schritt, auch dazu, wie du jeden
-davon von Hand machst. Die Begriffe des Produkts, etwa erster Blick, Plan und Briefing, sind im
+Unter [Deine ersten zehn Minuten](docs/quickstart.md) findest du je einen kurzen Weg für ein Software-Unternehmen,
+ein lokales Geschäft, eine Agentur und ein Open-Source-Projekt. Die Begriffe des Produkts, etwa erste Stichprobe, Plan und Briefing, sind im
 [Glossar](docs/glossary.md) erklärt.
 
 ## So funktioniert es
@@ -156,15 +175,20 @@ davon von Hand machst. Die Begriffe des Produkts, etwa erster Blick, Plan und Br
 </p>
 
 Marmalade stellt jede Frage auf dem Weg, den du gewählt hast, und speichert die vollständige Antwort auf
-deinem Rechner. Alles andere, von den Scores bis zum Plan, wird aus diesen gespeicherten Antworten abgeleitet,
-und der Report nennt zu jeder Antwort, wie sie gestellt wurde: App, API oder Coding-Agent. Mit einem Treg- oder
-OpenRouter-Key bewertet Jev jede Antwort einmal, und die Version des Modells wird zusammen mit der Bewertung
-gespeichert ([was Jev fragt, Wort für Wort](docs/judging.md)).
+deinem Rechner. Alles andere, von den Scores bis zum Plan, wird aus diesen gespeicherten Antworten berechnet,
+und der Report zeigt zu jeder Antwort, auf welchem Weg sie abgefragt wurde: App, API oder Coding-Agent.
+
+Mit einem Treg- oder OpenRouter-Key wird jede Antwort einmal von [Jev](docs/judging.md) bewertet, einem
+Entscheidungsmodell von TypeSafe, für etwa $0.0001 pro Antwort. Jev entscheidet, welche Marken eine Antwort
+wirklich meint, damit ein gewöhnliches Wort oder eine andere Firma mit deinem Namen nicht als deine Nennung
+zählt. Es bewertet auch, wie die Antwort jede Marke darstellt, welche sie empfiehlt und ob sie deine Fakten
+richtig wiedergibt. Jev gibt Labels und Wahrscheinlichkeiten zurück, nie einen eigenen Text, und die Version
+des Modells wird zusammen mit der Bewertung gespeichert ([was Jev gefragt wird, Wort für Wort](docs/judging.md)).
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/questions-dark.svg">
-    <img src="docs/questions-light.svg" width="1100" alt="marmalade start liest deine Website in einem Aufruf für unter einen Cent und entwirft 5 Themen mit je 5 Formulierungen. Ein Thema, agency crm, aufgeklappt: eine Formulierung mit deiner Nische, ein konkreter Fall, eine „best“-Formulierung, eine im Chat-Stil und eine Anleitungsfrage. Keine Frage nennt dich oder einen Konkurrenten.">
+    <img src="docs/questions-light.svg" width="1100" alt="marmalade start liest deine Website in einem Aufruf für unter einen Cent und entwirft 5 Themen mit je 5 Formulierungen. Ein Thema, agency crm, aufgeklappt: eine Formulierung mit deiner Nische, ein konkreter Fall, eine „best“-Formulierung, eine im Chat-Stil und eine Anleitungsfrage. Keine Frage nennt dich oder einen Wettbewerber.">
   </picture>
 </p>
 
@@ -173,7 +197,7 @@ gespeichert ([was Jev fragt, Wort für Wort](docs/judging.md)).
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/report-dark.png">
-    <img src="docs/report-light.png" width="900" alt="Der Marmalade-Report mit Demodaten: eine Zusammenfassung in einem Satz, die ersten drei Aktionen, Sichtbarkeit, Zitieranteil, durchschnittliche Position, eine Trendlinie und ein Leaderboard">
+    <img src="docs/report-light.png" width="900" alt="Der Marmalade-Report mit Demodaten: eine Zusammenfassung in einem Satz, die ersten drei Aktionen, Sichtbarkeit, Zitieranteil, durchschnittliche Position, eine Trendlinie und eine Rangliste">
   </picture>
 </p>
 
@@ -183,11 +207,11 @@ gespeichert ([was Jev fragt, Wort für Wort](docs/judging.md)).
 | - | - |
 | Sichtbarkeit | Der Anteil der Antworten, die dich nennen |
 | Zitieranteil | Der Anteil der Antworten, die auf deine Website verlinken |
-| Durchschnittliche Position | Wo du unter den getrackten Marken stehst, wenn du genannt wirst |
+| Durchschnittliche Position | Wo du unter den verfolgten Marken stehst, wenn du genannt wirst |
 
-Eine Sichtbarkeit von 40% heißt: 40 von 100 gezählten Antworten haben dich genannt. Antworten schwanken von
-Scan zu Scan, deshalb hat jede Zahl eine Schwankungsbreite, und eine Veränderung, die kleiner ist als diese
-Breite, ist als „innerhalb des Rauschens“ gekennzeichnet. Fragen, die dich oder einen Wettbewerber schon
+Eine Sichtbarkeit von 40 % heißt: 40 von 100 gezählten Antworten haben dich genannt. Antworten schwanken von
+Scan zu Scan, deshalb hat jede Zahl ein Rauschband, und eine Veränderung, die kleiner ist als dieses
+Band, wird als „innerhalb des Rauschens“ markiert. Fragen, die dich oder einen Wettbewerber schon
 nennen, werden gestellt, aber nicht in die Scores gerechnet, damit die Zahlen aus Fragen stammen, bei denen
 jede Marke gewinnen könnte. Jede Kennzahl wird aus Antworten wie dieser berechnet
 ([wie, im Detail](docs/scoring.md)):
@@ -208,41 +232,43 @@ jede Marke gewinnen könnte. Jede Kennzahl wird aus Antworten wie dieser berechn
 
 ### Wer genannt wird, und wie
 
-- **Ein Leaderboard** gegen die Wettbewerber, die du auswählst, mit dem Share of Voice jeder Marke, einer
+- **Eine Rangliste** im Vergleich mit den Wettbewerbern, die du auswählst, mit dem Share of Voice jeder Marke, einer
   Trendlinie und Aufschlüsselungen nach Engine, Thema, Frage, Käuferphase, Fragesteller und Zielgruppe.
 - **Eine Wettbewerbskarte ab dem ersten Report.** Sie zeigt, wen die Antworten in jedem Thema nennen,
-  auch Namen, die du noch nicht trackst. `marmalade discover` listet diese Namen auf, und
-  `marmalade add-competitor` trackt einen davon, indem es die Antworten, die du schon hast, noch einmal liest.
+  auch Namen, die du noch nicht verfolgst. `marmalade discover` listet diese Namen auf, und
+  `marmalade add-competitor` nimmt einen davon in die Verfolgung auf, indem es die Antworten, die du schon hast, noch einmal liest.
   Es wird also nichts erneut gefragt.
 - **Wie die KI dich beschreibt.** Der neueste Satz, den jede Engine über dich geschrieben hat,
-  nebeneinander, mit dem Ton jeder Nennung. Antworten, die dich nennen, werden gegen deine `facts.md`
-  geprüft, und ein falscher Preis, ein falscher Plan oder die Beschreibung eines anderen Produkts wird
+  nebeneinander, mit dem Ton jeder Nennung. Antworten, die dich nennen, werden mit deiner `facts.md`
+  abgeglichen, und ein falscher Preis, ein falscher Tarif oder die Beschreibung eines anderen Produkts wird
   markiert.
 - **Deine Nische und der Rest.** Setze `niche` (oder lass Marmalade sie in deinen Fragen erkennen), und der
   Report teilt deine Zahlen auf in die Fragen, die sie nennen, und den Rest.
 - **Die Antworten selbst.** Öffne eine beliebige Frage im Report, um zu lesen, was jede Engine gesagt hat,
-  wobei jede getrackte Marke markiert ist, dazu die zitierten Seiten, nach Art gruppiert: deine Website,
+  wobei jede verfolgte Marke markiert ist, dazu die zitierten Seiten, nach Art gruppiert: deine Website,
   Websites von Wettbewerbern, Bewertungsseiten, Community und Doku.
 
 ### Was du beheben solltest
 
-`marmalade analyse` macht aus den Antworten den Plan: nach Priorität geordnete Aktionen in fünf Arten.
+`marmalade analyse` macht aus den Antworten den Plan: nach Priorität geordnete Aktionen in fünf Kategorien.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/plan-dark.svg">
-    <img src="docs/plan-light.svg" width="1100" alt="Fünf Dinge, die die Antworten zeigen können, führen je zu einer Art von Aktion (Seite schreiben, Seite korrigieren, Website-Setup, Eintragen lassen, In eine Diskussion einsteigen). Der Plan ordnet sie nach dem Anteil der Antworten, die sie betreffen; abgewiesene KI-Bots kommen zuerst.">
+    <img src="docs/plan-light.svg" width="1100" alt="Fünf Dinge, die die Antworten zeigen können, führen je zu einer Art von Aktion (Eine Seite schreiben, Eine Seite korrigieren, Website-Einrichtung, Gelistet werden, In einer Diskussion mitreden). Der Plan ordnet sie nach dem Anteil der Antworten, die sie betreffen; abgewiesene KI-Bots kommen zuerst.">
   </picture>
 </p>
 
 Jede Aktion nennt, wie viele Antworten dahinterstehen, und kommt mit Anweisungen, die du an deinen eigenen
 KI-Agenten übergeben kannst. `marmalade next` sagt, was sich jetzt lohnt. `marmalade brief ID` schreibt ein
-Seiten-Briefing aus den Antworten und den Seiten, die die Engines zitieren: wer an deiner Stelle genannt
-wird, was diese Seiten haben und deine nicht, eine Gliederung und die Fakten, die du verwenden darfst. Dein
-Agent oder ein Autor schreibt den Entwurf der Seite, oder `marmalade draft ID` schreibt einen ersten Entwurf aus
-dem Briefing und deinen Fakten, über Treg oder über einen Coding-Agenten auf deinem Rechner. Die Entwurfsprüfung,
-`marmalade check draft.md --for ID`, hält jeden Entwurf gegen das Briefing und listet jede Zahl auf, die nicht in
-deiner Fakten-Datei steht.
+Seiten-Briefing aus den Antworten und den Seiten, die die Engines zitieren: wer an deiner Stelle genannt wird, was
+diese Seiten haben und deine nicht, eine Gliederung und die Fakten, die du verwenden darfst. Dein Agent oder ein
+Autor schreibt den Entwurf der Seite, oder `marmalade draft ID` schreibt einen ersten Entwurf aus dem Briefing und
+deinen Fakten, über Treg oder über einen Coding-Agenten auf deinem Rechner. Bei einer Aktion, die eine Website
+bittet, dich aufzunehmen oder zu korrigieren, was sie über dich sagt, schreibt `marmalade draft ID` stattdessen die
+E-Mail, die du schicken kannst: kostenlos, und es wird nichts versendet. Die Entwurfsprüfung,
+`marmalade check draft.md --for ID`, gleicht jeden Entwurf mit dem Briefing ab und listet jede Zahl auf, die nicht
+in deiner Faktendatei steht.
 
 <p align="center">
   <picture>
@@ -253,7 +279,7 @@ deiner Fakten-Datei steht.
 
 `marmalade why ID` liest die Seiten, die die Engines zu einer Frage zitieren, und listet auf, wie sie sich
 von deinen unterscheiden, etwa durch eine Vergleichstabelle, ein FAQ, Preise, ein Datum oder strukturierte
-Daten. Es zeigt, was diese Seiten haben, nicht, warum eine Engine sie gewählt hat. Wenn die Seite live ist,
+Daten. Es zeigt, was diese Seiten haben; warum eine Engine sie gewählt hat, kann es nicht sagen. Wenn die Seite live ist,
 markiere sie mit `marmalade action ID --status shipped --url https://...`, scanne weiter, und
 `marmalade verify` sagt dir, ob sich die Antworten verändert haben oder ob die neue Seite zitiert wurde. Der
 ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
@@ -264,52 +290,117 @@ ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
   stehen ganz oben im Report, im Digest und in der Nachricht in Slack, Discord oder Teams. `marmalade changes` gibt aus, was sich
   seit dem letzten Scan verändert hat.
 - **Was die gespeicherten Antworten schon sagen.** Der Report zeigt auch, wie positiv die Erwähnungen jeder Marke im
-  Zeitverlauf sind, die Fragen, die du fast hast (deine Seite zitiert, aber nicht genannt, oder ein Wettbewerber nur
-  wenig öfter genannt als du), woher jede Engine ihre Antworten nach Art der Seite holt, die fremden Seiten, auf die
-  sich die Engines stützen, und neben wem sie dich dort nennen, sowie seit dem letzten Scan deine Seiten, die weniger
+  Zeitverlauf sind, die Fragen, die du fast hast (deine Website zitiert, du aber nicht genannt, oder ein Wettbewerber nur
+  wenig öfter genannt als du), woher jede Engine ihre Antworten holt (nach Art der Website), die fremden Seiten, auf die
+  sich die Engines stützen, und welche Marken die Antworten nennen, die diese Seiten zitieren, sowie seit dem letzten Scan deine Seiten, die weniger
   Antworten zitieren, und Seiten von Wettbewerbern, die zum ersten Mal zitiert werden. Alles aus den Antworten, die
   du schon hast, ohne eine neue Frage.
-- **Ein Entwurf für llms.txt.** `marmalade llms-txt deineseite.com` schreibt den einfachen Index deiner wichtigsten
+- **Ein Entwurf für llms.txt.** `marmalade llms-txt yoursite.com` schreibt den einfachen Index deiner wichtigsten
   Seiten, den KI-Agenten zuerst lesen, aus deiner Sitemap und dem Titel und der Beschreibung jeder Seite. Kostenlos,
   ohne Projekt, und ein Entwurf, den du vor dem Veröffentlichen liest.
+- **Wer du für eine Engine bist.** `marmalade identity yoursite.com` prüft, ob deine Startseite sagt, welche Firma
+  du bist: strukturierte Daten, Links zu deinen anderen Profilen, überall derselbe Name. Es listet Websites auf, die
+  deinen Namen teilen und die eine Engine mit dir verwechseln kann, und entwirft das JSON-LD zum Einfügen. Kostenlos,
+  ohne Projekt ([Details](docs/identity.md)).
+- **Markdown-Zwillinge.** `marmalade twins --from dist` legt neben jede Seite eine schlichte Markdown-Kopie
+  (`/pricing.md` für `/pricing`), in der Form, die KI-Bots und Agenten am leichtesten lesen. Es funktioniert auch mit
+  einer Live-Website, zeigt die Einrichtung für Netlify, Cloudflare, Vercel, Next.js, nginx oder GitHub Pages und
+  prüft, ob GPTBot die Kopien bekommt ([Details](docs/twins.md)).
+- **Eine robots.txt, die die Antwort-Bots hereinlässt.** `marmalade robots yoursite.com` entwirft deine robots.txt
+  mit der kleinsten Änderung, mit der die Bots, die Fragen beantworten, die Website lesen dürfen. Jede Regel, die du
+  für andere Crawler geschrieben hast, bleibt bestehen, und ob du die Bots blockierst, die nur Trainingsdaten sammeln,
+  entscheidest du. Kostenlos, ohne Projekt.
+- **Viele Websites auf einmal.** `marmalade audit --batch sites.txt --csv scores.csv` bewertet jede Website aus einer
+  Datei und schreibt für jede eine Zeile. `marmalade indexnow` meldet Bing und den Engines, die IndexNow lesen, dass
+  eine Seite neu ist oder sich geändert hat ([beides in der Anleitung zum Audit](docs/audit.md)).
+- **Was Bing und Google sagen.** `marmalade webmaster` liest die Exporte, die du aus dem AI-Performance-Bericht der
+  Bing Webmaster Tools und dem Bericht zu generativer KI in der Search Console herunterlädst: Zitate, die Suchen,
+  die die KI ausgeführt hat, KI-Impressionen. Jede Seite steht neben deinen verfolgten Antworten, und Suchanfragen
+  von Bing, die du nicht verfolgst, kommen mit dem Befehl, um sie hinzuzufügen ([so geht es](docs/webmaster.md)).
 - **Nachfrage.** `marmalade volume` schätzt für etwa einen Cent, wie oft Leute KI-Tools zu jedem Thema und
-  jeder getrackten Marke fragen. Gefragtere Themen rücken ihre Aktionen im Plan nach oben.
-- **KI-Bots auf deiner Website.** `marmalade traffic access.log` liest deine eigenen Server-Logs: welche
-  KI-Bots welche Seiten lesen, wo sie auf Fehler treffen und wie viele Leute von KI-Antworten kamen. Es
-  ist kostenlos und sendet nichts irgendwohin ([so kommst du an die Logs](docs/traffic.md)).
-- **Eine Karte zum Teilen.** `marmalade card` zeichnet aus deinen Antworten ein Bild „Wen die KI nennt“, mit
-  deiner Marke in Orange. Kostenlos.
+  jeder verfolgten Marke fragen. Gefragtere Themen rücken ihre Aktionen im Plan nach oben.
+- **KI-Bots auf deiner Website.** `marmalade traffic access.log` liest deine eigenen Server-Logs: welche KI-Bots
+  welche Seiten lesen, wo sie auf Fehler treffen und wie viele Leute von KI-Antworten kamen. Wenn du keine Logs zur
+  Hand hast, gib ihm die CSV-Datei mit den Quellen oder Referrern aus Google Analytics 4, Plausible, Fathom, Matomo
+  oder Simple Analytics. Es ist kostenlos und sendet nichts irgendwohin ([so kommst du an die
+  Logs](docs/traffic.md)).
+- **Belege, dass die Arbeit gewirkt hat.** `marmalade proof` listet jede Seite, die du veröffentlicht hast, mit der
+  Sichtbarkeit bei ihren Fragen vorher und seitdem, dazu ein Zitat aus den Antworten damals und heute. Der Report
+  zeigt das weit oben und stellt als Heatmap dar, wo die KI dich nennt, Frage für Frage und Engine für Engine.
+- **Rivalen und die Websites, auf denen sie gewinnen.** `marmalade rivals` zeigt, welche Fragen jeder Wettbewerber
+  beherrscht und mit welchen Seiten er sie gewinnt. `marmalade outreach` listet die fremden Websites auf, die die Antworten
+  zitieren, wie oft sie dich nennen, und das passende Vorgehen für jede.
+- **Karten zum Teilen.** `marmalade card` zeichnet aus deinen Antworten ein Bild „Wen die KI nennt“, mit deiner
+  Marke in Orange. `--wins` erzeugt eines für jede Frage, bei der dich eine Engine im neuesten Scan genannt hat und
+  im Scan davor nicht, und `--animate` ein Diagramm, in dem sich dein Anteil Scan für Scan bewegt (MP4 und GIF mit
+  Chrome und ffmpeg). Kostenlos.
 - **Ein Badge für deine README.** `marmalade badge` schreibt ein Badge, das sagt, in wie vielen KI-Antworten du
-  genannt wirst, und der geplante Scan hält es aktuell. Es ist kostenlos.
-- **Deine eigenen Coding-Agenten als Engines.** Füge `claude_code`, `codex` oder `gemini_cli` zu `engines` hinzu, und dieselben
-  Fragen gehen an diesen Agenten auf deinem Rechner, damit ein Entwickler-Tool sieht, ob Coding-Agenten es empfehlen. Jeder nutzt deinen eigenen Plan, nicht Treg.
-- **Dein eigener Router-Key als Engines.** Mit einem OpenRouter-Key oder jeder OpenAI-kompatiblen Adresse fügst du `api:` und
-  den Namen eines Modells zu `engines` hinzu, und die Fragen gehen über dein Konto an dieses Modell, ohne Treg-Key. Das sind
-  API-Antworten, die sich von dem unterscheiden, was die Apps zeigen, deshalb führt der Bericht sie getrennt auf. [So geht es](docs/own-key.md).
+  genannt wirst, und der geplante Scan hält es aktuell. `marmalade audit yoursite.com --badge` gibt eines mit
+  deinem Score für die KI-Tauglichkeit aus. Beides ist kostenlos.
+- **Coding-Agenten und Router-Modelle als Engines.** Füge `claude_code`, `codex` oder `gemini_cli` zu `engines` hinzu,
+  und dieselben Fragen gehen an diesen Agenten auf deinem Rechner, damit ein Entwickler-Tool sieht, ob Coding-Agenten
+  es empfehlen. Füge `api:` und den Namen eines Modells hinzu, und die Fragen gehen über deinen eigenen Router-Key an
+  dieses Modell. Der Report führt beides getrennt von den Antworten der Apps auf ([so geht es](docs/own-key.md)).
 - **Deine Daten als Dateien.** `marmalade export` schreibt die Kennzahlen, den Plan und jede gespeicherte
   Antwort als CSV, und `marmalade report --md` schreibt eine kurze Markdown-Fassung für einen Pull Request
   oder ein Wiki.
-- **Mehrere Kunden.** Agency Mode (`marmalade agency`) führt den ganzen Kundenstamm einer Agentur aus einem Ordner:
-  Kunden anlegen, eine Seite für jeden Interessenten, Reports mit Ihrer Marke und HQ, die Seite, die sagt, welche Kunden
-  Sie brauchen und warum ([die Anleitung, auf Englisch](docs/agencies.md)). Ohne ihn schreibt `marmalade overview` eine Seite für alle Kunden.
-- **Ein Report, den du eingrenzen kannst.** Die Fragen-Tabelle filtert sich selbst nach Thema, Persona und Engine,
+- **Mehrere Kunden.** Der [Agency Mode](#agency-mode) verwaltet einen ganzen Kundenstamm in einem Ordner. Ohne ihn liest
+  `marmalade overview` den Projektordner jedes Kunden und schreibt eine Seite über alle.
+- **Ein Report, den du eingrenzen kannst.** Die Fragentabelle filtert sich selbst nach Thema, Persona und Engine,
   und ein Suchfeld findet ein Wort in den Fragen und in den Antworten darunter.
-- **Der Report in deiner Sprache.** Seine Beschriftungen und Sätze gibt es auch auf Deutsch, Spanisch, Französisch,
+- **Der Report in deiner Sprache.** Seine Beschriftungen und Sätze gibt es auch auf Spanisch, Französisch, Deutsch,
   Portugiesisch, Japanisch und Chinesisch, nach `language` in marmalade.toml oder `[report] language`.
-- **Mehrere Länder in einem Projekt.** Gib einer Frage ihr eigenes `country` (und `language`), und sie wird als
-  Käufer dort gestellt; der Report trennt die Zahlen nach Land, und die Fragentabelle filtert danach. Dieselben
+- **Mehrere Länder in einem Projekt.** Gib einer Frage ihr eigenes `country` (und `language`), und sie wird so gestellt,
+  als käme sie von einem Käufer dort; der Report trennt die Zahlen nach Land, und die Fragentabelle filtert danach. Dieselben
   Worte in zwei Ländern sind zwei Fragen.
 - **Deine vorhandenen Fragen.** `marmalade add-prompt --from export.csv` importiert eine Liste aus einem
   anderen Tracker oder einer Tabelle. `marmalade suggest --from calls.txt` gibt Notizen aus Sales-Calls
   oder Support-Tickets an deinen Agenten, der daraus die Fragen deiner Käufer in ihren eigenen Worten zieht.
 
+## Agency Mode
+
+Biete deinen Kunden KI-Suche als Leistung an, alles aus einem Ordner. Füge die Agentur-Zeile vom Anfang dieser Seite
+in deinen Coding-Agenten ein oder führe selbst `marmalade agency setup` aus: Es fragt nach Namen, Kontakt, Farbe
+und Logo deiner Agentur und nach deinen ersten Kunden, legt sie an, bietet einen ersten Scan an und öffnet HQ.
+`marmalade agency init` richtet nur den Workspace ein; `agency add` legt jeden Kunden anhand seiner Startseite an
+(eine Website oder eine CSV mit deinem Kundenstamm); `agency pitch prospect.com` erstellt eine Momentaufnahme auf
+einer Seite für ein Verkaufsgespräch: wie oft die KI den Interessenten nennt, wen sie stattdessen nennt und die
+drei Arbeiten, die das ändern würden. `agency run` scannt jeden aktiven Kunden innerhalb der monatlichen und
+kundenbezogenen Ausgabengrenzen, die du setzt, und fragt, bevor es Geld ausgibt. Kundenreports tragen dein Logo,
+deine Farbe und deinen Kontakt und lassen sich als PDF drucken; mit `whitelabel = true` entfällt auch die Zeile
+„Made with Marmalade“. `agency schedule` führt jeden Montag alle Kunden innerhalb deiner Grenzen aus und postet
+die Zusammenfassung von HQ in dein Slack, Discord oder Teams. `agency monthly` schreibt für jeden Kunden den
+zweiseitigen Monatsreport, `agency portal` eine Seite je Kunde unter einem nicht gelisteten Link, `agency deck`
+macht aus einem Pitch sechs Folien, und `agency prospects "dentist" --city Austin` listet die Unternehmen auf, die
+die KI in einer Kategorie auslässt: deine Leads.
+Kein Terminal? [Die
+Agentur-Vorlage](https://github.com/AlexjComeau/marmalade-agency-template) führt alles auf den Rechnern von
+GitHub aus, eingerichtet im Browser.
+
+`agency hq` schreibt HQ, das Dashboard der Agentur für den Montagmorgen: Sichtbarkeit im Zeitverlauf über alle
+Kunden, jeden Kunden gegen seinen stärksten Rivalen, die Kunden, die dich brauchen, die dringenden zuerst, samt der
+Regel, die jeden dorthin gebracht hat (ein echter Rückgang, ein falscher Fakt, ein veralteter Scan, nichts
+veröffentlicht, eine anstehende Verlängerung ohne Anstieg), Abdeckung auf jeder Engine, Verlängerungen, Budget und
+das Portfolio mit seinen Trends, dazu das Arbeitsboard: die Arbeit jedes Kunden nach Phase, mit der Auslastung
+jeder verantwortlichen Person. `marmalade agency demo --open` baut kostenlos eine erfundene Agentur mit 8 Kunden.
+[Die Anleitung](docs/agencies.md).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/agency-hq-dark.png">
+    <img src="docs/agency-hq-light.png" width="900" alt="HQ für eine Demo-Agentur: Kennzahlen, Sichtbarkeit im Zeitverlauf für jeden Kunden, jeder Kunde gegen seinen stärksten Rivalen und die Kunden, die Aufmerksamkeit brauchen">
+  </picture>
+</p>
+
 ## Aus deinem Agenten nutzen
 
-`marmalade init` verbindet deine KI-Agenten, während es ein Projekt einrichtet. Es schreibt die
+`marmalade init` bindet deine KI-Agenten an, während es ein Projekt einrichtet. Es schreibt die
 MCP-Einstellungen, die Claude Code, Cursor und VS Code beim Öffnen des Ordners lesen (MCP ist der
-Standardweg, wie ein Agent ein Tool aufruft), und eine `AGENTS.md`, die jedem Agenten sagt, welche Befehle
+Standard, über den ein Agent Tools aufruft), und eine `AGENTS.md`, die jedem Agenten sagt, welche Befehle
 Geld kosten. `marmalade connect` macht dasselbe für ein bestehendes Projekt, und jeder Befehl, den ein Agent
-braucht, gibt mit `--json` JSON aus. Für einen anderen MCP-Client fügst du den Server selbst hinzu:
+braucht, gibt mit `--json` JSON aus. Der Server bietet außerdem die
+Abläufe des Plugins als MCP-Prompts und den Report, den Plan und die Fakten als Ressourcen an, und
+`marmalade schema` beschreibt jeden Befehl für einen Agenten in einem einzigen JSON-Dokument. Für einen anderen MCP-Client fügst du den Server selbst hinzu:
 
 ```bash
 claude mcp add marmalade -- marmalade -C /path/to/project mcp
@@ -317,15 +408,16 @@ claude mcp add marmalade -- marmalade -C /path/to/project mcp
 
 Der Server ist in der offiziellen [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.AlexjComeau/marmalade) als `io.github.AlexjComeau/marmalade` eingetragen, und auf [Glama](https://glama.ai/mcp/servers/AlexjComeau/marmalade).
 
-Das Plugin bringt dieselben Tools mit und dazu vier Befehle: `/marmalade:setup`, `/marmalade:report`,
-`/marmalade:next-action` und `/marmalade:build-page`. Jedes braucht vorher eine installierte Marmalade.
+Das Plugin bringt dieselben Tools mit und dazu sieben Befehle: `/marmalade:setup`, `/marmalade:site-check` (die
+kostenlosen Prüfungen deiner Website), `/marmalade:report`, `/marmalade:next-action`, `/marmalade:build-page` und
+für Agenturen `/marmalade:monday` und `/marmalade:pitch`. Für jeden muss Marmalade vorher installiert sein.
 
 | Agent | Installation |
 | - | - |
 | Claude Code | `/plugin marketplace add AlexjComeau/marmalade`, dann `/plugin install marmalade@marmalade` |
 | Codex | `codex plugin marketplace add AlexjComeau/marmalade`, dann Marmalade über `/plugins` installieren |
 | Cursor | Kopiere den Ordner [plugin](plugin/) nach `~/.cursor/plugins/local/marmalade` und führe dann Developer: Reload Window aus. Der Button unten fügt nur den MCP-Server hinzu. |
-| Andere Agenten | `npx skills add AlexjComeau/marmalade` installiert die vier Skills unten (es braucht Node.js 22.20 oder neuer) |
+| Andere Agenten | `npx skills add AlexjComeau/marmalade` installiert die sieben Skills unten (es braucht Node.js 22.20 oder neuer) |
 
 <a href="https://cursor.com/install-mcp?name=marmalade&amp;config=eyJjb21tYW5kIjoibWFybWFsYWRlIiwiYXJncyI6WyJtY3AiXX0="><img src="https://cursor.com/deeplink/mcp-install-dark.svg" alt="Marmalades MCP-Server zu Cursor hinzufügen" height="32"></a>
 
@@ -333,8 +425,11 @@ Das Plugin bringt dieselben Tools mit und dazu vier Befehle: `/marmalade:setup`,
 
 | Skill | Was dein Agent damit kann |
 | - | - |
-| [ai-visibility-tracking](plugin/skills/ai-visibility-tracking/SKILL.md) | Tracking einrichten, einen ersten Scan bepreisen, ihn mit deinem Ja ausführen, den Report lesen |
+| [ai-visibility-tracking](plugin/skills/ai-visibility-tracking/SKILL.md) | Tracking einrichten, den Preis eines ersten Scans ermitteln, ihn mit deinem Ja ausführen, den Report lesen |
 | [ai-crawler-check](plugin/skills/ai-crawler-check/SKILL.md) | Prüfen, ob KI-Bots deine Website lesen können, und beheben, was sie blockiert. Kostenlos |
+| [ai-identity-check](plugin/skills/ai-identity-check/SKILL.md) | Prüfen, ob deine Startseite sagt, welche Firma du bist, und das JSON-LD entwerfen. Kostenlos |
+| [ai-markdown-twins](plugin/skills/ai-markdown-twins/SKILL.md) | Eine Markdown-Kopie jeder Seite für KI-Bots prüfen oder schreiben. Kostenlos |
+| [ai-webmaster-reports](plugin/skills/ai-webmaster-reports/SKILL.md) | Die eigenen KI-Zahlen von Bing und Google aus den heruntergeladenen Exporten lesen. Kostenlos |
 | [ai-bot-traffic](plugin/skills/ai-bot-traffic/SKILL.md) | Aus deinen Logs lesen, welche KI-Bots vorbeikommen und wer von KI-Antworten kommt. Kostenlos |
 | [ai-answer-to-page](plugin/skills/ai-answer-to-page/SKILL.md) | Eine Frage, die du verlierst, in ein Briefing, eine Seite und einen geprüften Entwurf verwandeln |
 
@@ -343,15 +438,15 @@ zum Beispiel `.claude/skills/` in deinem Projekt für Claude Code.
 
 Die Tools richten ein Projekt ein, lesen die gespeicherten Antworten, arbeiten den Plan ab, schreiben
 Briefings und prüfen Entwürfe. `/marmalade:build-page` schreibt die Seite und stellt sie nur dann als Pull
-Request bereit, wenn du es sagst. Kein MCP-Tool gibt Geld aus. Ein kostenpflichtiger Befehl erreicht deinen
-Agenten als kostenpflichtig markiert, und der Agent führt ihn erst aus, nachdem er dir den Preis genannt hat
+Request bereit, wenn du es sagst. Kein MCP-Tool gibt Geld aus. Ein kostenpflichtiger Befehl ist für deinen
+Agenten als solcher gekennzeichnet, und der Agent führt ihn erst aus, nachdem er dir den Preis genannt hat
 und du zugestimmt hast. `get_report` übergibt deinem Agenten die Report-Seite samt Zahlen, sodass ein Agent mit
 Artefakten, Canvas oder Vorschaufenster den Report dort zeigt. Die Einrichtung für andere Clients und die
 vollständige Tool-Liste: [docs/agent.md](docs/agent.md).
 
 ## Was es kostet
 
-Ein Coding-Agent kostet nichts über den Plan hinaus, den du bei ihm hast. Für die Apps, die Käufer nutzen,
+Ein Coding-Agent kostet nichts über den Tarif hinaus, den du bei ihm hast. Für die Apps, die Käufer nutzen,
 bezahlst du Treg für die Aufrufe und sonst nichts. Das sind die Schätzungen pro Antwort, die die
 Einrichtungsprüfung (`marmalade doctor`) und `--dry-run` verwenden:
 
@@ -364,12 +459,12 @@ Einrichtungsprüfung (`marmalade doctor`) und `--dry-run` verwenden:
 | Copilot (Bing) | $0.015 |
 | Claude | $0.065 |
 
-50 Fragen auf den ersten sechs Engines sind 300 Antworten und etwa $1.12 pro Scan. Bei wöchentlichen Scans
+50 Fragen auf den ersten sechs Engines ergeben 300 Antworten, etwa $1.12 pro Scan. Bei wöchentlichen Scans
 sind das etwa $4.80 im Monat, bei täglichen etwa $34. Claude ist standardmäßig aus, weil eine Claude-Antwort
 mehr kostet als die anderen sechs Engines zusammen. Treg meldet die echten Kosten jedes Aufrufs, und
 Marmalade speichert sie zu jeder Antwort. `max_cost` in `marmalade.toml` begrenzt einen Scan: Ein Aufruf
 startet nur, wenn seine Schätzung noch unter die Grenze passt. Die gemessenen Preise aus echten Aufrufen
-vom 26 November 2026 und das Treg-Tool jeder Engine stehen in [docs/engines.md](docs/engines.md).
+vom 26. November 2026 und das Treg-Tool jeder Engine stehen in [docs/engines.md](docs/engines.md).
 
 Fünf Befehle können Geld kosten, und jeder nennt seine Kosten und wer abrechnet, bevor er etwas aufruft:
 
@@ -381,20 +476,20 @@ Fünf Befehle können Geld kosten, und jeder nennt seine Kosten und wer abrechne
 </p>
 
 Claude ist die Engine, für die die bezahlten Tracker am meisten berechnen. Jam verkauft sie als Zusatzoption.
-Bei jeder Größe, die sein Rechner am 26 November 2026 zeigte, lag Marmalades gesamte Rechnung für alle sieben
-Engines unter dieser Zusatzoption allein:
+Bei jeder Größe, die Jams Preisrechner am 26. November 2026 anzeigte, lag Marmalades gesamte Rechnung für alle sieben
+Engines unter dem Preis allein für diese Zusatzoption:
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/claude-cost-dark.svg">
-    <img src="docs/claude-cost-light.svg" width="1100" alt="Monatliche Kosten, wenn jede Frage jeden zweiten Tag auf sieben Engines gestellt wird. 50 Fragen: Jam $282, Marmalade $66. 200 Fragen: Jam $591, Marmalade $262. 400 Fragen: Jam $1,003, Marmalade $525. In jedem Fall liegt Marmalades gesamte Rechnung unter Jams Claude-Zusatzoption allein.">
+    <img src="docs/claude-cost-light.svg" width="1100" alt="Monatliche Kosten, wenn jede Frage jeden zweiten Tag auf sieben Engines gestellt wird. 50 Fragen: Jam $282, Marmalade $66. 200 Fragen: Jam $591, Marmalade $262. 400 Fragen: Jam $1003, Marmalade $525. In jedem Fall liegt Marmalades gesamte Rechnung unter Jams Claude-Zusatzoption allein.">
   </picture>
 </p>
 
 ## Im Vergleich zu den gehosteten Trackern
 
-Das ist, was Jam, Peec AI, OtterlyAI und Profound auf ihren eigenen Websites auflisten, gelesen am
-26 November 2026, im Vergleich zu Marmalade. Jeder Plan und jede Funktion, mit Nennung jedes Produkts, steht
+Hier steht Marmalade neben dem, was Jam, Peec AI, OtterlyAI und Profound auf ihren eigenen Websites angeben
+(gelesen am 26. November 2026). Jeder Tarif und jede Funktion, mit Nennung jedes Produkts, steht
 in [docs/compare.md](docs/compare.md).
 
 <p align="center">
@@ -406,40 +501,40 @@ in [docs/compare.md](docs/compare.md).
 
 | | Marmalade | Die gehosteten Tracker |
 | - | - | - |
-| Preis | Die API-Aufrufe: etwa $4.80 im Monat für 50 Fragen pro Woche auf sechs Engines | Ein Abo: €29 bis $974 im Monat bei den Plänen, die sie auflisten, oder auf Anfrage |
+| Preis | Die API-Aufrufe: etwa $4.80 im Monat für 50 Fragen pro Woche auf sechs Engines | Ein Abo: €29 bis $974 im Monat bei den Tarifen, die sie auflisten, oder auf Anfrage |
 | Deine Daten | Jede Antwort, vollständig, in einer SQLite-Datei auf deinem Rechner | In ihrer Cloud |
-| Claude | Zum Selbstkostenpreis, etwa 6.5 Cent pro Antwort | Eine Zusatzoption, dreifache Credits oder nur Enterprise |
+| Claude | Zum Selbstkostenpreis, etwa 6,5 Cent pro Antwort | Eine Zusatzoption, dreifache Credits oder nur Enterprise |
 | KI-Bots auf deiner Website | Aus deinen eigenen Server-Logs, kostenlos | Enthalten bei Peec AI, OtterlyAI und Profound |
 | Nachfrage nach einem Thema | KI-Suchvolumen, etwa ein Cent pro Aktualisierung | Enthalten bei Peec AI und Profound |
-| Seitenarbeit | Ein Briefing, auf Wunsch ein erster Entwurf, eine Entwurfsprüfung, und dein Agent öffnet den Pull Request | Jam und Profound entwerfen Seiten für dich |
-| Agenten | MCP-Server, vier Agent-Skills, Plugins für Claude Code, Codex und Cursor, `--json`-Ausgabe, AGENTS.md | MCP bei allen vier |
-| Team-Logins, KI-Shopping | Nicht gebaut | Logins bei allen vier; Shopping bei Peec AI und Profound |
+| Arbeit an Seiten | Ein Briefing, auf Wunsch ein erster Entwurf, eine Entwurfsprüfung, und dein Agent öffnet den Pull Request | Jam und Profound entwerfen Seiten für dich |
+| Agenten | MCP-Server, sieben Agent-Skills, Plugins für Claude Code, Codex und Cursor, `--json`-Ausgabe, AGENTS.md | MCP bei allen vier |
+| Team-Logins, KI-Shopping | Nicht vorhanden | Logins bei allen vier; Shopping bei Peec AI und Profound |
 | Quellcode | Open Source, MIT | Geschlossen |
 
 ## Andere Open-Source-Werkzeuge
 
-Marmalade ist nicht der einzige kostenlose Weg, um zu sehen, was KI über dich sagt.
+Marmalade ist nicht der einzige kostenlose Weg, um zu sehen, was die KI über dich sagt.
 
-**Für ein erstes Audit ohne API-Schlüssel fang mit [OpenAEO](https://github.com/wespreadjam/openaeo) von Jam (MIT) an.**
+**Für ein erstes Audit ohne API-Key fang mit [OpenAEO](https://github.com/wespreadjam/openaeo) von Jam (MIT) an.**
 Es ist ein Claude-Code-Skill: Die Antworten von Claude holt es selbst, die Antworten von ChatGPT, Copilot, Gemini,
 Googles AI Mode und Perplexity kopierst du selbst hinein. Dann bewertet es sie, prüft deine Website und listet auf,
-was zu tun ist. Dazu kommen Jams Notizen und ausgearbeitete Beispiele aus ihren Kunden-Audits.
+was du beheben solltest. Dazu kommen Jams Notizen und ausgearbeitete Beispiele aus ihren Kunden-Audits.
 
-Marmalade macht dort weiter: dieselben Fragen jede Woche auf sieben Engines, für dich eingesammelt, mit jeder
-Antwort aufbewahrt.
+Marmalade macht dort weiter: dieselben Fragen jede Woche auf sieben Engines, für dich eingesammelt, und jede
+Antwort wird aufbewahrt.
 
 Drei weitere Tracker, die du selbst hosten kannst:
 
 - **[Elmo](https://github.com/elmohq/elmo)** (MIT): eine Web-App, die jede Frage mehrmals am Tag stellt und jede
   Antwort in PostgreSQL speichert. Ein Scraping-Dienst liest die Apps von ChatGPT, Gemini und Google.
 - **[Limelit Open](https://github.com/limelit-co/open)** (Apache-2.0): ein einzelnes Programm mit Dashboard,
-  MCP-Server und einer SQLite-Datei. Es startet mit einem API-Schlüssel, Scraper ergänzen Copilot und Googles
+  MCP-Server und einer SQLite-Datei. Es startet mit einem API-Key, Scraper ergänzen Copilot und Googles
   KI-Antworten.
 - **[GEO/AEO Tracker](https://github.com/danishashko/geo-aeo-tracker)** (MIT): ein Dashboard, eine Kommandozeile und
   ein MCP-Server für ChatGPT, Gemini, Google AI Mode und Perplexity, eingesammelt über Bright Data. Die Ergebnisse
   bleiben standardmäßig in deinem Browser.
 
-Weitere Tracker und kostenlose Werkzeuge für die Website-Seite stehen in [docs/alternatives.md](docs/alternatives.md).
+Weitere Tracker und kostenlose Werkzeuge für die Arbeit an der Website stehen in [docs/alternatives.md](docs/alternatives.md).
 
 ## Warum ich es gebaut habe
 
@@ -454,11 +549,11 @@ Meinung nach sind die meisten davon für ein junges Unternehmen unerschwinglich.
 Arbeit eine Reihe von API-Aufrufen, und für ein kleines Setup kosten die ein paar Dollar im Monat, wie die
 Tabelle oben zeigt. Also habe ich Marmalade so gebaut, dass es genau das kostet. Es läuft auf deinem Rechner,
 speichert jede Antwort in einer Datei, die du öffnen kannst, und macht aus den Antworten eine kurze, nach
-Priorität geordnete Liste, was zu beheben ist. Ich habe es für Teams gemacht, die sich einen teuren AEO-Dienst
+Priorität geordnete Liste dessen, was zu beheben ist. Ich habe es für Teams gemacht, die sich einen teuren AEO-Dienst
 nicht leisten können, diese Arbeit aber trotzdem gut machen wollen. Es ist kostenlos und Open Source, und du
 bezahlst nur die API-Aufrufe.
 
-Wenn du ebenfalls Growth-Systeme baust, würde ich gern hören, was du trackst. Du findest mich auf
+Wenn du ebenfalls Growth-Systeme baust, würde ich gern hören, was du verfolgst. Du findest mich auf
 [GitHub](https://github.com/AlexjComeau).
 
 ## Was deinen Rechner verlässt
@@ -467,13 +562,15 @@ Marmalade hat keinen eigenen Server, kein Konto und keine Telemetrie. Wohin dein
 ab, wie du fragst:
 
 - Ein Coding-Agent auf deinem Rechner sendet sie an seinen Hersteller (Anthropic, OpenAI oder Google), über
-  dein eigenes Konto bei diesem Agenten. Kein Key von Marmalade geht mit.
+  dein eigenes Konto bei diesem Agenten. Ein Key von Marmalade wird dabei nicht mitgeschickt.
 - Mit einem Treg-Key gehen deine Fragen, dein Land und deine Sprache an Treg, das sie an jede Engine weitergibt.
-- Die Bewertung sendet die Frage, die Antwort, die Markennamen und deine Fakten-Datei über Treg an Jev.
+- Die Bewertung sendet die Frage, die Antwort, die Markennamen und deine Faktendatei über Treg an Jev.
 - `init --site` liest deine Startseite, `volume` sendet deine Themen und Markennamen, und Slack, Discord oder
   Teams bekommen nur dann eine Nachricht, wenn du einen Webhook setzt.
-- `draft` sendet das Seiten-Briefing und deine Fakten-Datei über Treg an Claude, oder an einen Coding-Agenten auf
-  deinem Rechner, nur wenn du es ausführst.
+- `draft` sendet das Seiten-Briefing und deine Faktendatei über Treg an Claude oder an einen Coding-Agenten auf
+  deinem Rechner, und zwar nur, wenn du den Befehl ausführst.
+- Eine Engine, die du als `api:MODEL` angibst, wird über einen eigenen Router mit deinem Key abgefragt: Ihre
+  Fragen gehen an diesen Router und nicht an Treg ([so geht es](docs/own-key.md)).
 
 Alles andere bleibt im Projektordner. Die vollständige Liste steht in [SECURITY.md](SECURITY.md), und [PRIVACY.md](PRIVACY.md) ist die Datenschutzerklärung: was deinen Rechner verlässt, was gespeichert wird und wo (auf Englisch).
 
@@ -495,28 +592,38 @@ Mehr zu Treg, für die eigenen Antworten der Apps:
 
 **Gibt es eine kostenlose Open-Source-Alternative zu den bezahlten Trackern für KI-Sichtbarkeit?** Ja.
 Marmalade steht unter der MIT-Lizenz und läuft auf deinem Rechner ohne Abo. Du bezahlst nur die
-API-Aufrufe. Für ein einzelnes Audit ohne API-Schlüssel probier OpenAEO von Jam. Weitere Open-Source-Werkzeuge
+API-Aufrufe. Für ein einzelnes Audit ohne API-Key probier OpenAEO von Jam. Weitere Open-Source-Werkzeuge
 stehen in [docs/alternatives.md](docs/alternatives.md).
 
-**Wie schneidet der Preis bei größeren Mengen ab?** Der Abstand schrumpft, je größer die Menge wird. Bei
-1,000 Fragen am Tag ist die API-Rechnung echtes Geld. Jeder Plan, die Methode und was die Preise der
-bezahlten Tracker bieten, das Marmalade nicht kann, stehen in [docs/compare.md](docs/compare.md).
+**Was kostet es, die Sichtbarkeit einer Marke in der KI-Suche zu verfolgen?** Mit Marmalade über einen
+Coding-Agenten, den du schon hast, nichts über deinen Tarif hinaus. Für die Apps, die Käufer nutzen, etwa $1.12 pro
+Scan für 50 Fragen auf sechs Engines: etwa $4.80 im Monat bei wöchentlichen, etwa $34 bei täglichen Scans. Es gibt
+kein Abo; die Kosten sind die API-Aufrufe, und der Preis jedes Scans wird angezeigt, bevor er läuft.
 
-**Kann man den Zahlen trauen, wenn sich KI-Antworten jedes Mal ändern?** Lies sie mit ihrer
-Schwankungsbreite. Jede Sichtbarkeitszahl hat eine, und eine Veränderung innerhalb dieser Breite ist Zufall.
+**Welche Wettbewerber empfiehlt ChatGPT an unserer Stelle?** Der Report von Marmalade zeigt für jede Frage, welche
+Marken jede Engine genannt hat. `marmalade discover` listet Namen auf, die die Engines immer wieder nennen und die
+du noch nicht verfolgst, und `marmalade why ID` zeigt, was die von den Engines zitierten Seiten haben und deine nicht.
+
+**Wie sieht der Preisvergleich bei größeren Mengen aus?** Der Abstand schrumpft, je größer die Menge wird. Bei
+1000 Fragen am Tag ist die API-Rechnung echtes Geld. Jeder Tarif, die Methode und was die bezahlten
+Tracker für ihren Preis bieten und Marmalade nicht kann, stehen in [docs/compare.md](docs/compare.md).
+
+**Kann man den Zahlen trauen, wenn sich KI-Antworten jedes Mal ändern?** Lies sie mit ihrem
+Rauschband. Jede Sichtbarkeitszahl hat eines, und eine Veränderung innerhalb dieses Bands ist Zufall.
 
 Mehr Fragen, auch zu Windows: [docs/faq.md](docs/faq.md). Wenn etwas schiefgeht:
 [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Dokumentation
 
-| Hier anfangen | Im Ernst einsetzen | Referenz |
+| Hier anfangen | Im Alltag einsetzen | Referenz |
 | - | - | - |
 | [Deine ersten zehn Minuten](docs/quickstart.md) | [Jeden Tag ein Report in Slack, Discord oder Teams](docs/slack.md) | [Jeder Befehl](docs/commands.md) |
-| [Von der Antwort zur Seite](docs/next-steps.md) | [Nach Zeitplan ausführen](docs/schedule.md) | [Jeder Konfigurationsschlüssel](docs/configuration.md) |
+| [Von der Antwort zur Seite](docs/next-steps.md) | [Nach Zeitplan ausführen](docs/schedule.md), [ein Gate für Pull Requests](docs/gate.md) | [Jeder Konfigurationsschlüssel](docs/configuration.md) |
 | [FAQ](docs/faq.md) und das [Glossar](docs/glossary.md) | [Aus deinem Agenten nutzen](docs/agent.md), [aus Muse](docs/muse.md) | [Wie die Zahlen berechnet werden](docs/scoring.md) |
 | [Fehlerbehebung](docs/troubleshooting.md) | [Was die bezahlten Tracker kosten](docs/compare.md), [andere Open-Source-Werkzeuge](docs/alternatives.md) | [Engines und Kosten](docs/engines.md), [wie es gebaut ist](docs/architecture.md) |
-| [Ein echter Beispiel-Report](examples/live-report/), [wen die KI nennt](examples/who-gets-named/) | [KI auf deiner Website](docs/traffic.md), [hat es gewirkt?](docs/impact.md) | [Hinweise für KI-Agenten](AGENTS.md) |
+| [Ein echter Beispiel-Report](examples/live-report/), [wen die KI nennt](examples/who-gets-named/) | [KI auf deiner Website](docs/traffic.md), [hat es gewirkt?](docs/impact.md) | [Das Runbook für KI-Agenten](AGENTS.md) |
+| [Ein Fragenpaket oder eine andere Erweiterung hinzufügen](CONTRIBUTING.md) | [Das Website-Audit und der Score für die KI-Tauglichkeit](docs/audit.md), [wer du für eine Engine bist](docs/identity.md), [Markdown-Zwillinge](docs/twins.md) | [Die KI-Zahlen von Bing und Google](docs/webmaster.md) |
 
 ## Wo Marmalade aufhört
 
@@ -530,6 +637,6 @@ launchd, die Windows-Aufgabenplanung oder eine GitHub Action.
 `marmalade.toml` listet deine Marke, Wettbewerber, Engines und Fragen auf; jede Frage ist ein
 `[[prompt]]`-Eintrag. `facts.md` enthält, was über dein Produkt stimmt, damit eine falsche Antwort auffällt.
 `marmalade.db` speichert alles, was gefragt und beantwortet wurde, und `marmalade export` schreibt es als CSV
-aus. Jeder Key, den du hinzufügst, Tregs oder der deines Routers, liegt in `.env`.
+aus. Jeder Key, den du hinzufügst, ob von Treg oder von deinem Router, liegt in `.env`.
 
 [Schnellstart](docs/quickstart.md) - [Fehlerbehebung](docs/troubleshooting.md) - [Changelog](CHANGELOG.md) - [Mitwirken](CONTRIBUTING.md) - [Sicherheit](SECURITY.md) - [Datenschutz](PRIVACY.md) - MIT-lizenziert.
