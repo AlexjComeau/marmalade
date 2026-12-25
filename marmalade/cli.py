@@ -1778,9 +1778,12 @@ def _cmd_twins(ctx):
         finally:
             conn.close()
     whole = None
-    if args.full and res["written"]:
+    pages = res["written"]
+    if args.full and args.build:        # every page that has a twin, the Markdown files of your own among them
+        pages = [{"file": str(p.with_suffix(".md"))} for p in sorted(Path(args.build).rglob("*.html")) if p.with_suffix(".md").is_file()]
+    if args.full and pages:
         whole = Path(args.build if args.build else args.out) / "llms-full.txt"
-        whole.write_text(twins.full(res["written"], site or Path(args.build).name), encoding="utf-8", newline="\n")
+        whole.write_text(twins.full(pages, site or Path(args.build).name), encoding="utf-8", newline="\n")
     said = twins.text(res, None if args.build else args.out, args.host)
     if whole:
         where = f"https://{site}/llms-full.txt" if site else "/llms-full.txt on your site"
@@ -2027,8 +2030,8 @@ def _draft_email(args, root, cfg, conn):
     action = config.rows(conn, "select * from actions where id = ?", (args.id,))[0]
     made = letters.drafts(conn, cfg, action)
     if not made and action["kind"] == "listing":
-        raise SystemExit(f"No email to draft for {args.id}: the page already names {cfg.brand.name}, or it is a video, a thread or a social "
-                         f"page with no list to be added to. `marmalade action {args.id}` shows it.")
+        raise SystemExit(f"No email to draft for {args.id}: the page already names {cfg.brand.name}, or it is a video, a thread, a social "
+                         f"page, a review site or a reference site, where there is no author to ask. `marmalade action {args.id}` shows what to do there.")
     if not made and args.email:
         raise SystemExit(f"No email to draft for {args.id}. A correction is written only when a graded answer gives the wrong sentence to quote "
                          f"and a page it cites, not yours or a competitor's, could be read and names {cfg.brand.name}. Other actions have no email.")
@@ -2316,7 +2319,8 @@ def _cmd_plan(ctx):
         print(json.dumps([{k: a[k] for k in ("id", "kind", "status", "score", "title", "why", "target", "prompts", "handoff")} for a in rows], indent=1))
         return 0
     if not rows:
-        print("The plan is empty. Run `marmalade scan`, then `marmalade analyse`.")
+        print("The plan is empty. `marmalade analyse` writes the site's own actions now, free. A scan adds the rest: "
+              "`marmalade scan --dry-run` prices it first.")
     for i, a in enumerate(rows, 1):
         print(f"{i:>3}. [{research.KIND_LABEL[a['kind']]:<9}] {a['title']}  ({a['id']}, {a['status']})\n       {a['why']}")
     return 0

@@ -223,15 +223,16 @@ def more(domain, base, root, home, robots, sitemap, urls, get):
     return out
 
 
-COLUMNS = ["site", "score", "passed", "failed", "skipped", *CHECKS]
+COLUMNS = ["site", "score", "capped_by", "passed", "failed", "skipped", *CHECKS]
 
 
 def row(site, results):
-    """One site's audit as a CSV row: the score, the counts, and for each check "pass", "fix", "skip" or "" (not run)."""
+    """One site's audit as a CSV row: the score, the check that caps it (or ""), the counts, and for each check "pass",
+    "fix", "skip" or "" (not run)."""
     s = score(results) or {"score": "", "passed": 0, "failed": 0, "skipped": sum(1 for ok, _ in results.values() if ok is None)}
     word = lambda v: "" if v is None else "skip" if v[0] is None else "pass" if v[0] else "fix"
-    return {"site": site, "score": s["score"], "passed": s["passed"], "failed": s["failed"], "skipped": s["skipped"],
-            **{k: word(results.get(k)) for k in CHECKS}}
+    return {"site": site, "score": s["score"], "capped_by": s.get("capped_by") or "", "passed": s["passed"], "failed": s["failed"],
+            "skipped": s["skipped"], **{k: word(results.get(k)) for k in CHECKS}}
 
 
 def summary(rows):
