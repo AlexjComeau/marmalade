@@ -271,9 +271,10 @@ def read(site, get=None, conn=None, cfg=None, lookups=True):
         {"key": "profiles", "ok": bool(linked) and not missing,
          "detail": (f"links {len(linked)} profile{'s' if len(linked) != 1 else ''}" if linked else "links no other profiles (sameAs)")
                    + (f"; the page also links {', '.join(lab for lab, _ in missing)}, which it leaves out" if missing else "")
-                   + ("" if found or linked else "; the page links none either: add your GitHub, LinkedIn or the like")},
+                   + ("" if found or linked else "; the HTML a bot gets links none either: add your GitHub, LinkedIn or the like")},
         {"key": "one_name", "ok": len(distinct) <= 1,
-         "detail": f'"{name}" throughout' if len(distinct) <= 1 else
+         "detail": f'"{name}" throughout' + ("; it reads like a headline, so check it is the name you go by" if len(name.split()) >= 4 else "")
+                   if len(distinct) <= 1 else
                    "several names: " + ", ".join(f'"{n}" ({src})' for src, n in distinct.values()) + ". Pick one and use it in each place"},
         {"key": "description", "ok": bool(about), "detail": f'"{about[:140]}"' if about else "no meta description or structured description"},
     ]

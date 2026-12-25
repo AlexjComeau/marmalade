@@ -589,8 +589,11 @@ def text(res, out=None, host=None):
                         else ". Make their twins from your build folder with --from."))
     if res["failed"]:
         why = res.get("reasons") or {}
-        lines.append(f"Did not write {len(res['failed'])}: " + "; ".join(f"{_short(u)} ({why[u]})" if u in why else _short(u) for u in res["failed"][:5])
-                     + ". A file of your own is never overwritten: only a twin this wrote is replaced.")
+        own = any("of your own" in r for r in why.values())
+        lines.append(f"Did not write {len(res['failed'])}: " + "; ".join(f"{_short(u)} ({why[u]})" if u in why else f"{_short(u)} (it could not be read)"
+                                                                         for u in res["failed"][:5])
+                     + (f"; and {len(res['failed']) - 5} more" if len(res["failed"]) > 5 else "")
+                     + "." + (" A file of your own is never overwritten: only a twin this wrote is replaced." if own else ""))
     if w:
         lines += ["", setup_text(host or "static"), "",
                   "Once they are live, `marmalade twins --check` (or the site audit, in a project) asks a few as GPTBot."]

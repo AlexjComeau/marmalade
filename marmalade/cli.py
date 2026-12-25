@@ -964,8 +964,8 @@ COMMANDS = [
         ("volume", "how often people ask AI tools about your topics and the brands you track (one paid call, about a cent)", [
             F("--country", metavar="CC", help="the country to ask about, as two letters (default: country under [scan]). Volumes are per country: the questions asked in that country go with your topics and brands, and a run replaces the last one"),
             F("--dry-run", action="store_true", help="show the price and ask nothing"), JSON]),
-        ("traffic", "which AI bots read your site and how many people arrive from AI answers, from your server logs. Each bot whose company publishes its addresses is checked against them, so a fake GPTBot is caught, and the pages in your sitemap that no AI bot read are listed. It is free, and with no log files it shows what is already stored", [
-            F("logs", nargs="*", metavar="LOG", help="access log files to read. Formats: nginx, Apache or Caddy, JSON lines (Vercel, Cloudflare, Netlify) or CSV, and .gz is fine. Pass every file that covers a day in one go, rotated ones too, such as access.log*. Importing a file again never counts it twice"),
+        ("traffic", "which AI bots read your site and how many people arrive from AI answers, from your server logs. Each bot whose company publishes its addresses is checked against them, so a fake GPTBot is caught, and the pages in your sitemap that no AI bot read are listed. With no logs to hand, pass the sources or referrers CSV from your analytics (Google Analytics 4, Plausible, Fathom, Matomo, Simple Analytics): it shows the visits AI assistants sent. It is free, and with no files it shows what is already stored", [
+            F("logs", nargs="*", metavar="LOG", help="access log files to read. Formats: nginx, Apache or Caddy, JSON lines (Vercel, Cloudflare, Netlify) or CSV, and .gz is fine. Pass every file that covers a day in one go, rotated ones too, such as access.log*. Importing a file again never counts it twice. An analytics export (a CSV of sources or referrers with their visits) is read on its own and stores nothing"),
             F("--no-verify", action="store_true", help="do not check bots against the addresses their companies publish (no lists are fetched)"),
             DAYS, JSON]),
         ("webmaster", "what Bing and Google themselves say about you in their AI answers, from the exports you download: Bing Webmaster Tools' "
@@ -1689,7 +1689,8 @@ def _cmd_llms_txt(ctx):
     if not site:
         raise SystemExit("marmalade.toml names no site under [brand]. Pass one: `marmalade llms-txt yoursite.com`")
     text, info = research.llms_txt_draft(site, pages=args.pages)
-    note = (f"A draft from {_plural(info['pages'], 'page')} read from the {info['source']}" + (f", {_plural(len(info['sections']), 'section')}" if info["sections"] else "")
+    note = ((f"A draft from {_plural(info['pages'], 'page')} read from the {info['source']}" if info["pages"] else "A draft that lists the home page alone: no other page was found")
+            + (f", {_plural(len(info['sections']), 'section')}" if info["sections"] else "")
             + f". Read every line, fix what is wrong or missing, then publish it as plain text at https://{site}/llms.txt. "
             "The site audit (`marmalade audit`) will see it.")
     if cfg is not None and demo.is_demo(cfg):
@@ -1875,23 +1876,38 @@ def _cmd_traffic(ctx):
     """`marmalade traffic`."""
     args = ctx.args
     conn = ctx.conn
-    from . import traffic
+    from . import analytics, traffic
+    exports, logs = [], list(args.logs)
     if args.logs:
         missing = [f for f in args.logs if not Path(f).is_file()]
         if missing:
             raise SystemExit(f"No such file: {', '.join(missing)}.")
+        for f in [f for f in args.logs if f.lower().endswith(".csv")]:
+            try:                                # a CSV with a source and a count of visits is an analytics export, not a log
+                parsed = analytics.parse(f, Path(f).read_bytes())
+            except OSError:
+                continue                        # the log reader below says why it cannot be read
+            if parsed["tool"]:
+                exports.append((parsed, analytics.totals(analytics.ai_rows(parsed))))
+                logs.remove(f)
+    said = "\n\n".join(analytics.text(p, t) for p, t in exports)
+    found = [{"file": p["name"], "tool": analytics.TOOLS[p["tool"]], "metric": p["metric"], **t} for p, t in exports]
+    if exports and not logs:                    # exports alone: say what they hold; the stored log summary is another matter
+        _say(args, {"analytics": found}, said)
+        return 0
+    if logs:
         try:
-            for f in args.logs:                 # every file readable before anything is fetched
+            for f in logs:                      # every file readable before anything is fetched
                 open(f, "rb").close()
             ranges = {} if args.no_verify else traffic.load_ranges(conn)
-            rows = traffic.tally(traffic.read(args.logs), ranges, ctx.cfg.goals)
+            rows = traffic.tally(traffic.read(logs), ranges, ctx.cfg.goals)
         except OSError as e:
             raise SystemExit(f"Could not read {e.filename or 'a log file'}: {e.strerror or e}. Server logs are often readable "
                              "only by root. Copy them somewhere you can read, then run this on the copies: "
                              'sudo cp /var/log/nginx/access.log* ~/ai-logs/ && sudo chown "$USER" ~/ai-logs/*')
         days_written = traffic.save(conn, rows)
         out = sys.stderr if args.json else sys.stdout
-        print(f"Read {_plural(len(args.logs), 'log file')}. AI activity on {_plural(days_written, 'day')} is stored.", file=out)
+        print(f"Read {_plural(len(logs), 'log file')}. AI activity on {_plural(days_written, 'day')} is stored.", file=out)
         if not args.no_verify and not ranges:
             print("The bots' address lists could not be fetched, so no bot was checked this time.", file=out)
         if getattr(rows, "note", None):
@@ -1906,7 +1922,7 @@ def _cmd_traffic(ctx):
         elif not s_["goals"] and s_.get("referrals"):
             extra = ("\nNo visitor from an AI answer reached a goal page in these logs. Goals need the client's address in each log line, "
                      "and logs imported before [report] goals was set need importing again.")
-    _say(args, s_, traffic.text(s_) + extra)
+    _say(args, {**s_, "analytics": found} if found else s_, traffic.text(s_) + extra + ("\n\n" + said if said else ""))
     return 0
 
 

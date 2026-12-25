@@ -124,11 +124,11 @@ How often people ask AI tools about your topics and the brands you track (one pa
 
 ### `marmalade traffic [--no-verify] [--days N] [--json] [LOG ...]`
 
-Which AI bots read your site and how many people arrive from AI answers, from your server logs. Each bot whose company publishes its addresses is checked against them, so a fake GPTBot is caught, and the pages in your sitemap that no AI bot read are listed. It is free, and with no log files it shows what is already stored.
+Which AI bots read your site and how many people arrive from AI answers, from your server logs. Each bot whose company publishes its addresses is checked against them, so a fake GPTBot is caught, and the pages in your sitemap that no AI bot read are listed. With no logs to hand, pass the sources or referrers CSV from your analytics (Google Analytics 4, Plausible, Fathom, Matomo, Simple Analytics): it shows the visits AI assistants sent. It is free, and with no files it shows what is already stored.
 
 | Argument | Meaning |
 | - | - |
-| `logs` | access log files to read. Formats: nginx, Apache or Caddy, JSON lines (Vercel, Cloudflare, Netlify) or CSV, and .gz is fine. Pass every file that covers a day in one go, rotated ones too, such as access.log*. Importing a file again never counts it twice |
+| `logs` | access log files to read. Formats: nginx, Apache or Caddy, JSON lines (Vercel, Cloudflare, Netlify) or CSV, and .gz is fine. Pass every file that covers a day in one go, rotated ones too, such as access.log*. Importing a file again never counts it twice. An analytics export (a CSV of sources or referrers with their visits) is read on its own and stores nothing |
 | `--no-verify` | do not check bots against the addresses their companies publish (no lists are fetched) |
 | `--days` `N` | how many days of answers to read (default 30) |
 | `--json` | print the result as JSON, for scripts and agents |
