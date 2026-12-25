@@ -11,7 +11,8 @@ Install with `pipx install marmalade-ai`. Try it with `marmalade demo`. Four che
 - [Quick start](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/quickstart.md): four short paths, for a software company, a local business, an agency and an open-source project
 - [Glossary](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/glossary.md): what Treg, Jev, a first look, the plan and the other product words mean
 - [From an answer to a page](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/next-steps.md): next steps, page briefs and checking a draft
-- [The site audit and the AI-readiness score](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/audit.md): the 20 checks, how the score is computed, the fix kit, robots.txt, many sites at once, IndexNow
+- [The site audit and the AI-readiness score](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/audit.md): up to 20 checks, how the score is computed, the fix kit, robots.txt, many sites at once, IndexNow
+- [The gate](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/gate.md): fail a pull request that makes the site worse for AI bots, held against a baseline in the repo, with a GitHub Action
 - [AI on your site](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/traffic.md): AI bots and visits from AI answers, from your server logs
 - [What Bing and Google report](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/webmaster.md): Bing's AI citations and grounding queries, and Search Console's AI impressions, from your own exports
 - [Does your site tell AI who you are?](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/identity.md): structured data, profile links, one name, and sites that share your name
@@ -26,6 +27,7 @@ Install with `pipx install marmalade-ai`. Try it with `marmalade demo`. Four che
 - [Your own key](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/own-key.md): asking models through OpenRouter or another router of your own, with no Treg key
 - [Using it from your agent](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/agent.md): the MCP server, the Claude Code, Codex and Cursor plugins, JSON output
 - [From Muse](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/muse.md): set up and run from Meta's Muse, with the key in its credential store; Muse Code's MCP settings
+- [Agency Mode](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/agencies.md): every client, a snapshot for each prospect, reports under your brand and HQ, from one folder
 - [What the paid trackers cost](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/compare.md): Jam, Peec AI, OtterlyAI and Profound side by side
 - [Other open source tools](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/alternatives.md): the trackers you can host yourself, and free tools for the site side
 - [FAQ](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/faq.md)

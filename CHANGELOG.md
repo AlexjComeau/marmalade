@@ -438,8 +438,8 @@
   refused the site as "does not resolve".
 - Docs: docs/muse.md, running Marmalade from Meta's Muse, from one message to the first look, with the key in
   Muse's credential store, and Muse Code's MCP settings.
-- Docs: a new README section, in every language, points to OpenAEO by Jam for a first audit with no
-  API key and to three trackers you can host yourself; docs/alternatives.md lists the rest.
+- Docs: a new README section, in every language, points to three open source trackers you can host yourself;
+  docs/alternatives.md lists the rest.
 
 ## 0.5.0
 
