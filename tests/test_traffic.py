@@ -182,12 +182,19 @@ class Classify(unittest.TestCase):
 
     def test_purposes(self):
         purpose = lambda ua: traffic.classify(rec(agent=ua))[3]
-        for ua in (CHATGPT_USER, CLAUDE_USER, "Perplexity-User/1.0", "MistralAI-User/1.0", "DuckAssistBot/1.2"):
+        for ua in (CHATGPT_USER, CLAUDE_USER, "Perplexity-User/1.0", "MistralAI-User/1.0", "DuckAssistBot/1.2",
+                   "Claude-Agent/1.0", "Google-Agent", "Google-GeminiNotebook", "Google-NotebookLM", "meta-externalfetcher/1.1"):
             self.assertEqual(purpose(ua), "answer", ua)
-        for ua in (SEARCHBOT, "Claude-SearchBot/1.0", PERPLEXITYBOT):
+        for ua in (SEARCHBOT, "Claude-SearchBot/1.0", PERPLEXITYBOT, "MistralAI-Index/1.0", "meta-webindexer/1.1"):
             self.assertEqual(purpose(ua), "search", ua)
-        for ua in (GPTBOT, CLAUDEBOT, "anthropic-ai", CCBOT, "Bytespider", "Amazonbot/0.1", "meta-externalagent/1.1", "cohere-ai"):
+        for ua in (GPTBOT, CLAUDEBOT, "anthropic-ai", CCBOT, "Bytespider", "Amazonbot/0.1", "meta-externalagent/1.1", "cohere-ai",
+                   "MistralAI-Training/1.0"):
             self.assertEqual(purpose(ua), "training", ua)
+
+    def test_every_address_list_belongs_to_a_known_bot(self):
+        self.assertLessEqual(set(traffic.RANGES), {b[1] for b in traffic.BOTS})
+        for name in ("Amazonbot", "Amzn-SearchBot", "Amzn-User", "Google-Agent", "MistralAI-Index"):
+            self.assertIn(name, traffic.RANGES)
 
     def test_names_inside_names_and_case(self):
         self.assertEqual(traffic.classify(rec(agent="Claude-SearchBot/1.0 (ClaudeBot compatible)"))[1], "Claude-SearchBot")
