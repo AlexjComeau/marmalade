@@ -19,7 +19,7 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 - [Using it from your agent](agent.md): let your AI coding agent call Marmalade, with the Claude Code plugin and JSON output.
 - [From Muse](muse.md): Meta's agent sets Marmalade up on its own computer from one message, with your key in its credential store; Muse Code runs the MCP server.
 - [Your own key](own-key.md): start with the coding agent you already have (Claude Code, Codex, Gemini CLI), or ask models through OpenRouter or another router of your own, with no Treg key, and what each kind of answer does and does not measure.
-- [The site audit and the AI-readiness score](audit.md): the 20 checks, how the score is computed, the fix kit, robots.txt, many sites at once and IndexNow.
+- [The site audit and the AI-readiness score](audit.md): up to 20 checks, how the score is computed, the fix kit, robots.txt, many sites at once and IndexNow.
 - [AI on your site](traffic.md): AI bots and visits from AI answers, read from your server logs.
 - [What Bing and Google report](webmaster.md): Bing's AI citations and grounding queries, and Search Console's AI impressions, from your own exports.
 - [Does your site tell AI who you are?](identity.md): structured data, profile links, one name, and sites that share your name.
