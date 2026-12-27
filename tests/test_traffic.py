@@ -4,6 +4,7 @@ try:
     import tidy  # noqa: F401  (the run's temporary folders are removed when it ends)
 except ImportError:                     # run as tests.test_x from the top folder
     from tests import tidy  # noqa: F401
+import calendar
 import contextlib
 import datetime
 import gzip
@@ -367,8 +368,8 @@ def run_cli(*argv):
     return code, out.getvalue()
 
 
-def ip_line(ip, path, ua, status=200):
-    return f'{ip} - - [26/Nov/2026:10:00:00 +0000] "GET {path} HTTP/1.1" {status} 512 "-" "{ua}"\n'
+def ip_line(ip, path, ua, status=200, when="26/Nov/2026:10:00:00 +0000"):
+    return f'{ip} - - [{when}] "GET {path} HTTP/1.1" {status} 512 "-" "{ua}"\n'
 
 
 class Address(Folder):
@@ -446,7 +447,9 @@ class Verify(Folder):
     def test_the_command_checks_and_says_what_it_could_not(self):
         root = Path(self.dir)
         (root / "marmalade.toml").write_text('[brand]\nname = "Lumen"\ndomain = "lumen.example"\n', encoding="utf-8")
-        log = str(self.write("access.log", ip_line("8.8.4.4", "/a", GPTBOT) + ip_line("1.1.1.1", "/a", GPTBOT)))
+        day = datetime.date.today() - datetime.timedelta(days=2)                 # the command shows the last 30 days, so the log is a recent one
+        when = f"{day.day:02d}/{calendar.month_abbr[day.month]}/{day.year}:10:00:00 +0000"
+        log = str(self.write("access.log", ip_line("8.8.4.4", "/a", GPTBOT, when=when) + ip_line("1.1.1.1", "/a", GPTBOT, when=when)))
         lists = {traffic.RANGES["GPTBot"]: '{"prefixes": [{"ipv4Prefix": "8.8.4.0/24"}]}'}
         with mock.patch("marmalade.research._get", stand_in(lists)):
             code, out = run_cli("-C", self.dir, "traffic", log, "--json")
