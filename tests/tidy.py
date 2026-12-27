@@ -19,3 +19,9 @@ for _old in os.listdir(_BASE):
 ROOT = tempfile.mkdtemp(prefix="marmalade-tests-")
 tempfile.tempdir = os.environ["TMPDIR"] = ROOT        # subprocesses the tests start use it too
 atexit.register(shutil.rmtree, ROOT, True)
+
+# A first look is offered on a coding agent when one is installed, so what `next`, `status` and `doctor` print would
+# depend on the machine running the tests. Tests see none unless they say otherwise.
+from marmalade import build as _build  # noqa: E402
+
+_build._agents_here = lambda: []

@@ -29,7 +29,7 @@ you to approve the project's MCP server; `claude mcp get marmalade` shows it. To
 claude mcp add marmalade -- marmalade -C /path/to/your/project mcp
 ```
 
-Or install the plugin, which adds the server and six commands. The first line adds this repo as a
+Or install the plugin, which adds the server and seven commands. The first line adds this repo as a
 plugin marketplace; the second installs the plugin from it:
 
 ```
@@ -43,19 +43,23 @@ From a terminal the same two steps are `claude plugin marketplace add AlexjComea
 | Command | What it does |
 | - | - |
 | `/marmalade:setup yourdomain.com` | Sets up a project step by step. It makes no paid call and never asks for your key in chat. |
+| `/marmalade:site-check yourdomain.com` | Checks a site with the free checks (the audit and its score, identity, twins) and drafts what it is missing. It changes nothing on the site. |
 | `/marmalade:report` | Summarises the latest numbers and what changed. |
 | `/marmalade:next-action` | Takes the top action on the plan, explains it, does the work and shows you the diff. |
 | `/marmalade:build-page ID` | Writes the page for an action from its brief, checks its own draft, and shows you the diff. It opens a pull request only if you ask. |
+| `/marmalade:monday` | In Agency Mode: which clients need you this week and the work to propose. |
+| `/marmalade:pitch prospect.com` | In Agency Mode: a one-page prospect snapshot for a sales call, after a yes to its price. |
 
 Open Claude Code in the folder that holds your `marmalade.toml`: the server reads the project it is started in.
 
-The plugin also brings four skills, which Claude Code uses when your request matches: tracking AI
-visibility, checking whether AI bots can read a site, reading AI bot traffic from logs, and turning
-an answer into a page.
+The plugin also brings seven skills, which Claude Code uses when your request matches: tracking AI
+visibility, checking whether AI bots can read a site, checking that a site says which company it is,
+making Markdown twins of its pages, reading AI bot traffic from logs, reading what Bing and Google
+report about your AI answers, and turning an answer into a page.
 
 ## Skills in Codex, Cursor and other agents
 
-The same four skills install in any agent the [skills CLI](https://github.com/vercel-labs/skills) knows:
+The same seven skills install in any agent the [skills CLI](https://github.com/vercel-labs/skills) knows:
 
 ```bash
 npx skills add AlexjComeau/marmalade
@@ -67,11 +71,11 @@ agent's skills folder, for example `.claude/skills/` in your project for Claude 
 In Codex they also come as a plugin: `codex plugin marketplace add AlexjComeau/marmalade`, then install
 Marmalade from `/plugins`. The skills live in [plugin/skills/](../plugin/skills/).
 
-In Cursor the same folder is a Cursor plugin, with the skills, the six commands and the MCP server:
+In Cursor the same folder is a Cursor plugin, with the skills, the seven commands and the MCP server:
 copy [plugin/](../plugin/) to `~/.cursor/plugins/local/marmalade`, then run Developer: Reload Window.
 
 [plugin-directory/](../plugin-directory/) is the plugin as the Claude plugin directory takes it: the same
-four skills, and six commands that run the `marmalade` command line and read its `--json` output instead
+seven skills, and seven commands that run the `marmalade` command line and read its `--json` output instead
 of calling the MCP tools, because the directory accepts a bundled local server only from verified
 organizations and refuses plugin text that adds one. Those commands are written by hand in
 `plugin-directory/commands/`; the manifest, skills and logo are derived from `plugin/` by
@@ -124,6 +128,7 @@ The server also offers prompts and resources, so any MCP client gets the plugin'
 | Prompt | In | What it does |
 | - | - | - |
 | `setup` | a project or an agency | sets Marmalade up step by step, spending nothing unasked |
+| `site-check` | a project | checks a site with the free checks and drafts what it is missing |
 | `report` | a project | the latest numbers and what changed |
 | `next-action` | a project | the top action on the plan, explained and done |
 | `build-page` | a project | writes the page for an action and checks it against its brief |

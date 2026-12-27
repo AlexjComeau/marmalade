@@ -354,6 +354,17 @@ def _section(p):
     return f"/{p}" if p else ""
 
 
+def site_parts(raw):
+    """A site as typed -> (host, "/folder" or "", is it a project page). A folder is kept, with its capitals, when it is
+    typed with a slash at its end (pages.example/tracker/) or the host serves project pages (name.github.io/project),
+    where the host's own root belongs to someone else."""
+    parts = urllib.parse.urlsplit(raw if "//" in raw else "//" + raw)
+    first = parts.path.strip("/").split("/")[0]
+    project = (parts.hostname or "").endswith((".github.io", ".gitlab.io")) and bool(first) and "." not in first
+    folder = bool(first) and (parts.path.endswith("/") or project)
+    return parts.hostname or "", ("/" + (parts.path if parts.path.endswith("/") else first).strip("/")) if folder else "", project
+
+
 def _dom(d):
     """A site as someone typed it -> the bare host: no scheme, path, port or www."""
     d = d.lower().strip().removeprefix("https://").removeprefix("http://")
@@ -575,7 +586,13 @@ def _write(root, new):
     except (tomllib.TOMLDecodeError, UnicodeEncodeError):
         raise SystemExit(f"That change would leave {CONFIG} unreadable (not valid TOML, or a character that cannot be saved), so nothing was changed. Type the text again as plain text.")
     tmp = path.with_name(CONFIG + ".tmp")
-    tmp.write_bytes(data)
+    try:
+        os.unlink(tmp)              # a leftover, or a link someone planted: never written through
+    except FileNotFoundError:
+        pass
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0), 0o666)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
     os.replace(tmp, path)
     load(root)                      # and it must still load as a project
 

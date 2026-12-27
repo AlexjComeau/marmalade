@@ -109,7 +109,7 @@ class Checklist(unittest.TestCase):
 
     def test_jekyll_uses_the_root_and_a_given_build_folder(self):
         text = kit.checklist("jekyll", FILES, "acme.example", build_dir="docs/")
-        self.assertIn("Put `robots.txt` in the repository root", text)
+        self.assertIn("Put `robots.txt` in the folder the site is published from (the repository root, unless a build writes the site elsewhere)", text)
         self.assertIn("`marmalade twins --from docs acme.example`", text)
         self.assertNotIn("_site", text)
 

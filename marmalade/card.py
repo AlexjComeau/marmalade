@@ -121,10 +121,13 @@ main{{max-width:1200px;margin:0 auto}}
 p{{margin:16px 0 0}}
 button{{font:inherit;font-weight:600;color:#fff;background:{INK};border:0;border-radius:999px;padding:10px 20px;cursor:pointer}}
 a{{color:{INK};margin-left:16px}}
+button:focus-visible,a:focus-visible{{outline:2px solid {ORANGE};outline-offset:2px}}
+h1{{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 </style></head><body><main>
+<h1>{e(title)}</h1>
 <div class="card" role="img" aria-label="{e(alt)}">{svg_text}</div>
 <p><button id="png" type="button">Download PNG</button> <a id="svg" download="{e(name)}.svg" href="data:image/svg+xml;charset=utf-8,{urllib.parse.quote(svg_text)}">Download SVG</a></p>
-<p id="note" style="color:{FAINT}"></p>
+<p id="note" role="status" style="color:{FAINT}"></p>
 </main>
 <script>
 var url = document.getElementById("svg").href;      // the SVG exactly as written, not as the browser re-serialises it

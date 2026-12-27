@@ -45,7 +45,10 @@ def _status(cfg, conn):
     if not last:
         print("No scan yet.")
         missing = d.get("keys_missing") or []
+        look = d.get("first_look") or {}
         print("Next: `marmalade start` prices a first look and asks before it spends anything." if not missing
+              else f"Next: `{look['command']}` asks up to ten of your questions on {look['on'][0]} here, on your own plan, with no Treg key. A Treg key "
+                   "(https://treg.to) adds the apps your buyers use: `marmalade start` in your own terminal sets it up." if missing[0] == "TREG_TOKEN" and look
               else "Next: run `marmalade start` in your own terminal to add your Treg key (from https://treg.to)." if missing[0] == "TREG_TOKEN"
               else f"Next: put {missing[0]}=... in .env here. It is the key for the router your {engines.ROUTER}MODEL engines are asked through.")
         return
@@ -84,6 +87,8 @@ def _doctor(cfg, conn):
     print("TREG_TOKEN: " + ("set" + (f", team {d['treg_org']}" if d["treg_org"] else "") if d["treg_token"]
                             else "not needed for the demo." if demo.is_demo(cfg)
                             else "not set, and not needed to ask: none of your engines is asked through Treg." if not d["treg_needed"]
+                            else f"not set. A first look runs on {d['first_look']['on'][0]} here without one. For the apps your buyers use, create a key at "
+                                 "https://treg.to and put TREG_TOKEN=... in a .env file in this folder." if d["first_look"].get("agent")
                             else "NOT SET. Create a key at https://treg.to and put TREG_TOKEN=... in a .env file in this folder."))
     r = d["router"]
     if r:
@@ -392,7 +397,7 @@ Do this:
 
 Already tracked, do not repeat:
 {have}"""
-    end = "Then run `marmalade scan --sample 10 --dry-run` to price a first look, and stop for my review before any paid scan."
+    end = f"Then run `{build.first_look_command(cfg)} --dry-run` to price a first look, and stop for my review before any scan."
     if not notes:
         return brief + "\n\n" + end
     steps, tail = _notes_steps(cfg, notes)
@@ -542,7 +547,8 @@ def _start(args, db):
     """`marmalade start SITE`: steps 2 and 3 in one guided run, and run again it picks up where it stopped.
     At a terminal it asks before each paid call. Run by an agent or a script it never spends: it does
     what is free and prints the next command, with its price, for the person to agree to."""
-    site = config._dom(_site_arg(args.site, "start")) if args.site else None     # the project tracks the site without www.
+    typed = _site_arg(args.site, "start") if args.site else None                 # a project page keeps its folder: name.github.io/project
+    site = config._dom(typed) if typed else None                                 # the project tracks the site without www.
     folder = _start_folder(args, site)
     here = str(folder) == "."
     shown = "this folder" if here else f"{folder.as_posix()}/"
@@ -556,6 +562,8 @@ def _start(args, db):
         raise SystemExit(f"{shown[:1].upper() + shown[1:]} is already the project for {cfg.brand.domain}. "
                          f"Start {site} from another folder.")
     site = site or config._dom(cfg.brand.domain)
+    full = typed or (cfg.brand.domain if cfg else site)
+    where = site + (config.site_parts(full)[1] if config.site_parts(full)[2] else "")     # a project page is named with its folder, here and in every command printed
     from_shell = bool(os.environ.get("TREG_TOKEN"))         # a key in the shell wins over .env (see config.load_env)
     config.load_env(folder)
     live = _interactive(args)
@@ -563,7 +571,7 @@ def _start(args, db):
         print("This shell looks like an agent's or CI's, so nothing is asked and nothing is spent. "
               "In your own terminal, `marmalade start` asks as it goes.\n")
     pre = "marmalade" + ("" if here else f" -C {shlex.quote(folder.as_posix())}")
-    human = "marmalade " + ("" if args.dir == "." else f"-C {shlex.quote(args.dir)} ") + "start" + (f" {site}" if args.site else "")
+    human = "marmalade " + ("" if args.dir == "." else f"-C {shlex.quote(args.dir)} ") + "start" + (f" {where}" if args.site else "")
     agents = " --no-agents" if args.no_agents else ""      # carried into every command it prints, so the next step writes no agent settings either
     agent = getattr(args, "engine", None)                  # a coding agent here asks in place of Treg
     if agent and not engines.local_ready(agent):
@@ -587,8 +595,8 @@ def _start(args, db):
         agent = next(iter(engines.local_engines(cfg.engines)), None)
     need_key = not os.environ.get("TREG_TOKEN") and not keyless and not agent
     if need_key or not cfg or placeholder:
-        print(f"Step 2 of 3: set up tracking for {site}, in {'this folder' if here else f'the folder {shown}'}. "
-              f"(Step 1 is the free site check, `marmalade audit {site}`. Step 3 is a first look at who AI names.)")
+        print(f"Step 2 of 3: set up tracking for {where}, in {'this folder' if here else f'the folder {shown}'}. "
+              f"(Step 1 is the free site check, `marmalade audit {where}`. Step 3 is a first look at who AI names.)")
     if need_key:
         folder.mkdir(parents=True, exist_ok=True)
         _ignore_env(folder)                     # .env is kept out of git before there is a key in it
@@ -599,9 +607,17 @@ def _start(args, db):
             agent, need_key = ready[0], False   # no key: the coding agent here drafts and answers
             again += f" --engine {agent}"
     if need_key:
-        print("\nYour Treg key. A Treg key asks the apps your buyers use, ChatGPT, Gemini, Perplexity, Google's AI answers and Copilot, "
-              "with one key and one bill. You pay per answer, most under a cent. Get a key at https://treg.to.")
-        also = _own_route()
+        agent_first = not live and bool(ready)     # told to an agent or a script: the way that needs no key comes first
+        if agent_first:
+            print(f"\nStart with {engines.ENGINES[ready[0]]['label']}, which is on this machine: run `{human}{agents} --engine {ready[0]}` "
+                  f"in your own terminal. {_agent_offer(ready[0])}\nAn agent setting this up for someone follows the runbook, which needs no "
+                  f"terminal of yours: {DOCS.removesuffix('docs/')}AGENTS.md")
+            print("\nFor the answers buyers get in the apps themselves, a Treg key asks ChatGPT, Gemini, Perplexity, Google's AI answers and "
+                  "Copilot, with one key and one bill. You pay per answer, most under a cent. Get a key at https://treg.to.")
+        else:
+            print("\nYour Treg key. A Treg key asks the apps your buyers use, ChatGPT, Gemini, Perplexity, Google's AI answers and Copilot, "
+                  "with one key and one bill. You pay per answer, most under a cent. Get a key at https://treg.to.")
+        also = _own_route(skip=ready[0] if agent_first else None)             # the agent just named is not named again
         if also and not (live and ready):
             print(also)
         if signed_out and not ready:
@@ -609,12 +625,10 @@ def _start(args, db):
             print(f"{engines.ENGINES[e]['label']} is on this machine but not signed in. Run `{engines.LOCAL[e]['exe']}` once and sign in, "
                   f"then `{human}{agents} --engine {e}` sets up your project through it, with no key.")
         if not live:
-            print(f"To add it, one of two ways:\n"
+            print(f"To add a Treg key, one of two ways:\n"
                   f"  1. Run `{human}{agents}` in your own terminal. It asks for the key with the typing hidden.\n"
                   f"  2. Or put the line TREG_TOKEN=your-key in {env} yourself, in an editor.\n"
                   f"Never paste the key into a chat. Then run `{again}` again: it carries on from here.")
-            if ready:
-                print(f"No key yet? Run `{human}{agents} --engine {ready[0]}` in your own terminal. {_agent_offer(ready[0])}")
             return 0
         print(f"Paste it here, not into a chat. The typing stays hidden, and the key is saved to {env} on this machine. "
               "Marmalade sends it only to Treg.")
@@ -639,20 +653,20 @@ def _start(args, db):
         if not live:
             if cfg:
                 print(f"\n{config.CONFIG} still has the template's placeholder question{'' if cfg.competitors else ' and no competitors'}. "
-                      f"Next, one paid call drafts {what} from your home page, in its place. It costs under a cent:\n  {pre} init --site {shlex.quote(site)}{agents}\n"
+                      f"Next, one paid call drafts {what} from your home page, in its place. It costs under a cent:\n  {pre} init --site {shlex.quote(where)}{agents}\n"
                       f"Or for free: write the questions yourself (`{pre} suggest` prints a brief for your agent) and delete the placeholder question.\n"
                       f"Then run `{again}` again for step 3.")
             else:
                 print(f"\nNext, one paid call drafts {what} from your home page. It costs under a cent:\n"
-                      f"  {pre} init --site {shlex.quote(site)}{agents}\n"
+                      f"  {pre} init --site {shlex.quote(where)}{agents}\n"
                       f"Or for free: add --no-draft and write them yourself (`{pre} suggest` prints a brief for your agent).\n"
                       f"Then run `{again}` again for step 3.")
             return 0
-        page = _read_home(site)
+        page = _read_home(where)
         how = (f"{engines.ENGINES[agent]['label']} writes it on this machine, on your own plan, in a minute or two." if agent
                else "One Perplexity call through Treg, under a cent.")
         if not _yes(f"Draft {what}, from your home page? {how}"):
-            print(f"Nothing was written. Run `{again}` again when you want the draft, or set it up by hand for free: `{pre} init --site {shlex.quote(site)}{agents} --no-draft`."
+            print(f"Nothing was written. Run `{again}` again when you want the draft, or set it up by hand for free: `{pre} init --site {shlex.quote(where)}{agents} --no-draft`."
                   if not cfg else f"Nothing was changed. Run `{again}` again when you want the draft, or write the questions yourself: `{pre} suggest` prints a brief for your agent.")
             return 0
         drafted, cost = _draft_now(page, env, again, from_shell, agent)
@@ -677,11 +691,11 @@ def _start(args, db):
               "Without competitors, the first report still lists who else the answers name.")
     elif not cfg.competitors:                   # your own questions, and no competitors yet: drafting them is optional
         if not live:
-            print(f"\nNo competitors tracked yet. `{pre} init --site {shlex.quote(site)}{agents}` drafts them from your home page and leaves your questions as they are. "
+            print(f"\nNo competitors tracked yet. `{pre} init --site {shlex.quote(where)}{agents}` drafts them from your home page and leaves your questions as they are. "
                   f"That is one paid call, under a cent. Or add them yourself: `{pre} add-competitor \"NAME\" --domain THEIR-SITE`. "
                   "Without competitors, the first report still lists who else the answers name.")
         elif _yes("\nYou track no competitors yet. Draft up to 8 from your home page? One Perplexity call through Treg, under a cent. Your questions stay as they are."):
-            drafted, cost = _draft_now(_read_home(site), env, again, from_shell)
+            drafted, cost = _draft_now(_read_home(where), env, again, from_shell)
             if drafted is None:
                 return cost
             r = draft.fill(folder, drafted, questions=False)[0]
@@ -727,11 +741,12 @@ def _start(args, db):
     return _start_done(cfg, conn, folder, live, args)
 
 
-def _own_route():
+def _own_route(skip=None):
     """What this machine already has that asks without a Treg key, as one line for the key step, or "". It only
-    informs: nothing is read beyond whether the variable is set and the commands are on PATH, and nothing is set up."""
+    informs: nothing is read beyond whether the variable is set and the commands are on PATH, and nothing is set up.
+    `skip` is a coding agent the text has just named."""
     have = ([f"an OpenRouter key ({engines.ROUTER_KEY})"] if os.environ.get(engines.ROUTER_KEY) else []) \
-        + [engines.ENGINES[e]["label"] for e in engines.LOCAL if engines.local_ready(e)]
+        + [engines.ENGINES[e]["label"] for e in engines.LOCAL if engines.local_ready(e) and e != skip]
     if not have:
         return ""
     return (f"This machine also has {' and '.join(filter(None, [', '.join(have[:-1]), have[-1]]))}. Marmalade can ask through "
@@ -741,8 +756,9 @@ def _own_route():
 def _read_home(site):
     """Read the home page for a draft, and say what was read."""
     page = draft.read_site(site)
-    print("\n" + (f"Read {page['domain']}: {page['name']}" + (f" - {page['description'][:110]}" if page["description"] else "") if page["ok"]
-                  else f"Could not read {page['domain']} from here. Using the name {page['name']}; fix it later in {config.CONFIG} if it is wrong."))
+    where = page["domain"] + page.get("path", "")
+    print("\n" + (f"Read {where}: {page['name']}" + (f" - {page['description'][:110]}" if page["description"] else "") if page["ok"]
+                  else f"Could not read {where} from here. Using the name {page['name']}; fix it later in {config.CONFIG} if it is wrong."))
     _say_market(page)
     return page
 
@@ -981,7 +997,7 @@ COMMANDS = [
                       "the grounding queries you do not track yet come with the command to add them. Free; nothing leaves your machine. With no "
                       "files it shows what is already stored", [
             F("files", nargs="*", metavar="FILE", help="CSV exports, Search Console's zip, or a folder of them"), JSON]),
-        ("audit", "the site audit: check whether AI bots can read your site, and score it out of 100. It runs 20 checks in five groups: whether the bots can get in "
+        ("audit", "the site audit: check whether AI bots can read your site, and score it out of 100. It runs up to 20 checks in five groups (19 for a site you name; the price check needs a project): whether the bots can get in "
                   "(robots.txt, your CDN or firewall, noindex, limits on quoting), whether the text is there without JavaScript, whether the site says who runs it, "
                   "whether agents can read it as plain text (llms.txt, Markdown twins), and whether your pages can be found. Each failure comes with the command that "
                   "drafts its fix, and --kit writes them all into one folder. In a project, it also checks that the pages of yours that AI answers "
@@ -1056,6 +1072,10 @@ COMMANDS = [
             F("--month", metavar="YYYY-MM", help="the month (default: the last full month)"),
             F("--pdf", action="store_true", help="also print it to PDF with the Chrome, Edge, Chromium or Brave on this machine"),
             F("--open", action="store_true", help="open it in your browser")]),
+        ("ui", "open the report as a page on this computer that you can click: set an action's status, add a question or a competitor, "
+               "update the plan and run the site check, all free. It listens on 127.0.0.1 only and never starts a scan, a draft or any other paid call", [
+            F("--port", type=int, default=0, help="the port to listen on (default 0: pick a free one)"),
+            F("--no-open", action="store_true", help="print the address without opening a browser")]),
         ("report", "write marmalade-report.html", [
             F("--days", type=int, default=30, choices=(7, 30, 90), help="the period to report on (default 30)"),
             F("--open", action="store_true", help="open the report in your browser"),
@@ -1216,6 +1236,7 @@ SHORT = {
     "card": "a shareable image of who AI names",
     "summary": "six plain lines for someone who skips the report",
     "badge": "a README badge: how often AI names you",
+    "ui": "the report as a page you can click, on this computer",
     "report": "write marmalade-report.html",
     "monthly": "a month's report for a client, printable, PDF",
     "changes": "what moved since the last scan",
@@ -1367,8 +1388,9 @@ def _cmd_init(ctx):
         if (Path(root) / config.CONFIG).exists():
             return _fill_in(args, root, db)
         site = draft.read_site(args.site)
-        print(f"Read {site['domain']}: {site['name']}" + (f" - {site['description'][:110]}" if site["description"] else "") if site["ok"]
-              else f"Could not read {site['domain']}. Using the name {site['name']}; edit it in {config.CONFIG}.")
+        where = site["domain"] + site.get("path", "")
+        print(f"Read {where}: {site['name']}" + (f" - {site['description'][:110]}" if site["description"] else "") if site["ok"]
+              else f"Could not read {where}. Using the name {site['name']}; edit it in {config.CONFIG}.")
         _say_market(site)
         drafted = None
         if args.no_draft or not os.environ.get("TREG_TOKEN"):
@@ -1386,7 +1408,8 @@ def _cmd_init(ctx):
         _ignore_env(root)
         print(f"Wrote {config.CONFIG} and facts.md. Read both and fix anything wrong. "
               + ("One model call drafted them from your home page." if drafted
-                 else "They start from your home page and a placeholder question to replace." if site["ok"]
+                 else "They start from your home page: its name, and its description as the first fact when it has one. The rest of "
+                      "facts.md is a template to fill in, and the question is a placeholder to replace." if site["ok"]
                  else f"{site['domain']} could not be read, so the name is a guess and the question is a placeholder. Replace both."))
         if not args.no_agents:
             _connect(root, quiet=True)
@@ -1488,7 +1511,7 @@ def _cmd_audit(ctx):
         in_project = (Path(root) / config.CONFIG).exists()
         _say(args, {"site": site, "score": ready.score(res), "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
                     "kit": _kit(args, site, res), **_ready_badge(args, res)},
-             _audit_text(site, res, project=in_project) + _kit_text(args) + _ready_badge(args, res, said=True))
+             _audit_text(site, res, project=in_project, kit=bool(args.kit)) + _kit_text(args) + _ready_badge(args, res, said=True))
         return 0
     if not cfg.brand.domain:
         raise SystemExit("Set [brand] domain in marmalade.toml first.")
@@ -1502,7 +1525,7 @@ def _cmd_audit(ctx):
     _say(args, {"site": cfg.brand.domain, "score": ready.score(res), "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
                 "dead_pages": pages("dead"), "noindex_pages": pages("noindex"), "canonical_pages": pages("canonical"),
                 "kit": _kit(args, cfg.brand.domain, res, conn), **_ready_badge(args, res)},
-         _audit_text(cfg.brand.domain, res, project=True) + ("\n" + lines if lines else "") + _kit_text(args) + _ready_badge(args, res, said=True))
+         _audit_text(cfg.brand.domain, res, project=True, kit=bool(args.kit)) + ("\n" + lines if lines else "") + _kit_text(args) + _ready_badge(args, res, said=True))
     return 0
 
 
@@ -1545,7 +1568,9 @@ def _kit_text(args):
 def _audit_batch(args):
     """`audit --batch FILE`: score each site once, a few at a time, appending to the CSV as each finishes, so a run that
     stops can be started again and only asks the sites it has not asked."""
+    import collections
     import csv
+    import threading
     from concurrent.futures import ThreadPoolExecutor
     try:
         lines = Path(args.batch).read_text(encoding="utf-8-sig").splitlines()
@@ -1574,12 +1599,17 @@ def _audit_batch(args):
                 w.writerows(rows)
     done = {r["site"] for r in rows}
 
+    busy = collections.defaultdict(threading.Lock)      # one site at a time on a host, however many of its folders are listed
+
     def one(raw):
         try:
             site = _site_arg(raw, "audit")
         except SystemExit:
-            return ready.row(raw, {})
-        return ready.row(raw, research.audit_site(site))
+            return {**ready.row(raw, {}), "why": "not a public site name"}
+        with busy[site.split("/")[0]]:
+            res = research.audit_site(site)
+        why = "; ".join(sorted({d.removeprefix("could not check: ") for ok, d in res.values() if ok is None}))
+        return {**ready.row(raw, res), "why": why or "it did not answer"}
     todo = [s for s in sites if s not in done]
     fresh = not path.exists() or not path.stat().st_size
     with open(path, "a", newline="", encoding="utf-8") as f, ThreadPoolExecutor(max_workers=4) as pool:
@@ -1590,7 +1620,7 @@ def _audit_batch(args):
             w.writerow(r)
             f.flush()
             rows.append(r)
-            print(f"  {n}/{len(todo)}  {r['site']}: {r['score'] if str(r['score']) != '' else 'could not check'}", file=sys.stderr, flush=True)
+            print(f"  {n}/{len(todo)}  {r['site']}: {r['score'] if str(r['score']) != '' else 'could not check (' + r['why'] + ')'}", file=sys.stderr, flush=True)
     mine = [r for r in rows if r["site"] in set(sites)]
     _say(args, {"csv": str(path), "sites": len(mine), "rows": mine}, f"Wrote {path} ({len(mine)} sites, {len(todo)} asked now).\n" + ready.summary(mine))
     return 0
@@ -1615,6 +1645,9 @@ def _cmd_robots(ctx):
         Path(args.out).write_text(new, encoding="utf-8", newline="\n")
     said = robots.text(new, changes) + (f"\n\nWrote {args.out}. Read it against the one you have before you upload it to https://{host}/robots.txt."
                                         if args.out and changes else "")
+    if "/" in site:
+        said += (f"\n\nrobots.txt only counts at https://{host}/robots.txt, the root of the host, which a site in a folder may not publish. "
+                 f"For a GitHub project page that is the `{host}` repository.")
     _say(args, {"site": site, "robots": new, "changes": changes, "out": args.out if changes else None}, said)
     return 0
 
@@ -1768,9 +1801,12 @@ def _cmd_twins(ctx):
         finally:
             conn.close()
     whole = None
-    if args.full and res["written"]:
+    pages = res["written"]
+    if args.full and args.build:        # every page that has a twin, the Markdown files of your own among them
+        pages = [{"file": str(p.with_suffix(".md"))} for p in sorted(Path(args.build).rglob("*.html")) if p.with_suffix(".md").is_file()]
+    if args.full and pages:
         whole = Path(args.build if args.build else args.out) / "llms-full.txt"
-        whole.write_text(twins.full(res["written"], site or Path(args.build).name), encoding="utf-8", newline="\n")
+        whole.write_text(twins.full(pages, site or Path(args.build).name), encoding="utf-8", newline="\n")
     said = twins.text(res, None if args.build else args.out, args.host)
     if whole:
         where = f"https://{site}/llms-full.txt" if site else "/llms-full.txt on your site"
@@ -1896,7 +1932,7 @@ def _cmd_traffic(ctx):
     args = ctx.args
     conn = ctx.conn
     from . import analytics, traffic
-    exports, logs = [], list(args.logs)
+    exports, skipped, logs = [], [], list(args.logs)
     if args.logs:
         missing = [f for f in args.logs if not Path(f).is_file()]
         if missing:
@@ -1909,11 +1945,14 @@ def _cmd_traffic(ctx):
             if parsed["tool"]:
                 exports.append((parsed, analytics.totals(analytics.ai_rows(parsed))))
                 logs.remove(f)
-    said = "\n\n".join(analytics.text(p, t) for p, t in exports)
+            elif traffic._csv_header(",".join(parsed["columns"])) is None:      # no log either: say so, and read it as nothing
+                skipped.append(analytics.text(parsed, None))
+                logs.remove(f)
+    said = "\n\n".join([analytics.text(p, t) for p, t in exports] + skipped)
     found = [{"file": p["name"], "tool": analytics.TOOLS[p["tool"]], "metric": p["metric"], **t} for p, t in exports]
-    if exports and not logs:                    # exports alone: say what they hold; the stored log summary is another matter
-        _say(args, {"analytics": found}, said)
-        return 0
+    if (exports or skipped) and not logs:       # exports alone: say what they hold; the stored log summary is another matter
+        _say(args, {"analytics": found, "skipped": len(skipped)}, said)
+        return 0 if exports else 1
     if logs:
         try:
             for f in logs:                      # every file readable before anything is fetched
@@ -2014,10 +2053,11 @@ def _draft_email(args, root, cfg, conn):
     action = config.rows(conn, "select * from actions where id = ?", (args.id,))[0]
     made = letters.drafts(conn, cfg, action)
     if not made and action["kind"] == "listing":
-        raise SystemExit(f"No email to draft for {args.id}: the page already names {cfg.brand.name}, or the action has no page. `marmalade action {args.id}` shows it.")
+        raise SystemExit(f"No email to draft for {args.id}: the page already names {cfg.brand.name}, or it is a video, a thread, a social "
+                         f"page, a review site or a reference site, where there is no author to ask. `marmalade action {args.id}` shows what to do there.")
     if not made and args.email:
-        raise SystemExit(f"No email to draft for {args.id}: emails are for \"Get listed\" actions, and for \"Correct what AI says\" actions "
-                         "whose answers cite a page that is not yours or a competitor's.")
+        raise SystemExit(f"No email to draft for {args.id}. A correction email needs two things: a graded answer with the wrong sentence to "
+                         f"quote, and a cited page, not yours or a competitor's, that could be read and names {cfg.brand.name}.")
     if not made:
         raise SystemExit(f"Action {args.id} is not a page, so there is nothing to draft. `marmalade action {args.id}` shows what to do.")
     text = "\n\n---\n\n".join(letters.text(d) for d in made)
@@ -2025,8 +2065,10 @@ def _draft_email(args, root, cfg, conn):
         print(text)
         return 0
     path = build.save_draft(root, f"{args.id}-email", text + "\n")
-    print(f"Wrote {path}: {'the email' if len(made) == 1 else f'{len(made)} emails, one for each page'} to send. It is free, written from your "
-          "stored answers and the page itself with no model call. Nothing was sent: read every line, check who it goes to, and send it yourself.\n")
+    source = ("your stored answers and the page itself" if all(d["read"] for d in made) else
+              f"your stored answers alone, as the page could not be read: check first that it does not already name {cfg.brand.name}")
+    print(f"Wrote {path}: {'the email' if len(made) == 1 else f'{len(made)} emails, one for each page'} to send. It is free, written from "
+          f"{source}, with no model call. Nothing was sent: read every line, check who it goes to, and send it yourself.\n")
     print(text)
     return 0
 
@@ -2270,7 +2312,8 @@ def _cmd_add_competitor(ctx):
         print(f"{args.name} is already tracked, nothing added.")
         return 0
     changed = scan.rescore(conn, config.load(root))
-    print(f"Now tracking {args.name}. Re-read every stored answer with {args.name} tracked: {changed} changed. Nothing was asked.")
+    stored = conn.execute("select 1 from answers limit 1").fetchone()
+    print(f"Now tracking {args.name}." + (f" Re-read every stored answer with {args.name} tracked: {changed} changed. Nothing was asked." if stored else ""))
     return 0
 
 
@@ -2300,7 +2343,8 @@ def _cmd_plan(ctx):
         print(json.dumps([{k: a[k] for k in ("id", "kind", "status", "score", "title", "why", "target", "prompts", "handoff")} for a in rows], indent=1))
         return 0
     if not rows:
-        print("The plan is empty. Run `marmalade scan`, then `marmalade analyse`.")
+        print("The plan is empty. `marmalade audit` then `marmalade analyse`, both free, write the site's own actions. A scan adds "
+              "the rest: `marmalade scan --dry-run` prices it first.")
     for i, a in enumerate(rows, 1):
         print(f"{i:>3}. [{research.KIND_LABEL[a['kind']]:<9}] {a['title']}  ({a['id']}, {a['status']})\n       {a['why']}")
     return 0
@@ -2315,6 +2359,8 @@ def _cmd_action(ctx):
         a = research.set_status(conn, cfg, args.id, args.status, url=args.url) if args.status else config.rows(conn, "select * from actions where id = ?", (args.id,))[0]
     except (KeyError, IndexError):
         raise SystemExit(f"No action {args.id}. See `marmalade plan`.")
+    except ValueError as err:
+        raise SystemExit(f"Nothing changed: {err}.")
     print(f"{a['title']}\n{research.KIND_LABEL[a['kind']]} | {a['status']} | {a['id']}\n\nWhy: {a['why']}\n\nInstructions for your agent:\n{a['handoff']}")
     if a["kind"] == "setup" and not args.status:        # site work is often someone else's job: the same words, ready to send
         site = cfg.brand.domain or "our site"
@@ -2570,6 +2616,13 @@ def _cmd_monthly(ctx):
     return 0
 
 
+def _cmd_ui(ctx):
+    """`marmalade ui`."""
+    from . import ui
+    ui.serve(ctx.root, port=ctx.args.port, open_browser=not ctx.args.no_open)
+    return 0
+
+
 def _cmd_report(ctx):
     """`marmalade report`."""
     args = ctx.args
@@ -2710,6 +2763,7 @@ _COMMANDS = {
     "card": _cmd_card,
     "summary": _cmd_summary,
     "badge": _cmd_badge,
+    "ui": _cmd_ui,
     "report": _cmd_report,
     "monthly": _cmd_monthly,
     "export": _cmd_export,

@@ -281,6 +281,11 @@ def png(svg_path, run=subprocess.run):
     return out if out.exists() and out.stat().st_size > 0 else None
 
 
+# CSS cannot stop an SVG's own animation, so a visitor who asks for less motion gets the last frame, held.
+STILL = """<script>if(window.matchMedia('(prefers-reduced-motion:reduce)').matches)document.querySelectorAll('figure svg').forEach(function(s){
+var a=s.querySelector('animate');if(a){s.pauseAnimations();s.setCurrentTime(parseFloat(a.getAttribute('dur'))-0.1)}})</script>"""
+
+
 def gallery(items, title, note):
     """A plain page that shows each card with links to its files. `items`: [(svg_text, alt, {label: file name})]."""
     cards = "".join(f'<figure><div role="img" aria-label="{e(alt)}">{svg}</div><figcaption>'
@@ -290,11 +295,13 @@ def gallery(items, title, note):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title)}</title>
 <style>
-body{{margin:0;padding:24px;background:{PAGE};color:{INK};font:16px/1.5 {SANS};-webkit-font-smoothing:antialiased}}
+body{{margin:0;padding:24px;background:{PAGE};color:{INK};font:16px/1.5 {SANS};-webkit-font-smoothing:antialiased;overflow-wrap:break-word}}
 main{{max-width:1200px;margin:0 auto}} h1{{font-size:24px;margin:0 0 4px}} p{{color:{MUTE};margin:0 0 20px}}
 figure{{margin:0 0 28px}} figure svg{{display:block;width:100%;height:auto}} figcaption{{margin-top:8px}} a{{color:{INK};font-weight:600}}
 video,img.anim{{display:block;width:100%;height:auto;border-radius:12px}}
-</style></head><body><main><h1>{e(title)}</h1><p>{e(note)}</p>{cards}</main></body></html>
+a:focus-visible{{outline:2px solid {ORANGE};outline-offset:2px}}
+@media (pointer:coarse){{figcaption a{{display:inline-block;padding:10px 0}}}}
+</style></head><body><main><h1>{e(title)}</h1><p>{e(note)}</p>{cards}</main>{STILL}</body></html>
 """
 
 

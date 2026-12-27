@@ -9,6 +9,7 @@ Nothing here calls a paid engine. `brief` reads public pages over plain HTTP; `c
 import datetime
 import html
 import json
+import os
 import re
 import shlex
 import statistics
@@ -29,16 +30,25 @@ FIRST_LOOK = ("chatgpt", "overview", "perplexity")     # engines for a cheap fir
 DRAFT_COST = 0.01      # one draft call: under a cent
 
 
+def _agents_here():
+    """The coding agents on this machine, in the order a first look would try them."""
+    return [e for e in engines.LOCAL if engines.local_ready(e)]
+
+
 def first_look(cfg):
     """The engines a cheap first look asks: three through Treg, or the project's own when none of them is asked through
-    Treg (models on a router of your own, coding agents here), so a first look needs no Treg key either."""
+    Treg (models on a router of your own, coding agents here), so a first look needs no Treg key either. With no Treg
+    key and a coding agent on this machine, the first look is on that agent: it costs nothing and needs no key."""
     own = [e for e in cfg.engines if e in ENGINES]
-    return list(FIRST_LOOK) if not own or engines.via_treg(own) else own
+    if not own or engines.via_treg(own):
+        here = [] if os.environ.get("TREG_TOKEN") else _agents_here()
+        return here[:1] or list(FIRST_LOOK)
+    return own
 
 
 def first_look_command(cfg):
     look = first_look(cfg)
-    return "marmalade scan --sample 10" + (" --engines " + ",".join(look) if look == list(FIRST_LOOK) else "")
+    return "marmalade scan --sample 10" + (" --engines " + ",".join(look) if look != [e for e in cfg.engines if e in ENGINES] else "")
 
 
 def next_steps(conn, cfg, limit=4, today=None):
@@ -97,7 +107,8 @@ def next_steps(conn, cfg, limit=4, today=None):
                     "command": "marmalade report --open", "action": None})
     for a in [a for a in actions if a["status"] in ("doing", "pitched")][:2]:
         out.append({"step": f"Finish: {a['title']}", "why": "You started this and it is not marked shipped.",
-                    "command": f"marmalade check YOUR-DRAFT --for {a['id']}" if a["kind"] in ("write", "fix") and a["prompts"] else f"marmalade action {a['id']} --status shipped --url URL",
+                    # only a new page ships with its address: a listing's or a thread's page is cited already, and verify would count that as the work
+                    "command": f"marmalade check YOUR-DRAFT --for {a['id']}" if a["kind"] in ("write", "fix") and a["prompts"] else f"marmalade action {a['id']} --status shipped" + (" --url URL" if a["kind"] == "write" else ""),
                     "action": a["id"]})
     seen = set()
     for a in [a for a in actions if a["status"] == "open"]:    # the best site fix, the best page, the best listing, the best thread

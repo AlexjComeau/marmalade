@@ -1,7 +1,8 @@
 # The site audit and the AI-readiness score
 
-`marmalade audit yoursite.com` reads a site the way AI bots do and answers one question: can they use it? It runs 20
-checks in five groups, gives one score out of 100, and prints the command that drafts each fix beside the failure. It is
+`marmalade audit yoursite.com` reads a site the way AI bots do and answers one question: can they use it? It runs up
+to 20 checks in five groups (19 for a site you name; the price check needs a project), gives one score out of 100, and
+prints the command that drafts each fix beside the failure. It is
 free, needs no key and, with a site name, no project. Inside a project, `marmalade audit` checks your own site and puts
 what failed on your plan.
 
@@ -39,7 +40,7 @@ The score is held at 30 until "robots.txt" is fixed: nothing else helps before t
 | Group | Check | It fails when | The fix |
 |---|---|---|---|
 | Can AI bots get in? | robots.txt | a bot that answers questions (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User, Bingbot) may not fetch the home page | `marmalade robots` |
-| | CDN or firewall | the same page that a browser gets is refused to a request that says it is one of those bots | a rule in your CDN |
+| | CDN or firewall | the page a browser gets is refused to a request that says it is OAI-SearchBot or PerplexityBot (refusing only GPTBot or ClaudeBot, which collect training data, passes) | a rule in your CDN |
 | | signals against AI answers | robots.txt carries `Content-Signal: ai-input=no` or `search=no` | remove the line |
 | | limits on quoting | the home page or a sampled page carries `nosnippet` or `max-snippet:0` | remove the tag or header |
 | | pages kept out of the index | the home page or a sampled page is `noindex`, or its canonical names another page | remove the tag, or fix the canonical |
@@ -153,7 +154,8 @@ marmalade audit --batch sites.txt --csv scores.csv
 ```
 
 scores every site in a file (one per line, `#` starts a comment), four at a time, and appends each to the CSV as it
-finishes: the score, how many checks passed and failed, and one column for each check. Run it again and it asks only the
+finishes: the score, the check that caps it if one does, how many checks passed and failed, and one column for each
+check (`pass`, `fix` or `skip`). Run it again and it asks only the
 sites that have no score yet, so a long list can be stopped and picked up. It ends with the middle score and the checks
 that fail most often.
 

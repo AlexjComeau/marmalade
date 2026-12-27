@@ -12,6 +12,10 @@ from pathlib import Path
 from . import config, metrics, report, research
 
 FILE = "marmalade-overview.html"
+CSS = """
+body{overflow-wrap:break-word}
+@media (pointer:coarse){.brand{padding:9px 0;margin-bottom:13px}td a{display:inline-block;padding:10px 0}}
+"""
 e = html.escape
 
 
@@ -96,7 +100,7 @@ def render(rows, days=30, today=None):
     today = today or datetime.date.today()
     pct = report.pct
     h = [f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-         f'<title>Marmalade overview</title><style>{report.CSS}</style></head><body><main>',
+         f'<title>Marmalade overview</title><style>{report.CSS}{CSS}</style></head><body><main>',
          f'<a class="brand" href="{report.REPO}">{report.LOGO}</a>',
          f'<h1>Every client on the AI shortlist</h1><p class="sub">{_n(len(rows), "project")}, the last {days} days, as of {e(f"{today.day} {today:%B %Y}" if hasattr(today, "strftime") else str(today))}.</p>',
          f'<p class="headline">{e(headline(rows, days))}</p>',

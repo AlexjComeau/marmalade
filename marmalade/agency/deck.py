@@ -20,7 +20,7 @@ CSS = """
 *{box-sizing:border-box}html,body{margin:0;background:#0b0b0d}body{font:18px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#18181b}
 .slide{width:1280px;height:720px;margin:24px auto;background:#fff;border-radius:14px;padding:64px 72px;position:relative;overflow:hidden;display:flex;flex-direction:column}
 .slide h1{font-size:54px;line-height:1.08;margin:0 0 18px;letter-spacing:-1.2px}.slide h2{font-size:36px;line-height:1.15;margin:0 0 28px;letter-spacing:-.8px}
-.kicker{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);font-weight:650;margin-bottom:14px}
+.kicker{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent-text,var(--accent));font-weight:650;margin-bottom:14px}
 .sub{font-size:22px;color:#52525b;max-width:900px}.foot{position:absolute;left:72px;right:72px;bottom:34px;display:flex;justify-content:space-between;font-size:14px;color:#71717a}
 .brand img{max-height:44px}.brand{font-weight:700;font-size:20px}
 .body{margin:auto 0;padding-bottom:40px}.note2{font-size:16px;color:#71717a;margin-top:26px}.sowhat{font-size:26px;font-weight:650;margin-top:30px}
@@ -42,7 +42,7 @@ NAV = """<script>(function(){var s=[].slice.call(document.querySelectorAll('.sli
 function fit(){var k=Math.min(1,(window.innerWidth-16)/1280);s.forEach(function(x){x.style.zoom=k})}
 window.addEventListener('resize',fit);fit();
 document.addEventListener('keydown',function(ev){var d={ArrowRight:1,ArrowDown:1,PageDown:1,' ':1,ArrowLeft:-1,ArrowUp:-1,PageUp:-1}[ev.key];
-if(!d)return;ev.preventDefault();i=Math.max(0,Math.min(s.length-1,i+d));s[i].scrollIntoView({behavior:'smooth',block:'center'})})})();</script>"""
+if(!d)return;ev.preventDefault();i=Math.max(0,Math.min(s.length-1,i+d));s[i].scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'})})})();</script>"""
 
 
 def _pct(v):
@@ -140,7 +140,7 @@ def render(d, brand, price=None, today=None):
                   + ('' if card else ' style="grid-template-columns:1fr"') + f'>'
                   f'<ul><li>Your buyers\' questions tracked on {e(engines_used)}, every week</li><li>The fixes above, done and checked against the answers</li>'
                   f'<li>A monthly report and a page that shows what changed</li></ul>{card}</div></div>{foot(6)}</section>')
-    accent = f":root{{--accent:{brand['colour']}}}" if brand.get("colour") else ":root{--accent:#e26f00}"
+    accent = f":root{{--accent:{brand['colour']}}}" if brand.get("colour") else ":root{--accent:#e26f00;--accent-text:#c2410c}"
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{e(name)}: AI search snapshot</title><style>{CSS}{accent}</style></head><body>{"".join(slides)}{NAV}</body></html>')
 

@@ -194,7 +194,7 @@ main.hq{max-width:1280px;padding:20px 24px 56px}
 .chart .gl{stroke:var(--line);stroke-width:1}.chart .ax{stroke:var(--faint);stroke-width:1}
 .chart .cl{fill:none;stroke:var(--faint);stroke-width:1.3}.chart .cl.urgent{stroke:var(--bad);stroke-opacity:.55}
 .chart .md{fill:none;stroke:var(--accent);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
-.chart .dg{stroke:var(--faint);stroke-dasharray:4 4}.chart .zone{fill:var(--bad);fill-opacity:.05}
+.chart .dg{stroke:var(--faint);stroke-dasharray:4 4}.chart .zone{fill:var(--bad);fill-opacity:.04}
 .chart .pt{stroke:var(--surface);stroke-width:2}.chart .pt.urgent{fill:var(--bad)}.chart .pt.watch{fill:var(--warn)}.chart .pt.clear{fill:var(--ok)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin:10px 0 0}.legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{display:inline-block;width:14px;height:2px;background:var(--faint)}.legend i.md{height:3px;background:var(--accent)}.legend i.u{background:var(--bad)}
@@ -207,12 +207,14 @@ main.hq{max-width:1280px;padding:20px 24px 56px}
 .tbl td.c{vertical-align:middle}.tbl td.nw{white-space:nowrap}
 .hm{width:100%;border-collapse:separate;border-spacing:2px;font-size:12.5px}.hm th{font-size:12px;font-weight:500;color:var(--muted);padding:0 4px 6px;text-align:center;white-space:nowrap}
 .hm th:first-child,.hm td:first-child{text-align:left;padding-left:0;white-space:nowrap}.hm td{text-align:center;padding:7px 4px;border-radius:4px;font-variant-numeric:tabular-nums}
-.hm td.x{color:var(--muted)}.hm tr.md td{border-top:1px solid var(--line);color:var(--ink2);font-weight:600}
+.hm th[scope=row]{font-size:inherit;font-weight:400;color:inherit;padding:7px 4px 7px 0}.hm td.x{color:var(--muted)}.hm tr.md th,.hm tr.md td{border-top:1px solid var(--line);color:var(--ink2);font-weight:600}
 .scale{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:10px 0 0}.scale i{flex:0 0 120px;height:8px;border-radius:2px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:0 0 10px}
-.seg button{font:inherit;font-size:12.5px;background:transparent;color:var(--ink2);border:0;border-right:1px solid var(--line);padding:5px 12px;cursor:pointer}
+.seg{display:inline-flex;flex-wrap:wrap;max-width:100%;border:1px solid var(--muted);border-radius:8px;overflow:hidden;margin:0 0 10px}
+.seg button{font:inherit;font-size:12.5px;background:transparent;color:var(--ink2);border:0;border-right:1px solid var(--muted);padding:5px 12px;cursor:pointer}
 .seg button:last-child{border-right:0}.seg button[aria-pressed="true"]{background:var(--chip);color:var(--ink);font-weight:600}
 .seg button:focus-visible,th .sort:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.seg button[aria-pressed="true"]:focus-visible{outline-color:var(--accent-text)}.hq a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main.hq{overflow-wrap:break-word}
 th .sort{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}th[aria-sort] .sort::after{content:" \\2193"}th[aria-sort="ascending"] .sort::after{content:" \\2191"}
 .pf td{vertical-align:middle}.pf td:first-child{white-space:nowrap}.pf tr.hidden{display:none}.vis{display:flex;align-items:center;gap:8px;white-space:nowrap}.vis .mtr{width:52px}
 .mv{font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}.mv.up{color:var(--good)}.mv.down{color:var(--bad)}.mv.q{color:var(--muted)}
@@ -221,6 +223,7 @@ th .sort{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:po
 .cmp{display:flex;align-items:baseline;justify-content:space-between;font-size:13px;margin:0 0 6px}.cmp b{font-size:20px;font-weight:650;letter-spacing:-.4px}
 @media (max-width:1060px){.g5{grid-template-columns:repeat(3,minmax(0,1fr))}.g32,.g2{grid-template-columns:1fr}}
 @media (max-width:620px){.g5{grid-template-columns:repeat(2,minmax(0,1fr))}main.hq{padding:16px 16px 48px}}
+@media (pointer:coarse){.seg button,th .sort{min-height:40px}.hq td a{display:inline-block;padding:10px 0}}
 @media print{main.hq{max-width:none;padding:0}.seg{display:none}.box{break-inside:avoid}.g32,.g2{grid-template-columns:1fr}.pf tr.hidden{display:table-row}}
 """
 
@@ -482,9 +485,9 @@ def render(d, agency):
                 continue
             cells = "".join(f'<td style="{_heat(r["by_engine"][x])}" title="{e(r["name"])} on {e(_label(x))}">{_pct(r["by_engine"][x])}</td>'
                             if x in r["by_engine"] else '<td class="x">-</td>' for x in d["engines"])
-            h.append(f"<tr><td>{e(r['name'])}</td>{cells}</tr>")
+            h.append(f"<tr><th scope=\"row\">{e(r['name'])}</th>{cells}</tr>")
         meds = [statistics.median([r["by_engine"][x] for r in active if x in (r.get("by_engine") or {})] or [0]) for x in d["engines"]]
-        h.append('<tr class="md"><td>Median</td>' + "".join(f"<td>{_pct(v)}</td>" for v in meds) + "</tr></tbody></table></div>"
+        h.append('<tr class="md"><th scope="row">Median</th>' + "".join(f"<td>{_pct(v)}</td>" for v in meds) + "</tr></tbody></table></div>"
                  '<div class="scale">0%<i style="background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 6%,transparent),color-mix(in srgb,var(--accent) 70%,transparent))"></i>100%</div>')
     else:
         h.append('<p class="m">Needs a scan.</p>')
@@ -496,7 +499,7 @@ def render(d, agency):
     h.append(f'<div class="box"><div class="bh"><h2>Budget</h2><small>${t["cap_left"]:.2f} left this month</small></div>'
              f'<div class="cmp"><span class="m">Spent</span><b>${t["spend_month"]:.2f} <span class="m" style="font-size:13px;font-weight:400">of ${t["monthly_cap"]:.0f}</span></b></div>'
              + _bar(t["spend_month"] / t["monthly_cap"] if t["monthly_cap"] else 0, over)
-             + '<table class="tbl" style="margin-top:10px"><tbody>'
+             + '<table class="tbl" style="margin-top:10px"><thead><tr><th>Client</th><th>Of cap</th><th class="n">Spent</th></tr></thead><tbody>'
              + "".join(f'<tr><td class="c">{e(r["name"])}</td><td class="c" style="width:90px">{_bar(r["spent"] / cap if cap else 0, cap and r["spent"] >= cap)}</td>'
                        f'<td class="n c">${r["spent"]:.2f}</td></tr>' for r in sorted(active, key=lambda r: -r["spent"])[:6])
              + f'</tbody></table><p class="note2">Per-client cap ${cap:.0f} a month.</p></div>')
@@ -544,17 +547,17 @@ def render(d, agency):
     if d.get("board") and board.html_(d["board"]):
         h.append(f'<section class="box" id="board" style="margin:0 0 16px">{board.html_(d["board"])}</section>')
     h.append('<section class="grid g2"><div class="box"><div class="bh"><h2>Team</h2><small>open now, shipped in 30 days</small></div>'
-             '<table class="tbl"><thead><tr><th>Owner</th><th class="n">Clients</th><th class="n">Need attention</th><th class="n">Open</th><th class="n">Shipped</th></tr></thead><tbody>'
+             '<div class="scroll"><table class="tbl"><thead><tr><th>Owner</th><th class="n">Clients</th><th class="n">Need attention</th><th class="n">Open</th><th class="n">Shipped</th></tr></thead><tbody>'
              + "".join(f'<tr><td>{e(o["owner"])}</td><td class="n">{o["clients"]}</td><td class="n">{o["attention"]}</td>'
                        f'<td class="n">{o["open_actions"]}</td><td class="n">{o["shipped_30d"]}</td></tr>' for o in d["owners"])
-             + "</tbody></table></div>")
+             + "</tbody></table></div></div>")
     h.append(f'<div class="box"><div class="bh"><h2>Pipeline</h2><small>{len(d["pitches"])} prospect snapshot{"s" if len(d["pitches"]) != 1 else ""}</small></div>')
     if d["pitches"]:
-        h.append('<table class="tbl"><thead><tr><th>Prospect</th><th>Date</th><th class="n">Named in</th><th>AI names most</th></tr></thead><tbody>'
+        h.append('<div class="scroll"><table class="tbl"><thead><tr><th>Prospect</th><th>Date</th><th class="n">Named in</th><th>AI names most</th></tr></thead><tbody>'
                  + "".join(f'<tr><td><a href="{e(p["link"])}">{e(p.get("name") or p.get("domain", ""))}</a></td>'
                            f'<td class="m">{_day(p["day"]) if p.get("day") else "-"}</td>'
                            f'<td class="n">{f"{p['named']} of {p['answers']}" if p.get("answers") else "-"}</td><td>{e(p.get("leader") or "-")}</td></tr>'
-                           for p in d["pitches"]) + "</tbody></table>")
+                           for p in d["pitches"]) + "</tbody></table></div>")
     else:
         h.append('<p class="m"><code>marmalade agency pitch prospect.com</code> makes a one-page snapshot for a sales call.</p>')
     h.append("</div></section>")

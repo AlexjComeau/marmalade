@@ -117,6 +117,7 @@ CSS = """
 .pitch-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 18px}
 .pitch-top img{max-height:40px;max-width:220px}.agency{font-size:20px;font-weight:700}
 .cta{border:2px solid var(--accent);border-radius:12px;padding:16px 20px;margin:28px 0 8px}.cta b{font-size:17px}
+body{overflow-wrap:break-word}
 """
 
 
@@ -158,7 +159,7 @@ def render(cfg, m, site, actions, brand, agency):
         h.append("<h2>Three things that would change this</h2><ol>" + "".join(f'<li><b>{e(report.as_written(a["title"]))}</b><br><span class="note">{e(a["why"])}</span></li>'
                                                                        for a in top) + "</ol>")
     if site:
-        h.append('<h2>Can AI read the site?</h2><div class="card scroll"><table>' + "".join(
+        h.append('<h2>Can AI read the site?</h2><div class="card scroll"><table><tr><th>Check</th><th>What we found</th><th>Result</th></tr>' + "".join(
             f'<tr><td>{e(report.SITE_CHECKS.get(r["key"], r["key"]))}</td><td class="wrap">{e(r["detail"])}</td>'
             f'<td>{"<span class=\"chip good\">Fine</span>" if r["ok"] else "<span class=\"chip bad\">Fix</span>"}</td></tr>' for r in site) + "</table></div>")
     contact = f" {e(brand['contact'])}" if brand.get("contact") else ""

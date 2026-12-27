@@ -81,7 +81,7 @@ class DeadPages(unittest.TestCase):
         aid = research._aid("fix", "dead|" + PRICING)
         research.set_status(self.conn, self.cfg, aid, "doing")
         step = next(s for s in build.next_steps(self.conn, self.cfg) if s["action"] == aid)
-        self.assertEqual(step["command"], f"marmalade action {aid} --status shipped --url URL")     # there is no draft to check
+        self.assertEqual(step["command"], f"marmalade action {aid} --status shipped")     # no draft to check, and its page is cited already
 
     def test_only_404_and_410_count_as_dead(self):
         for status in (200, 301, 403, 500, 503, 0):

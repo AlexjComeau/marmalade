@@ -96,7 +96,7 @@ By assistant:
 It reads the exports of Google Analytics 4 (Traffic acquisition, or any report with "Session source / medium"),
 Plausible (`sources.csv` or `referrers.csv`), Fathom, Matomo and Simple Analytics, and any other CSV with a source or
 referrer column beside a count of visits. A file is told by its columns, so the name does not matter. When the export
-has landing pages, the top ones are listed.
+has landing pages, the top ones are listed. A CSV that is neither an export it knows nor a server log is named and skipped.
 
 An export is read and added up on the spot. Nothing from it is stored, so it does not appear in the report, and it
 says nothing about bots: analytics counts people. Plausible's two files describe the same visitors, so pass one of

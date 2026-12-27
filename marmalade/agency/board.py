@@ -118,7 +118,10 @@ CSS = """
 .kb-col h3{margin:2px 4px 8px;font-size:13px;color:var(--ink2);display:flex;justify-content:space-between}.kb-card{background:var(--surface);border:1px solid var(--grid);
 border-radius:10px;padding:9px 10px;margin:0 0 8px;font-size:13px}.kb-card b{display:block;font-weight:600;line-height:1.3;margin:2px 0 4px}
 .kb-meta{display:flex;justify-content:space-between;gap:6px;color:var(--muted);font-size:11.5px}.kb-load{display:grid;grid-template-columns:160px 1fr 140px;gap:10px;align-items:center;font-size:13px;margin:6px 0}
-.kb-moves{margin:6px 4px 2px;font-size:11.5px;color:var(--muted);line-height:1.35}.kb-bar{height:10px;background:var(--chip);border-radius:6px;overflow:hidden}.kb-bar i{display:block;height:100%;background:var(--accent)}
+.kb-moves{margin:6px 4px 2px;font-size:11.5px;color:var(--ink2);line-height:1.35}.kb-bar{height:10px;background:var(--chip);border-radius:6px;overflow:hidden}.kb-bar i{display:block;height:100%;background:var(--accent)}
+.kb-col>.note{color:var(--ink2)}.kb-card:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.kb-card:focus::after{content:attr(title);display:block;margin-top:6px;font:11.5px/1.35 ui-monospace,monospace;color:var(--ink2);overflow-wrap:anywhere}
+@media (max-width:620px){.kb-load{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kb-load .note{grid-column:1/-1;margin:0}}
 """
 
 
@@ -131,7 +134,7 @@ def html_(b):
     cols = []
     for key, label in COLUMNS:
         cards = b["columns"][key]
-        body = "".join(f'<div class="kb-card" title="{e(x["command"])}"><div class="kb-meta"><span>{e(x["client"])}</span><span>~{x["effort"]:g}h</span></div>'
+        body = "".join(f'<div class="kb-card" tabindex="0" role="group" title="{e(x["command"])}"><div class="kb-meta"><span>{e(x["client"])}</span><span>~{x["effort"]:g}h</span></div>'
                        f'<b>{e(x["title"])}</b>{f'<div class="kb-meta" style="margin:-2px 0 4px">{e(x["waits_on"])}</div>' if x.get("waits_on") else ""}<div class="kb-meta"><span class="chip">{e(x["result"] or x["kind_label"])}</span><span>{e(x["owner"])}</span></div></div>'
                        for x in cards[:15])
         more = f'<p class="note" style="margin:4px">and {len(cards) - 15} more</p>' if len(cards) > 15 else ""
@@ -141,7 +144,7 @@ def html_(b):
     load = "".join(f'<div class="kb-load"><span>{e(o["owner"])}</span><div class="kb-bar"><i style="width:{o["hours"] / top * 100:.0f}%"></i></div>'
                    f'<span class="note">~{o["hours"]:g}h · {o["doing"]} doing, {o["next"]} next</span></div>' for o in b["owners"])
     return (f'<style>{CSS}</style>{head}<p class="note">Every client\'s plan on one board: each client\'s three most valuable open actions, '
-            f'what is being done, what waits on someone else or on the answers, and what was proven or closed in the last 30 days. Hover a card for '
-            f'the exact command for that card. Efforts are rough hours by kind of work.</p><div class="kb">{"".join(cols)}</div>'
+            f'what is being done, what waits on someone else or on the answers, and what was proven or closed in the last 30 days. Hover, tap or tab to '
+            f'a card for its exact command. Efforts are rough hours by kind of work.</p><div class="kb">{"".join(cols)}</div>'
             + (f'<h3 style="margin:18px 0 6px;font-size:14px">Load by owner</h3><p class="note" style="margin:0 0 6px">Rough hours each owner has doing, plus each client\'s top 3 next. Their full plans hold more.</p><div class="card">{load}</div>' if b["owners"] else "")
             + notes)

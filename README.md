@@ -26,7 +26,7 @@
   <a href="CHANGELOG.md">Changelog</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/AlexjComeau/marmalade/discussions">Discussions</a>
 </p>
-<p align="center"><sub>0.20.0, 24 December 2026 · 28 releases since 29 November</sub></p>
+<p align="center"><sub>0.21.1, 25 December 2026 · 30 releases since 29 November</sub></p>
 
 https://github.com/user-attachments/assets/89be7be2-8307-465d-964a-f535dbd8c31f
 
@@ -319,6 +319,9 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
   questions go to that agent on your machine, so a developer tool can see whether coding agents recommend it. Add `api:` and a
   model's name and they go to that model through your own router key. The report lists both apart from the apps' answers
   ([how](docs/own-key.md)).
+- **A report you can click.** `marmalade ui` opens the report as a page on your own computer: set an action's status, add a
+  question or a competitor, update the plan and run the site check, all free. Scans and drafts stay in the terminal
+  with their price ([how](docs/ui.md)).
 - **Your data as files.** `marmalade export` writes the numbers, the plan and every stored answer as CSV, and
   `marmalade report --md` writes a short Markdown version for a pull request or a wiki.
 - **Several clients.** [Agency Mode](#agency-mode) runs a whole book of clients from one folder. Without it,
@@ -485,14 +488,6 @@ against Marmalade. Every plan and feature, with each product named, is in [docs/
 
 Marmalade isn't the only free way to see what AI says about you.
 
-**For a first audit with no API key, start with [OpenAEO](https://github.com/wespreadjam/openaeo) by Jam (MIT).**
-It's a Claude Code skill: it gets Claude's answers on its own, and you copy in the answers from ChatGPT,
-Copilot, Gemini, Google's AI Mode and Perplexity yourself. Then it scores them, checks your site and lists what
-to fix. It also comes with Jam's notes and worked examples from their client audits.
-
-Marmalade picks up from there: the same questions every week on seven engines, collected for you, with every
-answer kept.
-
 Three other trackers you can host yourself:
 
 - **[Elmo](https://github.com/elmohq/elmo)** (MIT): a web app that asks every question several times a day and
@@ -558,8 +553,8 @@ More about Treg, for the apps' own answers:
 ## FAQ
 
 **Is there a free, open source alternative to the paid AI visibility trackers?** Yes. Marmalade is MIT
-licensed and runs on your machine with no subscription. You pay only for the API calls. For a single audit
-with no API key, try OpenAEO by Jam. More open source tools are in [docs/alternatives.md](docs/alternatives.md).
+licensed and runs on your machine with no subscription. You pay only for the API calls. More open source
+tools are in [docs/alternatives.md](docs/alternatives.md).
 
 **How much does it cost to track brand visibility in AI search?** With Marmalade, nothing beyond your plan
 through a coding agent you already have. For the apps buyers use, about $1.12 a scan for 50 questions on six
@@ -584,11 +579,11 @@ More questions, including Windows: [docs/faq.md](docs/faq.md). When something go
 
 | Start here | Run it for real | Reference |
 | - | - | - |
-| [Your first ten minutes](docs/quickstart.md) | [A report in Slack, Discord or Teams every day](docs/slack.md) | [Every command](docs/commands.md) |
+| [Your first ten minutes](docs/quickstart.md) | [A report in Slack, Discord or Teams every day](docs/slack.md), [Agency Mode](docs/agencies.md) | [Every command](docs/commands.md) |
 | [From an answer to a page](docs/next-steps.md) | [Run it on a schedule](docs/schedule.md), [a pull request gate](docs/gate.md) | [Every config key](docs/configuration.md) |
 | [FAQ](docs/faq.md) and the [glossary](docs/glossary.md) | [Use it from your agent](docs/agent.md), [from Muse](docs/muse.md) | [How the numbers are computed](docs/scoring.md) |
 | [Troubleshooting](docs/troubleshooting.md) | [What the paid trackers cost](docs/compare.md), [other open source tools](docs/alternatives.md) | [Engines and costs](docs/engines.md), [how it is built](docs/architecture.md) |
-| [A real example report](examples/live-report/), [who AI names](examples/who-gets-named/) | [AI on your site](docs/traffic.md), [did it work?](docs/impact.md) | [The runbook for AI agents](AGENTS.md) |
+| [A real example report](examples/live-report/), [who AI names](examples/who-gets-named/) | [AI on your site](docs/traffic.md), [did it work?](docs/impact.md), [the report you can click](docs/ui.md) | [The runbook for AI agents](AGENTS.md) |
 | [Add a question pack, or another extension](CONTRIBUTING.md) | [The site audit and the AI-readiness score](docs/audit.md), [who you are, to an engine](docs/identity.md), [Markdown twins](docs/twins.md) | [Bing's and Google's AI numbers](docs/webmaster.md) |
 
 ## Where Marmalade stops

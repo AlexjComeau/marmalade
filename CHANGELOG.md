@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.21.1
+
+- `marmalade start`, run by an agent or a script, leads with the way that needs no key: the coding agent on the machine
+  first, then the Treg key for the apps buyers use, with a pointer to the runbook for an agent setting it up for someone.
+- Clearer messages where a fresh agent stumbled: the kit's checklist says to keep a Markdown file of your own when it
+  copies twins, `suggest` ends with the first look your project would run, `init` says what it wrote into facts.md, an
+  empty plan names the two free commands that fill it, and `add-competitor` says nothing about stored answers when
+  there are none.
+- Docs: the audit runs up to 20 checks, 19 for a site you name and the price check inside a project. The gate page says
+  it covers every check the audit makes on a site you name, which leaves the price check out.
+
+## 0.21.0
+
+- `marmalade audit` gives an AI-readiness score out of 100. It runs 20 checks in five groups: whether AI bots can get
+  in, whether the text is there without JavaScript, whether the site says who runs it, whether agents can read it as
+  plain text, and whether your pages can be found. New checks: `Content-Signal` lines that ask AI to stay out of
+  answers, `nosnippet` and `max-snippet:0`, `noindex` and stray canonicals on the home page and a sample of pages, who
+  the site says runs it, links to your other profiles, one name everywhere, a description, llms-full.txt, Markdown
+  twins, and a sitemap that robots.txt names and that carries dates. Each failure prints the command that drafts its
+  fix. Six facts hold the score down whatever else passes, such as answer bots turned away (30) or a home page with
+  almost no text before JavaScript runs (50). `--json` carries `score`, `--badge` prints a README badge, the report
+  shows the score, and the agent tool `run_site_check` returns it with the fix commands. [docs/audit.md](docs/audit.md)
+- `marmalade audit SITE --kit DIR` writes a draft of every fix it can make into one folder: a corrected robots.txt,
+  llms.txt, the identity JSON-LD, Markdown twins with llms-full.txt, an IndexNow key, a pull request check, and
+  CHECKLIST.md, which says where each file goes in Next.js, Astro, Hugo, Jekyll, Docusaurus, Nuxt, SvelteKit, Gatsby,
+  Eleventy, Vite or plain HTML, as steps that end in one pull request. It names what it could not draft and what to
+  change. Nothing is uploaded.
+- `marmalade audit --batch FILE --csv OUT` scores a list of sites into a CSV, four at a time. A second run asks only
+  the sites that have no score yet.
+- `marmalade robots SITE` prints your robots.txt with the smallest change that lets the bots that answer questions read
+  the site. Your own rules stay, a path closed to every crawler stays closed to the bots it lets in, and `--training
+  block` or `allow` decides the bots that only collect training data.
+- `marmalade indexnow` makes an IndexNow key and tells Bing's feed that a page is new or changed.
+- `marmalade twins --full` also writes llms-full.txt, every twin in one file.
+- `marmalade draft ID` on a "Get listed" action writes the email to the page's author, from your stored answers and
+  the page itself. It is free, asks no model and sends nothing. `--email` does the same for a "Correct what AI says"
+  action, for each cited page that could be read and names you, quoting the wrong sentence. No email is written where
+  there is no author to ask: review sites, reference sites, videos and threads. `marmalade next` sends a listing to it,
+  and the report's plan shows the email on the action's card.
+- `marmalade traffic export.csv`: with no server logs, the sources or referrers CSV from Google Analytics 4,
+  Plausible, Fathom, Matomo or Simple Analytics shows the visits AI assistants sent.
+- The report is easier to move around. A bar stays at the top with a link to each group of sections (Summary, Changes,
+  Rivals, Breakdowns, Questions, Sources, Accuracy and site, Plan), every section listed under Contents, and a way
+  back to the top. Each group folds, and every heading has an address of its own, so you can send someone
+  `marmalade-report.html#leaderboard`. Printing opens every group. It is still one file that fetches nothing.
+- The plan is a set of cards, one per action: why it is on the plan, the steps it goes through with the ones behind it
+  marked, the commands still to run and the instructions for your agent, each with a copy button. Buttons narrow the
+  plan by kind and by status. On a phone a card is as wide as the screen. A report under an agency's name shows its
+  client the instructions and no commands or prices.
+- `marmalade ui`: your report as a page on this computer that you can act on. It is rebuilt from the project on every
+  load. Set an action's status on its card, add a question or a competitor, update the plan and run the site check,
+  all free. A scan, a draft and search volume are listed with their price and stay in the terminal. It listens on
+  127.0.0.1 only, every form carries a token made at start, and it serves no files. [docs/ui.md](docs/ui.md)
+- The HTML pages are easier to read and to use without a mouse: stronger contrast for red chips, small labels and
+  switched-off filters, a visible focus ring on links, headers on every table, work board commands that show on
+  keyboard focus and on tap, less motion when you ask your system for it, and tidier phone layouts in HQ, the monthly
+  report, the portal and the lead list.
+- For coding agents: AGENTS.md is a nine-step runbook, tested with fresh agents given only the repo and a site. The
+  plugin gains `/marmalade:site-check` and three skills (identity check, Markdown twins, Bing's and Google's own
+  reports), seven commands and seven skills in all. The README's first screen, the quickstart and the six translated
+  READMEs are level with the commands that ship, and every `marmalade` example in the docs is parsed by a test.
+- The Claude Code engine starts clean. Its answers no longer load your own CLAUDE.md, memory, plugins, hooks or
+  connectors (`--safe-mode --strict-mcp-config`, added when your Claude Code has them), so they are what a buyer would
+  get and no private context is stored with them.
+- A scan on coding agents alone needs no key: with grading on and no key it goes on ungraded and says so. Its price
+  lines say "on your own plan, with no Treg cost" in `scan --dry-run`, `doctor`, `next`, `start` and the `price_scan`
+  tool. With no Treg key and a coding agent on the machine, `next`, `status` and `doctor` offer the first look on the
+  agent. The first `add-prompt` removes the template's placeholder question, and `init` and `connect` write the running
+  install into the agent settings, so a virtual environment's install is not swapped for an older one on PATH.
+- The CDN check follows the robots.txt rule: a CDN that refuses only the bots that collect training data fails
+  nothing. A project page (`name.github.io/project`) is read as a site in a folder with or without the slash at its
+  end: the free checks keep its capitals, and `init --site` and `start` read it where it lives and write its `path`.
+  Only a web address is stored as an action's shipped page.
+
 ## 0.20.0
 
 - `marmalade twins`: a plain Markdown copy of each page, the text AI bots and agents read most easily, at the page's
@@ -364,8 +438,8 @@
   refused the site as "does not resolve".
 - Docs: docs/muse.md, running Marmalade from Meta's Muse, from one message to the first look, with the key in
   Muse's credential store, and Muse Code's MCP settings.
-- Docs: a new README section, in every language, points to OpenAEO by Jam for a first audit with no
-  API key and to three trackers you can host yourself; docs/alternatives.md lists the rest.
+- Docs: a new README section, in every language, points to three open source trackers you can host yourself;
+  docs/alternatives.md lists the rest.
 
 ## 0.5.0
 

@@ -17,7 +17,7 @@ import urllib.error
 from pathlib import Path
 from unittest import mock
 
-from marmalade import build, cli, config, demo, engines, metrics, research, schedule, services
+from marmalade import build, cli, config, demo, engines, mcp, metrics, research, schedule, services
 
 MODEL = "api:acme/model-1"
 KEY = "router-key-for-tests-0001"                # a stand-in: it must never show up in anything printed or stored
@@ -586,6 +586,9 @@ class TheFirstRun(OwnKey):
         out = run("-C", self.dir, "doctor")[1]
         self.assertIn("TREG_TOKEN: not set, and not needed to ask", out)
         self.assertNotIn("Your Treg key.", run("-C", self.dir, "start", "--no-input")[1])
+        priced = mcp.call_tool("price_scan", {}, self.dir)            # the agent tool says the same: not billed
+        self.assertFalse(priced["paid"])
+        self.assertIn("Not billed through Treg", priced["note"])
         ready = mock.patch.object(engines, "local_ready", lambda e="claude_code": True)
         ready.start()
         self.addCleanup(ready.stop)
@@ -642,9 +645,10 @@ class TheFirstRun(OwnKey):
         fresh = str(Path(self.dir, "new"))
         self.key()
         code, out, err = run("-C", fresh, "start", "harbor.example", "--no-input")
-        self.assertIn("This machine also has an OpenRouter key (OPENROUTER_API_KEY) and Codex. Marmalade can ask through those with no Treg key:", out)
+        self.assertIn("This machine also has an OpenRouter key (OPENROUTER_API_KEY). Marmalade can ask through that with no Treg key:", out)
         self.assertIn("docs/own-key.md", out)
-        self.assertIn("Your Treg key.", out)                                # the default path is unchanged
+        self.assertIn("a Treg key asks ChatGPT", out)                       # the Treg route is still there, after the one that needs no key
+        self.assertLess(out.index("Start with Codex, which is on this machine"), out.index("a Treg key asks ChatGPT"))
         self.assertFalse(Path(fresh, config.CONFIG).exists())
         self.assertNotIn(KEY, out + err)
         os.environ.pop(engines.ROUTER_KEY)

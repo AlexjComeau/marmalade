@@ -24,6 +24,7 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 - [What Bing and Google report](webmaster.md): Bing's AI citations and grounding queries, and Search Console's AI impressions, from your own exports.
 - [Does your site tell AI who you are?](identity.md): structured data, profile links, one name, and sites that share your name.
 - [Markdown twins](twins.md): a plain Markdown copy of each page, from your build or your live site, with the setup for your host.
+- [The report you can click](ui.md): `marmalade ui`, the report as a page on your own computer with the free jobs as buttons.
 - [Did it work?](impact.md): the scans, your server logs and your analytics side by side, with an "AI assistants" channel for GA4.
 - [Agency Mode](agencies.md): every client, a snapshot for each prospect, reports under your brand and HQ, from one folder.
 
@@ -35,5 +36,5 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 - [How answers are graded, and how well](judging.md), with [the grader's report card](../evals/README.md): the labelled cases and the script that scores them.
 - [Engines and what each costs](engines.md)
 - [What the paid trackers cost](compare.md)
-- [Other open source tools](alternatives.md): OpenAEO by Jam, and the trackers you can host yourself.
+- [Other open source tools](alternatives.md): the trackers you can host yourself, and free tools for the site side.
 - [How it is built](architecture.md): modules, the database, and the rules the code keeps.

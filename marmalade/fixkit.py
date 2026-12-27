@@ -11,7 +11,10 @@ from pathlib import Path
 
 from . import identity, indexnow, kit, ready, research, robots, twins
 
-GATE = """name: AI visibility gate
+GATE = """# Fails a pull request that makes the site harder for AI bots to read.
+# It checks the live site, so it catches a change once it is deployed. To catch one before that, point `site` at the
+# pull request's preview address.
+name: AI visibility gate
 on: pull_request
 permissions:
   contents: read

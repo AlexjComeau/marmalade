@@ -78,7 +78,7 @@ class Submit(unittest.TestCase):
 
     def test_each_status_says_what_to_do(self):
         for status, ok, words in ((200, True, "received"), (202, True, "still being checked"), (400, False, "could not read"),
-                                  (403, False, "live at the root"), (422, False, "not on your site"),
+                                  (403, False, "key file is live and holds the key"), (422, False, "not on your site"),
                                   (429, False, "Wait"), (503, False, "status 503")):
             result = indexnow.submit(SITE, KEY, [PAGE], post=answer(status))
             self.assertEqual((result["ok"], result["sent"]), (ok, int(ok)), status)

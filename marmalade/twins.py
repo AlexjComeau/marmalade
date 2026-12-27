@@ -581,7 +581,7 @@ def text(res, out=None, host=None):
     lines = [f"Wrote {len(w)} twin{'s' if len(w) != 1 else ''} from the {res['source']}" + (f" into {out}/" if out else ", each beside its page") + "."]
     if w:
         words = sorted(x["words"] for x in w)
-        lines.append(f"Each holds the page's main text: {words[len(words) // 2]:,} words in the middle one.")
+        lines.append(f"Each holds the page's main text. A typical one has {words[len(words) // 2]:,} words.")
     if res["thin"]:
         lines.append(f"Skipped {len(res['thin'])} with almost no text before JavaScript runs, so a bot sees little there too: "
                      + ", ".join(_short(u) for u in res["thin"][:5]) + ("..." if len(res["thin"]) > 5 else "")

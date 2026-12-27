@@ -88,7 +88,7 @@ def page(client, m, brand, report_name, months, today):
     if not has:
         links = '<li class="note">Your reports appear here after the first scan.</li>'
     who = e(brand.get("name") or "")
-    mark = f'<img src="{brand["logo"]}" alt="{who}" style="max-height:36px">' if brand.get("logo") else f'<b>{who}</b>'
+    mark = f'<img src="{brand["logo"]}" alt="{who}" style="max-height:36px;max-width:220px">' if brand.get("logo") else f'<b>{who}</b>'
     contact = e(brand.get("contact") or "")
     made = "" if brand.get("whitelabel") else ' Made with <a href="https://github.com/AlexjComeau/marmalade">Marmalade</a>.'
     grid = report._grid(m, printed=True)
@@ -100,12 +100,13 @@ def page(client, m, brand, report_name, months, today):
         rows = "".join(f'<tr><td><span class="chip {cls}">{word}</span></td><td class="wrap">{e(g["prompt"])}</td><td class="nw">{e(label(g["engine"]))}</td></tr>'
                        for cls, word, g in moves)
         since = (f'<h2>Since the last scan</h2><p class="note">{e(report._date(ch["day"]))} against {e(report._date(ch["previous"]))}. One answer can differ from '
-                 f'the next by chance; the trend says whether a change holds.</p><div class="card scroll"><table>{rows}</table></div>')
+                 f'the next by chance; the trend says whether a change holds.</p><div class="card scroll"><table><tr><th>Change</th><th>Question</th><th>Engine</th></tr>{rows}</table></div>')
     proof = (since + report._proof(m) + (f'<h2>Where AI names you</h2>{grid}' if grid else "")) if has else ""
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<meta name="robots" content="noindex,nofollow"><title>{e(client.name)}: AI visibility</title>'
             f'<style>{report.CSS}{report._accent(brand)}.top{{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}}'
-            f'.files{{list-style:none;padding:0;margin:0}}.files li{{margin:0 0 10px}}</style></head><body><main><div id="tip"></div>'
+            f'.files{{list-style:none;padding:0;margin:0}}.files li{{margin:0 0 10px}}body{{overflow-wrap:break-word}}'
+            f'@media (pointer:coarse){{.files a{{display:inline-block;padding:10px 0}}}}</style></head><body><main><div id="tip"></div>'
             f'<div class="top">{mark}<span class="note">Updated {e(f"{today.day} {today:%B %Y}")}</span></div>'
             f'<h1>{e(client.name)}: how AI assistants talk about you</h1>'
             + (f'<p class="sub">From {m["answers"]:,} answers by {m["engines_n"]} AI assistants to {m["prompts_n"]} questions your buyers ask, over the last 30 days.</p>'

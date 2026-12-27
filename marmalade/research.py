@@ -301,8 +301,12 @@ def audit_site(domain, get=_get, as_bot=None):
                 refused.append(f"{name} ({sb or 'no answer'})")
         plain = "" if refused else (lambda s_, b_: "" if not _turned_away(s_, b_) else
                                      f"; a plain request with no bot name (Python's own) got {s_ or 'no answer'}. That can stop tools that fetch pages without a bot name")(*as_bot(base + "/", PLAIN_UA))
-        out["bots"] = (not refused, ("turned away a request that said it was " + ", ".join(refused) + ", while an ordinary request got the page")
-                       if refused else "a request that says it is GPTBot, OAI-SearchBot, ClaudeBot or PerplexityBot gets the page" + plain)
+        answering = [r for r in refused if r.split(" ")[0] not in TRAINING_BOTS]      # turning away a training bot is the owner's choice, as in robots.txt
+        out["bots"] = (not answering,
+                       "turned away a request that said it was " + ", ".join(refused) + ", while an ordinary request got the page" if answering else
+                       "a request that says it is " + " or ".join(n for n in BOT_UAS if n not in TRAINING_BOTS) + " gets the page; " + " and ".join(refused)
+                       + " collect training data and are turned away, which is your choice" if refused else
+                       "a request that says it is GPTBot, OAI-SearchBot, ClaudeBot or PerplexityBot gets the page" + plain)
     is_text = lambda status, body: status == 200 and body.strip() and not body.lstrip().startswith("<")    # an app that answers every path with its HTML shell has no such file
     absent = lambda status: status in (200, 404, 410)                  # anything else is a refusal or an outage, not a missing file
     refused = lambda what, status: (None, f"could not check: {what} answered {status or 'nothing'}")
@@ -1150,8 +1154,10 @@ def _find_technical(ctx):
     conn, me = ctx.conn, ctx.me
     out = []
     # 3 technical: what the site check found
-    for r in config.rows(conn, "select * from site where ok = 0"):
-        if r["key"] in TECH:
+    failed = config.rows(conn, "select * from site where ok = 0")
+    both = {"schema", "identity"} <= {r["key"] for r in failed}        # one piece of JSON-LD fixes both: one action, not two
+    for r in failed:
+        if r["key"] in TECH and not (both and r["key"] == "identity"):
             title, why, prompt = TECH[r["key"]]
             out.append(_action("setup", r["key"], title, why.format(detail=r["detail"]), TECH_SCORE[r["key"]], [], f"https://{me.domain}", {"check": r["key"], "detail": r["detail"]},
                                prompt.format(domain=me.domain, thin=THIN, detail=r["detail"].removeprefix("blocks ") if r["key"] == "robots" else r["detail"])))
@@ -1363,6 +1369,8 @@ def _plural(n, word):
 
 def _short(url):
     d = score.domain(url)
+    if not d:                                   # "https:///pricing", or text that is no address: nothing to shorten around
+        return url if len(url) <= 40 else url[:38] + "..."
     path = url.split(d, 1)[-1].rstrip("/")
     return d + (path if len(path) <= 28 else path[:26] + "...")
 
@@ -1426,6 +1434,10 @@ def set_status(conn, cfg, action_id, status, today=None, url=None):
     over the last 30 days, and `url`, the page you shipped) for `verify`."""
     if status not in STATUSES:
         raise ValueError(f"status must be one of {', '.join(STATUSES)}")
+    # it is shown as a link in the report, so it must be one: http(s), and a host with a dot in it
+    if url is not None and (not re.fullmatch(r"(?i)https?://[^\s<>\"']+", str(url).strip()) or "." not in score.domain(str(url).strip())):
+        raise ValueError("the shipped page must be a web address that starts with http:// or https://")
+    url = str(url).strip() if url is not None else None
     r = config.rows(conn, "select * from actions where id = ?", (action_id,))
     if not r:
         raise KeyError(action_id)

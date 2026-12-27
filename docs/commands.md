@@ -144,7 +144,7 @@ What Bing and Google themselves say about you in their AI answers, from the expo
 
 ### `marmalade audit [--kit DIR] [--repo DIR] [--training {keep,block,allow}] [--batch FILE] [--csv FILE] [--badge] [--json] [SITE]`
 
-The site audit: check whether AI bots can read your site, and score it out of 100. It runs 20 checks in five groups: whether the bots can get in (robots.txt, your CDN or firewall, noindex, limits on quoting), whether the text is there without JavaScript, whether the site says who runs it, whether agents can read it as plain text (llms.txt, Markdown twins), and whether your pages can be found. Each failure comes with the command that drafts its fix, and --kit writes them all into one folder. In a project, it also checks that the pages of yours that AI answers cite are still there and indexable, and that the prices in facts.md show without JavaScript. It is free, and with a site name it needs no project and no key.
+The site audit: check whether AI bots can read your site, and score it out of 100. It runs up to 20 checks in five groups (19 for a site you name; the price check needs a project): whether the bots can get in (robots.txt, your CDN or firewall, noindex, limits on quoting), whether the text is there without JavaScript, whether the site says who runs it, whether agents can read it as plain text (llms.txt, Markdown twins), and whether your pages can be found. Each failure comes with the command that drafts its fix, and --kit writes them all into one folder. In a project, it also checks that the pages of yours that AI answers cite are still there and indexable, and that the prices in facts.md show without JavaScript. It is free, and with a site name it needs no project and no key.
 
 | Argument | Meaning |
 | - | - |
@@ -277,6 +277,15 @@ The monthly client report: one month on two printable pages, with a written summ
 | `--month` `YYYY-MM` | the month (default: the last full month) |
 | `--pdf` | also print it to PDF with the Chrome, Edge, Chromium or Brave on this machine |
 | `--open` | open it in your browser |
+
+### `marmalade ui [--port PORT] [--no-open]`
+
+Open the report as a page on this computer that you can click: set an action's status, add a question or a competitor, update the plan and run the site check, all free. It listens on 127.0.0.1 only and never starts a scan, a draft or any other paid call.
+
+| Argument | Meaning |
+| - | - |
+| `--port` | the port to listen on (default 0: pick a free one) |
+| `--no-open` | print the address without opening a browser |
 
 ### `marmalade report [--days {7,30,90}] [--open] [--md] [--json]`
 

@@ -223,15 +223,16 @@ def more(domain, base, root, home, robots, sitemap, urls, get):
     return out
 
 
-COLUMNS = ["site", "score", "passed", "failed", "skipped", *CHECKS]
+COLUMNS = ["site", "score", "capped_by", "passed", "failed", "skipped", *CHECKS]
 
 
 def row(site, results):
-    """One site's audit as a CSV row: the score, the counts, and for each check "pass", "fix", "skip" or "" (not run)."""
+    """One site's audit as a CSV row: the score, the check that caps it (or ""), the counts, and for each check "pass",
+    "fix", "skip" or "" (not run)."""
     s = score(results) or {"score": "", "passed": 0, "failed": 0, "skipped": sum(1 for ok, _ in results.values() if ok is None)}
     word = lambda v: "" if v is None else "skip" if v[0] is None else "pass" if v[0] else "fix"
-    return {"site": site, "score": s["score"], "passed": s["passed"], "failed": s["failed"], "skipped": s["skipped"],
-            **{k: word(results.get(k)) for k in CHECKS}}
+    return {"site": site, "score": s["score"], "capped_by": s.get("capped_by") or "", "passed": s["passed"], "failed": s["failed"],
+            "skipped": s["skipped"], **{k: word(results.get(k)) for k in CHECKS}}
 
 
 def summary(rows):
@@ -240,7 +241,7 @@ def summary(rows):
     scored = sorted(int(r["score"]) for r in rows if str(r["score"]) != "")
     if not scored:
         return f"None of the {len(rows)} sites could be checked."
-    lines = [f"{len(scored)} of {len(rows)} sites scored; {len(rows) - len(scored)} could not be checked.",
+    lines = [f"{len(scored)} of {len(rows)} site{'s' if len(rows) != 1 else ''} scored; {len(rows) - len(scored)} could not be checked.",
              f"Middle score {scored[len(scored) // 2]} of 100, lowest {scored[0]}, highest {scored[-1]}."]
     fails = []
     for k in CHECKS:
@@ -249,5 +250,5 @@ def summary(rows):
             fails.append((judged.count("fix") / len(judged), judged.count("fix"), len(judged), k))
     if fails:
         lines.append("Failed most often:")
-        lines += [f"  {LABELS[k]:<30} {n} of {of} sites ({share:.0%})" for share, n, of, k in sorted(fails, reverse=True)[:8]]
+        lines += [f"  {LABELS[k]:<30} {n} of {of} site{'s' if of != 1 else ''} ({share:.0%})" for share, n, of, k in sorted(fails, reverse=True)[:8]]
     return "\n".join(lines)

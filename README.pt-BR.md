@@ -326,6 +326,9 @@ se as respostas mudaram ou se a nova página foi citada. O ciclo completo, passo
   veja se os agentes de código a recomendam. Adicione `api:` e o nome de um modelo e elas vão para esse modelo pela
   sua própria chave de roteador. O relatório lista os dois separados das respostas dos apps
   ([como](docs/own-key.md)).
+- **Um relatório clicável.** `marmalade ui` abre o relatório como uma página no seu próprio computador: mude o status de
+  uma ação, adicione uma pergunta ou um concorrente, atualize o plano e rode a verificação do site, tudo de graça. As
+  varreduras e os rascunhos ficam no terminal, com o preço ([como](docs/ui.md)).
 - **Seus dados em arquivos.** `marmalade export` grava os números, o plano e todas as respostas guardadas em CSV, e
   `marmalade report --md` grava uma versão curta em Markdown para um pull request ou uma wiki.
 - **Vários clientes.** O [Agency Mode](#agency-mode) cuida de uma carteira inteira de clientes a partir de uma
@@ -495,14 +498,6 @@ com o Marmalade. Todos os planos e recursos, com cada produto nomeado, estão em
 
 O Marmalade não é o único jeito gratuito de ver o que a IA diz sobre você.
 
-**Para uma primeira auditoria sem chave de API, comece pelo [OpenAEO](https://github.com/wespreadjam/openaeo) do Jam (MIT).**
-É uma skill do Claude Code: ela obtém as respostas do Claude sozinha, e você mesmo cola as respostas do ChatGPT, Copilot,
-Gemini, Google AI Mode e Perplexity. Depois ela pontua as respostas, verifica o seu site e lista o que corrigir. Vem
-também com anotações do Jam e exemplos resolvidos das auditorias de clientes deles.
-
-O Marmalade continua a partir daí: as mesmas perguntas toda semana em sete mecanismos, coletadas para você, com cada resposta
-guardada.
-
 Outros três rastreadores que você pode hospedar por conta própria:
 
 - **[Elmo](https://github.com/elmohq/elmo)** (MIT): um app web que faz cada pergunta várias vezes por dia e guarda cada
@@ -568,8 +563,8 @@ Mais sobre o Treg, para as respostas dos próprios apps:
 ## FAQ
 
 **Existe uma alternativa gratuita e open source aos rastreadores de visibilidade em IA pagos?** Sim. O Marmalade tem
-licença MIT e roda na sua máquina, sem assinatura. Você paga só pelas chamadas de API. Para uma única auditoria
-sem chave de API, experimente o OpenAEO do Jam. Mais ferramentas open source estão em [docs/alternatives.md](docs/alternatives.md).
+licença MIT e roda na sua máquina, sem assinatura. Você paga só pelas chamadas de API. Mais ferramentas open source
+estão em [docs/alternatives.md](docs/alternatives.md).
 
 **Quanto custa acompanhar a visibilidade de uma marca na busca com IA?** Com o Marmalade, nada além do seu plano, com
 um agente de código que você já tem. Para os apps que os compradores usam, cerca de $1.12 por scan de 50 perguntas
@@ -594,11 +589,11 @@ Mais perguntas, inclusive sobre Windows: [docs/faq.md](docs/faq.md). Quando algo
 
 | Comece aqui | Use de verdade | Referência |
 | - | - | - |
-| [Seus primeiros dez minutos](docs/quickstart.md) | [Um relatório no Slack, no Discord ou no Teams todo dia](docs/slack.md) | [Todos os comandos](docs/commands.md) |
+| [Seus primeiros dez minutos](docs/quickstart.md) | [Um relatório no Slack, no Discord ou no Teams todo dia](docs/slack.md), [Agency Mode](docs/agencies.md) | [Todos os comandos](docs/commands.md) |
 | [De uma resposta a uma página](docs/next-steps.md) | [Rode em um agendamento](docs/schedule.md), [um gate de pull request](docs/gate.md) | [Todas as chaves de configuração](docs/configuration.md) |
 | [FAQ](docs/faq.md) e o [glossário](docs/glossary.md) | [Use pelo seu agente](docs/agent.md), [pelo Muse](docs/muse.md) | [Como os números são calculados](docs/scoring.md) |
 | [Solução de problemas](docs/troubleshooting.md) | [Quanto custam os rastreadores pagos](docs/compare.md), [outras ferramentas open source](docs/alternatives.md) | [Mecanismos e custos](docs/engines.md), [como é construído](docs/architecture.md) |
-| [Um exemplo de relatório real](examples/live-report/), [quem a IA cita](examples/who-gets-named/) | [IA no seu site](docs/traffic.md), [funcionou?](docs/impact.md) | [O roteiro para agentes de IA](AGENTS.md) |
+| [Um exemplo de relatório real](examples/live-report/), [quem a IA cita](examples/who-gets-named/) | [IA no seu site](docs/traffic.md), [funcionou?](docs/impact.md), [um relatório clicável](docs/ui.md) | [O roteiro para agentes de IA](AGENTS.md) |
 | [Adicione um pacote de perguntas ou outra extensão](CONTRIBUTING.md) | [A auditoria do site e a nota de prontidão para IA](docs/audit.md), [quem você é, para um mecanismo](docs/identity.md), [gêmeos em Markdown](docs/twins.md) | [Os números de IA do Bing e do Google](docs/webmaster.md) |
 
 ## Até onde o Marmalade vai

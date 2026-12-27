@@ -100,8 +100,8 @@ def build(conn, cfg, month=None, today=None):
 CSS = """
 @page{size:A4;margin:14mm 14mm 16mm}
 body{background:#fff}main{max-width:820px;margin:0 auto;padding:24px}
-.mh{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:18px}
-.mh .who{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.mh h1{margin:4px 0 0;font-size:28px}
+.mh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:18px}
+.mh .who{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.mh h1,.mh h2{margin:4px 0 0;font-size:28px;font-weight:700;letter-spacing:-.7px}
 .mh .brand img{max-height:40px;max-width:180px}.mh .brand{font-weight:650;font-size:16px}
 .story{font-size:15px;line-height:1.55;margin:16px 0}.story p{margin:0 0 6px}
 .mcols{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mcols h3{margin:0 0 6px;font-size:14px}.mcols ol,.mcols ul{margin:0;padding-left:18px;font-size:13px}
@@ -168,9 +168,9 @@ def render(d, brand=None):
             f'<div class="mcols" style="margin-top:14px"><div class="card"><h3>Work shipped in {e(d["label"].split()[0])}</h3><ul>{shipped}</ul></div>'
             f'<div class="card"><h3>Next</h3><ol>{nxt}</ol></div></div>'
             f'<div class="foot"><span>{contact}</span><span>{e(report._date(d["first"]))} to {e(report._date(d["last"]))}</span></div></div>'
-            + (f'<div class="page2"><div class="mh"><div><div class="who">Detail · {e(d["label"])}</div><h1 style="font-size:22px">Where AI names {e(m["brand"])}</h1></div>{mark}</div>'
+            + (f'<div class="page2"><div class="mh"><div><div class="who">Detail · {e(d["label"])}</div><h2 style="font-size:22px">Where AI names {e(m["brand"])}</h2></div>{mark}</div>'
                f'{report._grid(m, L, printed=True)}'
-               f'<h3 style="margin:18px 0 6px;font-size:14px">Leaderboard</h3><div class="card lbc"><table class="lb"><tr><th>Brand</th><th class="n">Visibility</th><th class="n">Citation share</th></tr>{board}</table></div>'
+               f'<h3 style="margin:18px 0 6px;font-size:14px">Leaderboard</h3><div class="card scroll lbc"><table class="lb"><tr><th>Brand</th><th class="n">Visibility</th><th class="n">Citation share</th></tr>{board}</table></div>'
                f'<p class="note" style="margin-top:10px">Visibility is the share of answers that name a brand. Citation share is the share that link to its site. '
                f'Engines: {e(engines_used)}.</p><div class="foot"><span>{contact}</span><span>{made}</span></div></div>' if has else "")
             + "</main></body></html>")

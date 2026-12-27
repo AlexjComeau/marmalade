@@ -219,6 +219,7 @@ Marmalade 按你选择的方式提出每个问题，并把完整回答存储在�
 - **可分享的卡片。** `marmalade card` 根据你的回答画出一张“AI 提到了谁”的图片，你的品牌用橙色标出。`--wins` 为最新一次扫描中某个引擎提到你、而上一次没有的每个问题各做一张，`--animate` 生成一张你的份额随扫描逐次变化的动态图表（装有 Chrome 和 ffmpeg 时可输出 MP4 和 GIF）。免费。
 - **README 徽章。** `marmalade badge` 生成一枚徽章，显示有多少 AI 回答提到了你，定时扫描会让它保持最新。`marmalade audit yoursite.com --badge` 会打印一枚带有你的 AI 就绪得分的徽章。两者都免费。
 - **编程智能体和路由模型当作引擎。** 在 `engines` 里加上 `claude_code`、`codex` 或 `gemini_cli`，同样的问题就会发给你机器上的那个智能体，这样，开发者工具就能知道编程智能体会不会推荐自己。加上 `api:` 和模型名，问题就会通过你自己的路由密钥发给该模型。这两类回答都和应用的回答分开列出（[怎么做](docs/own-key.md)）。
+- **可以点击的报告。** `marmalade ui` 会把报告作为你自己电脑上的一个页面打开：修改行动的状态、添加问题或竞争对手、更新计划、运行站点检查，全部免费。扫描和草稿仍留在终端里，并标明价格（[用法](docs/ui.md)）。
 - **你的数据就是文件。** `marmalade export` 会把数字、计划和每条已存的回答写成 CSV，`marmalade report --md` 会写出一份简短的 Markdown 版本，可用于拉取请求或 wiki。
 - **多个客户。** [Agency Mode](#agency-mode) 在一个文件夹里运营全部客户。不用它时，`marmalade overview` 会读取每个客户的项目文件夹，汇总成一个页面。
 - **可以筛选的报告。** 问题表可以按主题、提问者和引擎自行筛选，搜索框能在问题和它们下面的回答里找到某个词。
@@ -338,11 +339,6 @@ Claude 是付费追踪工具收费最高的引擎。Jam 把它作为附加项出
 
 要免费看看 AI 怎么说你，Marmalade 不是唯一的办法。
 
-**想不用 API 密钥先做一次审计，从 Jam 的 [OpenAEO](https://github.com/wespreadjam/openaeo)（MIT）开始。**
-它是一个 Claude Code 技能：Claude 的回答它自己获取，ChatGPT、Copilot、Gemini、Google 的 AI Mode 和 Perplexity 的回答由你自己粘贴进去。然后它给回答打分、检查你的网站，并列出要修的地方。它还附带 Jam 的笔记，以及取自其客户审计的实操示例。
-
-Marmalade 从这里接手：同样的问题每周在七个引擎上问一遍，替你收集，每条回答都保存下来。
-
 另外三个可以自己托管的追踪工具：
 
 - **[Elmo](https://github.com/elmohq/elmo)**（MIT）：一个 Web 应用，每天多次提问，把每条回答存进 PostgreSQL。由一个抓取服务读取 ChatGPT、Gemini 和 Google 的应用。
@@ -388,7 +384,7 @@ Marmalade 没有自己的服务器，没有账户，也没有遥测。你的问�
 
 ## FAQ
 
-**有没有免费、开源的付费 AI 可见度追踪工具替代品？** 有。Marmalade 采用 MIT 许可证，在你的机器上运行，无需订阅。你只需为 API 调用付费。只做一次审计、不想用 API 密钥的话，试试 Jam 的 OpenAEO。更多开源工具见 [docs/alternatives.md](docs/alternatives.md)。
+**有没有免费、开源的付费 AI 可见度追踪工具替代品？** 有。Marmalade 采用 MIT 许可证，在你的机器上运行，无需订阅。你只需为 API 调用付费。更多开源工具见 [docs/alternatives.md](docs/alternatives.md)。
 
 **在 AI 搜索里追踪品牌可见度要花多少钱？** 用 Marmalade 配合你已有的编程智能体，除套餐外不花钱。要追踪买家使用的应用，在六个引擎上问 50 个问题，每次扫描约 $1.12：每周一次每月约 $4.80，每天一次每月约 $34。没有订阅费，花的只是 API 调用费，每次扫描运行前都会显示价格。
 
@@ -404,11 +400,11 @@ Marmalade 没有自己的服务器，没有账户，也没有遥测。你的问�
 
 | 从这里开始 | 真正用起来 | 参考 |
 | - | - | - |
-| [上手十分钟](docs/quickstart.md) | [每天在 Slack、Discord 或 Teams 收到报告](docs/slack.md) | [所有命令](docs/commands.md) |
+| [上手十分钟](docs/quickstart.md) | [每天在 Slack、Discord 或 Teams 收到报告](docs/slack.md)、[Agency Mode](docs/agencies.md) | [所有命令](docs/commands.md) |
 | [从回答到页面](docs/next-steps.md) | [按计划运行](docs/schedule.md)、[拉取请求门禁](docs/gate.md) | [所有配置项](docs/configuration.md) |
 | [FAQ](docs/faq.md) 和[术语表](docs/glossary.md) | [在你的智能体中使用](docs/agent.md)、[在 Muse 中使用](docs/muse.md) | [数字如何计算](docs/scoring.md) |
 | [故障排查](docs/troubleshooting.md) | [付费追踪工具的费用](docs/compare.md)、[其他开源工具](docs/alternatives.md) | [引擎和费用](docs/engines.md)、[它是如何构建的](docs/architecture.md) |
-| [一份真实的示例报告](examples/live-report/)、[AI 提到了谁](examples/who-gets-named/) | [你网站上的 AI](docs/traffic.md)、[有效果吗](docs/impact.md) | [AI 智能体操作手册](AGENTS.md) |
+| [一份真实的示例报告](examples/live-report/)、[AI 提到了谁](examples/who-gets-named/) | [你网站上的 AI](docs/traffic.md)、[有效果吗](docs/impact.md)、[可以点击的报告](docs/ui.md) | [AI 智能体操作手册](AGENTS.md) |
 | [添加问题包或其他扩展](CONTRIBUTING.md) | [网站检查和 AI 就绪得分](docs/audit.md)、[引擎眼中的你](docs/identity.md)、[Markdown 副本](docs/twins.md) | [Bing 和 Google 的 AI 数据](docs/webmaster.md) |
 
 ## Marmalade 止步于哪里
