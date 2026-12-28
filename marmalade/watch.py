@@ -192,11 +192,9 @@ def _suspects(old, prior, now, first):
     """The checks whose first reading would change what is kept, so they are read again."""
     if first:
         return [k for k, ok in now["checks"].items() if not ok]
-    out = [k for k, ok in now["checks"].items() if (ok != prior[k] if k in prior else not ok)
-           or k in NAMED and not ok and _worse(k, old["details"].get(k, ""), now["details"][k])]
-    if _fell(old["score"], _score({**old["checks"], **now["checks"]}, {**old["details"], **now["details"]})):
-        out += [k for k, d in now["details"].items() if d != old["details"].get(k) and k not in out]
-    return out
+    # A score only moves with a check that changes or with the home page being named, so a fall is read twice with these.
+    return [k for k, ok in now["checks"].items() if (ok != prior[k] if k in prior else not ok)
+            or k in NAMED and not ok and _worse(k, old["details"].get(k, ""), now["details"][k])]
 
 
 def _snapshot(site, res, today):

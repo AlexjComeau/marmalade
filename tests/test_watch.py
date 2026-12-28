@@ -142,7 +142,7 @@ class WorseInsideAFailingCheck(unittest.TestCase):
         for key, before, after, alert in cases:
             state = judged({**ALL_GOOD, key: (False, before)})["state"]
             r = judged({**ALL_GOOD, key: (False, after)}, state, days=1)
-            self.assertEqual(r["alert"], alert, (before, after))
+            self.assertEqual(keys(r["worse"]), [key] if alert else [], (before, after))
 
     def test_a_score_that_falls_ten_points_is_an_alert_and_nine_is_not(self):
         state = judged({**ALL_GOOD, "llms_txt": (False, "not found")})["state"]
@@ -157,6 +157,25 @@ class WorseInsideAFailingCheck(unittest.TestCase):
         for part in ("Was: not found", "Now: found, but it is empty"):
             self.assertIn(part, said(r))
             self.assertIn(part, watch.text(r, [], {}, "w"))
+
+    def test_a_second_look_that_passes_neither_announces_a_fix_nor_a_fall(self):
+        s = Site()
+        s.pages["/robots.txt"] = "User-agent: PerplexityBot\nDisallow: /\n" + ROBOTS
+        state = s.watch()["state"]
+        s.pages["/robots.txt"] = "User-agent: *\nDisallow: /\n"
+        s.then = lambda: s.pages.update({"/robots.txt": ROBOTS})
+        r = s.watch(state, days=1)
+        self.assertEqual((r["fixed"], r["worse"], r["alert"], r["state"]["checks"]["robots"]), ([], [], False, False))
+
+    def test_a_fall_that_only_the_first_look_sees_is_not_counted(self):
+        state = judged({**ALL_GOOD, "llms_txt": (False, "not found")})["state"]
+        state["score"] += 30
+        looks = iter([research.Audit({**{k: (True, "") for k in ALL_GOOD}, "llms_txt": (False, "empty"), "robots": (False, "blocks CCBot")}),
+                      research.Audit({**{k: (True, "") for k in ALL_GOOD}, "llms_txt": (False, "not found")})])
+        state["score"] = judged({**ALL_GOOD, "llms_txt": False})["score"]
+        with mock.patch.object(research, "audit_site", lambda *a, **k: next(looks)):
+            r = watch.run(SITE, state, sleep=lambda s: None, today=DAY)
+        self.assertEqual((r["alert"], r["fell"], r["broke"]), (False, False, []))
 
     def test_a_worse_reading_the_second_look_does_not_see_is_not_counted(self):
         s = Site()
@@ -185,6 +204,15 @@ class Sampled(unittest.TestCase):
                 self.assertEqual((back["broke"], back["fixed"], back["state"]["waiting"]), ([], [], {}))
                 again = judged({**ALL_GOOD, key: not start}, back["state"], days=3)
                 self.assertEqual((again["broke"], again["fixed"]), ([], []))
+
+    def test_two_looks_that_disagree_start_the_wait_again(self):
+        state = judged(ALL_GOOD)["state"]
+        one = judged({**ALL_GOOD, "thin": False}, state, days=1)
+        looks = iter([research.Audit({k: (k != "thin", "") for k in ALL_GOOD}), research.Audit({k: (True, "") for k in ALL_GOOD})])
+        with mock.patch.object(research, "audit_site", lambda *a, **k: next(looks)):
+            two = watch.run(SITE, one["state"], sleep=lambda s: None, today=DAY)
+        self.assertEqual(two["state"]["waiting"], {})
+        self.assertEqual(judged({**ALL_GOOD, "thin": False}, two["state"], days=3)["broke"], [])
 
     def test_a_run_that_cannot_judge_it_keeps_what_is_waiting(self):
         state = judged(ALL_GOOD)["state"]
@@ -359,6 +387,12 @@ class TwoLooks(unittest.TestCase):
         state = s.watch()["state"]
         self.assertEqual((state["checks"]["llms_full"], len(s.waits)), (True, 1))
 
+    def test_on_the_first_run_one_reading_is_kept_when_the_second_cannot_be_had(self):
+        s = Site()
+        s.pages["/robots.txt"] = SHUT
+        s.then = lambda: s.status.update({"/robots.txt": 500})
+        self.assertIs(s.watch()["state"]["checks"]["robots"], False)
+
     def test_a_fix_is_read_twice_before_it_is_announced(self):
         s = Site()
         s.pages["/robots.txt"] = SHUT
@@ -471,7 +505,7 @@ class Outbox(unittest.TestCase):
                 r = judged({**ALL_GOOD, "llms_txt": not day % 2}, state, days=day)
                 watch.deliver(r, {"slack": HOOK})
                 state = r["state"]
-        self.assertEqual(len(state["unsent"]), watch.KEEP_UNSENT)
+        self.assertEqual(len(state["unsent"]), 5)
         self.assertEqual(state["unsent"][-1]["day"], r["day"])
 
 
@@ -771,6 +805,15 @@ class Command(unittest.TestCase):
         run("-C", self.dir, "watch", SITE)
         self.assertEqual(len(self.sent), 1)
 
+    def test_what_happened_under_no_post_is_not_posted_later(self):
+        os.environ[notify.ENV] = HOOK
+        run("-C", self.dir, "watch", SITE)
+        self.site.pages["/robots.txt"] = SHUT
+        run("-C", self.dir, "watch", SITE, "--no-post")
+        run("-C", self.dir, "watch", SITE)
+        self.assertEqual(self.sent, [])
+        self.assertEqual(watch.load(Path(self.dir) / watch.STATE)["unsent"], [])
+
     def test_a_state_that_cannot_be_written_posts_nothing(self):
         os.environ[notify.ENV] = HOOK
         run("-C", self.dir, "watch", SITE)
@@ -934,6 +977,7 @@ class Command(unittest.TestCase):
         plist = plistlib.loads((Path(self.dir) / f"{label}.plist").read_bytes())
         self.assertEqual((plist["Label"], plist["ProgramArguments"][-2:]), (label, ["watch", SITE]))
         self.assertNotIn("Weekday", plist["StartCalendarInterval"])
+        self.assertEqual(plist["ProgramArguments"][-4:-2], ["-C", str(Path(self.dir).resolve())])
         with mock.patch.object(cli.sys, "platform", "linux"):
             self.assertIn("launchd is macOS only", run("-C", self.dir, "watch", SITE, "--launchd")[2])
 
