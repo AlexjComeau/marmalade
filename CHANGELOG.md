@@ -50,10 +50,11 @@
 - Chinese, Japanese, Thai, Lao, Khmer and Burmese pages are no longer counted as a handful of words. A refused
   llms-full.txt, Markdown twin or docs page is "could not check", not "not found". A page that sends its bytes slowly
   is stopped at the time limit.
-- Your agent has the new checks as tools: `run_site_check` reads every page with `all_pages` and returns the benchmark,
-  `compare_sites` sets sites side by side, `read_picks` lists what answers install, `check_site_changes` says what
-  changed since the last watch and posts nothing, and `plan_site_fixes` shows what `marmalade fix` would write and
-  writes nothing. All free. `/marmalade:site-check` and the crawler check skill use the new commands.
+- Your agent has the new checks as tools: `run_site_check` reads up to 500 pages with `all_pages`, for at most 45
+  seconds, and returns the benchmark, `compare_sites` sets sites side by side, `read_picks` lists what answers
+  install, `check_site_changes` says what changed since the last watch and posts nothing, and `plan_site_fixes` shows
+  what `marmalade fix` would write in a git repository you name and writes nothing. All free. A command a tool hands
+  back is quoted for a shell. `/marmalade:site-check` and the crawler check skill use the new commands.
   [docs/agent.md](docs/agent.md)
 - `marmalade completion bash`, `zsh` or `fish` prints tab completion for every command, flag and choice.
   [docs/completion.md](docs/completion.md)
@@ -62,8 +63,9 @@
   Google-GeminiNotebook, meta-externalfetcher, meta-webindexer, MistralAI-Index and MistralAI-Training. Requests from
   Amazon's bots and Google-Agent are now held against the addresses the company publishes, so fakes are left out. Thanks
   to @hasandenizuk (#8).
-- Fixes: a link nobody can parse on one page no longer stops the reading of a site's links, and a stored IndexNow key
-  that is not a key is never used as a file name.
+- Fixes: when two faults hold the score at the same limit the audit names both, since fixing one alone frees nothing,
+  a link nobody can parse on one page no longer stops the reading of a site's links, and a stored IndexNow key that is
+  not a key is never used as a file name.
 
 ## 0.21.1
 
