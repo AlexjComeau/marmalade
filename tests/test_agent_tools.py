@@ -121,7 +121,7 @@ class Project(unittest.TestCase):
 
     def call(self, name, **args):
         r = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}, str(self.dir))["result"]
-        text = r["content"][0]["text"]
+        text = r["content"][-2:][0]["text"]
         return text if r["isError"] else json.loads(text)
 
     def meta(self, key):
@@ -826,7 +826,7 @@ class Echo(Project):
                            ("read_actions", {"kind": huge}), ("get_paste_pack", {"engine": huge}), ("price_scan", {"engines": huge}),
                            ("plan_site_fixes", {"repo": long}), ("plan_site_fixes", {"repo": f"/{long}/site"}), ("read_action", {"id": f"  {long}\n"})):
             said = self.reply("tools/call", name=name, arguments=args)
-            self.assertIn('"isError": true', said, name[:40])
+            self.assertIn('"isError": true' if name in mcp.TOOLS else '"code": -32602', said, name[:40])
             self.assertLess(len(said), 1200, name[:40])
             self.assertNotRegex(said, r"(?i)a{201}|b{201}", name[:40])
         said = self.reply("tools/call", name="read_action", arguments={"id": long})
@@ -841,7 +841,7 @@ class Echo(Project):
 
     def test_a_short_argument_comes_back_whole(self):
         self.assertIn("no action a1b2", self.reply("tools/call", name="read_action", arguments={"id": "a1b2"}))
-        self.assertIn("unknown tool no_such_tool", self.reply("tools/call", name="no_such_tool", arguments={}))
+        self.assertIn("no tool called no_such_tool", self.reply("tools/call", name="no_such_tool", arguments={}))
 
     def test_the_other_methods_hold_it_too(self):
         huge = "a" * 100_000

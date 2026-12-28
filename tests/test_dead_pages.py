@@ -112,7 +112,7 @@ class DeadPages(unittest.TestCase):
         data = json.loads(run("-C", self.dir, "audit", "--json")[1])
         self.assertEqual([(d["url"], d["status"]) for d in data["dead_pages"]], [(PRICING, 404), (API, 410)])
         tool = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "run_site_check", "arguments": {}}}, self.dir)
-        checks = json.loads(tool["result"]["content"][0]["text"])
+        checks = json.loads(tool["result"]["content"][-2:][0]["text"])
         self.assertEqual(checks["llms_txt"], {"ok": False, "detail": "not found"})
         self.assertEqual([d["url"] for d in checks["dead_pages"]], [PRICING, API])
         self.conn.execute("delete from site")                                          # stale: `run` and `start` audit again

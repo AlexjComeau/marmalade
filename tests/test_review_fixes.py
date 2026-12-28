@@ -89,7 +89,7 @@ class ReviewFixes(unittest.TestCase):
     def test_read_actions_knows_the_kinds_the_plan_uses(self):
         call = lambda args: mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                                         "params": {"name": "read_actions", "arguments": args}}, self.dir)["result"]
-        self.assertTrue(json.loads(call({"kind": "listing"})["content"][0]["text"]))
+        self.assertTrue(json.loads(call({"kind": "listing"})["content"][-2:][0]["text"])["actions"])
         self.assertTrue(call({"kind": "outreach"})["isError"])
 
 

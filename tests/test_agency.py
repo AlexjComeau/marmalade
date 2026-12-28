@@ -473,7 +473,7 @@ class AgencyTools(unittest.TestCase):
 
     def call(self, name, **args):
         r = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}, str(self.root))
-        return r["result"]["isError"], r["result"]["content"][0]["text"]
+        return r["result"]["isError"], r["result"]["content"][-2:][0]["text"]
 
     def test_the_agency_tools_are_listed_and_project_tools_take_a_client(self):
         listed = {t["name"]: t for t in mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, str(self.root))["result"]["tools"]}

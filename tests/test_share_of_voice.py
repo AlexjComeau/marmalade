@@ -29,7 +29,7 @@ class ShareOfVoice(unittest.TestCase):
         self.assertAlmostEqual(sum(s["sov"] for s in m["board"]), 1.0, places=9)
         self.assertGreater(sum(s["visibility"] for s in m["board"]), 1.0)  # answers name several brands, so visibility does not add up
         reply = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "get_overview", "arguments": {}}}, self.dir)
-        board = json.loads(reply["result"]["content"][0]["text"])["board"]
+        board = json.loads(reply["result"]["content"][-2:][0]["text"])["board"]
         self.assertEqual([round(s["sov"], 9) for s in board], [round(s["sov"], 9) for s in m["board"]])    # the agent gets it too
 
     def test_no_brand_named_is_zero_for_everyone(self):

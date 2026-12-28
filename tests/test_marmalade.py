@@ -171,7 +171,7 @@ class Project(unittest.TestCase):
         self.assertEqual({t["name"] for t in tools}, set(mcp.TOOLS))
         res = mcp.handle({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "read_actions", "arguments": {"kind": "setup"}}}, self.dir)
         self.assertFalse(res["result"]["isError"])
-        self.assertTrue(all(a["kind"] == "setup" for a in json.loads(res["result"]["content"][0]["text"])))
+        self.assertTrue(all(a["kind"] == "setup" for a in json.loads(res["result"]["content"][-2:][0]["text"])["actions"]))
         bad = mcp.handle({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "read_action", "arguments": {"id": "nope"}}}, self.dir)
         self.assertTrue(bad["result"]["isError"])
         out = io.StringIO()

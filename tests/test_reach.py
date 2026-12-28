@@ -401,7 +401,7 @@ class Agents(unittest.TestCase):
 
     def test_the_new_mcp_tools(self):
         call = lambda name, args=None: mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args or {}}}, self.dir)["result"]
-        out = lambda name, args=None: json.loads(call(name, args)["content"][0]["text"])
+        out = lambda name, args=None: json.loads(call(name, args)["content"][-2:][0]["text"])
         self.assertIn("scan", out("get_status"))
         price = out("price_scan", {"engines": "chatgpt,overview", "sample": 3})
         self.assertEqual((price["answers"], price["paid"]), (6, True))

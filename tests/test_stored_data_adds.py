@@ -257,13 +257,13 @@ class LlmsTxtCommand(unittest.TestCase):
     def test_the_mcp_tool_drafts_it_too(self):
         demo.build(self.dir)[1].close()
         call = lambda args: mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "draft_llms_txt", "arguments": args}}, self.dir)["result"]
-        got = json.loads(call({"pages": 7})["content"][0]["text"])
+        got = json.loads(call({"pages": 7})["content"][-2:][0]["text"])
         self.assertEqual((got["site"], got["text"], self.seen[-1]), ("lumen.example", "# X\n\n> About X.\n", ("lumen.example", 7)))
-        got = json.loads(call({"site": "https://Other.example/docs/"})["content"][0]["text"])
+        got = json.loads(call({"site": "https://Other.example/docs/"})["content"][-2:][0]["text"])
         self.assertEqual(got["site"], "other.example/docs")
         bad = call({"site": "127.0.0.1"})
         self.assertTrue(bad["isError"])
-        self.assertIn("private or local", bad["content"][0]["text"])
+        self.assertIn("private or local", bad["content"][-2:][0]["text"])
 
 
 if __name__ == "__main__":

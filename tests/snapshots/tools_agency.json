@@ -1,0 +1,1243 @@
+[
+ {
+  "name": "get_hq",
+  "title": "Agency HQ",
+  "description": "The agency's HQ as data: totals, the clients that need attention with the rule behind each, numbers, owners, renewals and pitches. It writes hq.html and hq.json. Clients come a page at a time, with the total. Reads stored answers; spends nothing.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "days": {
+     "type": "integer",
+     "description": "the period, 7, 30 or 90 days",
+     "default": 30
+    },
+    "limit": {
+     "type": "integer",
+     "description": "clients to return, 1 to 100",
+     "default": 8
+    },
+    "offset": {
+     "type": "integer",
+     "description": "clients to skip",
+     "default": 0
+    }
+   },
+   "required": []
+  },
+  "annotations": {
+   "title": "Agency HQ",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "list_clients",
+  "title": "Clients",
+  "description": "Every client in agency.toml: name, folder, owner, status, retainer and renewal date. Use a name or folder as `client` in the other tools.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "annotations": {
+   "title": "Clients",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "price_agency_run",
+  "title": "Price the agency run",
+  "description": "What `marmalade agency run` would ask this week, client by client, inside monthly_cap and per_client_cap: answers, estimated dollars and why a client is skipped. The run itself is a paid command for the person to agree to. Spends nothing.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "annotations": {
+   "title": "Price the agency run",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "get_overview",
+  "title": "Headline numbers",
+  "description": "The headline numbers for the last N days: visibility, citation share, position, leaderboard, engines and alerts. Also topics, accuracy, cost and the closest misses (questions nearly won). Long lists are cut, with their totals. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "days": {
+     "type": "integer",
+     "description": "how many days back to read, 1 to 3650",
+     "default": 30
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Headline numbers",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "get_report",
+  "title": "Report card",
+  "description": "The report's card: the headline, the numbers with their noise band, the leaderboard, alerts, the next steps and the page's path. It writes marmalade-report.html in the project, one self-contained page. Show the card and say where the file is. Pass html: true only if your interface can show a page from HTML you hand it: the page adds hundreds of thousands of characters to the reply. Free. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "days": {
+     "type": "integer",
+     "description": "the period to report on, 7, 30 or 90 days",
+     "default": 30
+    },
+    "html": {
+     "type": "boolean",
+     "description": "also return the page itself",
+     "default": false
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Report card",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "read_questions",
+  "title": "Tracked questions",
+  "description": "Tracked questions with your visibility on each and who wins it, weakest first. A page at a time, with the total. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "days": {
+     "type": "integer",
+     "description": "how many days back to read, 1 to 3650",
+     "default": 30
+    },
+    "limit": {
+     "type": "integer",
+     "description": "questions to return, 1 to 100",
+     "default": 30
+    },
+    "offset": {
+     "type": "integer",
+     "description": "questions to skip",
+     "default": 0
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Tracked questions",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "read_answers",
+  "title": "Stored answers",
+  "description": "Stored AI answers, newest first: the text, brands named in order and cited URLs. A page at a time, with the total. Long texts are cut at max_chars, and text_cut says how much is left. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "prompt": {
+     "type": "string",
+     "description": "only answers to this exact question"
+    },
+    "engine": {
+     "type": "string",
+     "description": "only this engine: chatgpt, gemini, perplexity, aimode, overview, copilot or claude"
+    },
+    "limit": {
+     "type": "integer",
+     "description": "answers to return, 1 to 50",
+     "default": 10
+    },
+    "offset": {
+     "type": "integer",
+     "description": "answers to skip",
+     "default": 0
+    },
+    "max_chars": {
+     "type": "integer",
+     "description": "characters of each answer, 200 to 100000",
+     "default": 2000
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Stored answers",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "read_sources",
+  "title": "Cited sources",
+  "description": "What the engines cite: kinds of site, top sites, top pages, and your own cited pages. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "days": {
+     "type": "integer",
+     "description": "how many days back to read, 1 to 3650",
+     "default": 30
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Cited sources",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "read_actions",
+  "title": "Plan",
+  "description": "The plan, highest score first: one short row per action, with the total. Without status it holds every action but the skipped and stale ones, as `marmalade plan` does. A row has the next command; read_action has the evidence and the instructions. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "status": {
+     "type": "string",
+     "description": "open, doing, pitched, shipped, worked, no_change, skipped or stale"
+    },
+    "kind": {
+     "type": "string",
+     "description": "write, fix, setup, listing or thread"
+    },
+    "limit": {
+     "type": "integer",
+     "description": "actions to return, 1 to 100",
+     "default": 20
+    },
+    "offset": {
+     "type": "integer",
+     "description": "actions to skip",
+     "default": 0
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Plan",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "read_action",
+  "title": "One plan action",
+  "description": "One action by its id: the evidence behind it, and handoff, the instructions to hand a coding agent. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "client",
+    "id"
+   ]
+  },
+  "annotations": {
+   "title": "One plan action",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "set_action_status",
+  "title": "Set an action's status",
+  "description": "The action after its status is set, which this saves in the project. Values: open, doing, pitched, shipped, worked, no_change, skipped, stale. Use shipped when the work is live and pass its url: that records the baseline that verify_actions compares against. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "id": {
+     "type": "string"
+    },
+    "status": {
+     "type": "string"
+    },
+    "url": {
+     "type": "string",
+     "description": "where the finished work lives"
+    }
+   },
+   "required": [
+    "client",
+    "id",
+    "status"
+   ]
+  },
+  "annotations": {
+   "title": "Set an action's status",
+   "readOnlyHint": false,
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "run_analysis",
+  "title": "Rewrite the plan",
+  "description": "Counts of actions proposed, new and gone stale after re-reading the stored answers. It rewrites the plan in the project. Free: it makes no engine calls. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "days": {
+     "type": "integer",
+     "description": "how many days back to read, 1 to 3650",
+     "default": 30
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Rewrite the plan",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "get_proof",
+  "title": "What shipped work changed",
+  "description": "What shipped work changed: visibility on each action's questions before and since, with a quote from each. Also the answers that added or dropped brands since the one before. The limit counts from the newest shipped work. Reads stored answers; free. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "limit": {
+     "type": "integer",
+     "description": "shipped actions to return, 1 to 100",
+     "default": 10
+    },
+    "offset": {
+     "type": "integer",
+     "description": "shipped actions to skip",
+     "default": 0
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "What shipped work changed",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "get_changes",
+  "title": "Changes since the last scan",
+  "description": "What moved between the last two scans: answers gained and lost, first-time citations, pages losing citations and a digest. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Changes since the last scan",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "read_untracked_brands",
+  "title": "Untracked brands",
+  "description": "Names the engines keep listing that are not tracked yet. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "days": {
+     "type": "integer",
+     "description": "how many days back to read, 1 to 3650",
+     "default": 30
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Untracked brands",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "read_search_queries",
+  "title": "Search queries",
+  "description": "The web searches ChatGPT ran before answering your questions, most frequent first: phrases to have a page for. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "days": {
+     "type": "integer",
+     "description": "how many days back to read, 1 to 3650",
+     "default": 30
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Search queries",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "explain_question",
+  "title": "Explain one question",
+  "description": "The pages the engines cite for one question, what each has (length, table, FAQ, prices, date, headings) and what yours lacks. Takes a tracked question or an action id. When no page of yours is cited, it saves the word counts of your pages that fit. Reads public pages; spends nothing. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "question": {
+     "type": "string",
+     "description": "a tracked question, or an action id"
+    },
+    "days": {
+     "type": "integer",
+     "description": "how many days back to read, 1 to 3650",
+     "default": 30
+    }
+   },
+   "required": [
+    "client",
+    "question"
+   ]
+  },
+  "annotations": {
+   "title": "Explain one question",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": true
+  }
+ },
+ {
+  "name": "recommend_next_steps",
+  "title": "Next steps",
+  "description": "The few things worth doing now, most useful first, each with a reason, a command and the plan action it refers to. A step marked paid spends the user's money: tell them the command and its cost and let them run it. Before the first scan, use get_status. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "limit": {
+     "type": "integer",
+     "default": 4
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Next steps",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "get_brief",
+  "title": "Page brief",
+  "description": "A page brief for one write or fix action: the question, who is named now, the cited pages, an outline, requirements and facts. It saves briefs/ID.md and briefs/ID.json. Other kinds of action return only their handoff, and check_page then errors. Reads public pages; spends nothing. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "client",
+    "id"
+   ]
+  },
+  "annotations": {
+   "title": "Page brief",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": true
+  }
+ },
+ {
+  "name": "check_page",
+  "title": "Check a draft",
+  "description": "Which requirements of an action's brief a draft meets, and any figures that are not in facts.md. Pass path (a .md, .html or .txt draft inside the project folder) or text (the draft itself). In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "id": {
+     "type": "string"
+    },
+    "path": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "client",
+    "id"
+   ]
+  },
+  "annotations": {
+   "title": "Check a draft",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "verify_actions",
+  "title": "Verify shipped work",
+  "description": "Whether shipped actions moved the answers for their questions. It saves worked or no_change on each action it can judge. It needs a scan made after the shipped date, and a scan is paid. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Verify shipped work",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "get_status",
+  "title": "Project status",
+  "description": "Where the project stands: what is set and what is missing, the price of a scan, the spend cap and the next step. Use it first when setting up, or before the first scan. Free. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Project status",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "price_scan",
+  "title": "Price a scan",
+  "description": "What a scan would cost, with the command that runs it. It calls no engine. A scan is paid: show the user the command and its price, and run it only after they say yes. Free. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "engines": {
+     "type": "string",
+     "description": "comma-separated engine keys: chatgpt, gemini, perplexity, aimode, overview, copilot, claude; default: the project's engines"
+    },
+    "sample": {
+     "type": "integer",
+     "description": "ask only this many questions, spread across topics"
+    },
+    "repeats": {
+     "type": "integer",
+     "description": "1 to 5"
+    },
+    "judge": {
+     "type": "boolean",
+     "description": "grade answers with Jev (on unless the project says judge = false; about $0.0001 an answer)"
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Price a scan",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "add_question",
+  "title": "Add a question",
+  "description": "Whether the question was added, and how many the project holds. It writes the question to marmalade.toml, and removes the template's placeholder. Word it as a buyer would ask an AI assistant. A question naming a tracked brand is left out of the scores. Free. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "text": {
+     "type": "string"
+    },
+    "topic": {
+     "type": "string"
+    },
+    "intent": {
+     "type": "string",
+     "description": "problem, shortlist, choosing, versus or checking_you"
+    },
+    "audience": {
+     "type": "string"
+    },
+    "country": {
+     "type": "string",
+     "description": "two letters, such as DE, when this question is for another market"
+    },
+    "language": {
+     "type": "string",
+     "description": "two letters, such as de, when it is asked in another language"
+    }
+   },
+   "required": [
+    "client",
+    "text"
+   ]
+  },
+  "annotations": {
+   "title": "Add a question",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "add_competitor",
+  "title": "Add a competitor",
+  "description": "Whether the competitor was added, the count and how many stored answers changed. It writes marmalade.toml and re-reads every stored answer with the new name. Free. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "name": {
+     "type": "string"
+    },
+    "domain": {
+     "type": "string"
+    },
+    "aliases": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "client",
+    "name"
+   ]
+  },
+  "annotations": {
+   "title": "Add a competitor",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "get_paste_pack",
+  "title": "Questions to paste",
+  "description": "Questions to ask in an AI app by hand, with no key. The user asks each in a new chat (logged out or temporary is best) and pastes the whole answer back for import_pasted_answers. The same questions come every week, so the trend compares like with like. Spends nothing. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "engine": {
+     "type": "string",
+     "enum": [
+      "chatgpt",
+      "gemini",
+      "perplexity",
+      "copilot",
+      "aimode",
+      "overview"
+     ],
+     "default": "chatgpt"
+    },
+    "questions": {
+     "type": "integer",
+     "description": "how many questions, 1 to 50",
+     "default": 10
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Questions to paste",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "import_pasted_answers",
+  "title": "Store pasted answers",
+  "description": "How many pasted answers were stored. It saves them, scored like a scan's and marked as pasted, and rewrites the plan. Only answers the user pasted from the app, word for word: never write, finish, summarise or improve one, and never store your own answer. An answer already stored is kept once. Free. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "engine": {
+     "type": "string",
+     "enum": [
+      "chatgpt",
+      "gemini",
+      "perplexity",
+      "copilot",
+      "aimode",
+      "overview"
+     ],
+     "description": "the app the answers came from"
+    },
+    "answers": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "question": {
+        "type": "string"
+       },
+       "answer": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "question",
+       "answer"
+      ]
+     },
+     "description": "each question exactly as get_paste_pack gave it, with the answer the user pasted"
+    }
+   },
+   "required": [
+    "client",
+    "engine",
+    "answers"
+   ]
+  },
+  "annotations": {
+   "title": "Store pasted answers",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "draft_llms_txt",
+  "title": "Draft llms.txt",
+  "description": "A draft llms.txt for the brand's site or any public site: the index of key pages that AI agents read first. It reads up to `pages` public pages. Show the draft to the user to fix before it goes live at /llms.txt. Free, no key. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "site": {
+     "type": "string",
+     "description": "a site, such as example.com (default: the brand's domain)"
+    },
+    "pages": {
+     "type": "integer",
+     "description": "how many pages to read, 5 to 200",
+     "default": 40
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Draft llms.txt",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": true
+  }
+ },
+ {
+  "name": "check_identity",
+  "title": "Check site identity",
+  "description": "How a site tells AI which company it is, check by check, with a JSON-LD draft for the home page. It looks at structured data, sameAs links, one name everywhere and a description, and lists sites that share the name. Show the draft to the user before it goes live. Free, no key. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "site": {
+     "type": "string",
+     "description": "a site, such as example.com (default: the brand's domain)"
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Check site identity",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": true
+  }
+ },
+ {
+  "name": "run_site_check",
+  "title": "Check the site for AI bots",
+  "description": "Each check on whether AI bots can read the brand's site: robots.txt, CDN, llms.txt, sitemap, text without JavaScript, data. readiness is the score out of 100, with the command that drafts each fix, and kit writes all fixes to a folder. In a project with answers it lists cited pages that are gone, noindex or point elsewhere. With all_pages it also reads the pages the sitemap or home page lists (100 unless told, 500 at most) and asks for no more of them once 45 seconds have passed: pages_read names the pages with a problem, with partial true and stopped saying how many of the pages found were read. A bigger site is a job for `marmalade audit --all` in a terminal. In a project it saves what it read: the result of each check and, with all_pages, the word count of each page and the list the report shows. Reads public pages; spends nothing. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "all_pages": {
+     "type": "boolean",
+     "description": "also read every page and name the ones with a problem",
+     "default": false
+    },
+    "pages": {
+     "type": "integer",
+     "description": "with all_pages: the most pages to read, 1 to 500",
+     "default": 100
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Check the site for AI bots",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": true
+  }
+ },
+ {
+  "name": "read_picks",
+  "title": "Package picks",
+  "description": "Which packages the stored answers install or import: coding_agents first, then others. Yours and your competitors' are marked when marmalade.toml lists them under packages, and missed holds the questions where another was picked. It reads stored answers only and changes nothing. Free. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "days": {
+     "type": "integer",
+     "description": "how many days back to read, 1 to 3650",
+     "default": 30
+    },
+    "limit": {
+     "type": "integer",
+     "description": "packages and missed questions per group, 1 to 100",
+     "default": 20
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Package picks",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "compare_sites",
+  "title": "Compare sites",
+  "description": "Your site and up to four others, checked the same way and set side by side: each score, every check, and who passes what. they_pass_you_fail carries the command that drafts your fix. It waits 45 seconds at most, and notes names a site not finished by then. It reads public pages, saves nothing and never changes a site. Free, no key. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "sites": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "the sites to compare with, up to 4 (default: the tracked competitors' sites)"
+    },
+    "site": {
+     "type": "string",
+     "description": "your site, when it is not the brand's domain"
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Compare sites",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": true
+  }
+ },
+ {
+  "name": "check_site_changes",
+  "title": "Site changes since the watch",
+  "description": "What changed in whether AI bots can read the brand's site since the last `marmalade watch` run: broke, fixed, worse, failing, the score then and now, and alert. A change is read twice, so allow half a minute. It never posts or writes a schedule, and it records nothing, so the next watch still announces the change. A watch kept with --state is not read. Free: it reads public pages. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Site changes since the watch",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": true
+  }
+ },
+ {
+  "name": "plan_site_fixes",
+  "title": "Plan site fixes",
+  "description": "What `marmalade fix --dry-run` would write into a site's own code, as data. written lists each file (new content, or a diff of the changed lines only). already is what is in place, left is what stays with a person, blockers is what stops a real run, notes is the rest, score is now and expected. site, repo, framework, evidence, dry_run and indexnow_key say what was planned. Text over 4,000 characters is cut. apply is the command that writes the plan and then says to show it first. repo must be inside a git work tree and not the home folder, a folder above it or a dot folder. It reads the repository and public pages, and never writes a file, branches or commits: the person runs `marmalade fix`, or you do with their yes. Free. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "repo": {
+     "type": "string",
+     "description": "the folder of the site's own code, in a git repository, absolute or relative to the project"
+    },
+    "site": {
+     "type": "string",
+     "description": "the live site that code serves (default: the brand's domain)"
+    },
+    "training": {
+     "type": "string",
+     "enum": [
+      "keep",
+      "block",
+      "allow"
+     ],
+     "description": "bots that only collect training data",
+     "default": "keep"
+    }
+   },
+   "required": [
+    "client",
+    "repo"
+   ]
+  },
+  "annotations": {
+   "title": "Plan site fixes",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": true
+  }
+ },
+ {
+  "name": "get_brand_facts",
+  "title": "How engines describe the brand",
+  "description": "How the engines describe the brand: the newest sentence naming it from each engine, and the tone mix when answers were graded. facts.md, which holds what is true, is not read here. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "days": {
+     "type": "integer",
+     "description": "how many days back to read, 1 to 3650",
+     "default": 30
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "How engines describe the brand",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "get_webmaster",
+  "title": "Bing and Google AI reports",
+  "description": "What Bing and Google report about the brand in their AI answers, from exports imported with `marmalade webmaster FILE`. It holds citations, grounding queries, impressions and clicks, and queries the questions do not cover. Empty until the user imports an export. Free. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "days": {
+     "type": "integer",
+     "description": "the period of tracked answers to compare with, 1 to 3650",
+     "default": 30
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "Bing and Google AI reports",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "get_ai_traffic",
+  "title": "AI bot traffic",
+  "description": "AI bot requests and visits from AI answers, from server logs imported with `marmalade traffic LOGFILE`. verified_hits came from the bot company's own addresses, fake_hits used a bot's name from elsewhere and are left out. never_read lists sitemap pages no AI bot read. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "days": {
+     "type": "integer",
+     "description": "how many days back to read, 1 to 3650",
+     "default": 30
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "AI bot traffic",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "get_search_volume",
+  "title": "AI search volume",
+  "description": "Estimated searches a month in AI tools for each topic, brand name and question, from the last `marmalade volume`. That command is a paid refresh: run it only after the user says yes to its price. In an agency workspace, name the client.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "the client, by its name or folder from list_clients"
+    },
+    "limit": {
+     "type": "integer",
+     "description": "rows to return, 1 to 100",
+     "default": 30
+    },
+    "offset": {
+     "type": "integer",
+     "description": "rows to skip",
+     "default": 0
+    }
+   },
+   "required": [
+    "client"
+   ]
+  },
+  "annotations": {
+   "title": "AI search volume",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ }
+]
