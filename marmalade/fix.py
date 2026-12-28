@@ -3,8 +3,9 @@
 `audit --kit` writes drafts into a folder. This reads the repository, works out where each draft belongs for the framework,
 and writes the ones it can place without guessing. The rest is listed for the person, with what to change. It never commits,
 pushes or runs a build. Every path is built from fixed names inside the repository, never from the site's content, and a
-symlink, a folder that leads out of the repository or a file git ignores is left alone. When it is not sure, it does not
-write. One run writes everything it planned or nothing, and keeps a record that `--undo` works from.
+symlink, a folder that leads out of the repository or a file git ignores is left alone. It reads no value from a config: a
+setting that could move things, named anywhere in one, leaves its step to the person. A write that fails is rolled back,
+and each run keeps a record that `--undo` works from.
 """
 import difflib
 import hashlib
@@ -469,7 +470,7 @@ def _root_folder(repo, files, framework, configs, problem):
     if server:
         return None, f"package.json lists {server}, so a server of your own may answer these addresses"
     if facts["served"] is None:
-        return None, "Eleventy serves only what its config tells it to copy, and fix does not read that"
+        return None, "Eleventy copies a folder to the site only when its config says so, and fix does not read that"
     return repo.joinpath(*[p for p in static.split("/") if p != "."]), facts["served"].format(major=major, folder=f"{static}/")
 
 
@@ -1086,8 +1087,8 @@ def _apply(plan, branch, record, runs):
             left = f" Left as written: {', '.join(stuck)}." if stuck else " Every file was taken back."
             on = _out(_git(top, "symbolic-ref", "-q", "HEAD")) == f"refs/heads/{branch}" if kept else False
             still = f" The branch {branch} still exists{' and you are on it' if on else ''}." if made and kept else ""
-            end = (f"The rollback could not finish.{left}{still} See what is there with `git status`, then run `marmalade fix --undo` "
-                   "to take back the rest.")
+            look = " See what is there with `git status`, then run" if top is not None else " Look at those files, then run"
+            end = f"The rollback could not finish.{left}{still}{look} `marmalade fix --undo` to take back the rest."
         raise FixError(f"Could not write{f' {name}' if name else ''}: {reason}. {end}") from None
 
 
@@ -1198,9 +1199,11 @@ def _run(site, repo, get, branch, no_branch, dry_run, training, key, root):
             plan.leave(item["label"], item["detail"], item["how"])
 
     if plan.flagged:
+        names = " ".join(shlex.quote(n) for n in plan.flagged)
         flagged = (f"git is told not to look at {', '.join(plan.flagged)} (assume-unchanged or skip-worktree, which "
-                   f"{_say_git(top, 'ls-files -v')} shows), so it may hold edits of yours. Run `git update-index "
-                   "--no-assume-unchanged --no-skip-worktree` on it, commit or stash what it holds, then run this again.")
+                   f"{_say_git(repo, 'ls-files -v')} shows), so edits of yours may be hidden there. Run "
+                   f"{_say_git(repo, f'update-index --no-assume-unchanged {names}')} and "
+                   f"{_say_git(repo, f'update-index --no-skip-worktree {names}')}, commit or stash what differs, then run this again.")
         blockers.append(flagged)
         if not dry_run:
             raise FixError(f"Nothing was written. {flagged}")

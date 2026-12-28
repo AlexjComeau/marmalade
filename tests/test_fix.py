@@ -1387,9 +1387,13 @@ class Tracked(unittest.TestCase):
                     git(root, "update-index", flag, "llms.txt")
                     (root / "llms.txt").unlink()
                 before = tree(root)
-                with self.assertRaisesRegex(fix.FixError, "Nothing was written.*index.html.*ls-files -v"):
+                with self.assertRaisesRegex(fix.FixError, "Nothing was written.*index.html.*ls-files -v") as caught:
                     run(root)
                 self.assertEqual(tree(root), before)
+                for command in str(caught.exception).split("`"):       # the two commands it prints do clear the flag
+                    if "update-index" in command:
+                        git(root, *shlex.split(command)[3:])
+                self.assertFalse([x for x in git(root, "ls-files", "-v").splitlines() if not x.startswith("H ")])
 
 
 @unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
