@@ -420,6 +420,10 @@ def intro(result):
     verdict = f"{bad:,} {'has' if bad == 1 else 'have'} a problem" if bad else "none has a problem" if whole else "none of those read has a problem"
     out = [f"{_n(result['listed'], 'page')} {how}, {result['read']:,} read. {fine:,} {'is' if fine == 1 else 'are'} fine, {verdict}."
            + (f" {unread:,} could not be read this time." if unread else "")]
+    # a page robots.txt closes, or one cut off on the way, has a problem and is not counted as read: say so, or the counts look wrong
+    if apart := sum(bool(r["findings"]) and (r["status"] is None or r["not_judged"].startswith(UNREAD)) for r in rows):
+        out.append(f"{apart:,} of the pages with a problem {'is' if apart == 1 else 'are'} not among the {result['read']:,} read: "
+                   f"this check did not get the whole of {'it' if apart == 1 else 'them'}.")
     if result["source"] == "links":
         out.append("No sitemap with pages was read, so they come from following links from the home page.")
     if result["cut"] and not result["stopped"]:
