@@ -306,7 +306,9 @@ def _markup(page):
             yield "!", "", start, at
             continue
         tag = _ELEMENT.match(page, start)
-        if not tag:                                             # a doctype, "<?xml", or a tag the page ends inside
+        if not tag:
+            if found[0][-1].isalpha():                          # the page ends inside a tag: nothing after it is one
+                return
             end = page.find(">", start)
             if end < 0:
                 return

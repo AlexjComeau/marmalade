@@ -223,7 +223,7 @@ def _judge(url, rules, fetch, inside, links):
     row["words"] = research._words(blocks)
     cut = headers.get(":cut")
     if cut == "time" or cut and row["words"] < FEW_WORDS:     # part of a page: its text is not judged
-        row["not_judged"] = UNREAD + "it did not arrive in full in time" if cut == "time" else "too large to read to the end"
+        row["not_judged"] = UNREAD + "it did not arrive in full in time" if cut == "time" else "it arrived damaged" if cut == "damaged" else "too large to read to the end"
         row["words"] = None
         return row, None
     if row["words"] < FEW_WORDS:

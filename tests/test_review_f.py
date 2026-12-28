@@ -209,7 +209,7 @@ class Comments(unittest.TestCase):                      # must fix 4
 
     def test_the_reading_stays_quick_on_a_hostile_page(self):
         for page in ("<!--" * 100_000, "<!---->" * 100_000, "<a " * 100_000, '<a b="' * 50_000, "<a" + " =" * 200_000, "<script>" * 50_000,
-                     "<a " + '="x" ' * 100_000, "</" * 200_000, "<!x" * 100_000):
+                     "<a " + '="x" ' * 100_000, "</" * 200_000, "<!x" * 100_000, '<a x=">"' * 60_000):
             started = time.monotonic()
             research._noindex(page, {})
             research._uncomment(page)
@@ -327,6 +327,12 @@ class HtmlRobots(unittest.TestCase):                    # small
 
     def test_a_page_with_no_rules_is_still_no_file(self):
         self.assertEqual(audit({B + "/": HOME, ROBOTS: HOME})["robots"], (True, "no robots.txt, nothing blocked"))
+
+
+class SweptDamaged(unittest.TestCase):
+    def test_a_damaged_page_is_not_called_too_large(self):
+        row, _ = sweep._judge(B + "/", None, lambda u: (200, "<body>a</body>", {":cut": "damaged"}), lambda u: True, None)
+        self.assertEqual(row["not_judged"], "it arrived damaged")
 
 
 class Canonical(unittest.TestCase):                     # should fix 9
