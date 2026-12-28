@@ -9,30 +9,31 @@
   back the last run, leaving what you changed since. It gives the score now and an estimate of the score once the
   changes are live. [docs/fix.md](docs/fix.md)
 - `marmalade audit SITE --all` reads the pages your sitemap lists (500 of them, or up to 5,000 with `--pages`), or
-  follows your links when there is no sitemap, and names the pages AI bots cannot read or will not use, with the reason. When a site
-  says "too many requests" it waits and slows down, and it lists what it could not read apart from what is wrong.
-  `--csv FILE` writes one row for each page, and `--json` carries them under `pages_read`. The score does not change.
-  [docs/audit.md](docs/audit.md#every-page)
+  follows your links when there is no sitemap, and names the pages AI bots cannot read or will not use, with the
+  reason. When a site says "too many requests" it waits and slows down, and it lists what it could not read apart from
+  what is wrong. `--csv FILE` writes one row for each page, and `--json` carries them under `pages_read`. The score
+  does not change. [docs/audit.md](docs/audit.md#every-page)
 - `marmalade audit SITE --vs RIVAL` sets your site beside up to four others, check by check, and lists what they pass
   that you fail, with the command that drafts your fix when there is one, and what you pass that they fail. In a
   project, `--vs` with no sites takes your competitors' sites and reads each with its `path`. It names each site as it
   finishes and gives up on a slow one after three minutes. [docs/audit.md](docs/audit.md#your-score-beside-others)
-- Under the score, the audit says what share of startup sites scored lower. Of 4,375 sites named in Y
-  Combinator's public company directory, 4,143 could be scored, and the middle score was 88. The
-  counts ship inside the package with no site named in them, your score is compared on your machine and nothing is
-  sent. [docs/benchmark.md](docs/benchmark.md)
-- `marmalade audit SITE --html` writes the audit as one page to hand to a colleague or a client: the score, what holds it
-  down, every check with the command that drafts its fix, and with `--all` or `--vs` the page list or the rival table.
-  It runs no script, fetches nothing and is in English. `--open` shows it. [docs/audit.md](docs/audit.md#a-page-to-hand-on)
-- `marmalade watch SITE` runs the free audit, compares it with the last run and says what broke, got worse or was fixed.
-  It reads a change twice before it counts, and posts only to the Slack, Discord or Teams webhooks you set. Exit code 2
-  means an alert. `--cron`, `--launchd`, `--windows` and `--github` print or write a daily schedule and switch nothing
-  on. [docs/watch.md](docs/watch.md)
+- Under the score, the audit says what share of startup sites scored lower. Of 4,375 sites named in Y Combinator's
+  public company directory, 4,143 could be scored, and the middle score was 88. The counts ship inside the package
+  with no site named in them, your score is compared on your machine and nothing is sent.
+  [docs/benchmark.md](docs/benchmark.md)
+- `marmalade audit SITE --html` writes the audit as one page to hand to a colleague or a client: the score, what holds
+  it down, every check with the command that drafts its fix, and with `--all` or `--vs` the page list or the rival
+  table. It runs no script, fetches nothing and is in English. `--open` shows it.
+  [docs/audit.md](docs/audit.md#a-page-to-hand-on)
+- `marmalade watch SITE` runs the free audit, compares it with the last run and says what broke, got worse or was
+  fixed. It reads a change twice before it counts, and posts only to the Slack, Discord or Teams webhooks you set.
+  Exit code 2 means an alert. `--cron`, `--launchd`, `--windows` and `--github` print or write a daily schedule and
+  switch nothing on. [docs/watch.md](docs/watch.md)
 - `marmalade picks` lists the packages your stored answers install or import, coding agents first. With your names in
   `packages` under `[brand]` and `[[competitor]]`, it also shows what was picked, question by question, when yours was
   not. It asks nothing and sends nothing. [docs/picks.md](docs/picks.md)
-- In a project, the report now shows where your audit score sits among startup sites, the pages AI cannot read after an `audit --all`,
-  what AI answers install, and when `marmalade watch` last looked and what changed last.
+- In a project, the report now shows where your audit score sits among startup sites, the pages AI cannot read after
+  an `audit --all`, what AI answers install, and when `marmalade watch` last looked and what changed last.
 - Some sites' audit scores change with this version, because the audit reads them more accurately. The next four
   points say which rules changed.
 - robots.txt is read the way crawlers read it, after RFC 9309 and Google's documentation: `*` and `$` work, the
@@ -40,10 +41,10 @@
   `audit`, `robots` and `fix` share the one reading. A robots.txt that answers 401 or 403 is asked for once more the
   way an answer bot asks, and one that still answers so is read as no rules, as crawlers read it. A robots.txt that
   nobody could read leaves the checks on what it says as "could not check", not a pass or a fail.
-- A home page that only forwards is judged on the page it forwards to. `none` in a robots meta tag counts as `noindex`,
-  a tag inside an HTML comment no longer counts and a robots meta tag in the body does, an `X-Robots-Tag` line naming
-  any crawler other than Googlebot, Bingbot or a bot that answers questions no longer counts against the page, and a
-  canonical naming `index.html` of the same folder is not another page.
+- A home page that only forwards is judged on the page it forwards to. `none` in a robots meta tag counts as
+  `noindex`, a tag inside an HTML comment no longer counts and a robots meta tag in the body does, an `X-Robots-Tag`
+  line naming any crawler other than Googlebot, Bingbot or a bot that answers questions no longer counts against the
+  page, and a canonical naming `index.html` of the same folder is not another page.
 - Sitemaps are found as `sitemap-index.xml` and `sitemap_index.xml` too, and gzipped ones and addresses and dates in
   CDATA are read. When robots.txt names several, up to five are tried, the one under a usual name first. Dates in a
   sitemap index are judged on the pages' sitemap, not on the list of sitemaps.
@@ -61,8 +62,8 @@
 - `marmalade traffic` reads IIS logs in the W3C extended format. Thanks to @hasandenizuk (#9).
 - The AI bot list `traffic` uses is up to date with each company's documentation, adding Claude-Agent, Google-Agent,
   Google-GeminiNotebook, meta-externalfetcher, meta-webindexer, MistralAI-Index and MistralAI-Training. Requests from
-  Amazon's bots and Google-Agent are now held against the addresses the company publishes, so fakes are left out. Thanks
-  to @hasandenizuk (#8).
+  Amazon's bots and Google-Agent are now held against the addresses the company publishes, so fakes are left out.
+  Thanks to @hasandenizuk (#8).
 - Fixes: when two faults hold the score at the same limit the audit names both, since fixing one alone frees nothing,
   a link nobody can parse on one page no longer stops the reading of a site's links, and a stored IndexNow key that is
   not a key is never used as a file name.
