@@ -38,7 +38,7 @@ def _page(root, token, notice):
     cfg = config.load(root)
     conn = config.db(root)
     try:
-        m = metrics.compute(conn, cfg, DAYS)
+        m = metrics.compute(conn, cfg, DAYS, with_picks=True)
         site = config.rows(conn, "select * from site order by ok, key")
         brand = workspace.brand_for(cfg.root)
         return report.render(m, research.plan(conn), site, demo=demo.is_demo(cfg), title=cfg.report_title, lang=cfg.report_language,

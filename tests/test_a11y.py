@@ -35,7 +35,7 @@ def setUpModule():
     folder = Path(tempfile.mkdtemp())
     cfg, conn = demo.build(folder)
     try:
-        m = metrics.compute(conn, cfg, 30)
+        m = metrics.compute(conn, cfg, 30, with_picks=True)     # as the report asks, so the page holds every section
         brand = {"name": "Northlight Growth", "contact": "hello@northlight.example"}
         site = config.rows(conn, "select * from site order by ok, key")
         actions = [a for a in research.plan(conn) if a["status"] == "open"]

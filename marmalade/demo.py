@@ -64,12 +64,20 @@ OPEN_URLS = ["https://agencyplaybook.example/client-follow-ups", "https://smalla
 RIVAL_BASE = {"Harborline": 0.62, "Pipewell": 0.44, "Folio Desk": 0.30, "Tallyrow": 0.18}
 # How an answer to a developer's question installs each made-up package, for "What AI answers install"
 INSTALL = {"Lumen": "pip install lumen-sdk", "Harborline": "pip install harborline-sdk", "Pipewell": "npm install pipewell-js"}
-# Every page of lumen.example as `marmalade audit --all` would leave it: robots.txt keeps two answer bots out of all 212,
-# as the site check says, and a few pages have a fault of their own. (path, what else is wrong)
+# What `marmalade audit --all --pages 40` would leave for lumen.example: the first 40 of the 212 pages its sitemap lists.
+# robots.txt keeps two answer bots out of every one of them, as the site check says, and four have a fault of their own.
+# Every page the read counts is here, in the order a project keeps them. (path, what else is wrong)
+LISTED = 212
 KEPT_OUT = "robots.txt keeps out Claude-SearchBot, Claude-User"
 PAGES = [("/old-pricing", {"status": "answers 404"}), ("/blog/launch-week", {"noindex": "noindex in a meta tag"}), ("/docs/changelog", {"thin": "34 words of its own"}),
-         ("/pricing-2025", {"redirect": "goes to https://lumen.example/pricing"}), ("/", {}), ("/pricing", {}), ("/agencies", {}), ("/docs/api", {}),
-         ("/blog/crm-for-small-agencies", {}), ("/compare/harborline", {})]
+         ("/pricing-2025", {"redirect": "goes to https://lumen.example/pricing"}),
+         *((path, {}) for path in (
+             "/", "/pricing", "/agencies", "/docs/api", "/blog/crm-for-small-agencies", "/compare/harborline", "/docs", "/docs/quickstart", "/docs/install",
+             "/docs/api/authentication", "/docs/api/contacts", "/docs/api/deals", "/docs/api/pipelines", "/docs/api/webhooks", "/docs/api/rate-limits",
+             "/docs/api/errors", "/docs/sdk/python", "/docs/sdk/javascript", "/docs/guides/import-from-a-spreadsheet", "/docs/guides/gmail-sync",
+             "/docs/guides/client-follow-ups", "/docs/guides/team-permissions", "/docs/guides/reports", "/docs/integrations/gmail", "/docs/integrations/slack",
+             "/docs/integrations/zapier", "/features", "/features/pipeline", "/features/client-portal", "/integrations", "/customers", "/compare/pipewell",
+             "/blog", "/blog/gmail-sync-is-here", "/about", "/contact"))]
 THIRD = ["https://www.g2.com/demo/best-small-business-crm", "https://www.capterra.com/demo/crm-for-agencies",
          "https://www.reddit.com/r/crm/comments/demo1/crm_that_actually_syncs_with_gmail", "https://www.reddit.com/r/smallbusiness/comments/demo2/what_do_small_agencies_use",
          "https://crmroundup.example/best-crm-2026", "https://agencytools.example/crm-comparison", "https://harborline.example/blog/gmail-crm-guide",
@@ -195,13 +203,24 @@ def build(root):
     return cfg, conn
 
 
+def pages_read():
+    """What a project keeps of each page in PAGES after `audit --all`: the address, what was found, its words and the
+    words of its own. A page that did not answer has no words, and one that redirects has none of its own."""
+    rows = []
+    for i, (path, more) in enumerate(PAGES):
+        words = None if "status" in more else 380 + i * 23 % 410
+        own = None if words is None or "redirect" in more else 34 if "thin" in more else words - 150
+        rows.append({"url": "https://lumen.example" + path, "findings": {"robots": KEPT_OUT, **more}, "words": words, "own": own})
+    return rows
+
+
 def _checked(conn, today):
     """What `marmalade audit --all` and `marmalade watch` would have left in the project."""
-    counts = {"status": 1, "robots": 212, "noindex": 1, "thin": 1, "redirect": 1}
-    pages = [{"url": "https://lumen.example" + path, "findings": {"robots": KEPT_OUT, **more}, "words": 400, "own": 34 if "thin" in more else 320}
-             for path, more in PAGES]
-    config.set_meta(conn, "pages_read", {"site": "lumen.example", "day": (today - datetime.timedelta(days=3)).isoformat(), "source": "sitemap", "listed": 212,
-                                         "read": 212, "fine": 0, "with_a_problem": 212, "unread": 0, "not_judged": 0, "whole": True, "counts": counts, "pages": pages})
+    pages = pages_read()
+    counts = {kind: n for kind in ("status", "robots", "noindex", "thin", "redirect") if (n := sum(kind in r["findings"] for r in pages))}
+    config.set_meta(conn, "pages_read", {"site": "lumen.example", "day": (today - datetime.timedelta(days=3)).isoformat(), "source": "sitemap",
+                                         "listed": LISTED, "read": len(pages), "fine": 0, "with_a_problem": len(pages), "unread": 0, "not_judged": 0,
+                                         "whole": False, "counts": counts, "pages": pages})
     config.set_meta(conn, "watch", {"marmalade_watch": 1, "site": "lumen.example", "day": today.isoformat(), "checks": {k: ok for k, (ok, _) in SITE.items()}})
     config.set_meta(conn, "watch_change", {"site": "lumen.example", "day": (today - datetime.timedelta(days=9)).isoformat(), "broke": ["robots"], "worse": [],
                                            "fixed": [], "fell": None, "down": False, "back": False})

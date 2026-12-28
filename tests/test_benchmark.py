@@ -103,7 +103,7 @@ class Made(unittest.TestCase):
     def test_the_sentence_rounds_down_and_claims_no_more_than_the_counts(self):
         low, mid = sorted({int(r["score"]) for r in rows()})[:2]
         self.assertEqual(benchmark.place(low - 1), "Lower than all 200 startup sites scored in December 2026.")
-        self.assertEqual(benchmark.place(low), "Higher than none of the 200 startup sites scored in December 2026.")
+        self.assertEqual(benchmark.place(low), "Level with the lowest score among the 200 startup sites scored in December 2026.")
         self.assertEqual(benchmark.place(mid), "Higher than 5% of the 200 startup sites scored in December 2026.")
         self.assertEqual(benchmark.place(100), "Higher than 25% of the 200 startup sites scored in December 2026.")
         self.assertEqual(benchmark.higher_than(mid), 0.05)
@@ -126,7 +126,7 @@ class Made(unittest.TestCase):
         res = {"robots": (True, "AI bots are allowed"), "llms_txt": (False, "not found"), "sitemap": (False, "not found")}
         out = services.audit_text("q.example", res, project=True).splitlines()
         self.assertTrue(out[1].startswith("AI-readiness: "))
-        self.assertTrue(out[2].startswith("Higher than ") or out[2].startswith("Lower than "), out[2])
+        self.assertTrue(out[2].startswith(("Higher than ", "Lower than ", "Level with ")), out[2])
         self.assertTrue(out[3].startswith("Most sites pass"), out[3])
         self.assertEqual(out[5], "", "the long line is wrapped onto a second one")
         said = benchmark.as_json(res)

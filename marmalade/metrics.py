@@ -287,9 +287,11 @@ def share_of_voice(board):
 PERSONA_LABELS = {"newcomer": "Newcomer (new to the category)", "shopper": "Shopper (comparing options)", "expert": "Expert"}
 
 
-def compute(conn, cfg, days=30, today=None):
+def compute(conn, cfg, days=30, today=None, with_picks=False):
     """Every number on the report for the last `days` days, from the stored answers -> one dict, grouped by report
-    section. The report, the digest and the alerts all read this dict."""
+    section. The report, the digest and the alerts all read this dict. `with_picks` adds the packages the answers install
+    or import, under "picks". Only the report shows them, and finding them reads the whole text of every answer, about
+    as much work as all the rest, so only the report asks."""
     today = today or datetime.date.today()
     everything = window(conn, days, today)
     scored_ = scored(everything, cfg)
@@ -447,10 +449,15 @@ def compute(conn, cfg, days=30, today=None):
     swept = config.get_meta(conn, "pages_read")          # what `audit --all` found, in the report only for the site it read
     if swept and swept.get("site") == cfg.brand.domain:
         m["swept"] = swept
-    from . import picks                                  # here, because picks reads metrics
-    found = picks.board(cfg, everything, days)           # the packages the answers install or import
-    if found["coding_agents"]["packages"] or found["others"]["packages"]:
-        m["picks"] = found
+    if with_picks:
+        from . import picks                              # here, because picks reads metrics
+        found = picks.board(cfg, everything, days)
+        if found["coding_agents"]["packages"] or found["others"]["packages"]:
+            # Has a coding agent answered in this project at all? Counted over every stored answer, before the period and
+            # the questions narrow them, so the report can tell "never asked" from "asked, and nothing counted here".
+            agents = sum(r["n"] for r in config.rows(conn, "select engine, count(*) n from answers where answered = 1 group by engine")
+                         if asked_through(r["engine"]) == "agent")
+            m["picks"] = {**found, "agent_answers_stored": agents}
     seen = config.get_meta(conn, "watch")                # `marmalade watch`, when it has run on this site
     if seen and seen.get("site") == cfg.brand.domain and seen.get("day"):
         change = config.get_meta(conn, "watch_change")

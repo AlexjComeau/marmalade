@@ -978,13 +978,16 @@ def _sec_picks(page):
     d = m.get("picks")
     if not d:
         return ""
-    h = [f'<h2 id="installs">{L("What AI answers install")}</h2><p class="note">{L("Packages the answers install or import in this period. Questions that already name a tracked brand or package are left out.")}</p>']
+    h = [f'<h2 id="installs">{L("What AI answers install")}</h2><p class="note">{L("Packages the answers install or import in this period. Questions that already name a tracked brand, or a listed package with a mark or a digit in its name, are left out.")}</p>']
     whose = bool(d["listed"])
     for title, key in ((L("Coding agents"), "coding_agents"), (L("Other engines"), "others")):
         group = d[key]
         if not group["answers"] and key == "others":
             continue
         h.append(f"{H3}{title}</h3>")
+        if not group["answers"] and d.get("agent_answers_stored"):      # one was asked: running the scan again would not fill this
+            h.append(f'<p class="note">{L("No coding agent answer is counted here: the stored ones are older than this period, or their questions already name a tracked brand or a listed package.")}</p>')
+            continue
         if not group["answers"]:
             run = "" if page.brand else L.sp + L("To ask yours, on your own plan, run <code>marmalade scan --engines claude_code</code>.")
             h.append(f'<p class="note">{L("No coding agent has been asked, so this does not show what one installs.")}{run}</p>')
@@ -992,7 +995,9 @@ def _sec_picks(page):
         if not group["packages"]:
             h.append(f'<p class="note">{L("None of these answers installs or imports a package.")}</p>')
             continue
-        h.append(f'<p class="note">{L("Answers that install or import a package: {n} of {total}.", n=f"{group["answers_with_a_pick"]:,}", total=f"{group["answers"]:,}")}</p>'
+        # under the other engines, the line `marmalade picks` prints there
+        only_text = L.sp + L("These answers are text about packages, not a record of anything installed.") if key == "others" else ""
+        h.append(f'<p class="note">{L("Answers that install or import a package: {n} of {total}.", n=f"{group["answers_with_a_pick"]:,}", total=f"{group["answers"]:,}")}{only_text}</p>'
                  f'<div class="card scroll"><table><tr><th>{L("Package")}</th>' + (f'<th>{L("Whose")}</th>' if whose else "")
                  + f'<th class="n">{L("Answers")}</th><th class="n">{L("Questions")}</th><th>{L("Engines")}</th></tr>')
         for r in group["packages"][:10]:
@@ -1000,21 +1005,21 @@ def _sec_picks(page):
             if whose:
                 owner = f'<td><span class="chip me">{L("you")}</span></td>' if r["yours"] else f'<td>{e(r["owner"] or "-")}</td>'
             h.append(f'<tr><td class="nw"><span class="pkg">{e(r["package"])}</span></td>{owner}<td class="n">{r["answers"]:,}</td><td class="n">{r["questions"]:,}</td>'
-                     f'<td class="note" style="min-width:12em">{e(", ".join(page.engine(x) for x in r["engines"]))}</td></tr>')
+                     f'<td class="note" style="min-width:12em">{e(L.listed(page.engine(x) for x in r["engines"]))}</td></tr>')
         h.append("</table></div>")
         if len(group["packages"]) > 10:
-            h.append(f'<p class="note">{L("and {n} more", n=len(group["packages"]) - 10)}</p>')
+            h.append(f'{UNDER}{L("and {n} more", n=len(group["packages"]) - 10)}</p>')
         if group["missed"]:
             h.append(f'<p><b>{L("Picked when yours was not")}</b></p><div class="card scroll"><table><tr><th>{L("Question")}</th><th class="n">{L("Answers")}</th><th>{L("Picked")}</th></tr>'
                      + "".join(f'<tr><td class="wrap">{e(q["prompt"])}</td><td class="n">{q["answers"]:,}</td><td class="wrap">'
-                               + e(", ".join(f"{p['package']} ({p['answers']})" for p in q["picked"][:6])) + "</td></tr>" for q in group["missed"][:10])
+                               + e(L.listed(f"{p['package']} ({p['answers']})" for p in q["picked"][:6])) + "</td></tr>" for q in group["missed"][:10])
                      + "</table></div>")
             if len(group["missed"]) > 10:
-                h.append(f'<p class="note">{L("and {n} more", n=len(group["missed"]) - 10)}</p>')
+                h.append(f'{UNDER}{L("and {n} more", n=len(group["missed"]) - 10)}</p>')
     if not page.brand and not d["listed"]:
-        h.append(f'<p class="note">{L("To mark which packages are yours and your competitors\', add <code>packages</code> under [brand] and each [[competitor]] in marmalade.toml.")}</p>')
+        h.append(f'{UNDER}{L("To mark which packages are yours and your competitors\', add <code>packages</code> under [brand] and each [[competitor]] in marmalade.toml.")}</p>')
     elif not page.brand and not d["yours_listed"]:
-        h.append(f'<p class="note">{L("Add <code>packages</code> under [brand] in marmalade.toml to see what was picked when yours was not.")}</p>')
+        h.append(f'{UNDER}{L("Add <code>packages</code> under [brand] in marmalade.toml to see what was picked when yours was not.")}</p>')
     return "".join(h)
 
 
@@ -1275,7 +1280,7 @@ def _place(results, L):
     if not share and not data["scores"][score]:
         said = L("Lower than all {n} startup sites scored in {month}.", n=n, month=month)
     elif not share:
-        said = L("Higher than none of the {n} startup sites scored in {month}.", n=n, month=month)
+        said = L("Level with the lowest score among the {n} startup sites scored in {month}.", n=n, month=month)
     elif share < 0.01:
         said = L("Higher than fewer than 1% of the {n} startup sites scored in {month}.", n=n, month=month)
     else:
@@ -1288,7 +1293,7 @@ def _place(results, L):
     often = sorted((x for x in shares if x[0] is not None and x[0] >= benchmark.MOST), key=lambda x: -x[0])[:benchmark.NAMED]
     out = f'<p class="note">{e(said)}</p>'
     if often:
-        named = ", ".join(f"{L(SITE_CHECKS.get(k, k))} ({int(s * 100 + 1e-9)}%)" for s, k in often)
+        named = L.listed(f"{L(SITE_CHECKS.get(k, k))} ({L.percent(int(s * 100 + 1e-9))})" for s, k in often)
         line = L.one(len(often), "Most sites pass this where it could be checked, and this site does not: {list}",
                      "Most sites pass these where it could be checked, and this site does not: {list}", list=named)
         out += f'<p class="note">{e(line)}</p>'
@@ -1296,7 +1301,10 @@ def _place(results, L):
 
 
 def _watched(w, L):
-    """One line on `marmalade watch`: when it last looked, how many checks it follows and what changed last."""
+    """One line on `marmalade watch`: when it last looked, how many checks it follows and what changed last. A watch that
+    has not yet read the site follows no check and has nothing to compare, so the line says that it could not and stops."""
+    if w["unreadable"] and not w["checks"]:
+        return f'<p class="note">{e(L("The site watch last looked on {day} and could not read the site.", day=L.date(w["day"])))}</p>'
     said = [L("The site watch last looked on {day}. Checks it follows: {n}.", day=L.date(w["day"]), n=w["checks"])]
     if w["unreadable"]:
         said.append(L("It could not read the site that time."))
@@ -1304,14 +1312,14 @@ def _watched(w, L):
     if not c:
         said.append(L("It has recorded no change."))
     else:
-        names = lambda keys: ", ".join(L(SITE_CHECKS.get(k, k)) for k in keys)
+        names = lambda keys: L.listed(L(SITE_CHECKS.get(k, k)) for k in keys)
         what = [L("now failing: {list}", list=names(c["broke"]))] if c["broke"] else []
         what += [L("got worse: {list}", list=names(c["worse"]))] if c["worse"] else []
         what += [L("fixed: {list}", list=names(c["fixed"]))] if c["fixed"] else []
         what += [L("the score fell from {was} to {now}", was=c["fell"][0], now=c["fell"][1])] if c["fell"] else []
         what += [L("the site could not be read")] if c["down"] else []
         what += [L("the site could be read again")] if c["back"] else []
-        said.append(L("Last change, on {day}: {what}.", day=L.date(c["day"]), what=("；" if not L.sp else "; ").join(what)))
+        said.append(L("Last change, on {day}: {what}.", day=L.date(c["day"]), what=L.parts(what)))
     return f'<p class="note">{e(L.sp.join(said))}</p>'
 
 
@@ -1346,11 +1354,62 @@ def _sec_site(page):
 
 # A heading inside a section: a step down from the section's own, set on the tag so no other page's styles change.
 H3 = '<h3 style="font-size:15px;margin:22px 0 6px">'
+# A note that follows a table's card, which has no margin under it: kept off the card, again on the tag.
+UNDER = '<p class="note" style="margin-top:10px">'
+
+# The reasons `audit --all` gives for a page (sweep._judge and sweep._own_words), for a report in another language: for
+# each kind of problem the shapes its English text takes, and the sentence the named parts go into.
+_REASONS = {
+    "status": (("no answer", "no answer"), ("a challenge page", "a challenge page"), (r"answers (?P<status>\d+)", "answers {status}"),
+               (r"answers (?P<status>\d+), a redirect that does not end or could not be followed",
+                "answers {status}, a redirect that does not end or could not be followed")),
+    "robots": (("robots.txt keeps out every bot that answers questions", "robots.txt keeps out every bot that answers questions"),
+               ("robots.txt keeps out (?P<bots>.+)", "robots.txt keeps out {bots}")),
+    "noindex": (("noindex in a meta tag", "noindex in a meta tag"), ("noindex in the X-Robots-Tag header", "noindex in the X-Robots-Tag header")),
+    "canonical": (("canonical names (?P<address>.+)", "canonical names {address}"),),
+    "quote": (("nosnippet or max-snippet:0", "nosnippet or max-snippet:0"),),
+    "redirect": (("goes to (?P<address>.+)", "goes to {address}"),),
+}
+# The two kinds that count words: the row holds the count, and the text is said from it. (one word, several)
+_COUNTED = {"empty": ("words", "{n} word before JavaScript runs", "{n} words before JavaScript runs"),
+            "thin": ("own", "{n} word of its own", "{n} words of its own")}
+
+
+def _why(row, kind, L):
+    """Why a page is listed, in the report's language. `audit --all` stores each reason as the English it prints, so a
+    reason in a shape this knows is said again from its parts (the status, the bots, the address, the count of words).
+    Any other text stays as it was stored, and so does every reason in an English report."""
+    said = row["findings"][kind]
+    if L.code == "en" or not isinstance(said, str):
+        return said
+    if kind in _COUNTED:
+        field, one, several = _COUNTED[kind]
+        n = row.get(field)
+        if type(n) is int and said == (one if n == 1 else several).format(n=f"{n:,}"):
+            return L.one(n, one, several, n=f"{n:,}")
+        return said
+    for shape, text in _REASONS.get(kind, ()):
+        found = re.fullmatch(shape, said, re.S)
+        if found:
+            parts = found.groupdict()
+            if "bots" in parts:
+                parts["bots"] = L.listed(parts["bots"].split(", "))
+            return L(text, **parts)
+    return said
+
+
+def _worst_first(d):
+    """The stored pages behind each kind of problem, in the order `audit --all` prints them (sweep.problems): the least
+    text first under thin and empty pages, by what was answered under pages that do not answer -> {kind: [page]}."""
+    from . import sweep
+    pages = {r["url"]: r for r in d["pages"]}
+    found = [k for k in sweep.KINDS if any(k in r["findings"] for r in d["pages"])]
+    return {k: [pages[url] for url, _, _ in hit] for k, (_, _, _, hit) in zip(found, sweep.problems(d, d["site"]))}
 
 
 def _sec_unread(page):
     """What `marmalade audit --all` found the last time it read every page: the counts, then the pages behind each kind
-    of problem, the first ten in sight and the rest folded."""
+    of problem, worst first, the first ten in sight and the rest folded."""
     m, L = page.m, page.L
     d = m.get("swept")
     if not d:
@@ -1372,10 +1431,10 @@ def _sec_unread(page):
 
     def table(rows, kind):
         body = "".join('<tr><td class="wrap">' + (f'<a href="{e(r["url"])}">' if _web(r["url"]) else "") + e(re.sub(r"^https?://(www[.])?", "", r["url"]))
-                       + ("</a>" if _web(r["url"]) else "") + f'</td><td class="note">{e(r["findings"][kind])}</td></tr>' for r in rows)
+                       + ("</a>" if _web(r["url"]) else "") + f'</td><td class="note">{e(_why(r, kind, L))}</td></tr>' for r in rows)
         return f'<div class="card scroll"><table><tr><th>{L("Page")}</th><th>{L("Why")}</th></tr>{body}</table></div>'
 
-    part = None
+    part, listed = None, _worst_first(d)
     for kind, (_, heading, group) in sweep.KINDS.items():
         total = d["counts"].get(kind)
         if not total:
@@ -1383,14 +1442,14 @@ def _sec_unread(page):
         if group != part:
             part = group
             h.append(f'{H3}{e(L(sweep.PARTS[group]))}</h3>')
-        rows = [r for r in d["pages"] if kind in r["findings"]]
+        rows = listed.get(kind, [])
         h.append(f'<p><b>{e(L(heading))}</b> ({total:,})</p>' + table(rows[:10], kind))
         if len(rows) > 10:
             h.append(f'<details><summary>{L("and {n} more", n=len(rows) - 10)}</summary>{table(rows[10:], kind)}</details>')
         if total > len(rows):
-            h.append(f'<p class="note">{L("{n} more are not listed here.", n=f"{total - len(rows):,}")}</p>')
+            h.append(f'{UNDER}{L("Not listed here: {n}.", n=f"{total - len(rows):,}")}</p>')
     if not page.brand:                                  # an agency's client runs nothing
-        h.append(f'<p class="note">{L("<code>marmalade audit --all</code> reads every page again. Add <code>--csv FILE</code> for one row for each page.")}</p>')
+        h.append(f'{UNDER}{L("<code>marmalade audit --all</code> reads every page again. Add <code>--csv FILE</code> for one row for each page.")}</p>')
     return "".join(h)
 
 
@@ -1553,9 +1612,10 @@ window.addEventListener('scroll',spy,{passive:true});window.addEventListener('re
 
 
 def render(m, actions, site, demo=False, title="", lang="en", brand=None, letter_for=None, made=None, live=None):
-    """The whole report as one HTML page -> str. `m` is metrics.compute, `actions` is the plan, `site` is the site
-    check (or None to leave that section out), `demo` adds a "Demo data" label, `title` is the line under the
-    heading from `[report] title`, such as a client's name, and `lang` is the language of every label and sentence.
+    """The whole report as one HTML page -> str. `m` is metrics.compute (asked `with_picks`, or the page has no "What AI
+    answers install"), `actions` is the plan, `site` is the site check (or None to leave that section out), `demo` adds
+    a "Demo data" label, `title` is the line under the heading from `[report] title`, such as a client's name, and
+    `lang` is the language of every label and sentence.
     `brand` is an agency's (workspace.brand_for): its logo or name takes Marmalade's place at the top, its colour the
     accent, its contact the footer, and the call cost leaves the footer; white-label drops the "Made with" line too.
     `letter_for` is a function that takes an action and returns {"subject", "body", "to"} or None, for the plan's

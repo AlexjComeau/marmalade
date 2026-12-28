@@ -22,7 +22,7 @@ def plural(n, word):
 
 
 def write_report(cfg, conn, days, is_demo=False):
-    m = metrics.compute(conn, cfg, days)
+    m = metrics.compute(conn, cfg, days, with_picks=True)
     site = config.rows(conn, "select * from site order by ok, key")
     path = Path(cfg.root) / REPORT
     from . import workbench
