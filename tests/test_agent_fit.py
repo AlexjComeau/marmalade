@@ -15,6 +15,7 @@ import sqlite3
 import subprocess
 import tempfile
 import time
+import tomllib
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -514,6 +515,167 @@ class Brief(unittest.TestCase):
         self.assertEqual((again["brief_file"], note.read_text(encoding="utf-8")), ("left as it is", "MY OWN NOTES"))
         self.assertIn("# Brief:", again["markdown"])
         self.assertIn("needs", json.loads((root / build.BRIEFS / f"{action}.json").read_text(encoding="utf-8")))        # check_page reads this
+        self.assertEqual(again["brief_file_note"], "The file differs from this brief, so it was left as it is. This reply is the current one.")
+        with mock.patch.object(mcp, "ROW_BUDGET", 500):
+            long = body(reply(root, "get_brief", id=action))
+        self.assertNotIn("whole in the file", long["brief_note"])
+
+    def test_a_brief_nobody_touched_is_refreshed(self):
+        root = Path(tempfile.mkdtemp()) / "project"
+        self.addCleanup(shutil.rmtree, root.parent, ignore_errors=True)
+        _, conn = demo.build(root)
+        action = conn.execute("select id from actions where kind = 'write' order by score desc").fetchone()[0]
+        conn.close()
+        stand_in_web(self)
+        reply(root, "get_brief", id=action)
+        (root / "facts.md").write_text("- A new fact about Lumen.\n", encoding="utf-8")
+        out = body(reply(root, "get_brief", id=action))
+        self.assertEqual(out["brief_file"], "written")
+        self.assertIn("A new fact about Lumen", (root / build.BRIEFS / f"{action}.md").read_text(encoding="utf-8"))
+
+
+class Whole(unittest.TestCase):
+    """Only text from outside is cut: what Marmalade wrote for a person to use arrives whole, or not at all."""
+
+    KINDS = (mcp.OUTSIDE_TEXT, mcp.ARGUMENTS, mcp.OURS)
+
+    def setUp(self):
+        self.base = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
+        stand_in_web(self, 20)
+
+    def strings(self, value, key=""):
+        """Every string in a reply, with the key it sits under."""
+        if isinstance(value, str):
+            yield key, value
+        elif isinstance(value, list):
+            for v in value:
+                yield from self.strings(v, key)
+        elif isinstance(value, dict):
+            for k, v in value.items():
+                yield from self.strings(v, key if key in ("fix", "listed") else k)
+
+    def check(self, tool, result):
+        self.assertFalse(result["isError"], (tool, result["content"][0]["text"][:300]))
+        for key, text in self.strings(body(result)):
+            self.assertTrue(any(key in kind for kind in self.KINDS), f"{tool}: the key {key!r} is in no table of mcp.py")
+            if key not in mcp.OUTSIDE_TEXT and (tool, key) not in mcp.OUTSIDE_IN or (tool, key) in mcp.OURS_IN:
+                self.assertNotRegex(text, r"\.\.\. \(\+[\d,]+ characters\)$", (tool, key))
+
+    def test_no_reply_cuts_what_is_not_from_outside(self):
+        root = self.base / "demo"
+        _, conn = demo.build(root)
+        action = conn.execute("select id from actions where kind = 'write' order by score desc").fetchone()[0]
+        asked = conn.execute("select prompt from answers limit 1").fetchone()[0]
+        conn.close()
+        args = {"read_action": {"id": action}, "explain_question": {"question": asked}, "get_brief": {"id": action},
+                "check_page": {"id": action, "text": "# A page"}, "set_action_status": {"id": action, "status": "doing"},
+                "add_question": {"text": "one more"}, "add_competitor": {"name": "Zed"},
+                "import_pasted_answers": {"engine": "chatgpt", "answers": [{"question": "none of them " * 60, "answer": "x"}]},
+                "compare_sites": {"sites": ["rival.example"]}}
+        for name in mcp.TOOLS:
+            if name not in ("start_project", "plan_site_fixes"):
+                self.check(name, reply(root, name, **args.get(name, {})))
+        agency = self.base / "agency"
+        agency_demo.build(agency)
+        for name in mcp.AGENCY_TOOLS:
+            self.check(name, reply(agency, name))
+        new = self.base / "new"
+        new.mkdir()
+        self.check("start_project", reply(new, "start_project", site="lumen.example"))
+
+    def test_the_drafts_the_checklist_and_the_steps_arrive_whole(self):
+        root = self.base / "demo"
+        _, conn = demo.build(root)
+        action = conn.execute("select id from actions where kind = 'write' order by score desc").fetchone()[0]
+        conn.close()
+        summary = body(reply(root, "check_page", id=action, text="# A page"))["summary"]
+        self.assertGreater(len(summary), mcp.SHORT)
+        self.assertIn("requirements met", summary)
+        about = "A made up thing that does a made up job. " * 12
+        stand_in_web(self)
+        with mock.patch.object(research, "_get", lambda url, **k: (200, f"<title>Lumen</title><meta name='description' content='{about}'>")):
+            draft_ = body(reply(root, "check_identity"))["draft"]
+        self.assertGreater(len(draft_), mcp.SHORT)
+        self.assertTrue(draft_.rstrip().endswith("</script>"), draft_[-80:])
+        plan = {"written": [{"path": f"f{i}", "content": "c" * 4000} for i in range(9)], "left": [{"what": "w", "why": "y", "how": "h" * 1500}] * 6}
+        fitted = mcp._fit("plan_site_fixes", plan)
+        self.assertLess(mcp._size(fitted), BUDGET)
+        self.assertEqual([x["how"] for x in fitted["left"]], ["h" * 1500] * 6)          # the steps a person pastes, whole
+        self.assertEqual(len(fitted["written"]), 9)
+        for row in fitted["written"]:
+            self.assertTrue(row["content"] == "c" * 4000 or row["content"].startswith("Not sent: 4,000 characters"), row["content"][:60])
+
+
+class Verdicts(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp()).resolve() / "project"
+        self.addCleanup(shutil.rmtree, self.root.parent, ignore_errors=True)
+        self.root.mkdir()
+        (self.root / config.CONFIG).write_text('[brand]\nname = "Lumen"\ndomain = "lumen.example"\n', encoding="utf-8")
+        conn = config.db(self.root)
+        since = (TODAY - datetime.timedelta(days=9)).isoformat()
+        for i in range(20):
+            conn.execute("insert into actions (id, kind, title, why, prompts, status, baseline) values (?, 'write', 't', 'w', '[\"q\"]', 'shipped', ?)",
+                         (f"wr_{i:08x}", json.dumps({"day": since, "visibility": 0.0, "answers": 8, "url": None})))
+        conn.execute("insert into actions (id, kind, title, why, prompts, status) values ('wr_byhand', 'write', 't', 'w', '[]', 'worked')")
+        for i in range(12):
+            conn.execute("insert into answers (day, prompt, engine, rep, answered, text, brands, urls, queries, country) "
+                         "values (?, 'q', 'chatgpt', ?, 1, 'Lumen', '[\"Lumen\"]', '[]', '[]', 'US')", (TODAY.isoformat(), i))
+        conn.commit()
+        conn.close()
+
+    def test_a_later_page_is_built_from_what_is_stored(self):
+        first = body(reply(self.root, "verify_actions", limit=5))
+        self.assertEqual((first["total"], first["counts"]), (21, {"worked": 21}))
+        later = subprocess.run([os.sys.executable, "-m", "marmalade", "-C", str(self.root), "mcp"], capture_output=True, text=True, cwd=self.root,
+                               env={**os.environ, "PYTHONPATH": str(Path(mcp.__file__).parents[1])},          # a new process, as after a restart
+                               input=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "verify_actions", "arguments": {"offset": 5, "limit": 100}}}) + "\n")
+        out = body(json.loads(later.stdout)["result"])
+        self.assertEqual((out["total"], out["shown"]), (21, 16))
+        self.assertEqual([r["id"] for r in first["results"] + out["results"]], sorted([f"wr_{i:08x}" for i in range(20)] + ["wr_byhand"]))
+        self.assertEqual((out["results"][0]["before"], out["results"][0]["after"], out["results"][0]["answers_since"]), (0.0, 1.0, 12))
+        self.assertIn("No numbers are stored", out["results"][-1]["note"])
+        conn = config.db(self.root)
+        conn.execute("delete from actions")
+        conn.commit()
+        conn.close()
+        gone = body(reply(self.root, "verify_actions", offset=5))
+        self.assertEqual((gone["total"], gone["shown"], gone["results"]), (0, 0, []))
+
+
+class Folders(unittest.TestCase):
+    def setUp(self):
+        self.base = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
+        stand_in_web(self)
+
+    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "needs file permissions that hold")
+    def test_a_project_in_a_read_only_folder_can_be_read(self):
+        root = self.base / "project"
+        _, conn = demo.build(root)
+        conn.close()
+        for side in root.glob(config.DB + "-*"):
+            side.unlink()
+        self.assertEqual((root / config.DB).read_bytes()[18], 2)          # a WAL database, with no side files
+        root.chmod(0o500)
+        self.addCleanup(root.chmod, 0o700)
+        for name in ("get_overview", "get_status", "read_actions"):
+            result = reply(root, name)
+            self.assertFalse(result["isError"], (name, result["content"][0]["text"][:200]))
+        self.assertGreater(body(reply(root, "read_actions"))["total"], 0)
+
+    def test_one_broken_client_database_is_named_and_the_rest_are_priced(self):
+        agency_demo.build(self.base)
+        (self.base / "clients" / "northpine-example" / config.DB).write_bytes(b"not a database at all " * 200)
+        for side in (self.base / "clients" / "northpine-example").glob(config.DB + "-*"):
+            side.unlink()
+        result = reply(self.base, "price_agency_run")
+        self.assertFalse(result["isError"], result)
+        out = body(result)
+        self.assertEqual([x["client"] for x in out["left_out"]], ["Northpine Outfitters"])
+        self.assertEqual(len(out["clients"]), 6)
+        self.assertNotIn("Northpine Outfitters", [c["client"] for c in out["clients"]])
 
 
 class NoProject(unittest.TestCase):
@@ -538,7 +700,8 @@ class NoProject(unittest.TestCase):
             result = reply(self.root, name, **{k: "x" for k in required})
             self.assertTrue(result["isError"], name)
             self.assertEqual(result["content"][0]["text"], f"error: {mcp.NO_PROJECT}", name)
-        for said in ("start_project makes a project here (free)", "`marmalade start SITE`", "work on any site you name with `site`", *mcp.SITE_TOOLS):
+        for said in ("start_project makes a project here (free)", "`marmalade start SITE`", "work on any site you name with `site`",
+                     "compare_sites takes `site` and `sites`", "plan_site_fixes `site` and `repo`", *mcp.SITE_TOOLS):
             self.assertIn(said, mcp.NO_PROJECT)
         self.assertEqual(list(self.root.iterdir()), [])
 
@@ -579,6 +742,142 @@ class NoProject(unittest.TestCase):
         self.assertEqual((out["home_page_read"], out["name"], out["wrote"]), (False, "Silent", [config.CONFIG, ".gitignore"]))
         self.assertIn("guess", out["check"])
         self.assertEqual((self.root / "facts.md").read_text(encoding="utf-8"), "mine")
+
+    def tree(self):
+        """Everything under the test's folder, links as links."""
+        out = {}
+        for p in sorted(self.base.rglob("*")):
+            name = p.relative_to(self.base).as_posix()
+            out[name] = ("link", os.readlink(p)) if p.is_symlink() else ("folder",) if p.is_dir() else ("file", p.read_bytes(), p.stat().st_mode)
+        return out
+
+    def refused(self, folder=None, site="lumen.example"):
+        """start_project says no, and nothing anywhere has changed."""
+        before = self.tree()
+        result = reply(folder or self.root, "start_project", site=site)
+        self.assertTrue(result["isError"], result)
+        self.assertEqual(self.tree(), before, result["content"][0]["text"])
+        return result["content"][0]["text"]
+
+    def home_page(self, text):
+        p = mock.patch.object(research, "_get", lambda url, **k: (200, text))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_control_characters_from_the_home_page_are_taken_out(self):
+        for i, (page, name) in enumerate((("<title>Acme \x01 Widgets</title>", "Acme Widgets"), ("<title>Acme \x00\x7f Widgets</title>", "Acme Widgets"),
+                                          ('<meta property="og:site_name" content="Acme\r\nWidgets"><title>x</title>', "Acme Widgets"),
+                                          ('<title>Ok</title><meta name="description" content="bad \x01 text">', "Ok"))):
+            self.home_page(f"<html><head>{page}</head><body>x</body></html>")
+            root = self.base / f"c{i}"
+            root.mkdir()
+            (root / "facts.md").write_text("MY HAND-WRITTEN FACTS", encoding="utf-8")
+            result = reply(root, "start_project", site="acme.example")
+            self.assertFalse(result["isError"], result)
+            out = body(result)
+            self.assertEqual(out["name"], name)
+            self.assertIn("Control characters", out["check"])
+            self.assertEqual((root / "facts.md").read_text(encoding="utf-8"), "MY HAND-WRITTEN FACTS")
+            self.assertEqual(config.load(root).brand.name, name)
+
+    def test_a_control_character_in_the_site_is_refused(self):
+        (self.root / "facts.md").write_text("mine", encoding="utf-8")
+        self.assertIn("control character", self.refused(site="ac\x01me.example"))
+
+    def test_settings_that_would_not_load_are_never_written(self):
+        (self.root / "facts.md").write_text("MY HAND-WRITTEN FACTS", encoding="utf-8")
+        with mock.patch.object(config, "quote", lambda v: f'"{v}'):               # a broken settings file, however it came about
+            self.assertIn("would not load, so nothing was written", self.refused())
+
+    def test_a_write_that_fails_takes_back_what_the_call_made(self):
+        real = mcp._create
+        for fail_at, kept_facts, ignored in ((2, False, None), (3, False, None), (2, True, b"a\r\n")):
+            for f in self.root.iterdir():
+                f.unlink()
+            if kept_facts:
+                (self.root / "facts.md").write_text("mine", encoding="utf-8")
+            if ignored:
+                (self.root / ".gitignore").write_bytes(ignored)
+            calls = []
+
+            def create(path, data, how="xb", fail_at=fail_at, calls=calls):
+                calls.append(path)
+                if len(calls) == fail_at:
+                    real(path, data[:3], how)
+                    raise OSError(28, "No space left on device")
+                real(path, data, how)
+
+            with mock.patch.object(mcp, "_create", create):
+                self.assertIn("Nothing was kept", self.refused())
+
+    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "needs file permissions that hold")
+    def test_a_file_that_cannot_be_written_or_read(self):
+        ignore = self.root / ".gitignore"
+        (self.root / "facts.md").write_text("MY HAND-WRITTEN FACTS", encoding="utf-8")
+        ignore.write_text("x\n", encoding="utf-8")
+        ignore.chmod(0o400)
+        self.assertIn(".gitignore cannot be written", self.refused())
+        ignore.chmod(0o600)
+        ignore.write_bytes(b"caf\xe9\n")
+        self.assertIn(".gitignore cannot be read as UTF-8", self.refused())
+        ignore.unlink()
+        self.root.chmod(0o500)
+        self.assertIn("cannot be written", self.refused())
+        self.root.chmod(0o700)
+        (self.root / "facts.md").chmod(0o400)              # facts.md that is there is never written, so this one is fine
+        self.assertFalse(reply(self.root, "start_project", site="lumen.example")["isError"])
+        self.assertEqual((self.root / "facts.md").read_text(encoding="utf-8"), "MY HAND-WRITTEN FACTS")
+
+    def test_a_link_is_refused_and_what_it_points_at_is_untouched(self):
+        outside = self.base / "outside"
+        outside.mkdir()
+        (outside / "there").write_bytes(b"PRECIOUS\n")
+        try:
+            for name in (config.CONFIG, "facts.md", ".gitignore"):
+                for target in (outside / "there", outside / "missing"):
+                    link = self.root / name
+                    link.symlink_to(target)
+                    self.assertIn(f"{name} here is a link or not a plain file", self.refused())
+                    link.unlink()
+        except OSError:
+            self.skipTest("this account may not make links")
+        (self.root / "facts.md").mkdir()
+        self.assertIn("not a plain file", self.refused())
+
+    def test_the_home_folder_however_it_is_typed_and_the_folders_around_it(self):
+        home = self.base / "home"
+        for folder in (home, self.base, Path("/tmp"), Path(self.base.anchor) / "Users"):
+            if folder.is_dir():
+                before = sorted(p.name for p in folder.iterdir()) if folder in (home, self.base) else None
+                result = reply(folder, "start_project", site="lumen.example")
+                self.assertIn("A project needs a folder of its own", result["content"][0]["text"], folder)
+                if before is not None:
+                    self.assertEqual(sorted(p.name for p in folder.iterdir()), before)
+        other = self.base / "HOME"
+        if other.exists():                              # a disk that does not tell the two apart
+            self.assertIn("folder of its own", reply(other, "start_project", site="lumen.example")["content"][0]["text"])
+
+    def test_gitignore_keeps_its_line_endings(self):
+        (self.root / ".gitignore").write_bytes(b"node_modules\r\ndist")
+        self.assertFalse(reply(self.root, "start_project", site="lumen.example")["isError"])
+        self.assertEqual((self.root / ".gitignore").read_bytes(), b"node_modules\r\ndist\r\n.env\r\n")
+
+    def test_resources_with_no_project(self):
+        self.assertEqual(rpc(self.root, "resources/list")["result"]["resources"], [])
+        for uri in mcp.PROJECT_RESOURCES:
+            self.assertEqual(rpc(self.root, "resources/read", uri=uri)["error"]["message"], mcp.NO_PROJECT, uri)
+
+    def test_an_agency_client_with_no_project_hears_the_agencys_sentence(self):
+        agency_demo.build(self.root)
+        folder = self.root / "clients" / "northpine-example"
+        shutil.rmtree(folder)
+        folder.mkdir()
+        said = reply(self.root, "get_status", client="Northpine Outfitters")["content"][0]["text"]
+        self.assertIn("`marmalade -C clients/northpine-example init --site SITE --no-draft`", said)
+        self.assertIn("with `client` too", said)
+        self.assertNotIn("start_project", said)
+        self.assertFalse(reply(self.root, "check_identity", client="Northpine Outfitters", site="lumen.example")["isError"])
+        self.assertEqual(list(folder.iterdir()), [])
 
     def test_an_agency_has_no_start_project(self):
         (self.root / "agency.toml").write_text('[agency]\nname = "Made Up"\n', encoding="utf-8")
@@ -672,6 +971,11 @@ class Demo(unittest.TestCase):
 
 
 class Words(unittest.TestCase):
+    def test_a_control_character_is_written_the_toml_way(self):
+        for text in ("a\x00b", "a\x01b", "a\rb", "a\x0bb", "a\x7fb", "a\tb", 'q"\\'):
+            self.assertEqual(tomllib.loads(f"x = {config.quote(text)}")["x"], text)
+        self.assertEqual(tomllib.loads(f"x = {config.quote('a' + chr(10) + 'b')}")["x"], "a b")
+
     def test_half_a_surrogate_pair_does_not_reach_the_wire(self):
         self.assertEqual(json.loads(mcp._compact({"name": "a\ud800b é"})), {"name": "a?b é"})
 
