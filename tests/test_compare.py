@@ -171,6 +171,7 @@ class Vs(unittest.TestCase):
         self.project(("Rival", "rival.example"))
         before = (self.dir / "marmalade.toml").read_bytes()
         self.run_cli("audit", "--vs")
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["marmalade.toml"])     # not even an empty database
         conn = config.db(self.dir)
         self.addCleanup(conn.close)
         tables = [r[0] for r in conn.execute("select name from sqlite_master where type = 'table' and name not like 'sqlite_%'")]

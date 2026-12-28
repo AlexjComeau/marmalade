@@ -1402,8 +1402,9 @@ def main(argv=None):
 
 
 def _audit_without_project(args, root):
-    """`audit` with a site, or in a folder that holds no project, checks the site alone and needs no project to load."""
-    return bool(args.site or not (Path(root) / config.CONFIG).exists())
+    """`audit` with a site, or in a folder that holds no project, checks the site alone and needs no project to load.
+    `--vs` reads marmalade.toml itself and saves nothing, so it opens no database either."""
+    return bool(args.site or args.vs is not None or not (Path(root) / config.CONFIG).exists())
 
 
 def _cmd_init(ctx):
