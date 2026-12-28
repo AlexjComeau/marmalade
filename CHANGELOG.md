@@ -35,11 +35,11 @@
   what AI answers install, and when `marmalade watch` last looked and what changed last.
 - Some sites' audit scores change with this version, because the audit reads them more accurately. The next four
   points say which rules changed.
-- robots.txt is read the way crawlers read it, after RFC 9309 and Google's documentation: `*` and `$` work, the longest
-  rule wins and `Allow` wins a tie, a group has to name the whole bot, and repeated groups are joined. `audit`, `robots`
-  and `fix` share the one reading. A robots.txt that answers 401 or 403 is asked for once more the way an answer bot
-  asks, and one that still answers so is read as no rules, as crawlers read it. When the file cannot be read at all,
-  the checks on what it says are "could not check", not a pass or a fail.
+- robots.txt is read the way crawlers read it, after RFC 9309 and Google's documentation: `*` and `$` work, the
+  longest rule wins and `Allow` wins a tie, a group has to name the whole bot, and repeated groups are joined.
+  `audit`, `robots` and `fix` share the one reading. A robots.txt that answers 401 or 403 is asked for once more the
+  way an answer bot asks, and one that still answers so is read as no rules, as crawlers read it. A robots.txt that
+  nobody could read leaves the checks on what it says as "could not check", not a pass or a fail.
 - A home page that only forwards is judged on the page it forwards to. `none` in a robots meta tag counts as `noindex`,
   a tag inside an HTML comment no longer counts and a robots meta tag in the body does, an `X-Robots-Tag` line naming
   any crawler other than Googlebot, Bingbot or a bot that answers questions no longer counts against the page, and a
