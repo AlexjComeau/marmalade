@@ -4,8 +4,8 @@
     python3 scripts/verify.py --only tests    # one group: tests, drift, lint or wheel
     python3 scripts/verify.py --no-lint       # skip ruff and pyright (they need uvx)
 
-The tests run `python3 -m unittest discover -s tests`. The drift group checks that three generated files
-match their source. The lint group runs ruff and pyright through `uvx`, at the versions pinned below, so
+The tests run `python3 -m unittest discover -s tests`. The drift group checks that the generated files
+match their source and that server.json carries the package's version. The lint group runs ruff and pyright through `uvx`, at the versions pinned below, so
 nothing is installed into your Python. The wheel group builds the package, installs it into a throwaway
 environment outside the repository and runs the command line and the MCP server from there. CI calls the same
 groups, so a green run here is a green run there. The exit code is 1 when any step failed. Standard library only.
@@ -15,6 +15,7 @@ import glob
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -64,6 +65,15 @@ def commands_doc():
     if have == want:
         return True, ""
     return False, "docs/commands.md is out of step with COMMANDS in marmalade/cli.py. Regenerate it with the command in CONTRIBUTING.md."
+
+
+def server_json():
+    version = re.search(r'__version__ = "([^"]+)"', (ROOT / "marmalade" / "__init__.py").read_text(encoding="utf-8")).group(1)
+    data = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
+    found = [data["version"], *(p["version"] for p in data["packages"])]
+    if set(found) == {version}:
+        return True, ""
+    return False, f"server.json says version {', '.join(found)} and marmalade/__init__.py says {version}. Make them the same."
 
 
 def i18n_gaps():
@@ -152,6 +162,7 @@ STEPS = [
     ("drift", "plugin-directory matches plugin/", plugin_directory),
     ("drift", "docs/commands.md matches cli.py", commands_doc),
     ("drift", "language tables are complete", i18n_gaps),
+    ("drift", "server.json has the package's version", server_json),
     ("lint", f"ruff {RUFF_VERSION}", ruff),
     ("lint", f"pyright {PYRIGHT_VERSION}", pyright),
     ("wheel", "wheel builds, installs and runs", wheel),

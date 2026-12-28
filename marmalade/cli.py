@@ -110,7 +110,7 @@ def _doctor(cfg, conn):
     print("Alerts: " + (", ".join(notify.LABELS[k] for k in d["channels"]) + " webhook set" if d["channels"]
                         else f"not set up. Put {notify.ENV}=... (or the Discord or Teams one) in .env, then run `marmalade notify --test`."))
     print("AI search volume: " + (f"checked {d['volume_checked']}" if d["volume_checked"] else "not fetched yet. `marmalade volume` fetches it for about a cent."))
-    print("Agents: " + ("set up for " + ", ".join({".mcp.json": "Claude Code", ".cursor/mcp.json": "Cursor", ".vscode/mcp.json": "VS Code"}[f] for f in d["agents_connected"])
+    print("Agents: " + ("set up for " + ", ".join(connect.label(f) for f in d["agents_connected"])
                         if d["agents_connected"] else "not connected. `marmalade connect` sets up Claude Code, Cursor and VS Code."))
     for n_ in d["notes"]:
         print("Note: " + n_)
@@ -191,32 +191,51 @@ def _dead_text(dead):
 
 def _ignore_env(root, extra=()):
     """Keep the key file (and any `extra` paths) out of git: write a .gitignore, or add the missing lines
-    to the one already here."""
+    to the one already here. One that cannot be changed, or that is a link out of the project, is named instead."""
     path = Path(root) / ".gitignore"
-    have = path.read_text(encoding="utf-8") if path.exists() else None
-    lines = [] if have is None else [line.strip() for line in have.splitlines()]
-    add = [w for w in ([".env"] + ([] if have is not None else ["marmalade.log"]) + list(extra)) if w not in lines]
-    if have is None:
-        path.write_text("\n".join(add) + "\n", encoding="utf-8")
-    elif add:
-        path.write_text(have + ("" if have.endswith("\n") or not have else "\n") + "\n".join(add) + "\n", encoding="utf-8")
+    wanted = ", ".join((".env", *extra))
+    if not connect.inside(root, path):
+        print(f".gitignore is a link to a place outside this project, so it was left alone. Keep these out of git yourself: {wanted}", file=sys.stderr)
+        return
+    try:
+        have = path.read_text(encoding="utf-8") if path.exists() else None
+        lines = [] if have is None else [line.strip() for line in have.splitlines()]
+        add = [w for w in ([".env"] + ([] if have is not None else ["marmalade.log"]) + list(extra)) if w not in lines]
+        if have is None:
+            path.write_text("\n".join(add) + "\n", encoding="utf-8")
+        elif add:
+            path.write_text(have + ("" if have.endswith("\n") or not have else "\n") + "\n".join(add) + "\n", encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        print(f".gitignore could not be read or written. Keep these out of git yourself: {wanted}", file=sys.stderr)
 
 
-def _connect(root, quiet=False):
+def _connect(root, quiet=False, clients=None, uvx=False, as_json=False):
     """Write the agent settings and AGENTS.md (see connect.py) and keep the settings files out of git."""
     try:
         cfg = config.load(root)
     except SystemExit:
         cfg = None
-    done = connect.write(root, cfg)
-    _ignore_env(root, connect.IGNORE)
+    done = connect.connect(root, cfg, clients, uvx)
+    ours = [f["file"] for f in done["files"] if f["result"] == "wrote"]       # a file that was here may be shared
+    _ignore_env(root, ours if clients else connect.IGNORE)
+    rows = [(f["file"], f["result"]) for f in done["files"]] + [("AGENTS.md", done["agents_md"])]
     if quiet:
-        wrote = [f for f, what in done if what in ("wrote", "added to", "updated")]
+        wrote = [f for f, what in rows if what in ("wrote", "added to", "updated")]
         if wrote:
             print(f"Wrote agent settings for Claude Code, Cursor and VS Code, and AGENTS.md ({', '.join(wrote)}). `marmalade connect` redoes it.")
-    else:
-        for f, what in done:
+    elif not as_json:
+        for f, what in rows:
             print(f"{what:<10} {f}")
+        for f in done["files"]:
+            if f.get("add"):
+                print(f"\nLines for {f['file']}:\n{f['add']}")
+            if f.get("note"):
+                print(f"{f['file']}: {f['note']}")
+            if f.get("warning"):
+                print(f["warning"])
+        for p in done["print"]:
+            print(f"\n{connect.PRINTED[p['client']]}: nothing written. {p['path']}\n{p['how']}\n{p['text']}")
+            print(p["server"] if "\n" in p["server"] else f"To try the server yourself: {p['server']}")
     return done
 
 
@@ -958,7 +977,13 @@ COMMANDS = [
             F("--category", help="with --example: what a buyer would call what you sell, such as \"help desk software\""),
             F("--city", help="with --example local: the place you serve"),
             F("--no-agents", action="store_true", help="do not write the agent settings and AGENTS.md (`marmalade connect` writes them later)")]),
-        ("connect", "set up Claude Code, Cursor and VS Code for this project (MCP settings) and write an AGENTS.md for any agent", []),
+        ("connect", "set up Claude Code, Cursor and VS Code for this project (MCP settings) and write an AGENTS.md for any agent. "
+                    "--client sets up other agents: a settings file in the project is written, and for one kept in your home folder the lines are printed", [
+            F("--client", action="append", choices=[*connect.CLIENTS, "all"], metavar="NAME",
+              help="an agent to set up, such as codex, gemini or zed; repeat it for more, or say all. --list names them"),
+            F("--list", action="store_true", help="name every agent, and the file it gets or what is printed for it"),
+            F("--uvx", action="store_true", help="have the entry run `uvx marmalade-ai` instead of the installed marmalade, for a machine with uv"),
+            JSON]),
         ("doctor", "the setup check: it reads the config and the key, prices a full scan and a first look, and points out what is thin", [JSON]),
         ("completion", "print the tab completion script for your shell: every command, flag and choice, written from the same table the commands are built from. "
                        "For bash, `eval \"$(marmalade completion bash)\"`; docs/completion.md has the line for each shell. Free", [
@@ -2129,9 +2154,18 @@ def _cmd_doctor(ctx):
 
 def _cmd_connect(ctx):
     """`marmalade connect`."""
-    root = ctx.root
-    _connect(root)
-    print("Next: open this folder in Claude Code, Cursor or VS Code and ask what to do next for your AI visibility. Any other agent can read AGENTS.md.")
+    args = ctx.args
+    if args.list:
+        rows = connect.listing()
+        _say(args, rows, "\n".join(f"{r['client']:<15} {'writes' if r['writes'] else 'prints':<7} {r['where']:<30} {r['name']}" for r in rows))
+        return 0
+    done = _connect(ctx.root, clients=args.client, uvx=args.uvx, as_json=args.json)
+    if args.json:
+        _say(args, done, "")
+    elif args.client:
+        print("\nNext: open this folder in your agent and ask what to do next for your AI visibility. Any other agent can read AGENTS.md.")
+    else:
+        print("Next: open this folder in Claude Code, Cursor or VS Code and ask what to do next for your AI visibility. Any other agent can read AGENTS.md.")
     return 0
 
 
@@ -3228,7 +3262,7 @@ def _main(argv, db):
         return 0
 
     ctx = types.SimpleNamespace(args=args, root=root, db=db, cfg=None, conn=None)
-    if args.cmd in _NO_PROJECT or (args.cmd == "audit" and _audit_without_project(args, root)):
+    if args.cmd in _NO_PROJECT or (args.cmd == "audit" and _audit_without_project(args, root)) or (args.cmd == "connect" and args.list):
         return _COMMANDS[args.cmd](ctx)
     cfg, conn = config.load(root), db(root)
     ctx.cfg, ctx.conn = cfg, conn

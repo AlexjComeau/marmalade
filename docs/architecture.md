@@ -36,7 +36,7 @@ plan are defined in [glossary.md](glossary.md).
 | `draft.py` | Setup from a website |
 | `demand.py` | AI search volume for topics, brand names and questions: one paid call for up to 1,000 phrases |
 | `traffic.py` | AI bots and visits from AI answers, read from server logs; nothing leaves the machine |
-| `connect.py` | The MCP settings for Claude Code, Cursor and VS Code, and the project's AGENTS.md |
+| `connect.py` | The MCP settings for Claude Code, Cursor and VS Code, and the project's AGENTS.md. `connect --client` sets up [other agents](install.md) |
 | `packs.py`, `packs/` | Starter question packs |
 | `mcp.py` | The MCP server: JSON-RPC over stdio |
 | `demo.py` | The made-up project |
