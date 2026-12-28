@@ -337,7 +337,7 @@ The rival board: each competitor's share against yours, the questions where it i
 
 ### `marmalade picks [--days N] [--json]`
 
-Which packages AI answers install or import, yours and your competitors', with coding agents shown first. Free.
+Which packages AI answers install or import, yours and your competitors', with coding agents shown first. It reads install commands and import lines, not requirements files or package.json. Free.
 
 | Argument | Meaning |
 | - | - |

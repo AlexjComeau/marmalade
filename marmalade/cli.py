@@ -1107,7 +1107,8 @@ COMMANDS = [
             F("--json", action="store_true", help="also print the report's card as JSON, for agents: the headline, the numbers, the next steps and the file's path")]),
         ("rivals", "the rival board: each competitor's share against yours, the questions where it is named most, and its pages the "
                    "answers cite, new ones marked. Free", [JSON]),
-        ("picks", "which packages AI answers install or import, yours and your competitors', with coding agents shown first. Free", [DAYS, JSON]),
+        ("picks", "which packages AI answers install or import, yours and your competitors', with coding agents shown first. It reads install "
+                  "commands and import lines, not requirements files or package.json. Free", [DAYS, JSON]),
         ("outreach", "the sites AI answers cite and where to be named first: each third-party site, how often its answers name you and the "
                      "rival named most, and the move that fits it. Free", [
             F("--csv", metavar="FILE", help="also write the list as a CSV file"), JSON]),
