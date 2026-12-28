@@ -110,6 +110,67 @@ jobs:
 '''
 
 
+WATCH_WORKFLOW = '''# Marmalade watch: once a day, can AI bots still read the site?
+# The run fails when a check that passed now fails, and posts to Slack, Discord or Teams when the repo
+# has that secret. Free: it reads public pages and asks no engine. It needs no checkout and no key.
+#
+# Put this file at .github/workflows/marmalade-watch.yml. To watch another site, write it again with
+# `marmalade watch SITE --github`. Guide: https://github.com/AlexjComeau/marmalade/blob/main/docs/watch.md
+name: marmalade watch
+
+on:
+  schedule:
+    - cron: "{cron}"        # {when}, UTC
+  workflow_dispatch:            # the "Run workflow" button
+
+permissions: {}
+
+concurrency:
+  group: marmalade-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install Marmalade
+        run: pip install marmalade-ai=={version}      # pinned: change the version here to upgrade
+      - name: Restore what the last run saw
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .marmalade-watch.json
+          key: marmalade-watch-{slug}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: marmalade-watch-{slug}-
+      - name: Check the site
+        env:
+          MARMALADE_SLACK_WEBHOOK: ${{ secrets.MARMALADE_SLACK_WEBHOOK || secrets.SLACK_WEBHOOK }}   # optional: no secret, no Slack
+          MARMALADE_DISCORD_WEBHOOK: ${{ secrets.MARMALADE_DISCORD_WEBHOOK }}                      # optional, the same for Discord
+          MARMALADE_TEAMS_WEBHOOK: ${{ secrets.MARMALADE_TEAMS_WEBHOOK }}                          # and for Teams
+        run: |
+          {run}
+      - name: Keep it for the next run
+        if: always()              # a failed run is the one that must be remembered, or it alerts again tomorrow
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .marmalade-watch.json
+          key: marmalade-watch-{slug}-${{ github.run_id }}-${{ github.run_attempt }}
+'''
+
+
+def watch_workflow(site, hour=7, minute=0, no_post=False):
+    """The daily GitHub Actions workflow for `marmalade watch SITE` as text. GitHub reads the time as UTC."""
+    from . import __version__
+    run = shlex.join(["marmalade", "watch", site, "--state", ".marmalade-watch.json", *(["--no-post"] if no_post else [])])
+    slug = "".join(ch if ch.isalnum() else "-" for ch in site).strip("-")
+    out = WATCH_WORKFLOW
+    for name, value in (("cron", f"{minute} {hour} * * *"), ("when", _when(True, hour, minute)), ("version", __version__), ("slug", slug), ("run", run)):
+        out = out.replace("{" + name + "}", value)
+    return out
+
+
 def _when(daily, hour, minute):
     """The schedule in words, for the comment beside the cron line."""
     return f"{'every day' if daily else 'Mondays'} at {hour:02d}:{minute:02d}"
@@ -140,30 +201,31 @@ def cron_line(root, daily=True, hour=8, minute=0, cmd=("run",)):
     return f"{minute} {hour} * * {'*' if daily else '1'}  cd {shlex.quote(str(root))} && {shlex.join(program() + list(cmd))} >> marmalade.log 2>&1"
 
 
-def task_name(root):
-    """The Windows scheduled task's name, from the project folder's name."""
+def task_name(root, job=""):
+    """The Windows scheduled task's name, from the project folder's name. `job` ("watch") keeps a second schedule in the
+    same folder from replacing the first."""
     name = "".join(ch if ch.isalnum() else "-" for ch in Path(root).resolve().name).strip("-") or "project"
-    return f"Marmalade {name}"
+    return f"Marmalade {job + ' ' if job else ''}{name}"
 
 
-def schtasks_lines(root, daily=True, hour=8, minute=0, cmd=("run",)):
+def schtasks_lines(root, daily=True, hour=8, minute=0, cmd=("run",), job=""):
     """The two Windows commands: one creates a scheduled task that runs `marmalade run` in this project, one removes it.
     `schtasks` is Windows' own scheduler, so the lines are for a Windows terminal in this folder."""
     root = Path(root).resolve()
     inner = lambda s: '\\"' + str(s) + '\\"'                  # a quoted path inside /TR is written \"...\", as schtasks documents
-    run = f'cmd /c cd /d {inner(root)} && {" ".join(inner(a) if " " in a else a for a in program())} {" ".join(cmd)} >> marmalade.log 2>&1'
+    run = f'cmd /c cd /d {inner(root)} && {" ".join(inner(a) if " " in a else a for a in program())} {" ".join(inner(a) if " " in a else a for a in cmd)} >> marmalade.log 2>&1'
     when = "/SC DAILY" if daily else "/SC WEEKLY /D MON"
-    name = task_name(root)
+    name = task_name(root, job)
     return (f'schtasks /Create /TN "{name}" {when} /ST {hour:02d}:{minute:02d} /TR "{run}" /F', f'schtasks /Delete /TN "{name}" /F')
 
 
-def launchd_label(root):
-    """The launchd job's name, from the project folder's name."""
+def launchd_label(root, job=""):
+    """The launchd job's name, from the project folder's name. `job` as in `task_name`."""
     name = "".join(ch if ch.isalnum() else "-" for ch in Path(root).resolve().name.lower()).strip("-") or "project"
-    return f"local.marmalade.{name}"
+    return f"local.marmalade{'-' + job if job else ''}.{name}"
 
 
-def launchd_plist(root, daily=True, hour=8, minute=0, cmd=("run",)):
+def launchd_plist(root, daily=True, hour=8, minute=0, cmd=("run",), job=""):
     """A macOS launchd job (plist text) that runs `marmalade run` in this project at the given time."""
     root = Path(root).resolve()
     args = "".join(f"    <string>{escape(a)}</string>\n" for a in program() + ["-C", str(root), *cmd])
@@ -172,7 +234,7 @@ def launchd_plist(root, daily=True, hour=8, minute=0, cmd=("run",)):
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>{launchd_label(root)}</string>
+  <key>Label</key><string>{launchd_label(root, job)}</string>
   <key>ProgramArguments</key>
   <array>
 {args}  </array>

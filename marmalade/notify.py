@@ -157,6 +157,16 @@ def plain(text, kind="slack"):
     return {"text": text}
 
 
+def alert(title, lines, kind="slack"):
+    """A short plain message, a first line and then one line per item, for `marmalade watch`. It carries text read from a
+    site, so it must not ping anyone: Slack's markup is escaped and Discord is told to mention nobody."""
+    if kind == "discord":
+        return {"content": "\n".join([title, *lines])[:2000], "allowed_mentions": {"parse": []}}
+    if kind == "teams":                     # one block per line: Teams runs single line breaks together
+        return _card([{"type": "TextBlock", "weight": "Bolder", "wrap": True, "text": title}, *({"type": "TextBlock", "wrap": True, "text": t} for t in lines)])
+    return {"text": _esc("\n".join([title, *lines]))[:30_000]}
+
+
 def test_payload(brand, kind="slack"):
     """The one-line message `marmalade notify --test` sends."""
     return plain(f"Marmalade can post here. Reports for {brand} will arrive in this channel.", kind)
