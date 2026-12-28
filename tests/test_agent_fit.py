@@ -5,6 +5,7 @@ try:
     import tidy  # noqa: F401
 except ImportError:
     from tests import tidy  # noqa: F401
+import contextlib
 import datetime
 import io
 import json
@@ -20,7 +21,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from marmalade import build, config, demand, demo, draft, mcp, research, sweep, traffic, webmaster
+from marmalade import build, cli, config, demand, demo, draft, engines, mcp, research, sweep, traffic, webmaster
 from marmalade.agency import demo as agency_demo
 
 BUDGET = 40_000         # characters: under the 50,000 where Claude Code puts a result in a file
@@ -725,6 +726,37 @@ class NoProject(unittest.TestCase):
         again = reply(self.root, "start_project", site="lumen.example")
         self.assertTrue(again["isError"])
         self.assertIn("call get_status", again["content"][0]["text"])
+
+    def steps(self):
+        """The first next step as get_status, recommend_next_steps and `marmalade next` each give it."""
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            cli.main(["-C", str(self.root), "next"])
+        return body(reply(self.root, "get_status"))["status"]["next"], body(reply(self.root, "recommend_next_steps"))[0], said.getvalue()
+
+    def test_with_no_key_and_no_agent_a_project_with_no_question_is_still_told_to_add_some(self):
+        self.assertFalse(reply(self.root, "start_project", site="lumen.example")["isError"])
+        with mock.patch.dict(os.environ, {"TREG_TOKEN": ""}), mock.patch.object(engines, "local_ready", lambda e: False):
+            status = body(reply(self.root, "get_status"))["status"]
+        self.assertEqual(status["next"]["step"], "Add your questions")
+
+    def test_a_project_with_no_question_is_told_to_add_some_and_not_to_scan(self):
+        self.assertFalse(reply(self.root, "start_project", site="lumen.example")["isError"])
+        status, step, said = self.steps()
+        self.assertEqual(status, step)
+        self.assertEqual((step["step"], step["command"], "paid" in step), ("Add your questions", "marmalade suggest", False))
+        self.assertIn("a scan would ask nothing", step["why"])
+        self.assertIn("add_question", step["why"])
+        self.assertIn("1. Add your questions", said)
+        self.assertNotIn("marmalade scan", said)
+        for i in range(3):
+            self.assertFalse(reply(self.root, "add_question", text=f"which tool does made up job {i}")["isError"])
+        status, step, said = self.steps()
+        self.assertEqual(status, step)
+        self.assertEqual(step["step"], "Take a first look")
+        for words in ("With no key and no agent CLI, `marmalade paste`", "over MCP: get_paste_pack, then import_pasted_answers"):
+            self.assertIn(words, step["why"])
+            self.assertIn(words, said)
 
     def test_it_refuses_the_home_folder_the_root_and_a_name_that_is_not_a_site(self):
         for folder in (self.base / "home", Path(self.base.anchor)):

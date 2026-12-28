@@ -69,7 +69,14 @@ def next_steps(conn, cfg, limit=4, today=None):
                             + (" (and your competitors)" if not cfg.competitors else "") + " from your home page, replacing the placeholder. "
                             "For free instead: `marmalade suggest` prints instructions for your agent to write them.",
                      "command": f"marmalade init --site {shlex.quote(cfg.brand.domain)}", "action": None, "paid": True, "cost": DRAFT_COST}]
-        return [{"step": "Take a first look", "why": "No question has been asked yet, so there is nothing to act on.",   # the same first look `doctor` prices
+        if not cfg.prompts:                     # a scan here would ask for 0 answers
+            return [{"step": "Add your questions",
+                     "why": "The project has no question yet, so a scan would ask nothing. `marmalade suggest` prints instructions for your agent "
+                            "to write them; an agent connected over MCP adds each with add_question.",
+                     "command": "marmalade suggest", "action": None}]
+        return [{"step": "Take a first look",                                                                       # the same first look `doctor` prices
+                 "why": "No question has been asked yet, so there is nothing to act on. With no key and no agent CLI, `marmalade paste` gives the "
+                        "questions to ask in an AI app by hand (over MCP: get_paste_pack, then import_pasted_answers).",
                  "command": first_look_command(cfg), "action": None, **paid(10, first_look(cfg))}]
     out = []
     under_way = scan.running(conn)

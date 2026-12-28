@@ -99,7 +99,7 @@ def status_data(cfg, conn):
         # no Treg key, a coding agent here, and real questions to ask it: the first look needs no key
         on_agent = (bool(missing) and missing[0][0] == "TREG_TOKEN" and bool(look) and engines.local_engines(look) == list(look)
                     and not config.has_placeholders(cfg) and cfg.brand.domain != "example.com")
-        if not missing or on_agent:
+        if not missing or on_agent or not cfg.prompts:                       # adding the first question needs no key
             out["next"] = build.next_steps(conn, cfg, 1)[0]
             if on_agent:
                 out["first_look"] = {"command": build.first_look_command(cfg), "on": [engines.ENGINES[e]["label"] for e in look]}
