@@ -240,7 +240,8 @@ What to know before acting on the list:
   lists your posts in full does not leave every post looking empty.
 - A page that robots.txt closes to unnamed crawlers is not opened.
 - The robots.txt rules are read as the site audit reads them (see "How robots.txt is read" above).
-- Compressed sitemaps (`.xml.gz`) are not read; the run says when a sitemap could not be read.
+- Compressed sitemaps (`.xml.gz`) are unpacked in memory, to no more than a plain one of the same kind would be read; the
+  run says when a sitemap could not be read.
 - It does not run JavaScript, and it asks as Marmalade, so a firewall that treats AI bots differently is what the
   "CDN or firewall" check is for.
 - After 40 pages in a row with no answer, or with "429, too many requests", it stops.

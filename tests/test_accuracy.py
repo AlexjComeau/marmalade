@@ -1,6 +1,9 @@
 """The site audit judges a site as the large crawlers do: each case here is one the audit used to get wrong."""
 
+import gzip
+import io
 import unittest
+from unittest import mock
 
 try:
     import tidy  # noqa: F401
@@ -171,6 +174,38 @@ class Dates(unittest.TestCase):
 
     def test_an_index_with_nothing_readable_is_not_judged(self):
         self.assertIsNone(self.check(sitemap=index("gone.xml"))["lastmod"][0])
+
+
+def served(data, limit=600_000):
+    """What the real reader makes of a reply with these bytes."""
+    return research._read_until(io.BytesIO(data), limit, 30)
+
+
+class Gzipped(unittest.TestCase):
+    def test_a_gzipped_sitemap_is_read(self):                       # was: garbage, so "not found"
+        files = {"https://shop.example/": HOME.encode(), "https://shop.example/robots.txt": b"Sitemap: https://shop.example/s.xml.gz\n",
+                 "https://shop.example/s.xml.gz": gzip.compress(urlset(4, 4).encode())}
+        found = research.audit_site("shop.example", get=lambda url, **_: (200, served(files[url])) if url in files else (404, ""))
+        self.assertEqual(found["sitemap"], (True, "4 URLs listed"))
+        self.assertTrue(found["lastmod"][0])
+
+    def test_the_reader_that_fetches_pages_unpacks_it(self):
+        reply = io.BytesIO(gzip.compress(b"<urlset></urlset>"))
+        reply.status, reply.url, reply.headers = 200, "https://shop.example/s.xml.gz", {}
+        with mock.patch.object(research, "_public", lambda url: True), mock.patch.object(research, "_open", lambda req, timeout: reply):
+            self.assertEqual(research._get("https://shop.example/s.xml.gz"), (200, "<urlset></urlset>"))
+
+    def test_unpacking_stops_at_the_limit(self):
+        bomb = gzip.compress(b"a" * 20_000_000)
+        self.assertEqual(served(bomb, 1000), "a" * 1000)
+        self.assertEqual(served(gzip.compress(b"a" * 700) * 3, 1000), "a" * 1000)
+
+    def test_parts_damage_and_plain_text(self):
+        self.assertEqual(served(gzip.compress(b"one ") + gzip.compress(b"two")), "one two")
+        self.assertEqual(served(gzip.compress(b"")*5000 + gzip.compress(b"x")), "")         # empty parts without end are not followed
+        self.assertEqual(served(b"\x1f\x8bnot really"), "")
+        self.assertTrue("abc".startswith(served(gzip.compress(b"abc")[:-6])))
+        self.assertEqual(served("plain é".encode()), "plain é")
 
 
 if __name__ == "__main__":

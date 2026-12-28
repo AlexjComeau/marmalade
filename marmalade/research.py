@@ -17,6 +17,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
@@ -194,9 +195,31 @@ def _get(url, timeout=20, local=False, ua=None, limit=600_000, into=None):
         return 0, ""
 
 
+_GZIP = b"\x1f\x8b"          # how a gzip file starts: no UTF-8 text does
+GZIP_PARTS = 100              # a gzip file may be several in a row: this many are unpacked
+
+
+def _gunzip(data, limit):
+    """The first `limit` bytes a gzip file unpacks to, in memory. It stops there however much more the file holds, so a
+    small file that unpacks to gigabytes costs no more than any page. A damaged file gives what came out before."""
+    out, got = [], 0
+    for _ in range(GZIP_PARTS):
+        unpacker = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        try:
+            out.append(unpacker.decompress(data, limit - got))
+        except zlib.error:
+            break
+        got += len(out[-1])
+        data = unpacker.unused_data
+        if got >= limit or not data.startswith(_GZIP):
+            break
+    return b"".join(out)
+
+
 def _read_until(r, limit, seconds):
     """Up to `limit` bytes of a reply within `seconds` in all: a page that drips one byte at a time cannot hold a check
-    open for longer than that. What arrived by the deadline is kept."""
+    open for longer than that. What arrived by the deadline is kept. A gzip reply, such as a sitemap.xml.gz, is unpacked
+    to at most `limit` bytes."""
     import time
     stop, chunks, got = time.monotonic() + seconds, [], 0
     while got < limit and time.monotonic() < stop:
@@ -205,7 +228,8 @@ def _read_until(r, limit, seconds):
             break
         chunks.append(chunk)
         got += len(chunk)
-    return b"".join(chunks).decode("utf-8", "replace")
+    data = b"".join(chunks)
+    return (_gunzip(data, limit) if data.startswith(_GZIP) else data).decode("utf-8", "replace")
 
 
 def _get_page(url, timeout=20, limit=600_000):
