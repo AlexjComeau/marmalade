@@ -221,6 +221,32 @@ class Parts(unittest.TestCase):
             self.assertIn(words, text_of(auditpage.page(SITE, res_with(), "marmalade audit", today=DAY, swept=swept)))
         self.assertNotIn("not among", sweep.text(swept_as([{"findings": {"noindex": "x"}}]), SITE))
 
+    def test_the_score_compared_leaves_out_the_price_check(self):
+        page = auditpage.page(SITE, res_with("pricing", "llms_txt"), "marmalade audit", today=DAY)
+        self.assertIn("Without the price check, which none of those sites had, this site scores", text_of(page))
+
+    def test_a_check_that_passes_offers_nothing_and_one_not_checked_says_so(self):
+        self.assertNotIn('class="cmd"', auditpage._checks(SITE, res_with()))
+        checks = auditpage._checks(SITE, {"robots": (None, "could not check: it did not answer")})
+        self.assertIn('<span class="chip">not checked</span>', checks)
+        self.assertNotIn(">pass<", checks)
+
+    def test_no_lists_when_no_rival_could_be_read(self):
+        made = compare.build([SITE, "rival.example"], {SITE: res_with(), "rival.example": {}})
+        table = auditpage._table(made)
+        self.assertIn(compare.nothing_to_compare(made), html.unescape(table))
+        self.assertNotIn("They pass and you fail", table)
+
+    def test_links_give_the_other_site_nothing_about_the_page(self):
+        self.assertIn('rel="noopener noreferrer"', auditpage._address("https://a.example/", "name"))
+
+    def test_the_table_scrolls_from_the_keyboard_and_writes_under_one_percent_safely(self):
+        made = compare.build([SITE, "rival.example"], {SITE: res_with(), "rival.example": res_with()})
+        with mock.patch.object(compare, "_higher", lambda col: "<1%"):
+            table = auditpage._table(made)
+        self.assertIn('<div class="scroll" tabindex="0" role="region" aria-label="Sites side by side">', table)
+        self.assertIn("<td>&lt;1%</td>", table)
+
     def test_folded_pages_are_printed(self):
         printed = auditpage.EXTRA.split("@media print{")[1]
         self.assertIn("details::details-content{content-visibility:visible;display:block}", printed)
@@ -258,6 +284,9 @@ class Where(unittest.TestCase):
                            (f"<!DOCTYPE html>\n<html>\n{auditpage.MARKER}", False)):
             at.write_bytes(text.encode())
             self.assertEqual(auditpage.blocked(str(at)) == "", ours, text)
+
+    def test_the_ending_may_be_in_capitals(self):
+        self.assertEqual(auditpage.blocked(str(self.dir / "PAGE.HTML")), "")
 
     def test_writing_looks_at_the_path_again(self):
         at = self.dir / "a.html"
@@ -494,6 +523,11 @@ class Pages(unittest.TestCase):
         for argv in (["--batch", "sites.txt", "--html"], [SITE, "--open"], [SITE, "--all", "--csv", "p.html", "--html", "p.html"]):
             with self.subTest(argv=argv), self.assertRaises(SystemExit):
                 self.run_cli("audit", *argv)
+
+    def test_with_the_kit_the_page_does_not_tell_you_to_write_it(self):
+        self.get = Site({SITE: POOR})
+        self.assertIn("--kit DIR", text_of(self.made()[0]))
+        self.assertNotIn("--kit DIR", text_of(self.made("--kit", str(self.dir / "kit"))[0]))
 
     def test_made_with_keeps_the_page_cap(self):
         page, _ = self.made("--all", "--pages", "5")
