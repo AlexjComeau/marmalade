@@ -52,7 +52,7 @@ TITLES = {"profiles": "Link your other profiles", "one_name": "Use one name ever
           "llms_full": "Write llms-full.txt", "sitemap_named": "Name the sitemap in robots.txt",
           "lastmod": "Date the entries in your sitemap"}
 SAMPLE = 3                  # pages read besides the home page for the quoting and index checks
-_SIGNAL = re.compile(r"(?im)^\s*content-signal\s*:\s*(.+?)\s*(?:#.*)?$")
+_SIGNAL = re.compile(r"(?i)\s*content-signal\s*:\s*(.+?)\s*(?:#.*)?$")     # held to one line at a time
 _QUOTE = re.compile(r"(?i)\bnosnippet\b|\bmax-snippet\s*:\s*0\b")
 
 
@@ -127,7 +127,7 @@ def _signals(robots):
     """robots.txt may carry Content-Signal lines (search, ai-input, ai-train). `ai-input=no` or `search=no` asks AI
     not to use the site in answers; `ai-train=no` is the owner's choice and passes."""
     found = {}
-    for line in _SIGNAL.findall(robots or ""):
+    for line in [m[1] for m in map(_SIGNAL.match, (robots or "").removeprefix("\ufeff").splitlines()) if m]:
         for part in line.split(","):
             name, _, value = part.partition("=")
             if value:
@@ -150,7 +150,7 @@ def _snippets(pages):
     keeps it out of Google's AI answers."""
     hit = []
     for url, (page, headers) in pages.items():
-        metas = " ".join(t.get("content", "") for t in research._head_tags(page, "meta")
+        metas = " ".join(t.get("content", "") for t in research._tags(page, "meta")
                          if t.get("name", "").strip().lower() in ("robots", "googlebot"))
         if _QUOTE.search(metas) or _QUOTE.search(research._for_readers(headers.get("x-robots-tag", ""))):
             hit.append(_name(url, pages))
@@ -168,8 +168,9 @@ def _indexable(pages, also=""):
         if research._noindex(page, headers):
             hidden.append(_name(url, pages))
         else:
-            canonical = research._canonical_href(url, page)
-            mine = [headers.get(":url") or url] + ([also] if also and url == next(iter(pages)) else [])
+            landed = headers.get(":url") or url
+            canonical = research._canonical_href(landed, page)
+            mine = [url, landed] + ([also] if also and url == next(iter(pages)) else [])     # the address asked for is its own too
             if canonical and not any(research._same_page(canonical, a) for a in mine):
                 moved.append(_name(url, pages))
     if hidden or moved:
@@ -182,7 +183,8 @@ def _indexable(pages, also=""):
 def _lastmod(sitemap, where=""):
     """A sitemap that dates its entries tells a crawler what changed. -> (ok, detail), or None with no sitemap. `where`
     names the sitemap when it is one of those an index lists."""
-    entries = len(re.findall(r"<loc>", sitemap or ""))
+    sitemap = research._plain_xml(sitemap or "")               # some plugins wrap every date in CDATA
+    entries = len(re.findall(r"<loc>", sitemap))
     if not entries:
         return None
     dates = sorted(re.findall(r"<lastmod>\s*(\d{4}-\d{2}-\d{2})", sitemap))
@@ -196,7 +198,7 @@ def _lastmod(sitemap, where=""):
 def more(domain, base, root, home, robots, sitemap, urls, get, home_at, dates=None):
     """The checks beyond the original audit -> {key: (ok, detail)}. `robots` and `sitemap` are the texts the audit read
     ("" when there is none), `home` the page judged as the home page and `home_at` its address. When `sitemap` is an index,
-    `dates` is the sitemap it lists whose dates are judged, (address, text), or ("", "") when none could be read."""
+    `dates` is the sitemap it lists whose dates are judged, (address, text), or ("", why) when there is none to judge."""
     from . import identity, twins
     out = {}
     pages = _pages(base, urls, home, get, home_at)
@@ -230,10 +232,10 @@ def more(domain, base, root, home, robots, sitemap, urls, get, home_at, dates=No
     elif detail.startswith("could not check"):
         out["twins"] = (None, detail)
     if sitemap:
-        named = bool(re.search(r"(?im)^\s*sitemap\s*:\s*\S+", robots or ""))
+        named = bool(research._named_sitemaps(robots))
         out["sitemap_named"] = (named, "robots.txt names the sitemap" if named else "robots.txt does not name the sitemap")
         if dates and not dates[0]:           # an index dates its sitemaps, not the pages: it says nothing about them
-            out["lastmod"] = (None, "could not check: none of the sitemaps in the index could be read")
+            out["lastmod"] = (None, dates[1] or "could not check: none of the sitemaps in the index could be read")
         else:
             dated = _lastmod(dates[1], research._path(dates[0])) if dates else _lastmod(sitemap)
             if dated:

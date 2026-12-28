@@ -202,27 +202,31 @@ GZIP_PARTS = 100              # a gzip file may be several in a row: this many a
 
 
 def _gunzip(data, limit):
-    """The first `limit` bytes a gzip file unpacks to, in memory. It stops there however much more the file holds, so a
-    small file that unpacks to gigabytes costs no more than any page. A damaged file gives what came out before."""
-    out, got = [], 0
+    """The first `limit` bytes a gzip file unpacks to, in memory -> (bytes, whether a part was damaged or stopped short).
+    It stops at `limit` however much more the file holds, so a small file that unpacks to gigabytes costs no more than
+    any page. A damaged file gives what came out before."""
+    out, got, short = [], 0, False
     for _ in range(GZIP_PARTS):
         unpacker = zlib.decompressobj(16 + zlib.MAX_WBITS)
         try:
             out.append(unpacker.decompress(data, limit - got))
         except zlib.error:
+            short = True
             break
         got += len(out[-1])
+        short = not unpacker.eof and got < limit
         data = unpacker.unused_data
         if got >= limit or not data.startswith(_GZIP):
             break
-    return b"".join(out)
+    return b"".join(out), short
 
 
 def _read_until(r, limit, seconds, into=None):
     """Up to `limit` bytes of a reply within `seconds` in all: a page that drips one byte at a time cannot hold a check
     open for longer than that. A single read can wait a long time for more bytes, so a timer closes the connection when
     the time is up. What arrived by then is kept, and `into` (a dict) gets ":cut": "time" or "size" when that was not the
-    whole reply. A gzip reply, such as a sitemap.xml.gz, is unpacked to at most `limit` bytes."""
+    whole reply, "damaged" for a gzip reply that does not unpack to its end. A gzip reply, such as a sitemap.xml.gz, is
+    unpacked to at most `limit` bytes."""
     stop, chunks, got, cut = time.monotonic() + seconds, [], 0, ""
     sock = getattr(getattr(getattr(r, "fp", None), "raw", None), "_sock", None)
     late = threading.Event()
@@ -260,7 +264,8 @@ def _read_until(r, limit, seconds, into=None):
     if cut and not data:
         raise TimeoutError("nothing arrived in time")
     if data.startswith(_GZIP):
-        data = _gunzip(data, limit)
+        data, short = _gunzip(data, limit)
+        cut = cut or ("damaged" if short else "")
     if into is not None and (cut or len(data) >= limit):
         into[":cut"] = cut or "size"
     return data.decode("utf-8", "replace")
@@ -273,6 +278,62 @@ def _get_page(url, timeout=20, limit=600_000):
     headers = {}
     status, text = _get(url, timeout=timeout, limit=limit, into=headers)
     return status, text, headers
+
+
+_NEXT = re.compile(r"<(?:!--|/?[A-Za-z]|[!?/])")          # where a comment, a tag or a doctype may start
+_COMMENT_END = re.compile(r"--!?>")
+# a start or end tag, read past any ">" inside a quoted value. Possessive throughout, so a broken page cannot stall it
+_ELEMENT = re.compile(r"""<(/?)([A-Za-z][^\s/>]*+)((?>=\s*+"[^"]*+"|=\s*+'[^']*+'|[^>])*+)>""")
+_RAW = ("script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript")     # what is inside is text, not markup
+
+
+def _markup(page):
+    """The comments and tags of a page as a browser tells them apart, in one pass -> ("!", "", start, end) for a comment
+    and (name, attributes, start, end) for a tag, the name in lower case with "/" before an end tag. Nothing inside a
+    comment, a script or another raw-text element, or a quoted value is a tag. A comment that never closes takes the
+    rest of the page, and so does a tag that never closes, as both do in a browser."""
+    at = 0
+    while found := _NEXT.search(page, at):
+        start = found.start()
+        if found[0] == "<!--":
+            if page.startswith(">", start + 4):                 # <!--> and <!---> are whole comments
+                at = start + 5
+            elif page.startswith("->", start + 4):
+                at = start + 6
+            else:
+                end = _COMMENT_END.search(page, start + 4)
+                at = end.end() if end else len(page)
+            yield "!", "", start, at
+            continue
+        tag = _ELEMENT.match(page, start)
+        if not tag:
+            if found[0][-1].isalpha():                          # the page ends inside a tag: nothing after it is one
+                return
+            end = page.find(">", start)
+            if end < 0:
+                return
+            at = end + 1
+            continue
+        name, at = tag[2].lower(), tag.end()
+        yield tag[1] + name, tag[3], start, at
+        if not tag[1] and name in _RAW:
+            end = re.compile(rf"(?i)</{name}(?=[\s/>])").search(page, at)
+            if not end:
+                return
+            at = end.start()
+
+
+def _uncomment(page):
+    """A page without its comments, conditional comments included: nothing in them is on the page."""
+    if "<!--" not in page:
+        return page
+    out, at = [], 0
+    for name, _, start, end in _markup(page):
+        if name == "!":
+            out.append(page[at:start])
+            at = end
+    out.append(page[at:])
+    return " ".join(out)
 
 
 _TAG = re.compile(r"<[^<>]*>")             # a tag; stopping at the next "<" keeps a page full of "<" linear
@@ -336,16 +397,20 @@ _UNSPACED = re.compile("[\u3005-\u3007\u3041-\u309f\u30a1-\u30fa\u30fc-\u30ff\u3
 
 def count_words(text):
     """How many words a text holds: what lies between spaces, and for scripts written without spaces one word for every
-    two letters. Text with none of those letters counts exactly as `len(text.split())`."""
-    rest, letters = _UNSPACED.subn(" ", text)
-    if not letters:
+    two letters. What lies between spaces and holds none of those letters counts exactly as `len(text.split())`."""
+    if not _UNSPACED.search(text):
         return len(text.split())
-    return (letters + 1) // 2 + sum(1 for w in rest.split() if any(c.isalnum() for c in w))       # their punctuation is no word
+    words, letters = 0, 0
+    for chunk in text.split():
+        rest, found = _UNSPACED.subn(" ", chunk)
+        letters += found
+        words += sum(1 for w in rest.split() if any(c.isalnum() for c in w)) if found else 1     # punctuation stuck to them is no word
+    return words + (letters + 1) // 2
 
 
 def _visible_words(page):
     """The words in a page as it arrives, before any script runs."""
-    return count_words(_TAG.sub(" ", _strip(page, ("script", "style", "noscript"))))
+    return count_words(_TAG.sub(" ", _strip(_uncomment(page), ("script", "style", "noscript"))))
 
 
 def _inside(url, base):
@@ -363,7 +428,7 @@ def _forwards_to(page, at, base):
     for tag in _head_tags(page, "meta"):
         if tag.get("http-equiv", "").strip().lower() != "refresh":
             continue
-        m = re.match(r"(?is)\s*(\d+(?:\.\d*)?|\.\d+)\s*[;,]\s*(?:url\s*=\s*)?(.+)", tag.get("content", ""))
+        m = re.match(r"(?is)\s*(\d+(?:\.\d*)?|\.\d+)(?:\s*[;,]\s*|\s+)(?:url\s*=\s*)?(\S.*)", tag.get("content", ""))
         if not m:                               # a refresh of the same page
             continue
         to = _join(at, m[2].strip().strip("\"'").strip()).partition("#")[0]
@@ -373,21 +438,46 @@ def _forwards_to(page, at, base):
 
 
 def _read_forward(page, at, base, get):
-    """A home page that is only a forward -> (the address it forwards to, the page there), read once and followed no
-    further. ("", "") when the home page is no forward, or what it names cannot be read on this site."""
+    """A home page that is only a forward -> (the address it forwards to, the page there, that reply's headers), read
+    once and followed no further. ("", "", {}) when the home page is no forward, or what it names cannot be read on
+    this site."""
     to = _forwards_to(page, at, base)
     if not to:
-        return "", ""
+        return "", "", {}
     status, text, headers = _get_page(to, limit=HOME_LIMIT) if get is _get else (*get(to), {})[:3]
     if status != 200 or not text or _turned_away(status, text) or not _inside(headers.get(":url") or to, base):
-        return "", ""
-    return to, text
+        return "", "", {}
+    return to, text, headers
 
 
 class Audit(dict):
     """The site check's results, {key: (ok, detail)}, with what it found on the way in `.found`: the addresses
     the sitemap lists and the pages it read for the thin-page check."""
     found = None
+
+
+def _robots_answer(root, status, text, as_bot):
+    """What robots.txt says, when this check was answered with neither the file nor "not there" -> (status, text, detail).
+    The refusal may be for this check's own name, so the file is asked for once more as an answer bot would. A 4xx other
+    than 429 is no rules to a crawler (RFC 9309 2.3.1.3 and Google's documentation). `detail` is set when that settles
+    the check: a pass for such a 4xx, or why it could not be checked."""
+    if status in (200, 404, 410) or not as_bot:
+        return status, text, None
+    status, text = as_bot(root + "/robots.txt", BOT_UAS["OAI-SearchBot"])
+    if status == 200:
+        return status, text, None
+    if 400 <= status < 500 and status != 429:
+        return status, "", (True, f"robots.txt answers {status}, and crawlers read that as no rules")
+    return status, "", (None, f"could not check: robots.txt answered {status or 'nothing'}; crawlers read a robots.txt that keeps failing "
+                              "with a server error as \"keep out\"")
+
+
+def _robots_file(status, text):
+    """The robots.txt a reply holds, or "" when it holds none. A reply that opens like a web page is still read for
+    rules, as Google reads it; an app that answers every address with its own page has none."""
+    if status != 200 or not text.strip() or text.lstrip().startswith("<") and not robotstxt.parse(text).groups:
+        return ""
+    return text
 
 
 def audit_site(domain, get=_get, as_bot=None):
@@ -408,7 +498,7 @@ def audit_site(domain, get=_get, as_bot=None):
     if _turned_away(s4, home):                  # a challenge page instead of the site: there is nothing to judge
         return Audit({k: (None, f"could not check: {base}/ answered with a challenge page") for k in keys})
     stub, home_at = home, base + "/"            # `home` and `home_at`: the page that is judged as the home page, and its address
-    forward, text = _read_forward(home, seen.get(":url") or home_at, base, get)
+    forward, text, landed = _read_forward(home, seen.get(":url") or home_at, base, get)
     if forward:
         home_at, home = forward, text
     as_bot = as_bot or ((lambda url, ua: _get(url, ua=ua)) if get is _get else None)
@@ -432,9 +522,13 @@ def audit_site(domain, get=_get, as_bot=None):
     absent = lambda status: status in (200, 404, 410)                  # anything else is a refusal or an outage, not a missing file
     refused = lambda what, status: (None, f"could not check: {what} answered {status or 'nothing'}")
     status, robots = get(root + "/robots.txt")   # robots.txt lives at the host's root, whatever part of the site is yours
-    if not absent(status):                      # crawlers treat an unreachable robots.txt as "keep out", so never call it a pass
+    status, robots, settled = _robots_answer(root, status, robots, as_bot)
+    robots = _robots_file(status, robots)
+    if settled:
+        out["robots"] = settled
+    elif not absent(status):                    # a server that keeps failing is "keep out" to crawlers, so never call it a pass
         out["robots"] = refused("robots.txt", status)
-    elif not is_text(status, robots):
+    elif not robots:
         out["robots"] = (True, "no robots.txt, nothing blocked")
     else:
         rules = robotstxt.parse(robots)
@@ -452,35 +546,46 @@ def audit_site(domain, get=_get, as_bot=None):
         s2, llms = get(root + "/llms.txt")      # a site in a subfolder may keep it at the root
     has_llms = bool(is_text(s2, llms)) and len(llms.strip()) > 20
     out["llms_txt"] = (has_llms, "found" if has_llms else "not found") if has_llms or absent(s2) else refused("/llms.txt", s2)
-    s3, sm, sitemap_at = find_sitemap(base, root, robots if is_text(status, robots) else "", get)
+    s3, sm, sitemap_at = find_sitemap(base, root, robots, get)
+    sm = _plain_xml(sm)
     n = len(re.findall(r"<loc>", sm))
     index = "<sitemapindex" in sm[:2000].lower()
     listed_ = f"a sitemap index of {n} sitemap{'s' if n != 1 else ''}" if index else f"{n} URL{'s' if n != 1 else ''} listed"
-    if _path(sitemap_at).rsplit("/", 1)[-1] in SITEMAPS[1:]:       # found under a name a crawler does not guess: say where
+    # found under a name a crawler does not guess, or one of several that robots.txt names: say which
+    if _path(sitemap_at).rsplit("/", 1)[-1] in SITEMAPS[1:] or len(_named_sitemaps(robots)) > 1:
         listed_ += f", at {_path(sitemap_at)}"
     out["sitemap"] = ((True, listed_) if s3 == 200 and n else (False, "not found") if absent(s3) else refused("the sitemap", s3))
     words = _visible_words(home)
     if words < 120 and len(home) >= HOME_LIMIT and "<body" not in home.lower():      # too big to reach the text: say so, judge nothing
         out["renders"] = (None, f"could not check: the home page is over {HOME_LIMIT // 1_000_000} MB before its text starts")
-    elif words < 120 and seen.get(":cut") == "time" and not forward:
-        out["renders"] = (None, "could not check: the home page did not arrive in full in time")
+    elif words < 120 and (landed if forward else seen).get(":cut") in ("time", "damaged"):     # of the page that is judged
+        out["renders"] = (None, "could not check: the " + ("page the home page forwards to" if forward else "home page") + " did not arrive in full in time")
     else:
         where = f", on {_path(home_at)}, where the home page forwards" if forward else ""
         out["renders"] = (words >= 120, f"{words} word{'s' if words != 1 else ''} readable without JavaScript{where}")
-    out["schema"] = ("application/ld+json" in home, "structured data found on the home page" if "application/ld+json" in home else "no structured data on the home page")
+    marked = "application/ld+json" in _uncomment(home)
+    out["schema"] = (marked, "structured data found on the home page" if marked else "no structured data on the home page")
     read = {}                                   # the sitemaps an index lists, as they were read: their dates are judged below
-    groups = sitemap_urls(base, sm, lambda u: read.setdefault(u, get(u))) if s3 == 200 and n else []
+
+    def child(url):
+        got = read[url] = read.get(url) or get(url)
+        return got
+    groups = sitemap_urls(base, sm, child) if s3 == 200 and n else []
     dates = None                                # for an index: (the sitemap whose dates stand for it, its text), or ("", "")
     if index:
-        dates = next(((u, body) for u, (status_, body) in read.items()
-                      if status_ == 200 and "<loc>" in body and "<sitemapindex" not in body[:2000].lower()), ("", ""))
+        plain = ((u, status_, _plain_xml(body)) for u, (status_, body) in read.items())
+        dates = next(((u, body) for u, status_, body in plain if status_ == 200 and "<loc>" in body and "<sitemapindex" not in body[:2000].lower()), ("", ""))
     out["thin"], rows = _thin(base, groups, get, home, home_at)
+    elsewhere = index and s3 == 200 and n and not read     # an index none of whose sitemaps is on this site: none was asked
+    if elsewhere:
+        why = "could not check: the sitemaps in the index are on another host"
+        out["thin"], dates = (None, why), ("", why)
     docs = _agent_docs(base, [u for g in groups for u in g], sm if s3 == 200 else "", get, home, stub)
     if docs:                                    # a site with no docs gets no docs check
         out["agent_docs"] = docs
     out.found = {"urls": [u for g in groups for u in g], "pages": rows, "sitemap": sitemap_at if s3 == 200 and n else ""}
     from . import ready  # the checks beyond these, and the score: see ready.py
-    out.update(ready.more(domain, base, root, home, robots if is_text(status, robots) else "", sm if s3 == 200 and n else "",
+    out.update(ready.more(domain, base, root, home, robots, sm if s3 == 200 and n else "",
                           out.found["urls"], get, home_at, dates))
     return out
 
@@ -552,24 +657,34 @@ def save_pages(conn, rows, day=None):
 _ATTR = re.compile(r"""([\w:-]+)\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+)""")
 
 
+def _tags(page, name, head=False):
+    """Each <name ...> element of a page, as {attribute: value} with the attribute names in lower case; with `head`, only
+    those before the <body>. A tag written in a comment, a script, a template or a quoted value is not one."""
+    inside = 0                                                  # templates open: their content is not on the page
+    for found, attrs, _, _ in _markup(page):
+        if head and found in ("/head", "body"):
+            return
+        if found == "template":
+            inside += 1
+        elif found == "/template":
+            inside = max(0, inside - 1)
+        elif found == name and not inside:
+            yield {k.lower(): html.unescape(v.strip("\"'")) for k, v in _ATTR.findall(attrs)}
+
+
 def _head_tags(page, name):
-    """Each <name ...> tag in a page's <head>, as {attribute: value} with the attribute names in lower case. Scripts and
-    styles are dropped first, so a tag written inside a script does not count."""
-    low = page.lower()
-    ends = [i for i in (low.find("</head"), low.find("<body")) if i >= 0]
-    head = _strip(page[:min(ends)] if ends else page, ("script", "style", "noscript", "template"))
-    return [{k.lower(): html.unescape(v.strip("\"'")) for k, v in _ATTR.findall(m.group(1))}
-            for m in re.finditer(r"(?i)<" + name + r"\b([^<>]*)>", head)]
+    """Each <name ...> tag in a page's <head> (see `_tags`)."""
+    return list(_tags(page, name, head=True))
 
 
 _WITH_VALUE = ("unavailable_after", "max-snippet", "max-image-preview", "max-video-preview")     # rules that carry a colon of their own
 
 
 def _for_readers(value):
-    """The part of an X-Robots-Tag header that speaks to search engines and AI bots, in lower case, one rule per
-    comma. A line may open with a bot's name (`googlebot: noindex`); one that names a bot outside AI_BOTS, Googlebot
-    and Bingbot is that bot's alone and is left out. Each header line is taken on its own."""
-    readers = {"googlebot", "bingbot", *(b.lower() for b in AI_BOTS)}
+    """The part of an X-Robots-Tag header that speaks to search engines and to the AI bots that answer questions, in
+    lower case, one rule per comma. A line may open with a bot's name (`googlebot: noindex`); one that names any other
+    bot, a training bot included, is that bot's alone and is left out. Each header line is taken on its own."""
+    readers = {"googlebot", "bingbot", *(b.lower() for b in AI_BOTS if b not in TRAINING_BOTS)}
     kept = []
     for line in (value or "").lower().splitlines():
         name, colon, rest = line.partition(":")
@@ -583,10 +698,11 @@ def _for_readers(value):
 
 def _noindex(page, headers):
     """Where a page tells search engines not to index it -> "meta" (a robots, googlebot or bingbot meta tag), "header"
-    (X-Robots-Tag), or "" when it does not. `none` is the short way to write `noindex, nofollow`."""
+    (X-Robots-Tag), or "" when it does not. `none` is the short way to write `noindex, nofollow`. A meta tag counts in
+    the <body> too, as Google reads it."""
     stops = lambda rules: bool({"noindex", "none"} & {r.strip() for r in rules.lower().split(",")})
     if any(t.get("name", "").strip().lower() in ("robots", "googlebot", "bingbot") and stops(t.get("content", ""))
-           for t in _head_tags(page, "meta")):
+           for t in _tags(page, "meta")):
         return "meta"
     return "header" if stops(_for_readers("\n".join(v for k, v in (headers or {}).items() if k.lower() == "x-robots-tag"))) else ""
 
@@ -754,20 +870,49 @@ SITEMAPS = ("sitemap.xml", "sitemap-index.xml", "sitemap_index.xml")     # the u
 
 
 def _plain_xml(body):
-    """A sitemap with its CDATA wrappers taken off, so an address written as <![CDATA[https://...]]> reads like any other."""
-    return re.sub(r"<!\[CDATA\[(.*?)\]\]>", lambda m: m.group(1).strip(), body, flags=re.S) if "<![CDATA[" in body else body
+    """A sitemap with its CDATA wrappers taken off, so an address or a date written as <![CDATA[...]]> reads like any
+    other. One pass, so wrappers that never close cost nothing."""
+    out, at = [], 0
+    while (start := body.find("<![CDATA[", at)) >= 0:
+        end = body.find("]]>", start + 9)
+        if end < 0:
+            break
+        out += [body[at:start], body[start + 9:end].strip()]
+        at = end + 3
+    out.append(body[at:])
+    return "".join(out)
+
+
+NAMED_SITEMAPS = 5      # of the sitemaps robots.txt names, how many are asked for one with entries
+
+
+def _named_sitemaps(robots):
+    """The addresses on the `Sitemap:` lines of a robots.txt, each once, in order. Spaces before the line or around the
+    colon, any line end and a byte order mark are allowed, as in Google's documentation."""
+    found = (re.match(r"(?i)\s*sitemap\s*:\s*(\S+)", line) for line in (robots or "").removeprefix("\ufeff").splitlines())
+    return list(dict.fromkeys(m[1] for m in found if m))
 
 
 def find_sitemap(base, root, robots, get):
-    """The site's sitemap -> (status, body, address). A `Sitemap:` line in robots.txt (`robots` is its text, "" when
-    there is none) decides it. Without one, /sitemap.xml is asked under the site's own folder and then at the host's
-    root, and after that the two usual names of a sitemap index. One of those later addresses only counts when it
-    answers with a sitemap, so a site that has none is still judged by what /sitemap.xml said."""
-    has = lambda body: bool(re.search(r"<loc>", body or ""))
-    listed = re.findall(r"(?im)^sitemap:\s*(\S+)", robots or "")
-    at = listed[0] if listed else base + "/sitemap.xml"
+    """The site's sitemap -> (status, body, address). The `Sitemap:` lines in robots.txt (`robots` is its text, "" when
+    there is none) decide it: the first NAMED_SITEMAPS are asked in order until one answers with entries, and when none
+    does, a refusal among them is the answer before a missing or empty file. Without such a line, /sitemap.xml is asked
+    under the site's own folder and then at the host's root, and after that the two usual names of a sitemap index. One
+    of those later addresses only counts when it answers with a sitemap, so a site that has none is still judged by what
+    /sitemap.xml said."""
+    has = lambda body: bool(re.search(r"<loc>", _plain_xml(body or "")))
+    named = _named_sitemaps(robots)[:NAMED_SITEMAPS]
+    if named:
+        answers = []
+        for at in named:
+            status, body = get(at)
+            if status == 200 and has(body):
+                return status, body, at
+            answers.append((status, body, at))
+        return next((a for a in answers if a[0] not in (200, 404, 410)), answers[0])
+    at = base + "/sitemap.xml"
     status, body = get(at)
-    if listed or has(body) or status not in (200, 404, 410):       # named, found, or refused: nothing more to ask
+    if has(body) or status not in (200, 404, 410):                 # found, or refused: nothing more to ask
         return status, body, at
     if root != base:                                                # a site in a subfolder may keep its sitemap at the root
         at = root + "/sitemap.xml"
@@ -822,7 +967,7 @@ def _sample(groups, n, *homes):
 
 def _blocks(page):
     """A page's text as its blocks (paragraphs, headings, list items, cells), in order, with the <head> left out."""
-    body = _strip(re.sub(r"(?is)<head[\s>].*?</head\s*>", " ", page or "", count=1), ("script", "style", "noscript", "svg", "template"))
+    body = _strip(re.sub(r"(?is)<head[\s>].*?</head\s*>", " ", _uncomment(page or ""), count=1), ("script", "style", "noscript", "svg", "template"))
     text = html.unescape(_TAG.sub(" ", _BLOCK.sub("\n", body)))
     return [b for b in (re.sub(r"\s+", " ", x).strip() for x in text.split("\n")) if b]
 
@@ -887,7 +1032,7 @@ def llms_txt_draft(domain, get=None, pages=40):
     name = (re.split(r"\s+[|\-\u2013\u2014:\u00b7]\s+", title)[0].strip() if title else "") or host     # "Acme - CRM for agencies" -> Acme
     about = _meta_description(front)
     s1, robots = get(root + "/robots.txt")
-    s2, sm, _ = find_sitemap(base, root, robots if s1 == 200 and not robots.lstrip().startswith("<") else "", get)
+    s2, sm, _ = find_sitemap(base, root, _robots_file(s1, robots), get)
     urls = [u for g in sitemap_urls(base, sm, get) for u in g] if s2 == 200 else []
     source = "sitemap" if urls else "home page"
     if not urls:
@@ -1024,7 +1169,7 @@ def site_urls(conn, cfg, get=None, days=7, today=None):
     get, base = get or _get, f"https://{cfg.brand.domain}"
     root = f"https://{cfg.brand.domain.partition('/')[0]}"            # robots.txt is the host's, whatever part of the site is yours
     status, robots = get(root + "/robots.txt")
-    s2, sm, _ = find_sitemap(base, root, robots if status == 200 and not robots.lstrip().startswith("<") else "", get)
+    s2, sm, _ = find_sitemap(base, root, _robots_file(status, robots), get)
     urls = [u for g in sitemap_urls(base, sm, get) for u in g] if s2 == 200 else []
     config.set_meta(conn, "sitemap", {"checked": today.isoformat(), "urls": urls})
     conn.commit()

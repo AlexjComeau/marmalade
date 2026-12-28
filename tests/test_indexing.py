@@ -98,7 +98,7 @@ class Indexing(unittest.TestCase):
         self.assertEqual(says('<meta name="robots" content="index, follow">'), "")
         self.assertEqual(says('<meta name="otherbot" content="noindex">'), "")
         self.assertEqual(says("""<script>document.write('<meta name="robots" content="noindex">')</script>"""), "")    # inside a script
-        self.assertEqual(research._noindex(page(body='<meta name="robots" content="noindex">'), {}), "")                  # outside the <head>
+        self.assertEqual(research._noindex(page(body='<meta name="robots" content="noindex">'), {}), "meta")              # Google obeys one in the <body> too
         self.assertEqual(says("", {"x-robots-tag": "googlebot: noindex"}), "header")
         self.assertEqual(says("", {"X-Robots-Tag": "noarchive"}), "")
 

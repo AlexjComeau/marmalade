@@ -43,8 +43,8 @@ PARTS = ("AI cannot read these, or will not use them", "AI may not quote these",
 UNREAD_TITLE = "Could not be read this time (not counted as problems)"
 UNCHANGED = "The score above comes from the site checks and does not change with this list."
 COLUMNS = ["address", "status", "words", "words_of_its_own", "title", *(k[0] for k in KINDS.values()), "not_judged"]
-# an address in a sitemap, plain or in CDATA, read whole so that one holding a space is not lost
-_LOC = re.compile(r"<loc>\s*(?:<!\[CDATA\[([^\]<]*(?:\](?!\]>)[^\]<]*)*)\]\]>|([^<]*))\s*</loc>")
+# an address in a sitemap (its CDATA taken off first), read whole so that one holding a space is not lost
+_LOC = re.compile(r"<loc>([^<]*)</loc>")
 _ROOT = re.compile(r"(?i)<(?:[\w-]+:)?(urlset|sitemapindex)\b")
 _END = re.compile(r"(?i)</(?:[\w-]+:)?(?:urlset|sitemapindex)\s*>")
 
@@ -84,7 +84,7 @@ def _listed(base, root, section, robots, read, inside):
     """The pages the sitemaps list -> (addresses, notes, whether part of the list is missing). The sitemaps robots.txt
     names come first, then the names the audit itself tries (research.SITEMAPS), under the site's folder and at the host's
     root. Every sitemap that is named or found and cannot be read is said."""
-    named = [urllib.parse.urljoin(root + "/", s) for s in re.findall(r"(?im)^sitemap:\s*(\S+)", robots)]
+    named = [urllib.parse.urljoin(root + "/", s) for s in research._named_sitemaps(robots)]
     guesses = [[f"{where}/{name}"] for name in research.SITEMAPS for where in dict.fromkeys((base, root) if section else (base,))]
     failed, short = {}, {}                              # {address: None}: not read, and read only in part
     urls, over, full, elsewhere, odd = [], 0, False, set(), 0
@@ -102,8 +102,9 @@ def _listed(base, root, section, robots, read, inside):
                 if not (maybe and status in (404, 410)):
                     failed[address] = None
                 continue
+            body = research._plain_xml(body)
             top = _ROOT.search(body[:5000])
-            locs = [u for u in (html.unescape((a or b).strip()) for a, b in _LOC.findall(body)) if u]
+            locs = [u for u in (html.unescape(a.strip()) for a in _LOC.findall(body)) if u]
             if not locs and (not top or "<loc" in body or ":loc>" in body):
                 if not (maybe and body.lstrip()[:100].lower().startswith(("<!doctype html", "<html"))):   # an app answers every address
                     failed[address] = None
@@ -222,7 +223,7 @@ def _judge(url, rules, fetch, inside, links):
     row["words"] = research._words(blocks)
     cut = headers.get(":cut")
     if cut == "time" or cut and row["words"] < FEW_WORDS:     # part of a page: its text is not judged
-        row["not_judged"] = UNREAD + "it did not arrive in full in time" if cut == "time" else "too large to read to the end"
+        row["not_judged"] = UNREAD + "it did not arrive in full in time" if cut == "time" else "it arrived damaged" if cut == "damaged" else "too large to read to the end"
         row["words"] = None
         return row, None
     if row["words"] < FEW_WORDS:
@@ -263,6 +264,15 @@ def _no_answer_stretches(rows):
         run = []
 
 
+def _readers(get):
+    """How `sweep` reads -> (a page, robots.txt or a sitemap, robots.txt asked as an answer bot). A stand-in `get` serves
+    the first two, and there is no bot to ask as."""
+    if get:
+        return lambda u: (*get(u), {})[:3], lambda u: tuple(get(u)[:2]), None
+    return (lambda u: research._get_page(u, limit=PAGE_LIMIT), lambda u: research._get(u, limit=SITEMAP_LIMIT),
+            lambda u, ua: research._get(u, ua=ua, limit=SITEMAP_LIMIT))
+
+
 def sweep(site, limit=DEFAULT_PAGES, get=None, say=None, wait=time.sleep):
     """Read up to `limit` pages of `site` ("host" or "host/folder") -> what was found. `get(url)` is a stand-in for the
     real fetch and gives (status, text) or (status, text, headers); `say(read, total)` hears how far it has got;
@@ -271,8 +281,7 @@ def sweep(site, limit=DEFAULT_PAGES, get=None, say=None, wait=time.sleep):
     section = section.strip("/")
     root = f"https://{host}"
     base = root + (f"/{section}" if section else "")
-    fetch = (lambda u: (*get(u), {})[:3]) if get else (lambda u: research._get_page(u, limit=PAGE_LIMIT))
-    ask_for = (lambda u: tuple(get(u)[:2])) if get else (lambda u: research._get(u, limit=SITEMAP_LIMIT))
+    fetch, ask_for, as_bot = _readers(get)
 
     def read(url):                                          # robots.txt and the sitemaps: one more try after "too many requests"
         got = ask_for(url)
@@ -290,10 +299,11 @@ def sweep(site, limit=DEFAULT_PAGES, get=None, say=None, wait=time.sleep):
 
     notes, rules = [], None
     status, robots = read(root + "/robots.txt")
-    robots = robots if status == 200 and not robots.lstrip().startswith("<") else ""
+    status, robots, settled = research._robots_answer(root, status, robots, as_bot)
+    robots = research._robots_file(status, robots)
     if robots:
         rules = robotstxt.parse(robots)
-    elif status not in (200, 404, 410):
+    elif status not in (200, 404, 410) and not (settled and settled[0]):
         notes.append(f"robots.txt answered {status or 'nothing'}, so its rules were not checked.")
     urls, said, partial = _listed(base, root, section, robots, read, inside)
     notes += said

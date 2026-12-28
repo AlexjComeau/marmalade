@@ -46,7 +46,7 @@ SEPARATORS = r"\s+[|\-\u2013\u2014:\u00b7]\s+"
 def _ld_items(page):
     """Every object in the page's JSON-LD blocks, @graph lists opened. A block that does not parse is skipped."""
     out = []
-    for raw in re.findall(r'(?is)<script[^>]*type\s*=\s*["\']application/ld\+json["\'][^>]*>(.*?)</script>', page or ""):
+    for raw in re.findall(r'(?is)<script[^>]*type\s*=\s*["\']application/ld\+json["\'][^>]*>(.*?)</script>', research._uncomment(page or "")):
         try:
             data = json.loads(html.unescape(raw.strip()) if "&quot;" in raw else raw.strip())
         except (ValueError, RecursionError):
@@ -128,6 +128,7 @@ def profiles_on(page, base, names=()):
     the page's header, footer or navigation, where a business keeps its own, or when its address carries one of
     `names`: a link in the body text is more often to someone else's page."""
     keys = [k for k in map(key, names) if len(k) >= 3]
+    page = research._uncomment(page or "")
     chrome = " ".join(m.group(0) for m in re.finditer(r"(?is)<(header|footer|nav)\b.*?</\1>", page or ""))
     out, seen = [], set()
     for href in re.findall(r'(?i)<a\s[^>]*?href\s*=\s*["\']([^"\'#]+)', page or ""):

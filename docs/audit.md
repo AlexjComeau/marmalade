@@ -89,8 +89,20 @@ The way the large crawlers read it, after [RFC 9309](https://www.rfc-editor.org/
 - An empty `Disallow:` closes nothing. Lines such as `Sitemap:` and `Crawl-delay:` are skipped. The first 500 KiB
   are read.
 
-The same reading serves `marmalade robots`, `marmalade fix` and `audit --all`. A robots.txt that answers with an error
-such as 403 or 500 is still reported as not checked.
+The same reading serves `marmalade robots`, `marmalade fix` and `audit --all`. When robots.txt answers the check with
+anything but the file, 404 or 410, it is asked for once more under the name of an answer bot (OAI-SearchBot), since a
+refusal may be for the check's own name. If that gets the file, its rules are read. A 4xx other than 429 is no rules
+to a crawler, so the check passes and says so. No answer, 429 or a server error is reported as not checked. A reply
+that opens like a web page is still read for rules.
+
+## How the other checks read a page and a sitemap
+
+- A tag inside an HTML comment, conditional comments included, is not on the page. A comment that never closes takes
+  the rest of the page, as in a browser.
+- A robots meta tag counts in the `<head>` and in the `<body>`. A canonical link is read from the `<head>`.
+- An `X-Robots-Tag` line that names a training bot alone is your choice and fails nothing.
+- When robots.txt names several sitemaps, the first five are asked in order until one has entries, and the sitemap
+  line says which was used. Addresses and dates written in CDATA are read.
 
 ## How the score is computed
 

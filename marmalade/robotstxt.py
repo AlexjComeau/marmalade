@@ -26,7 +26,7 @@ class Rule(NamedTuple):
     allow: bool
     path: str               # as the file writes it
     line: int               # from 1
-    group: str              # the name whose group it is in
+    group: str              # the name whose group it is in, filled in when a bot asks
     size: int               # of the path in its compared form: the longer rule is the more specific one
     parts: tuple            # the path cut at its "*"s
     anchored: bool          # ended with "$"
@@ -71,16 +71,22 @@ def _encoded(m: re.Match) -> str:
     return "".join(f"%{b:02X}" for b in m[0].encode("utf-8", "replace"))
 
 
-def _rule(allow: bool, value: str, line: int, group: str) -> Rule:
+def _rule(allow: bool, value: str, line: int, group: str = "") -> Rule:
     path = _ODD.sub(_encoded, value)
     anchored = path.endswith("$")
     body = (path[:-1] if anchored else path).replace("$", "%24")        # a "$" anywhere else is the character itself
     return Rule(allow, value, line, group, len(path), tuple(re.sub(r"\*+", "*", body).split("*")), anchored)
 
 
-def _ordered(rules) -> tuple:
-    """Longest first, Allow before Disallow at one length: the first that matches is the one that decides."""
-    return tuple(sorted(rules, key=lambda r: (-r.size, not r.allow, r.line)))
+def _weight(rule: Rule) -> tuple:
+    """Longest first, Allow before Disallow at one length, the earlier line first: the smallest decides."""
+    return -rule.size, not rule.allow, rule.line
+
+
+def _deciding(groups, path: str) -> Rule | None:
+    """The rule that decides for `path` among the groups that name one bot, each a list of rules in `_weight` order."""
+    firsts = (next((r for r in rules if r.matches(path)), None) for rules in groups)
+    return min((r for r in firsts if r), key=_weight, default=None)
 
 
 def target(url: str) -> str:
@@ -109,8 +115,11 @@ class Robots:
     """One robots.txt. `allowed(agent, url)` answers for a bot, `rule(agent, url)` says which line decided."""
 
     def __init__(self, text: str):
-        groups: dict[str, list] = {}
-        names: list[str] = []
+        # Each rule is read once, into the list of its group, and every name of the group shares that list: a file is
+        # read in time and memory that grow with its size, never with names times rules.
+        groups: dict[str, list] = {}                        # name -> the rule lists of the groups that name it
+        named: set[str] = set()
+        rules: list[Rule] = []
         naming = False                                      # still reading a group's User-agent lines
         for number, line in enumerate(re.split(r"\r\n|\r|\n", _read(text)), 1):
             field, colon, value = line.partition("#")[0].partition(":")
@@ -119,15 +128,19 @@ class Robots:
                 continue
             if field == "user-agent":
                 if not naming:
-                    names, naming = [], True
-                names.append(token(value))
-                groups.setdefault(names[-1], [])
+                    named, rules, naming = set(), [], True
+                name = token(value)
+                if name not in named:
+                    named.add(name)
+                    groups.setdefault(name, []).append(rules)
             elif field in ("allow", "disallow"):            # any other line neither belongs to a group nor ends one
                 naming = False
-                if value:
-                    for name in dict.fromkeys(names):
-                        groups[name].append(_rule(field == "allow", value, number, name))
-        self.groups = {name: _ordered(rules) for name, rules in groups.items()}
+                if value and named:
+                    rules.append(_rule(field == "allow", value, number))
+        for lists in groups.values():
+            for found in lists:
+                found.sort(key=_weight)                     # sorting a list already sorted for another name costs one pass
+        self.groups = groups
         self._seen: dict[tuple, Rule | None] = {}
 
     def rule(self, agent: str, url: str) -> Rule | None:
@@ -138,7 +151,8 @@ class Robots:
         if path == "/robots.txt":
             return None
         if (name, path) not in self._seen:
-            self._seen[name, path] = next((r for r in self.groups.get(name, ()) if r.matches(path)), None)
+            found = _deciding(self.groups.get(name, ()), path)
+            self._seen[name, path] = found and found._replace(group=name)
         return self._seen[name, path]
 
     def allowed(self, agent: str, url: str) -> bool:
@@ -152,11 +166,11 @@ def parse(text: str) -> Robots:
 
 def allows(rules: list, url: str) -> bool:
     """Whether the Allow and Disallow lines among `rules`, [(field, value)] taken as one group, let `url` be fetched."""
-    found = _ordered(_rule(f == "allow", v, 0, "") for f, v in rules if f in ("allow", "disallow") and v)
-    path = target(url)
-    return next((r.allow for r in found if r.matches(path)), True)
+    found = sorted((_rule(f == "allow", v, 0) for f, v in rules if f in ("allow", "disallow") and v), key=_weight)
+    rule = _deciding([found], target(url))
+    return rule is None or rule.allow
 
 
 def covers(value: str, url: str) -> bool:
     """Whether a rule with this path matches this address."""
-    return bool(value) and _rule(False, value, 0, "").matches(target(url))
+    return bool(value) and _rule(False, value, 0).matches(target(url))
