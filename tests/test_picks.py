@@ -367,6 +367,7 @@ class Reviewed(unittest.TestCase):
         hits = picks.scan("npx first-pkg is popular. " + "x " * 200 + "You can also use npx second-pkg today.")
         for hit in hits.values():
             self.assertIn(f"npx {hit['name']}", hit["line"])
+        self.assertNotIn("first-pkg", hits["second-pkg"]["line"])
         hit = picks.scan(F("pip install " + " ".join(f"made-up-{i}" for i in range(30))))["made-up-29"]
         self.assertIn("made-up-29", hit["line"])
         self.assertLessEqual(len(hit["line"]), 160)
@@ -423,6 +424,18 @@ class OtherShapes(unittest.TestCase):
                            ('import React from "quill";', "quill")):
             with self.subTest(text):
                 self.assertEqual(seen(text), [name])
+
+    def test_where_a_command_and_an_import_stop(self):
+        for text, names in ((F("uvx quill && tool --from ghost"), ["quill"]), (F("pip install quill (recommended)"), ["quill"]),
+                            (F("pip install quill   official client"), ["quill"]), (F("npm install ghost@https://x.example/ghost.tgz"), []),
+                            ("Then pip install quill-a ghost-b", ["quill-a"]), ("cd app && npm install quill", ["quill"]),
+                            ("npm install quill && npm run dev", ["quill"]),
+                            ("from ghost import the dashboard list", []), ("Error: npm install failed", []), ("Tip: brew install hangs", []), ("npm install warning: old peer", []),
+                            ("- npm install quill \u2014 then start it", ["quill"]), (F("import ai.ghost._"), []), (F("import aifc, annotationlib"), []),
+                            (F("import x from '@components/button'"), []), (F("import ai.ghost.model;"), []), (F("import ai.ghost.Client"), []),
+                            (F("pip install psycopg2-binary", "import psycopg2"), ["psycopg2-binary"])):
+            with self.subTest(text):
+                self.assertEqual(seen(text), names)
 
     def test_one_command_is_read_once(self):
         self.assertEqual(picks.scan(F("uv pip install quill"))["quill"]["install"], 1)

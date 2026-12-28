@@ -79,10 +79,10 @@ _NAME = re.compile(r"(?:github:)?@?[A-Za-z0-9_][\w.+\-]*(?:/[\w.+\-]+)*", re.ASC
 _FILES = (".txt", ".whl", ".gz", ".tgz", ".zip", ".json", ".toml", ".yaml", ".yml", ".lock", ".py", ".md", ".sh")
 _PLACEHOLDERS = {"package", "package-name", "package_name", "packagename", "pkg", "name", "my-package", "my-app", "my-project", "xxx"}
 # Words that follow "npx" or "pip install" in a sentence about the command and are no package.
-_WORDS = set("a adds also an and are as at be but by can command commands directly docs errors fails first for from gets gives globally guide here if in "
-             "includes inside installs instead instructions into is it its locally may needs no not now of on one only or package packages requires script "
-             "setup so steps support supports that the then these this those to too use using via was when where which will with without works wrapper "
-             "you your".split())
+_WORDS = set("a adds again also an and are as at be breaks but by can command commands completes directly docs error errors fail failed failing fails "
+             "finishes first for from gets gives globally guide hangs here if in includes inside installs instead instructions into is it its locally may "
+             "needs no not now of on one only or package packages requires runs script setup so steps succeeded succeeds support supports that the then "
+             "these this those to too use using via was when where which will with without working works wrapper you your".split())
 _ENGLISH = ("-based", "-friendly", "-free", "-install", "-level", "-like", "-liner", "-config", "-command", "-only", "-ready", "-side", "-style",
             "-term", "-time", "-wide")
 # Setting up the installer itself is how a set of steps begins, not a choice of package.
@@ -221,7 +221,7 @@ def _installed(command, code, at):
     values, sources = set(_takes(command)), _SOURCES.get(command, ())
     reading = True
     for word, start, end in words:
-        if word in ("&&", "||", "|", ";", "&", "-") or word.startswith(("#", ">", "<!", "(", "2>", "`")):
+        if word in ("&&", "||", "|", ";", "&", "-", "\u2013", "\u2014") or word.startswith(("#", ">", "<!", "(", "2>", "`")):
             break
         if last is not None and names and (start - last >= 2 or "\t" in code[last:start]):      # a gap starts a note beside the command
             break
@@ -260,9 +260,7 @@ def _installed(command, code, at):
 def _quoted(path, bare_double):
     """A quoted import -> (registry, the names it could be asked for by, the package first): "pkg/sub" is pkg,
     "@scope/pkg/sub" is @scope/pkg, a Go path keeps its host, owner and repository. None for a path into your own code,
-    what ships with the language, or an address. bare_double is True for `import "x"`, which is also how Go writes it."""
-    if path.startswith((".", "/", "~", "#", "@/", "node:", "bun:")) or "://" in path or " " in path:
-        return None
+    what ships with the language, an address, or a "node:" or "bun:" built-in: none is a registry name. bare_double is True for `import "x"`, which is also how Go writes it."""
     parts = path.split("/")
     hosted = "." in parts[0] and len(parts) > 1
     size = 2 if path.startswith("@") else 3 if hosted else 1
@@ -298,7 +296,7 @@ def _imported(code, is_code):
                 pieces = module.split()[0].split(".")
                 reg = "other" if registry == "pypi" and pieces[0] in _BUILTIN["other"] else registry
                 # "import a.b.Class" and "import a.b;" are how Java and Kotlin write it, and their roots name no package.
-                java = pattern is _PY_IMPORT and len(pieces) > 1 and (pieces[-1][:1].isupper() or code[at - 1:at] == ";")
+                java = pattern is _PY_IMPORT and len(pieces) > 1 and (pieces[-1][:1].isupper() or pieces[-1] == "_" or code[at - 1:at] == ";")
                 names = [".".join(pieces[:i]) for i in range(1, len(pieces) + 1)]
                 hits.append((reg, names, java, is_code or pattern is _FROM, start + match.end()))
     return hits
@@ -534,6 +532,7 @@ def text(d, rows=20, questions=10):
                 out += _wrap(", ".join(f"{p['package']} {p['answers']}" for p in q["picked"][:6]), "      ")
             if len(group["missed"]) > questions:
                 out.append(f"    and {_counted(len(group['missed']) - questions, 'more question')} in --json.")
+    out += ["", "Read: install commands and import lines. Not requirements files or package.json."]
     if not d["listed"]:
         out += ["", "To mark which packages are yours and your competitors', add them to marmalade.toml:",
                 '  under [brand]:               packages = ["your-package"]',
