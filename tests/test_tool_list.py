@@ -70,7 +70,8 @@ class ToolList(unittest.TestCase):
                 first = said.split(". ")[0]
                 self.assertLess(len(first), 200, t["name"])
                 self.assertNotRegex(first, r"^(Use|Check|Track|Read|Store|Re-read|Set|Hold)\b", t["name"])      # it says what comes back, not what to do
-                self.assertNotRegex(said, r"(?i)\u2014|seamless|powerful|robust|leverage|unlock|effortless|\bsimply\b|\bjust\b|disclosure|disclaimer", t["name"])
+                self.assertNotRegex(said, r"(?i)\u2014|seamless|powerful|robust|leverage|unlock|effortless|\bsimply\b|\bjust\b|disclosure|disclaimer",
+                    t["name"])
 
     def test_the_list_is_small(self):
         for name, most in (("tools", 26_000), ("tools_agency", 32_000)):        # an agency's adds a client argument to every tool
@@ -94,7 +95,8 @@ class Instructions(unittest.TestCase):
             tools = {t["name"] for t in listed(root)}
             self.assertLess(len(text), 1500, name)      # well under the 4,096 a client keeps
             head = text[:500]
-            for said in ("Marmalade tracks whether AI answers name a brand", "can read its site", "No tool here spends money or uses answers from anyone's plan"):
+            for said in ("Marmalade tracks whether AI answers name a brand", "can read its site",
+                         "No tool here spends money or uses answers from anyone's plan"):
                 self.assertIn(said, head, name)
             self.assertIn("commands for the person to run", text[:700])
             if name == "tools_no_project":

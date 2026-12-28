@@ -5,7 +5,8 @@
     python3 scripts/verify.py --no-lint       # skip ruff and pyright (they need uvx)
 
 The tests run `python3 -m unittest discover -s tests`. The drift group checks that the generated files
-match their source, that server.json carries the package's version and that the desktop bundle's sources are in step. The lint group runs ruff and pyright through `uvx`, at the versions pinned below, so
+match their source, that server.json carries the package's version and that the desktop bundle's sources are in step.
+The lint group runs ruff and pyright through `uvx`, at the versions pinned below, so
 nothing is installed into your Python. The wheel group builds the package, installs it into a throwaway
 environment outside the repository and runs the command line and the MCP server from there. CI calls the same
 groups, so a green run here is a green run there. The exit code is 1 when any step failed. Standard library only.

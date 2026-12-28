@@ -355,7 +355,8 @@ class BigAgency(Walk, unittest.TestCase):
         source = next((self.root / "clients").iterdir())
         for i in range(8):
             shutil.copytree(source, self.root / "clients" / f"copy{i}-example")
-            toml += f'\n[[client]]\nfolder = "clients/copy{i}-example"\nname = "Copy {i} {"long name " * 20}"\nowner = "sam"\nstatus = "active"\nretainer = 100\n'
+            toml += (f'\n[[client]]\nfolder = "clients/copy{i}-example"\nname = "Copy {i} {"long name " * 20}"\n'
+                     f'owner = "sam"\nstatus = "active"\nretainer = 100\n')
         (self.root / "agency.toml").write_text(toml, encoding="utf-8")
 
     def test_hq_and_the_client_list_page_to_the_end(self):
@@ -631,7 +632,8 @@ class Verdicts(unittest.TestCase):
         self.assertEqual((first["total"], first["counts"]), (21, {"worked": 21}))
         later = subprocess.run([os.sys.executable, "-m", "marmalade", "-C", str(self.root), "mcp"], capture_output=True, text=True, cwd=self.root,
                                env={**os.environ, "PYTHONPATH": str(Path(mcp.__file__).parents[1])},          # a new process, as after a restart
-                               input=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "verify_actions", "arguments": {"offset": 5, "limit": 100}}}) + "\n")
+                               input=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                                 "params": {"name": "verify_actions", "arguments": {"offset": 5, "limit": 100}}}) + "\n")
         out = body(json.loads(later.stdout)["result"])
         self.assertEqual((out["total"], out["shown"]), (21, 16))
         self.assertEqual([r["id"] for r in first["results"] + out["results"]], sorted([f"wr_{i:08x}" for i in range(20)] + ["wr_byhand"]))
@@ -940,7 +942,8 @@ class Demo(unittest.TestCase):
 
     def test_every_tool_that_writes_says_what_it_writes(self):
         writes = {"get_report": "writes marmalade-report.html", "set_action_status": "saves in the project", "run_analysis": "rewrites the plan",
-                  "explain_question": "saves the word counts", "get_brief": "saves briefs/ID.md and briefs/ID.json", "verify_actions": "saves worked or no_change",
+                  "explain_question": "saves the word counts", "get_brief": "saves briefs/ID.md and briefs/ID.json",
+                  "verify_actions": "saves worked or no_change",
                   "add_question": "writes the question to marmalade.toml", "add_competitor": "writes marmalade.toml",
                   "import_pasted_answers": "saves them", "run_site_check": "saves what it read", "get_hq": "writes hq.html and hq.json",
                   "start_project": "writes marmalade.toml, facts.md"}

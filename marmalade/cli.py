@@ -1006,7 +1006,8 @@ COMMANDS = [
             F("--list", action="store_true", help="name every agent, and the file it gets or what is printed for it"),
             F("--uvx", action="store_true", help="have the entry run `uvx marmalade-ai` instead of the installed marmalade, for a machine with uv"),
             JSON]),
-        ("doctor", "the setup check: it reads the config and the key, prices a full scan and a first look, and points out what is thin or would give a coding agent the wrong Marmalade", [JSON]),
+        ("doctor", "the setup check: it reads the config and the key, prices a full scan and a first look, "
+                   "and points out what is thin or would give a coding agent the wrong Marmalade", [JSON]),
         ("completion", "print the tab completion script for your shell: every command, flag and choice, written from the same table the commands are built from. "
                        "For bash, `eval \"$(marmalade completion bash)\"`; docs/completion.md has the line for each shell. Free", [
             F("shell", choices=["bash", "zsh", "fish"], metavar="SHELL", help="bash, zsh or fish")]),
@@ -3266,7 +3267,8 @@ _COMMANDS = {
     "schema": _cmd_schema,
 }
 # These commands run before the project loads. `audit` joins them when `_audit_without_project` says so.
-_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "fix", "twins", "robots", "indexnow", "agency", "schema", "gate", "watch", "completion", "docs"}
+_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "fix", "twins", "robots", "indexnow", "agency", "schema",
+                "gate", "watch", "completion", "docs"}
 
 
 
@@ -3303,7 +3305,8 @@ def _main(argv, db):
         return 0
 
     ctx = types.SimpleNamespace(args=args, root=root, db=db, cfg=None, conn=None)
-    if args.cmd in _NO_PROJECT or (args.cmd == "audit" and _audit_without_project(args, root)) or (args.cmd == "connect" and (args.list or mcp.agency_root(root))):
+    if (args.cmd in _NO_PROJECT or (args.cmd == "audit" and _audit_without_project(args, root))
+            or (args.cmd == "connect" and (args.list or mcp.agency_root(root)))):
         return _COMMANDS[args.cmd](ctx)
     cfg, conn = config.load(root), db(root)
     ctx.cfg, ctx.conn = cfg, conn
