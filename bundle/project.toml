@@ -1,0 +1,7 @@
+# Becomes the bundle's pyproject.toml, which the desktop app's uv reads; scripts/mcpb.py fills the two @...@ values.
+# Not named pyproject.toml here: ruff would read it as a configuration file of its own.
+[project]
+name = "marmalade-desktop"
+version = "@VERSION@"
+requires-python = "@PYTHON@"
+dependencies = []

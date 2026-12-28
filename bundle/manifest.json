@@ -1,0 +1,26 @@
+{
+  "manifest_version": "0.4",
+  "name": "marmalade",
+  "display_name": "Marmalade",
+  "description": "Check whether AI answers name your brand and whether AI bots can read your site.",
+  "long_description": "Marmalade runs on your computer and keeps its files in one folder that you pick.\n\nAsk Claude to check whether AI bots can read a site, to set it beside other sites, to make a project, to add competitors and questions, to score answers you paste from an AI app, and to read you the report and the plan. These are free and need no key.\n\nPaid scans, and anything else that needs a key, are run from a terminal with `marmalade start`. A key is never typed into a chat.",
+  "server": {
+    "type": "uv",
+    "entry_point": "src/server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "src/server.py", "${user_config.project_folder}"]
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"]
+  },
+  "user_config": {
+    "project_folder": {
+      "type": "directory",
+      "title": "Project folder",
+      "description": "The folder where Marmalade keeps this site's project. Pick an empty folder, or one that already holds a marmalade.toml.",
+      "required": true
+    }
+  }
+}
