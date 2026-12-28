@@ -17,8 +17,8 @@
   that you fail, with the command that drafts your fix when there is one, and what you pass that they fail. In a
   project, `--vs` with no sites takes your competitors' sites and reads each with its `path`. It names each site as it
   finishes and gives up on a slow one after three minutes. [docs/audit.md](docs/audit.md#your-score-beside-others)
-- Under the score, the audit says what share of startup sites scored lower. Of {SITES_LISTED} sites named in Y
-  Combinator's public company directory, {SITES_SCORED} could be scored, and the middle score was {MIDDLE_SCORE}. The
+- Under the score, the audit says what share of startup sites scored lower. Of 4,375 sites named in Y
+  Combinator's public company directory, 4,143 could be scored, and the middle score was 88. The
   counts ship inside the package with no site named in them, your score is compared on your machine and nothing is
   sent. [docs/benchmark.md](docs/benchmark.md)
 - `marmalade audit SITE --html` writes the audit as one page to hand to a colleague or a client: the score, what holds it
