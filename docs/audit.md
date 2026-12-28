@@ -284,13 +284,18 @@ marmalade audit yoursite.com --vs rival.com --html
 ```
 
 `--html` writes the audit as one file that opens in any browser: `marmalade-audit.html` in the current folder, or the
-name you give, which has to end in `.html`. Put the site before `--html`. `--open` opens it in your browser. The
-terminal output is unchanged apart from a last line naming the file, and `--json` gains `"html"` with the path.
+name you give, which has to end in `.html`. Put the site before `--html`. `--open` opens it in your browser, and
+says so when there is no screen to open it on. The terminal output gains a last line naming the file, and `--json` gains
+`"html"` with the path.
 
 The page has the date, the score, the sentence about what holds it down, the comparison with startup sites, every check
 with its detail, and the command that drafts each fix. With `--all` it lists every page of every problem, the ones
 past the tenth folded. With `--vs` it adds the table and the two lists under it. In a project it also names the pages
-AI answers cite that are gone or hidden. Its sentences are the ones the terminal prints.
+AI answers cite that are gone or hidden.
+
+The checks, the line about what holds the score down, the page list and the rival table are worded as the terminal words
+them. The page adds its own heading, the date and a closing note on what the score is. With `--vs` it also carries the
+full list of checks for your own site, which the comparison in the terminal does not print.
 
 The file holds its own styles, follows the reader's light or dark setting and prints. It runs no script and fetches
 nothing, and only web addresses become links. It is written in English.

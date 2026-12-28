@@ -16,8 +16,8 @@ MARKER = "<!-- marmalade audit page -->"        # how a page this command wrote 
 FILE = "marmalade-audit.html"
 POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
 SHOWN = 10                                      # pages listed per problem before the rest fold away
-# characters that move the cursor or reorder the line they sit in
-_HIDDEN = re.compile(r"[\u202a-\u202e\u2066-\u2069]")
+# characters that reorder the line they sit in, or break it
+_HIDDEN = re.compile(r"[\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]")
 
 # colours are the report's own, so what tests/test_a11y.py holds them to holds here too
 EXTRA = """
@@ -32,7 +32,8 @@ code{font-size:13px;background:var(--chip);border-radius:6px;padding:1px 5px;ove
 .vs th,.vs td{text-align:center;padding:7px 8px}.vs thead th:first-child{text-align:left}.vs thead th{white-space:normal;overflow-wrap:anywhere;min-width:112px;vertical-align:bottom}
 .vs th[scope=row]{text-align:left;white-space:normal;color:var(--ink);font-weight:400;font-size:13.5px;min-width:130px;position:sticky;left:0;background:var(--page)}
 .vs th[scope=colgroup]{text-align:left;color:var(--ink);font-weight:650;padding-top:16px}
-footer p{margin:0 0 6px}footer a{color:var(--ink2)}
+footer p{margin:0 0 6px}footer a{color:var(--ink2)}footer code{color:var(--ink2)}
+.scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media print{.score{font-size:48px}.vs th[scope=row]{position:static;background:none}details>summary{display:none}details::details-content{content-visibility:visible;display:block}}
 """
 
@@ -135,6 +136,16 @@ def _every_page(result, site):
     return "".join(out)
 
 
+def _basis(score):
+    """What the number at the top is, true whether or not a fault held it down, and what it does not say."""
+    held = (f'Here "{ready.LABELS[score["capped_by"]]}" did: without that limit the score would be higher.' if score["capped_by"]
+            else "No such fault lowered the score here.")
+    return ("Each check has a weight. The score, out of 100, comes from the weight of the checks that passed, out of the weight of those "
+            "that could be judged. A few faults hold it down whatever else passes, such as robots.txt turning the answer bots away or a "
+            f"home page with almost no text before JavaScript runs. {held} It is about whether AI bots can read the site. It says nothing "
+            "about whether AI recommends anyone.")
+
+
 def page(site, res, command, *, today=None, extra="", swept=None, made=None, notes=(), kit=False):
     """The whole file, or "" when the site could not be judged: there is then nothing to hand on. `command` is how it was
     made, `extra` a project's lines about the pages AI answers cite, `swept` what `--all` found, `made` and `notes` what
@@ -158,8 +169,7 @@ def page(site, res, command, *, today=None, extra="", swept=None, made=None, not
         body.append(_table(made) + "".join(f'<p class="note">{e(n)}</p>' for n in notes))
     if swept:
         body.append(_every_page(swept, site))
-    body.append("<footer><p>The score is the share of what could be checked, by weight, that lets AI bots read the site. "
-                "It does not say whether AI answers name or recommend anyone.</p>"
+    body.append(f"<footer><p>{e(_basis(s))}</p>"
                 f"<p>Made with <code>{e(command)}</code>, Marmalade {e(__version__)}, open source: "
                 f'<a href="{report.REPO}" rel="noopener noreferrer">{report.REPO.removeprefix("https://")}</a></p></footer>')
     return (f'<!DOCTYPE html>\n{MARKER}\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
@@ -175,20 +185,23 @@ def blocked(path):
     if at.suffix.lower() not in (".html", ".htm"):
         return (f"`--html` takes a file name that ends in .html, and got \"{path}\". "
                 "To name the site, put it before `--html`: `marmalade audit yoursite.com --html`.")
-    if at.is_symlink():
-        return f"{path} is a link to another file. Name the file itself."
-    if at.is_dir() or not at.parent.is_dir():
-        return f"Cannot write {path}: there is no folder to put it in, or it is a folder itself."
-    if not os.path.lexists(at):
-        return ""
-    try:
+    start = f"<!DOCTYPE html>\n{MARKER}".encode()
+    try:                                        # a name the system will not take raises on the first look, not only on writing
+        if at.is_symlink():
+            return f"{path} is a link to another file. Name the file itself."
+        if at.is_dir() or not at.parent.is_dir():
+            return f"Cannot write {path}: there is no folder to put it in, or it is a folder itself."
+        try:
+            os.lstat(at)
+        except FileNotFoundError:
+            return ""
         if not at.is_file():
             return f"Cannot write {path}: it is not an ordinary file."
         with open(at, "rb") as f:
             head = f.read(200)
     except OSError as err:
-        return f"Could not read {path}: {err.strerror or err}."
-    if head and MARKER.encode() not in head:
+        return f"Cannot write {path}: {err.strerror or err}."
+    if head and not head.replace(b"\r\n", b"\n").startswith(start):
         return f"`--html` would replace {path}, which this command did not write. Name another file."
     return ""
 

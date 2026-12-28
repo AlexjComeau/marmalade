@@ -1622,8 +1622,8 @@ def _page(args, site, res, swept=None, extra="", made=None, notes=()):
 
 def _after_page(args, paged, *unwritten):
     """After the audit is printed: open the page if asked, then stop with what could not be written."""
-    if args.open and paged.get("html"):
-        _open_report(Path(paged["html"]))
+    if args.open and paged.get("html") and not _open_report(Path(paged["html"])):
+        print(f"No screen here to open it on: open {paged['html']} in a browser.", file=sys.stderr)
     if any(unwritten):
         raise SystemExit("\n".join(filter(None, unwritten)))
     return 0

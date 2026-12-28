@@ -17,7 +17,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from unittest import mock
 
-from marmalade import __version__, auditpage, benchmark, cli, compare, config, ready, research, services, sweep
+from marmalade import __version__, auditpage, benchmark, cli, compare, config, ready, report, research, services, sweep
 
 SITE = "quillbase.example"
 ROOT = f"https://{SITE}"
@@ -85,6 +85,188 @@ def said(text):
     return " ".join(text.replace("`", "").split())
 
 
+MARK = '<zz"\'&>'                 # raw anywhere in a page means one escape is missing
+
+
+def swept_as(pages=(), notes=(), **counts):
+    """A `--all` result with these rows, without reading anything."""
+    rows = [{"url": f"{ROOT}/{i}", "status": 200, "title": "", "words": 100, "own": 100, "findings": {}, "not_judged": "", **row} for i, row in enumerate(pages)]
+    bad = sum(bool(r["findings"]) for r in rows)
+    return {"source": "sitemap", "listed": len(rows), "read": len(rows), "fine": len(rows) - bad, "with_a_problem": bad, "unread": 0, "not_judged": 0,
+            "limit": 500, "cut": False, "stopped": False, "partial": False, "notes": list(notes), "pages": rows, **counts}
+
+
+def res_with(*failed, **details):
+    """Every check passing except those named."""
+    return {k: (k not in failed, details.get(k, "x")) for k in ready.CHECKS}
+
+
+class Escaping(unittest.TestCase):
+    """One case for each place the page writes text from outside: taking that one escape out puts the mark in raw."""
+
+    def made(self, site=SITE, res=None, command="marmalade audit", **kw):
+        return auditpage.page(site, res or res_with("robots"), command, today=DAY, **kw)
+
+    def beside(self, mine=SITE, other="rival.example", why=None):
+        results = {mine: res_with("robots"), other: {} if why else res_with("llms_txt")}
+        return compare.build([mine, other], results, {other: why} if why else {})
+
+    def places(self):
+        one = lambda **row: self.made(swept=swept_as([row]))
+        return {
+            "an address, as the link's target and its title": lambda: auditpage._address("https://a.example/" + MARK, "name"),
+            "an address, as the link's words": lambda: auditpage._address("https://a.example/", MARK),
+            "an address that is not a web address": lambda: auditpage._address("javascript:x", MARK),
+            "the site, in the heading and the browser tab": lambda: self.made(site=MARK),
+            "the site, in a fix command": lambda: auditpage._checks(MARK, res_with("robots")),
+            "the site, in the last line of the checks": lambda: "".join(auditpage._said(x) for x in services.audit_closing(MARK, res_with("robots"))),
+            "a check the score does not know": lambda: auditpage._checks(SITE, {MARK: (False, "x")}),
+            "a check's detail": lambda: self.made(res=res_with(robots=MARK)),
+            "a project's lines about cited pages": lambda: self.made(extra=MARK),
+            "a note under --vs": lambda: self.made(made=self.beside(), notes=[MARK]),
+            "how the page was made": lambda: self.made(command=MARK),
+            "your site, over the table and in the fix command": lambda: auditpage._table(self.beside(mine=MARK)),
+            "a rival, in the table head and the lists": lambda: auditpage._table(self.beside(other=MARK)),
+            "why a rival was not read": lambda: auditpage._table(self.beside(why=MARK)),
+            "a page's address": lambda: one(url="https://a.example/" + MARK, findings={"noindex": "x"}),
+            "a page's short name": lambda: auditpage._listed([("https://a.example/", MARK, "x")], True),
+            "why a page is listed": lambda: auditpage._listed([("https://a.example/", "name", MARK)], False),
+            "a reason every page shares": lambda: self.made(swept=swept_as([{"findings": {"noindex": MARK}}] * 2)),
+            "the site, over every page": lambda: auditpage._every_page(swept_as(), MARK),
+            "a note from reading every page": lambda: self.made(swept=swept_as(notes=[MARK])),
+            "why a page was not judged": lambda: one(not_judged=f"not a web page ({MARK})"),
+            "why a page could not be read": lambda: one(not_judged=sweep.UNREAD + MARK),
+        }
+
+    def test_every_place_is_escaped(self):
+        for place, make in self.places().items():
+            with self.subTest(place=place):
+                page = make()
+                self.assertIn("&lt;zz", page)
+                self.assertNotIn("<zz", page)
+                self.assertNotIn('zz"', page)
+
+    def test_only_a_web_address_becomes_a_link(self):
+        for url in ("javascript:alert(1)", "JavaScript:alert(1)", " javascript:alert(1)", "\tjavascript:alert(1)", "\x01javascript:alert(1)",
+                    "java\nscript:alert(1)", "data:text/html,x", "DATA:text/html,x", "vbscript:x", "VbScript:x", "//evil.example/x", "/\\evil.example",
+                    " https://space.example/", "\x00https://nul.example/", "ftp://a.example/", "https:/one.example", ""):
+            with self.subTest(url=url):
+                self.assertNotIn("<a ", auditpage._address(url, "name"))
+                self.assertNotIn("<a ", self.made(swept=swept_as([{"url": url, "findings": {"noindex": "x"}}])).split("Every page of")[1].split("<footer>")[0])
+        for url in ("http://a.example/", "HTTPS://a.example/caps"):
+            self.assertIn(f'<a href="{url}"', auditpage._address(url, "name"))
+
+    def test_characters_that_reorder_or_break_a_line_are_taken_out(self):
+        for code in (0x061C, 0x200E, 0x200F, 0x2028, 0x2029, *range(0x202A, 0x202F), *range(0x2066, 0x206A)):
+            with self.subTest(code=hex(code)):
+                self.assertEqual(auditpage.e(f"a{chr(code)}b"), "ab")
+
+
+class Footer(unittest.TestCase):
+    def footer(self, res):
+        return text_of(auditpage.page(SITE, res, "marmalade audit", today=DAY).split("<footer>")[1])
+
+    def test_a_capped_site_is_told_the_score_is_not_the_share(self):
+        res = res_with("robots")
+        s = ready.score(res)
+        self.assertEqual((s["score"], s["capped_by"]), (30, "robots"))
+        said_ = self.footer(res)
+        self.assertIn('Here "robots.txt" did: without that limit the score would be higher.', said_)
+        self.assertNotIn("No such fault", said_)
+
+    def test_an_uncapped_site_is_told_none_applied(self):
+        for res in (res_with("llms_txt"), {**res_with(*ready.CHECKS), "lastmod": (True, "x")}):     # the second fails the capping checks, far below the caps
+            self.assertIsNone(ready.score(res)["capped_by"])
+            self.assertIn("No such fault lowered the score here.", self.footer(res))
+
+    def test_it_says_what_the_number_is_and_is_not(self):
+        for res in (res_with("robots"), res_with("llms_txt")):
+            said_ = self.footer(res)
+            self.assertIn("the weight of the checks that passed, out of the weight of those that could be judged", said_)
+            self.assertIn("A few faults hold it down whatever else passes", said_)
+            self.assertIn("It is about whether AI bots can read the site. It says nothing about whether AI recommends anyone.", said_)
+
+
+class Parts(unittest.TestCase):
+    def test_the_two_lists_hold_their_own_checks_and_commands(self):
+        res = {SITE: res_with("robots"), "rival.example": res_with("sitemap")}
+        page = auditpage._table(compare.build([SITE, "rival.example"], res))
+        theirs, yours = page.split("They pass and you fail</h3>")[1].split("You pass and they fail</h3>")
+        self.assertIn("<b>robots.txt</b>: rival.example", theirs)
+        self.assertIn(f'<code class="cmd">marmalade robots {SITE}</code>', theirs)
+        self.assertIn("<b>sitemap</b>: rival.example", yours)
+        self.assertNotIn("<code", yours)
+
+    def test_the_notes_about_rivals_left_out_are_on_the_page(self):
+        made = compare.build([SITE, "rival.example"], {SITE: res_with(), "rival.example": res_with()})
+        page = auditpage.page(SITE, res_with(), "marmalade audit", today=DAY, made=made, notes=["Left out: Quietbox."])
+        self.assertIn('<p class="note">Left out: Quietbox.</p>', page)
+
+    def test_pages_not_read_or_not_judged_are_said(self):
+        swept = swept_as([{"not_judged": sweep.UNREAD + "no answer"}, {"not_judged": "not a web page (application/pdf)"}], unread=1, not_judged=1)
+        page = auditpage.page(SITE, res_with(), "marmalade audit", today=DAY, swept=swept)
+        seen = text_of(page)
+        self.assertIn(sweep.UNREAD_TITLE, seen)
+        self.assertIn(f'href="{ROOT}/0"', page)
+        self.assertIn("no answer", seen)
+        self.assertIn(sweep.not_judged(swept)[0], seen)
+
+    def test_more_pages_with_a_problem_than_were_read_are_explained(self):
+        closed = {"status": None, "words": None, "own": None, "findings": {"robots": "robots.txt keeps out every bot that answers questions"}}
+        cut = {"not_judged": sweep.UNREAD + "it did not arrive in full in time", "findings": {"redirect": "goes to " + ROOT + "/x"}}
+        for rows, words in (([closed], "1 of the pages with a problem is not among the 0 read: this check did not get the whole of it."),
+                            ([closed, cut], "2 of the pages with a problem are not among the 0 read: this check did not get the whole of them.")):
+            swept = swept_as(rows, read=0)
+            self.assertIn(words, " ".join(sweep.text(swept, SITE).split()))
+            self.assertIn(words, text_of(auditpage.page(SITE, res_with(), "marmalade audit", today=DAY, swept=swept)))
+        self.assertNotIn("not among", sweep.text(swept_as([{"findings": {"noindex": "x"}}]), SITE))
+
+    def test_folded_pages_are_printed(self):
+        printed = auditpage.EXTRA.split("@media print{")[1]
+        self.assertIn("details::details-content{content-visibility:visible;display:block}", printed)
+
+    def test_code_in_the_footer_can_be_read_in_both_schemes(self):
+        rule = re.search(r"footer code\{color:var\((--[a-z0-9]+)\)", auditpage.EXTRA)
+        self.assertTrue(rule)
+        schemes = [dict(re.findall(r"(--[a-z0-9]+):(#[0-9a-f]{6})", block)) for block in re.findall(r":root\{([^}]*)\}", report.CSS)[:2]]
+
+        def light(colour):
+            parts = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            return sum(w * (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4) for w, c in zip((0.2126, 0.7152, 0.0722), parts))
+
+        for named in schemes:
+            high, low = sorted((light(named[rule[1]]), light(named["--chip"])), reverse=True)
+            self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5)
+
+
+class Where(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+
+    def test_a_name_too_long_to_save_is_said_in_one_line(self):
+        for name in ("x" * 300 + ".html", "x" * 300 + "/page.html"):
+            why = auditpage.blocked(str(self.dir / name))
+            self.assertIn("Cannot write", why)
+            self.assertNotIn("\n", why)
+
+    def test_only_a_file_that_starts_as_the_page_does_is_replaced(self):
+        at = self.dir / "a.html"
+        for text, ours in ((f"<!DOCTYPE html>\n{auditpage.MARKER}\n<html>", True), (f"<!DOCTYPE html>\r\n{auditpage.MARKER}\r\n<html>", True),
+                           (f"<p>mine, about {auditpage.MARKER}</p>", False), (f"{auditpage.MARKER}\nmine", False),
+                           (f"<!DOCTYPE html>\n<html>\n{auditpage.MARKER}", False)):
+            at.write_bytes(text.encode())
+            self.assertEqual(auditpage.blocked(str(at)) == "", ours, text)
+
+    def test_writing_looks_at_the_path_again(self):
+        at = self.dir / "a.html"
+        self.assertEqual(auditpage.blocked(str(at)), "")
+        at.write_text("mine", encoding="utf-8")                    # appeared while the pages were being read
+        self.assertIn("did not write", auditpage.write(str(at), "the page"))
+        self.assertEqual(at.read_text(encoding="utf-8"), "mine")
+
+
 class Pages(unittest.TestCase):
     def setUp(self):
         here = os.getcwd()
@@ -120,7 +302,8 @@ class Pages(unittest.TestCase):
         parsed = Nesting(page)
         self.assertEqual((parsed.wrong, parsed.open), ([], []))
         self.assertTrue(page.startswith("<!DOCTYPE html>\n" + auditpage.MARKER))
-        self.assertIn('<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:">', page)
+        self.assertIn('<head>\n<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
+                      'style-src \'unsafe-inline\'; img-src data:">\n', page)
         names = [t for t, _ in parsed.tags]
         self.assertNotIn("script", names)
         for bad in ("iframe", "object", "embed", "img", "link", "form", "base", "video", "audio"):
@@ -144,7 +327,9 @@ class Pages(unittest.TestCase):
         self.assertIn(("meta", "viewport"), [(t, a.get("name")) for t, a in parsed.tags])
         self.assertIn("prefers-color-scheme:dark", css)
         self.assertIn("@media print", css)
-        self.assertIn(":focus-visible", css)
+        focused = " ".join(re.findall(r"([^{}]*:focus-visible[^{}]*)\{", css))
+        for target in ("a:focus-visible", "summary:focus-visible", ".scroll:focus-visible"):
+            self.assertIn(target, focused)
 
     def test_a_good_site(self):
         page, out = self.made()
@@ -309,6 +494,28 @@ class Pages(unittest.TestCase):
         for argv in (["--batch", "sites.txt", "--html"], [SITE, "--open"], [SITE, "--all", "--csv", "p.html", "--html", "p.html"]):
             with self.subTest(argv=argv), self.assertRaises(SystemExit):
                 self.run_cli("audit", *argv)
+
+    def test_made_with_keeps_the_page_cap(self):
+        page, _ = self.made("--all", "--pages", "5")
+        self.assertIn(f"marmalade audit {SITE} --all --pages 5 --html", text_of(page))
+
+    def test_one_file_for_the_csv_and_the_page_is_refused_before_anything_is_read(self):
+        self.get = mock.Mock(side_effect=AssertionError("a page was read"))
+        with self.assertRaises(SystemExit) as stop:
+            self.run_cli("audit", SITE, "--all", "--csv", "p.html", "--html", "p.html")
+        self.assertIn("name the same file", str(stop.exception))
+
+    def test_a_csv_that_cannot_be_written_ends_the_run_after_the_page(self):
+        with mock.patch.object(sweep, "write_csv", side_effect=OSError(28, "No space left on device")), self.assertRaises(SystemExit) as stop:
+            self.run_cli("audit", SITE, "--all", "--csv", "out.csv", "--html")
+        self.assertIn("Could not write out.csv", str(stop.exception))
+        self.assertTrue((self.dir / "marmalade-audit.html").exists())
+
+    def test_open_with_no_screen_says_so(self):
+        err = io.StringIO()
+        with mock.patch.object(cli, "_open_report", return_value=False), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            self.assertEqual(cli.main(["-C", str(self.dir), "audit", SITE, "--html", "--open"]), 0)
+        self.assertIn("No screen here to open it on: open marmalade-audit.html in a browser.", err.getvalue())
 
     def test_open_opens_the_page(self):
         with mock.patch.object(cli, "_open_report") as opened:
