@@ -25,11 +25,23 @@ Nothing leaves until you run a command that needs it. Each line names the comman
 - **A router of your own** (`api:MODEL` in `engines`): each question, the model's name, and your country when
   web search is on, go to the router you set (OpenRouter unless `[router]` names another), on your own key and
   not through Treg. With no Treg key and an OpenRouter key, the grading details above go to OpenRouter instead.
-- **Plain web requests**: to your own site (`audit`, `init --site`), to the public pages the engines cite
-  (`why`, `brief`, and `check` when you give it a URL), and to a draft URL you give `check`. These requests
-  carry the address and a User-Agent that names Marmalade, nothing else of yours.
-- **Alerts**: the report message, to the Slack, Discord or Teams webhook URLs you put in `.env`, and
-  nowhere else. Nothing is posted unless you set one.
+- **Plain web requests**: to your own site, or the one you name (`audit`, `watch`, `fix`, `robots`, `identity`,
+  `llms-txt`, `twins`, `gate`, `init --site`), to the sites you name or track with `audit --vs` or `audit --batch`,
+  to the public pages the engines cite (`why`, `brief`, and `check` when you give it a URL), and to a draft URL you
+  give `check`. `identity` also asks for the home pages of other sites that carry your name, to tell them from yours:
+  your name under other endings, such as `.ai` and `.io`, and such sites among those your stored answers cite. These
+  requests carry the address and a User-Agent, nothing else of yours. The User-Agent names Marmalade, except where
+  Marmalade checks how your site answers an AI bot (the audit, and `twins --check`): those few requests carry the
+  bot's name, or Python's own.
+- **Bot address lists** (`traffic`, when it reads a log): the lists of addresses that OpenAI, Anthropic,
+  Perplexity, Mistral, DuckDuckGo, Common Crawl, Amazon and Google publish for their bots are downloaded from
+  those companies' own sites (Amazon's from amzndevresources.com). Your logs are not sent: the comparison is made
+  on your machine. Each list is kept for a week in `marmalade.db`, and `--no-verify` downloads none.
+- **Telling search engines** (`indexnow`): your key and the page addresses you give it, to api.indexnow.org.
+- **Alerts**: the report message, and `watch`'s alerts about your site, to the Slack, Discord or Teams webhook
+  URLs you set in `.env` or the environment, and nowhere else. Nothing is posted unless you set one.
+- **On GitHub** (`watch --github`): the workflow it writes runs the watch on GitHub's machines and keeps what it
+  saw in your repository's Actions cache.
 - **Your Treg key**: to treg.to only. Each Treg call also carries a tag that names Marmalade, so your Treg
   usage page can tell its calls apart.
 - **Your router's key**: to the router's address only.
@@ -40,7 +52,7 @@ Marmalade adds no identifier of its own to any of these calls.
 
 ## What is stored, and where
 
-Everything is in the project folder on your machine, in files you can open:
+In a project, what Marmalade keeps is in the project folder on your machine, in files you can open:
 
 - `marmalade.toml`: your brand, competitors and questions.
 - `facts.md`: the facts you wrote.
@@ -51,6 +63,18 @@ Everything is in the project folder on your machine, in files you can open:
 - `marmalade-overview.html`, in the folder where you ran `marmalade overview`: it reads the project folders on your
   machine and sends nothing.
 
+Some commands write elsewhere on your machine:
+
+- `fix` changes files inside the repository you name, and records what it did in that repository's git folder
+  (`.marmalade-fix.json` beside the files outside git). It reads your live site and sends your code nowhere. In a
+  project it also records the IndexNow key in `marmalade.db`.
+- `watch` outside a project keeps what it saw in `.marmalade-watch.json`, in the folder where you ran it. It
+  holds no webhook address.
+- `audit --html`, `--csv` and `--kit` write the files you ask for.
+
+The figures a score is compared with ship inside the package. The comparison is made on your machine, and
+nothing is sent for it.
+
 `marmalade traffic` reads your own server logs on your machine and keeps only daily counts: the day, the
 bot or source, the path, hits and errors. It stores no IP addresses and nothing about individual visitors.
 
@@ -59,8 +83,9 @@ public web pages, and a live badge in your README means shields.io reads that ba
 
 ## Your choices
 
-- Delete the project folder and everything Marmalade stored is gone. Treg keeps its own usage records under
-  your Treg account, as its terms describe.
+- Delete the project folder and what Marmalade stored for the project is gone. The files listed above that live
+  elsewhere stay until you delete them. Treg keeps its own usage records under your Treg account, as its terms
+  describe.
 - Take an engine out of `engines` and nothing goes to it. `judge = false` stops grading. `run --no-slack`
   skips the alert for one run; remove the webhook line from `.env` to stop them.
 - The MCP server and the plugins use the same commands, so this page covers them too: none of their tools
