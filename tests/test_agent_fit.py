@@ -516,9 +516,9 @@ class Brief(unittest.TestCase):
         self.assertIn("# Brief:", again["markdown"])
         self.assertIn("needs", json.loads((root / build.BRIEFS / f"{action}.json").read_text(encoding="utf-8")))        # check_page reads this
         self.assertEqual(again["brief_file_note"], "The file differs from this brief, so it was left as it is. This reply is the current one.")
-        with mock.patch.object(mcp, "ROW_BUDGET", 500):
+        with mock.patch.object(mcp, "ROW_BUDGET", len(again["markdown"]) + 1500):          # room for the markdown, not for both
             long = body(reply(root, "get_brief", id=action))
-        self.assertNotIn("whole in the file", long["brief_note"])
+        self.assertEqual((long["markdown"], long["brief_note"]), (again["markdown"], "The brief is long, so it is in markdown here."))
 
     def test_a_brief_nobody_touched_is_refreshed(self):
         root = Path(tempfile.mkdtemp()) / "project"
@@ -787,6 +787,8 @@ class NoProject(unittest.TestCase):
     def test_settings_that_would_not_load_are_never_written(self):
         (self.root / "facts.md").write_text("MY HAND-WRITTEN FACTS", encoding="utf-8")
         with mock.patch.object(config, "quote", lambda v: f'"{v}'):               # a broken settings file, however it came about
+            self.assertIn("would not load, so nothing was written", self.refused())
+        with mock.patch.object(config, "load", side_effect=SystemExit("marmalade.toml: [brand] needs a name.")):      # TOML that parses and does not load
             self.assertIn("would not load, so nothing was written", self.refused())
 
     def test_a_write_that_fails_takes_back_what_the_call_made(self):
