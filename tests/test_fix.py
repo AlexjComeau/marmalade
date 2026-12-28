@@ -173,11 +173,12 @@ class Frameworks(unittest.TestCase):
 
     def test_every_framework_has_a_plain_answer(self):
         for name, key in (("docusaurus", "@docusaurus/core"), ("nuxt", "nuxt"), ("sveltekit", "@sveltejs/kit"), ("gatsby", "gatsby")):
-            r = run(repo({"package.json": json.dumps({"dependencies": {key: "4"}})}))
+            r = run(repo({"package.json": json.dumps({"dependencies": {key: "4"}}), "src/a": "x", "public/a": "x", "static/a": "x",
+                          "pages/a": "x"}))
             self.assertEqual(r["framework"], name)
             self.assertIn("identity JSON-LD", left(r), name)
             self.assertTrue(any(p.endswith("llms.txt") for p in paths(r)), name)
-        r = run(repo({"package.json": '{"devDependencies": {"vite": "7"}}', **PLAIN}))
+        r = run(repo({"package.json": '{"devDependencies": {"vite": "7"}}', "public/a": "x", **PLAIN}))
         self.assertEqual(r["framework"], "vite")
         self.assertLessEqual({"public/llms.txt", "index.html"}, paths(r))
 
@@ -355,7 +356,7 @@ class Safety(unittest.TestCase):
     def test_symlinked_targets_are_not_written_through(self):
         outside = Path(tempfile.mkdtemp()).resolve()
         put(outside, {"robots.txt": BLOCKING, "page.html": INDEX})
-        root = repo({"package.json": NEXT["package.json"]})
+        root = repo({"package.json": NEXT["package.json"], "app/layout.tsx": "x"})
         (root / "public").mkdir()
         try:
             (root / "public" / "robots.txt").symlink_to(outside / "robots.txt")
@@ -920,7 +921,8 @@ class Places(unittest.TestCase):
 
     def test_nuxt_by_version(self):
         def nuxt(version, **more):
-            return {"package.json": json.dumps({"dependencies": {"nuxt": version}}), "nuxt.config.js": "export default {}", **more}
+            return {"package.json": json.dumps({"dependencies": {"nuxt": version}}), "nuxt.config.js": "export default {}",
+                    "public/favicon.ico": "x", **more}
         self.under(nuxt("^2.17.0", **{"static/favicon.ico": "x"}), "static/")
         self.under(nuxt("^3.12.0"), "public/")
         self.under(nuxt("~4.0.1"), "public/")
@@ -1197,7 +1199,8 @@ class Command(unittest.TestCase):
 
 
 def dependency(name, **more):
-    return {"package.json": json.dumps({"dependencies": {name: "4"}}), "public/favicon.ico": "x", **more}
+    return {"package.json": json.dumps({"dependencies": {name: "4"}}), "public/favicon.ico": "x", "static/favicon.ico": "x",
+            "src/main.js": "", **more}
 
 
 # (the framework's package, a config file it loads, the folder a site that names nothing gets its root files in)
@@ -1434,6 +1437,243 @@ def jekyll(body):
     return {**JEKYLL, "_config.yml": body}
 
 
+NEXT_15 = '{"dependencies": {"next": "15"}}'
+
+
+def builds(package, script, **files):
+    return {"package.json": json.dumps({"dependencies": {package: "4"}, "scripts": {"build": script}}), **files}
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Level(unittest.TestCase):
+    """Root files are written only when the site is the one at this level and the served folder is already there."""
+
+    def held(self, files, words):
+        root = repo(files)
+        had = {d for d in ("public", "static") if (root / d).exists()}
+        r = run(root)
+        self.assertEqual(roots(r), [], (files, r["notes"]))
+        self.assertIn(words, why(r), files)
+        self.assertIn("--root", left(r)[f"{r['indexnow_key']}.txt"]["how"])
+        self.assertEqual({d for d in ("public", "static") if (root / d).exists()}, had)
+
+    def test_a_site_somewhere_else(self):
+        public = {"public/favicon.ico": "x"}
+        self.held({"package.json": NEXT_15, "nx.json": "{}", "apps/web/next.config.js": "module.exports={basePath:'/app'}",
+                   "apps/web/app/layout.tsx": "x"}, "nx.json")
+        self.held({"package.json": '{"dependencies":{"astro":"5"}}', "lerna.json": "{}", "sites/a/astro.config.mjs": "export default {}"}, "lerna.json")
+        self.held(builds("next", "next build web", **{"web/app/layout.tsx": "x"}), "no settings file")
+        self.held(builds("@docusaurus/core", "docusaurus build website", **{"website/docusaurus.config.js": "module.exports={baseUrl:'/docs/'}"}),
+                  "website/docusaurus.config.js")
+        self.held(builds("nuxt", "nuxi build app", **{"app/app.vue": "x", **public}), "`app`")
+        self.held(builds("vite", "vite build --emptyOutDir app", **{"index.html": INDEX, "app/index.html": INDEX, **public}), "`app`")
+
+    def test_each_sign_on_its_own(self):
+        for name in ("nx.json", "lerna.json", "rush.json", "angular.json", "pnpm-workspace.yaml", "turbo.json"):
+            self.held({**NEXT, name: "{}"}, name)
+        self.held({"package.json": NEXT_15, "public/favicon.ico": "x"}, "no source folder")
+        self.held({"package.json": NEXT_15, "public/favicon.ico": "x", "app/a": "x", "apps/x/vite.config.js": "x"}, "apps/x/vite.config.js")
+        self.held({"package.json": NEXT_15, "app/layout.tsx": "x"}, "there is no public/ folder")
+        self.held({**NEXT, "package.json": '{"dependencies":{"next":"15"},"scripts":{"build":"cd web && next build"}}'}, "changes folder")
+        self.held({**NEXT, "netlify.toml": '[build]\ncommand = "npx next build web"\n'}, "netlify.toml")
+        root = repo({"package.json": NEXT_15, "app/layout.tsx": "x", ".gitignore": "x\n"})
+        put(root, {"public/untracked.txt": "x"})
+        self.assertEqual(roots(run(root, no_branch=True)), [])
+        root = repo({"package.json": '{"workspaces":["a"]}', "web/package.json": NEXT_15, "web/app/a": "x", "web/public/a": "x"})
+        self.assertIn("lists workspaces", why(run(root / "web")))
+
+    def test_the_plain_cases_still_work(self):
+        for files, folder in ((NEXT, "public/"), (ASTRO, "public/"), (VITE | {"public/a": "x"}, "public/"), (PLAIN, ""),
+                              (builds("next", "next build --turbopack", **{"app/a": "x", "public/a": "x"}), "public/"),
+                              ({**NEXT, "netlify.toml": '[build]\ncommand = "next build"\n'}, "public/")):
+            r = run(repo(files))
+            self.assertIn(folder + "llms.txt", paths(r), (files, r["left"]))
+
+    def test_a_build_folder_holds_the_head_too(self):
+        r = run(repo(builds("vite", "vite build --emptyOutDir app", **{"index.html": INDEX, "public/a": "x"})))
+        self.assertNotIn("index.html", paths(r))
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Spelling(unittest.TestCase):
+    """The folder is found in git however its name is typed."""
+
+    def another(self, name, typed):
+        base = Path(tempfile.mkdtemp()).resolve()
+        made = base / name
+        shutil.copytree(repo({**NEXT, "public/robots.txt": BLOCKING}), made)
+        if not (base / typed).exists():
+            self.skipTest("this disk tells the two spellings apart")
+        r = run(base / typed)
+        self.assertEqual(git(made, "branch", "--show-current").strip(), fix.BRANCH)
+        self.assertFalse((made / ".marmalade-fix.json").exists())
+        self.assertIn("public/robots.txt", paths(r))
+        self.assertTrue(fix.undo(base / typed)["undone"])
+        self.assertEqual(git(made, "status", "--porcelain"), "")
+
+    def test_another_letter_case(self):
+        self.another("MySite", "mysite")
+
+    def test_another_form_of_an_accent(self):
+        self.another("caf\u00e9", "cafe\u0301")
+
+    def test_through_a_symlink(self):
+        base = Path(tempfile.mkdtemp()).resolve()
+        made = repo(NEXT)
+        os.symlink(made, base / "link")
+        run(base / "link")
+        self.assertEqual(git(made, "branch", "--show-current").strip(), fix.BRANCH)
+
+    def test_a_work_tree_the_folder_is_not_in(self):
+        root = repo(NEXT)
+        git(root, "config", "core.worktree", str(repo(PLAIN)))
+        with self.assertRaisesRegex(fix.FixError, "cannot be found there"):
+            run(root, dry_run=True)
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Gate(unittest.TestCase):
+    def of(self, body):
+        return run(repo({**PLAIN, ".github/workflows/x.yml": body}))
+
+    def test_running_it_or_only_naming_it(self):
+        for body in ("jobs:\n  a:\n    steps:\n      - uses: AlexjComeau/marmalade-gate@v1\n", "  - uses: 'alexjcomeau/marmalade-gate@v1' # c\n",
+                     "  - run: marmalade gate quillbase.example\n", "  - run: |\n      pip install marmalade-ai\n      marmalade gate x\n"):
+            r = self.of(body)
+            self.assertNotIn(fix.GATE, paths(r), body)
+            self.assertIn(".github/workflows/x.yml", [a["path"] for a in r["already"]], body)
+        for body in ("# TODO: add AlexjComeau/marmalade-gate some day\n", "  - run: ls # then marmalade gate\n", "name: marmalade-gate\n",
+                     "  # - uses: AlexjComeau/marmalade-gate@v1\n", "  - run: |\n      ls\n    name: marmalade gate\n"):
+            r = self.of(body)
+            self.assertNotIn(fix.GATE, paths(r), body)
+            self.assertIn("does not run it", left(r)[fix.GATE]["why"], body)
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class LetterCase(unittest.TestCase):
+    def test_a_file_under_another_case(self):
+        for name, what in (("public/Robots.txt", "robots.txt"), ("public/LLMS.txt", "public/llms.txt")):
+            r = run(repo({**NEXT, name: BLOCKING}))
+            self.assertNotIn(f"public/{what.rsplit('/')[-1]}", paths(r))
+            self.assertIn(name, left(r)[what]["why"])
+
+    def test_a_name_git_has_that_the_disk_does_not(self):
+        root = repo({**NEXT, "public/Robots.txt": BLOCKING})
+        (root / "public/Robots.txt").rename(root / "public/robots.txt")
+        r = run(root, no_branch=True)
+        self.assertNotIn("public/robots.txt", paths(r))
+
+    def test_the_served_folder_under_another_case(self):
+        r = run(repo({"package.json": NEXT_15, "app/layout.tsx": "x", "Public/a": "x"}))
+        self.assertEqual(roots(r), [])
+        self.assertIn("Public/", why(r))
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Undoing(unittest.TestCase):
+    def ran(self, files=NEXT, **kw):
+        root = repo(files)
+        run(root, **kw)
+        return root
+
+    def test_a_branch_checked_out_elsewhere(self):
+        root = self.ran()
+        git(root, "worktree", "add", "-q", str(Path(tempfile.mkdtemp()) / "x"), "main")
+        before = tree(root)
+        with self.assertRaisesRegex(fix.FixError, "another work tree"):
+            fix.undo(root)
+        self.assertEqual(tree(root), before)
+
+    def test_an_ignored_file_is_not_replaced(self):
+        root = repo({**NEXT, ".gitignore": ".env\n"})
+        git(root, "checkout", "-q", "-b", "work")
+        run(root)
+        other = Path(tempfile.mkdtemp()) / "w"
+        git(root, "worktree", "add", "-q", str(other), "work")
+        put(other, {".env": "THEIRS"})
+        git(other, "add", "-f", ".env")
+        git(other, "commit", "-qm", "e")
+        git(root, "worktree", "remove", "--force", str(other))
+        put(root, {".env": "MINE"})
+        u = fix.undo(root)
+        self.assertEqual((root / ".env").read_text(encoding="utf-8"), "MINE")
+        self.assertTrue(u["kept"])
+        self.assertIn(".env is in the way", " ".join(u["notes"]))
+
+    def test_a_change_staged_before_a_run_with_no_branch(self):
+        root = repo({**NEXT, "public/robots.txt": BLOCKING})
+        put(root, {"public/robots.txt": BLOCKING + "# staged\n"})
+        git(root, "add", "public/robots.txt")
+        run(root, no_branch=True)
+        u = fix.undo(root)
+        self.assertEqual((root / "public/robots.txt").read_text(encoding="utf-8"), BLOCKING + "# staged\n")
+        self.assertEqual(git(root, "status", "--porcelain"), "M  public/robots.txt\n")
+        self.assertEqual(u["runs_left"], 0)
+
+    def test_a_file_that_cannot_be_put_back_stays_on_record(self):
+        root = self.ran(no_branch=True)
+        (root / "public/llms.txt").write_text("other\n", encoding="utf-8")
+        git(root, "add", "public/llms.txt")
+        made = json.loads((root / ".git" / fix.RECORD).read_text(encoding="utf-8"))
+        (root / "public/llms.txt").write_bytes(next(w for w in self.first(root, made) if w))
+        u = fix.undo(root)
+        self.assertTrue(u["kept"])
+        self.assertEqual(u["runs_left"], 1)
+
+    def first(self, root, made):
+        """What fix wrote to llms.txt, made again from the same site."""
+        r = run(repo(NEXT), dry_run=True)
+        yield next(w["content"] for w in r["written"] if w["path"] == "public/llms.txt").encode("utf-8")
+
+    def test_a_hook_in_the_config(self):
+        root = self.ran()
+        git(root, "config", "hook.mine.command", "touch ran")
+        git(root, "config", "hook.mine.event", "reference-transaction")
+        before = tree(root)
+        with self.assertRaisesRegex(fix.FixError, "hook.mine.command"):
+            fix.undo(root)
+        self.assertEqual(tree(root), before)
+        root = self.ran(no_branch=True)
+        git(root, "add", "public/llms.txt")
+        git(root, "config", "hook.mine.command", "touch ran")
+        u = fix.undo(root)
+        self.assertTrue(u["kept"])
+        self.assertTrue((root / "public/llms.txt").exists())
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Kept(unittest.TestCase):
+    def test_another_llms_txt_is_said(self):
+        r = run(repo({**NEXT, "docs/llms.txt": "x"}))
+        self.assertIn("the repository already has docs/llms.txt", why(r))
+
+    @unittest.skipIf(os.name == "nt", "file modes")
+    def test_a_replaced_file_keeps_its_mode(self):
+        root = repo({**NEXT, "public/robots.txt": BLOCKING})
+        (root / "public/robots.txt").chmod(0o640)
+        run(root, no_branch=True)
+        self.assertEqual((root / "public/robots.txt").stat().st_mode & 0o777, 0o640)
+
+    def test_an_import_from_outside_is_not_followed(self):
+        outside = Path(tempfile.mkdtemp()) / "shared.js"
+        outside.write_text("export default {}\n", encoding="utf-8")
+        root = repo(VITE | {"public/a": "x"})
+        put(root, {"vite.config.js": f"import s from '{os.path.relpath(outside, root)}'\n"})
+        r = run(root, dry_run=True)
+        self.assertEqual(roots(r), [])
+        self.assertIn("could not be read", why(r))
+
+    def test_a_record_beside_the_files_names_no_branch(self):
+        root = repo(PLAIN, commit=False)
+        git(root, "init", "-q", "-b", "other")
+        git(root, "commit", "-q", "--allow-empty", "-m", "a")
+        git(root, "branch", "extra")
+        (root / f".{fix.RECORD}").write_text(json.dumps({"tool": "marmalade fix", "runs": [
+            {"files": [], "dirs": [], "branch": "extra", "previous": "other", "base": git(root, "rev-parse", "HEAD").strip()}]}), encoding="utf-8")
+        self.assertIsNone(fix.undo(root)["deleted_branch"])
+        self.assertIn("extra", git(root, "branch"))
+
+
 @unittest.skipIf(GIT is None or not hasattr(os, "mkfifo") or not hasattr(signal, "SIGALRM"), "needs git, named pipes and an alarm")
 class Pipes(unittest.TestCase):
     """A named pipe blocks whoever opens it, so fix must not. The alarm turns a regression into a failure."""
@@ -1480,6 +1720,15 @@ class Pipes(unittest.TestCase):
         r = run(root, dry_run=True)
         self.assertEqual(r["framework"], "hugo")
         self.assertIn("package.json is not a regular file inside", why(r))
+
+    def test_the_files_git_and_the_project_read(self):
+        for name in (".gitignore", ".gitattributes", "public/.gitignore"):
+            root = self.piped(NEXT, name)
+            with self.assertRaisesRegex(fix.FixError, "not a regular file"):
+                run(root, dry_run=True)
+        root = self.piped(PLAIN, "marmalade.toml")
+        with contextlib.chdir(root), self.assertRaisesRegex(SystemExit, "not a regular file"):
+            cli.main(["fix", "--dry-run"])
 
     def test_pipes_elsewhere(self):
         key = "a" * 32
@@ -1651,7 +1900,7 @@ class Named(unittest.TestCase):
 
     def test_robots_and_sitemap_by_name(self):
         for package in ("@astrojs/sitemap", "vite-plugin-robots", "gatsby-plugin-sitemap", "svelte-sitemap"):
-            r = run(repo({"package.json": json.dumps({"dependencies": {"next": "15", package: "1"}})}), dry_run=True)
+            r = run(repo({**NEXT, "package.json": json.dumps({"dependencies": {"next": "15", package: "1"}})}), dry_run=True)
             self.assertIn(package, why(r, "robots.txt"))
             self.assertIn("public/llms.txt", paths(r))
         for name, body in (("astro.config.mjs", "import s from '@astrojs/sitemap'\n"), ("astro.config.mjs", "// robotsTxt()\n")):
@@ -1696,8 +1945,8 @@ class Named(unittest.TestCase):
 
     def test_a_vanilla_site_says_where_the_root_files_go(self):
         for files, folder, words in ((PLAIN, "the top folder", "no build setup"), (NEXT, "public/", "Next.js serves"), (ASTRO, "public/", "Astro serves"),
-                                     ({"hugo.toml": "title='x'\n"}, "static/", "Hugo"), (JEKYLL, "the top folder", "Jekyll"),
-                                     (VITE, "public/", "Vite"), (dependency("nuxt"), "public/", "Nuxt"), (dependency("gatsby"), "static/", "Gatsby"),
+                                     ({"hugo.toml": "title='x'\n", "static/a": "x"}, "static/", "Hugo"), (JEKYLL, "the top folder", "Jekyll"),
+                                     (VITE | {"public/a": "x"}, "public/", "Vite"), (dependency("nuxt"), "public/", "Nuxt"), (dependency("gatsby"), "static/", "Gatsby"),
                                      (dependency("@sveltejs/kit"), "static/", "SvelteKit"), (dependency("@docusaurus/core"), "static/", "Docusaurus")):
             for dry in (True, False):
                 said = [n for n in run(repo(files), dry_run=dry)["notes"] if n.startswith("Root files go in")]

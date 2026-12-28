@@ -8,6 +8,7 @@ documentation or starter project; where one was not, the sentence says what to c
 """
 import json
 import re
+import stat
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -94,15 +95,25 @@ def _found(framework, evidence):
     return {"framework": framework, "evidence": evidence}
 
 
+def read_file(path, limit=None):
+    """What a regular file holds, one byte past `limit` at most, or None. A pipe, a socket, a device or a folder is not opened."""
+    try:
+        if not stat.S_ISREG(path.stat().st_mode):
+            return None
+        with open(path, "rb") as f:
+            return f.read() if limit is None else f.read(limit + 1)
+    except OSError:
+        return None
+
+
 def _dependencies(root):
     """The names in package.json's dependencies and devDependencies; empty when it is missing, broken or huge. A pipe or a
     link out of the folder is not opened."""
     path = root / "package.json"
     try:
-        if not path.is_file() or not path.resolve().is_relative_to(root.resolve()):
+        raw = read_file(path, LIMIT) if path.resolve().is_relative_to(root.resolve()) else None
+        if raw is None:
             return set()
-        with open(path, "rb") as f:
-            raw = f.read(LIMIT + 1)
         data = json.loads(raw.decode("utf-8-sig")) if len(raw) <= LIMIT else {}
     except (OSError, ValueError, RecursionError):
         return set()
@@ -213,12 +224,14 @@ SITE_CODE = {
     # app/robots.ts: https://nextjs.org/docs/app/api-reference/file-conventions/metadata/robots
     # middleware and proxy answer before public/: https://nextjs.org/docs/app/api-reference/file-conventions/proxy
     "nextjs": _js(r"next\.config", root=("basePath",), also_static=("app", "src/app"), served="Next.js serves public/ at the site root",
+                  sources=("app", "pages", "src"), commands=(("next",), ("build", "dev"), None),
                   routes=(r"(?:src/)?app/(?:.*/)?{name}" + _CODE, r"(?:src/)?(?:app|pages)/(?:.*/)?{name}\.txt(?:" + _CODE + "|/.*)",
                           r"(?:src/)?pages/api/{name}(?:\.txt)?" + _CODE)),
     # config names: https://github.com/withastro/astro/blob/main/packages/astro/src/core/config/config.ts
     # publicDir, root, base: https://docs.astro.build/en/reference/configuration-reference/
     # endpoints in src/pages: https://docs.astro.build/en/guides/endpoints/
     "astro": _js(r"astro\.config", root=("publicDir", "root", "base"), served="Astro serves public/ at the site root",
+                 sources=("src",), commands=(("astro",), ("build", "dev"), None),
                  flags=r"\bastro\b[^&|;\n]*\s--(?:root|config|base)\b", routes=(r"(?:.*/)?pages/{name}\.txt" + _CODE,)),
     # config names, .config/ and .nuxtrc: https://github.com/unjs/c12/blob/main/src/loader.ts, which Nuxt loads its config with
     # srcDir, rootDir, dir, app.baseURL, extends: https://nuxt.com/docs/api/nuxt-config
@@ -227,20 +240,24 @@ SITE_CODE = {
     "nuxt": {"configs": r"nuxt\.config(?:" + _CODE + r"|\.(?:json|jsonc|json5|yaml|yml|toml))|\.config/nuxt(?:\.config)?\.[\w]+|\.nuxtrc",
              "family": r"(?:\.config/)?nuxt\.config[^/]*", "root": ("srcDir", "rootDir", "dir", "baseURL", "base", "extends"),
              "served": "Nuxt {major} serves {folder} at the site root",
+             "sources": ("app", "pages", "src"), "commands": (("nuxt", "nuxi"), ("build", "dev", "generate"), None),
              "flags": r"\bnux[ti]\b[^&|;\n]*\s(?:--config-file|--cwd|--rootDir|-c)\b|NUXT_APP_BASE_URL",
              "routes": (r"(?:.*/)?server/(?:routes|middleware)/{name}(?:\.txt)?(?:\.get)?" + _CODE,)},
     # static/: https://svelte.dev/docs/kit/project-structure ; files.assets and paths.base, in svelte.config.js up to 2 and in
     # vite.config.js since: https://svelte.dev/docs/kit/configuration
     "sveltekit": _js(r"(?:svelte|vite)\.config", root=("assets", "base", "paths", "files"), served="SvelteKit serves static/ at the site root",
+                     sources=("src",), commands=(("vite",), ("build", "dev", "serve"), ("preview", "optimize")),
                      routes=(r"src/routes/(?:.*/)?{name}\.txt/\+server" + _CODE,)),
     # config names: https://www.gatsbyjs.com/docs/reference/config-files/gatsby-config/
     # static/: https://www.gatsbyjs.com/docs/how-to/images-and-media/static-folder/
     # pathPrefix: https://www.gatsbyjs.com/docs/how-to/previews-deploys-hosting/path-prefix/
     "gatsby": _js(r"gatsby-config", root=("pathPrefix",), served="Gatsby serves static/ at the site root",
+                  sources=("src",), commands=(("gatsby",), ("build", "develop"), None),
                   flags=r"\bgatsby\b[^&|;\n]*\s--prefix-paths\b|PREFIX_PATHS", routes=(r"src/pages/{name}\.txt" + _CODE,)),
     # config names: https://github.com/facebook/docusaurus/blob/main/packages/docusaurus/src/server/config.ts
     # staticDirectories, baseUrl: https://docusaurus.io/docs/api/docusaurus-config
     "docusaurus": _js(r"docusaurus\.config", root=("staticDirectories", "baseUrl"), served="Docusaurus serves static/ at the site root",
+                      sources=("docs", "src", "blog"), commands=(("docusaurus",), ("build", "start"), None),
                       flags=r"\bdocusaurus\b[^&|;\n]*\s--config\b",
                       stock=("baseUrl", ((r"\.(?:js|cjs|mjs|ts|cts|mts|jsx|tsx)$",
                                           rf"""[ \t]*baseUrl:[ \t]*(?:'/'|"/")[ \t]*(?P<comma>,)?[ \t]*(?://{_REST})?""", "js"),),
@@ -253,6 +270,8 @@ SITE_CODE = {
              "configs": r"(?:hugo|config)" + _HUGO_FILE + r"|config/.*" + _HUGO_FILE, "family": r"(?!hugo_stats\.json$)(?:hugo|config)[._-][^/]*" + _HUGO_FILE,
              "root": (r"staticDir\d*", "mounts", "baseURL", "publishDir"), "head_names": ("layoutDir", "themesDir", "theme", "mounts", "module"),
              "served": "Hugo copies static/ to the site root",
+             "sources": ("content", "layouts"),
+             "commands": (("hugo",), ("build", "server", "serve"), ("version", "new", "mod", "env", "config", "list", "deploy", "convert")),
              "stock": ("baseURL", ((r"\.toml$", rf"""baseURL[ \t]*=[ \t]*(?:"{_ADDRESS}"|'{_ADDRESS}')[ \t]*(?:#{_REST})?""", None),
                                    (r"\.ya?ml$", rf"""baseURL:[ \t]+(?:"{_ADDRESS}"|'{_ADDRESS}'|{_ADDRESS})(?:[ \t]+#{_REST})?[ \t]*""", "yaml"),
                                    (r"\.json$", rf"""[ \t]*"baseURL"[ \t]*:[ \t]*"{_ADDRESS}"[ \t]*(?P<comma>,)?[ \t]*""", "js")), None),
@@ -267,6 +286,7 @@ SITE_CODE = {
                "head_names": ("source", "layouts_dir", "includes_dir", "theme", "remote_theme"),
                "stock": ("baseurl", ((r"\.ya?ml$", rf"""baseurl:(?:[ \t]+(?:""|''))?(?:[ \t]+#{_REST})?[ \t]*""", "yaml"),),
                          'description: >- # this means to ignore newlines until "baseurl:"'),
+               "sources": ("_posts", "_layouts"), "commands": (("jekyll",), ("build", "serve", "server", "b", "s"), None),
                "served": "Jekyll copies a file with no front matter from the top folder to the site root",
                "flags": r"\bjekyll\b[^&|;\n]*\s(?:--config|--source|-s|--baseurl|-b|--layouts)\b", "routes": ()},
     # config names: https://www.11ty.dev/docs/config/ ; dir.input, dir.includes, dir.layouts and their set methods: the same page.
@@ -282,6 +302,7 @@ SITE_CODE = {
     # other HTML entries: https://vite.dev/config/build-options.html
     "vite": _js(r"vite\.config", heads=r"index\.html", head=r"index\.html", root=("publicDir", "root", "base"),
                 head_names=("root", "input", "rollupOptions", "rolldownOptions"), served="Vite serves public/ at the site root",
+                sources=("src",), commands=(("vite",), ("build", "dev", "serve"), ("preview", "optimize")),
                 flags=r"\bvite\b[^&|;\n]*\s(?:--config|-c|--base|--publicDir)\b|\bvite(?:\s+(?:build|dev|serve))?\s+(?!(?:build|dev|serve|preview|optimize)\b)[\w./]"),
     # a repository with no build: the host's own settings are its config.
     # publish, base, command: https://docs.netlify.com/build/configure-builds/file-based-configuration/

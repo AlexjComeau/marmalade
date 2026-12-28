@@ -23,8 +23,8 @@ to do.
 |---|---|---|
 | `robots.txt` | your own static file, changed by the smallest amount that lets answer bots in; a new one when the repository has none | code, a setting, a plugin, a script or a hosting rule may answer for it, there are two of them, the file closes the site to every crawler, or the site lives in a folder of a bigger host |
 | `llms.txt`, `llms-full.txt` | the folder the framework serves at the root | code, a setting, a script or a plugin may write it, or a different one is already there |
-| the IndexNow key file | the same folder; a key already there is kept | that folder is not known |
-| the pull request check | `.github/workflows/marmalade-gate.yml`, at the top of the repository | a different file has that name, or git does not track the folder inside its repository (a workflow that already runs `marmalade-gate` counts as done) |
+| the IndexNow key file | the same folder; a key file already there is kept when its name is a 32 character key (letters, digits, dashes) with `.txt` and it holds exactly that key. A shorter or longer one gets a second key beside it | that folder is not known |
+| the pull request check | `.github/workflows/marmalade-gate.yml`, at the top of the repository | a different file has that name, or git does not track the folder inside its repository (a workflow with a `uses:` line naming `AlexjComeau/marmalade-gate`, or a `run:` with `marmalade gate`, counts as done; one that only mentions the gate leaves the step to you) |
 | the identity JSON-LD | before `</head>` in one plain HTML or template file, between two marker comments | see below |
 | Markdown twins | not written | always: you get the command that builds them after each build |
 
@@ -43,6 +43,17 @@ Without `--root`, `fix` writes root files into the folder your framework serves 
 reads puts that in doubt. It says which folder and why, in one sentence, in the output and in the dry run. Read that
 sentence: it is an assumption about your build and your host. A setting made only in a host's dashboard, or in a
 package your config loads by name, is out of its sight.
+
+`fix` never makes the folder a site is served from. It writes root files into one that is already there and holds a
+file git tracks (outside git, any file). Your site also has to be the one at this level, so they are left to you when:
+
+- neither the framework's settings file nor one of its source folders is here (`app/`, `pages/`, `src/`, `content/`,
+  `layouts/`, `docs/`, `blog/`, `_posts/`, `_layouts/`, as the framework uses them): a package in `package.json` alone is no sign;
+- the folder, or the top of the repository, holds `nx.json`, `lerna.json`, `rush.json`, `angular.json`,
+  `pnpm-workspace.yaml`, `turbo.json` or a `workspaces` key;
+- a framework's settings file sits in a folder below and none sits here;
+- a build or dev command is given any word but a flag `fix` knows takes no value (`next build web`,
+  `vite build --emptyOutDir app`, `next dev -p 3001`), or a script changes folder before it builds. This holds the head too.
 
 `fix` does not load or run a config file. It looks for names. When one of the names below is anywhere in a config,
 as a key, a shorthand, a variable or a word in a comment, the step it governs is left to you, with the name and the
@@ -84,7 +95,7 @@ These also count as doubt:
 - an import by a relative path that cannot be followed, or a file loaded by a name worked out when the config runs
   (relative imports are read along with the config, and so is the framework's own key in `package.json`);
 - a build script that passes an option such as `--config`, `--root` or `--base`;
-- `workspaces` in `package.json` or `packages` in `pnpm-workspace.yaml`;
+- `workspaces` in `package.json` or a `pnpm-workspace.yaml`;
 - a Node server (`express` and the like) in `package.json`, or another tool built on Vite, such as VitePress;
 - for plain HTML, a `wrangler` file, a host file above `--repo`, a workflow or script that publishes with GitHub Pages
   tools, or another folder that holds an `index.html`;
@@ -98,6 +109,10 @@ settings say about folders. It does not move the head: for a plain site the `ind
 for the others the head names still hold. Code, plugins or settings that may write robots.txt or llms.txt are still
 looked for.
 
+Names must match in letter case. When git or the disk has `public/Robots.txt` or `Public/`, `fix` says so and leaves
+that step to you, since a server that minds letter case serves only the exact name. The folder you pass to `--repo` can
+be typed in any case the disk accepts: `fix` uses git's spelling of it.
+
 The JSON-LD is written only when exactly one file holds the home page's `</head>`. It is left for you when two files
 could, when a theme may supply the head, or when the page already has structured data that a second block could
 contradict. Open every profile link in it and check that it is yours before you ship it.
@@ -110,7 +125,8 @@ review on the branch is yours.
 - It does not commit, push, open a pull request, change a remote, change your git config or run a build.
 - It does not replace a file that differs from its draft, apart from the two changes above.
 - It opens nothing in your repository that is not an ordinary file. A pipe or a device, or a `package.json` linked from
-  outside the repository, counts as a file that could not be read: the root files and the head are left to you.
+  outside the repository, counts as a file that could not be read: the root files and the head are left to you. With a
+  pipe or a device where git keeps ignore or attribute rules, it stops before asking git anything that would wait on it.
 - It does not write through a symlink, outside the repository, into a nested repository, into a file git ignores, or
   where git tracks a file that is not in the work tree.
 - It starts no program your repository names: git hooks and the fsmonitor program are off, and when the repository's
@@ -145,6 +161,11 @@ only when it still holds what `fix` wrote. A file it changed is put back only wh
 Anything you changed since, or committed, is left and named. When you are on the branch `fix` made, it goes back to the
 branch you started from. It deletes the new branch only when that branch still points where `fix` made it. When it
 cannot finish, the run stays on record and you can run `--undo` again.
+
+`--undo` changes nothing when the branch to go back to is checked out in another work tree, or when the repository's
+config names a git hook and there is a branch to take back. Its checkout does not replace an ignored file of yours: it
+names the file and keeps the record. After a `--no-branch` run, a change you had staged before is still staged, and the
+file is put back as it was. A file left because you staged another version of it keeps the run on record.
 
 The record it works from is `marmalade-fix.json` in the git folder. Outside git it is `.marmalade-fix.json` beside your
 files, which holds the earlier text of the files that were changed: keep it out of what you publish or commit. `--undo`

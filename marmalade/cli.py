@@ -1869,7 +1869,10 @@ def _cmd_fix(ctx):
         return 0
     if args.branch is not None and args.no_branch:
         raise SystemExit("`--branch` names the new branch and `--no-branch` makes none: pass one of the two.")
-    cfg = config.load(root) if (Path(root) / config.CONFIG).exists() and not args.site else None
+    settings = Path(root) / config.CONFIG
+    if not args.site and settings.exists() and not settings.is_file():
+        raise SystemExit(f"Nothing was written. {settings} is not a regular file, so it was not read. Pass the site: `marmalade fix yoursite.com`")
+    cfg = config.load(root) if settings.exists() and not args.site else None
     site = _site_arg(args.site, "fix") if cfg is None else cfg.brand.domain
     if not site:
         raise SystemExit("marmalade.toml names no site under [brand]. Pass one: `marmalade fix yoursite.com`")
