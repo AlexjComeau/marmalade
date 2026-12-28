@@ -3,11 +3,11 @@
 ## Unreleased
 
 - `marmalade fix` puts the audit's drafted fixes into your site's own code, on a new git branch: robots.txt, llms.txt,
-  llms-full.txt, the IndexNow key, the identity JSON-LD and the pull request check, each only where its place is
-  certain. Where it is not sure, it writes nothing there and says why, and `--root DIR` names the folder your site
-  serves. It never commits or pushes. `--dry-run` shows every change first, and `--undo` takes back the last run,
-  leaving what you changed since. It gives the score now and an estimate of the score once the changes are live.
-  [docs/fix.md](docs/fix.md)
+  llms-full.txt, the IndexNow key, the identity JSON-LD and the pull request check, each only where nothing in your
+  config puts its place in doubt. Where something does, it writes nothing there and says why, and `--root DIR` names
+  the folder your site serves. It never commits or pushes. `--dry-run` shows every change first, and `--undo` takes
+  back the last run, leaving what you changed since. It gives the score now and an estimate of the score once the
+  changes are live. [docs/fix.md](docs/fix.md)
 - `marmalade audit SITE --all` reads the pages your sitemap lists (500 of them, or up to 5,000 with `--pages`), or
   follows your links when there is no sitemap, and names the pages AI bots cannot read or will not use, with the reason. When a site
   says "too many requests" it waits and slows down, and it lists what it could not read apart from what is wrong.

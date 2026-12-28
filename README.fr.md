@@ -312,7 +312,7 @@ si les réponses ont bougé ou si la nouvelle page a été citée. La boucle com
   qui ne font que collecter des données d'entraînement. Gratuit, sans projet à créer.
 - **Les correctifs, dans le code de votre site.** `marmalade fix yoursite.com --dry-run` montre ce qu'il écrirait
   dans le dépôt de votre site : robots.txt, llms.txt, llms-full.txt, la clé IndexNow, le JSON-LD d'identité et la
-  vérification des pull requests, chacun seulement là où son emplacement est certain. Sans `--dry-run`, il les écrit
+  vérification des pull requests, chacun seulement là où rien dans votre configuration ne met son emplacement en doute. Sans `--dry-run`, il les écrit
   sur une nouvelle branche git. Il ne fait jamais de commit ni de push, et `marmalade fix --undo` annule la dernière
   exécution ([comment](docs/fix.md)). Gratuit.
 - **Une veille sur votre site.** `marmalade watch yoursite.com` lance l'audit gratuit et dit ce qui a changé depuis

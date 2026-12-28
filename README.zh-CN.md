@@ -213,7 +213,7 @@ Marmalade 按你选择的方式提出每个问题，并把完整回答存储在�
 - **引擎眼中的你。** `marmalade identity yoursite.com` 检查首页有没有说清你是哪家公司：结构化数据、指向你其他主页的链接、处处一致的名称。它会列出和你重名、可能被引擎与你混淆的网站，并起草可直接粘贴的 JSON-LD。免费，无需项目（[详情](docs/identity.md)）。
 - **Markdown 副本。** `marmalade twins --from dist` 在每个页面旁边写一份纯 Markdown 副本（`/pricing` 对应 `/pricing.md`），这是 AI 机器人和智能体最容易读的文本。它也能直接处理线上网站，打印 Netlify、Cloudflare、Vercel、Next.js、nginx 或 GitHub Pages 的配置方法，并检查 GPTBot 能否拿到这些副本（[详情](docs/twins.md)）。
 - **放行回答类机器人的 robots.txt。** `marmalade robots yoursite.com` 会起草你的 robots.txt，用最小的改动让回答问题的机器人能读取网站。你为其他爬虫写的规则全部保留，是否屏蔽只收集训练数据的机器人由你决定。免费，无需项目。
-- **把修复写进网站代码。** `marmalade fix yoursite.com --dry-run` 显示它会往网站代码仓库里写什么：robots.txt、llms.txt、llms-full.txt、IndexNow 密钥、身份 JSON-LD 和拉取请求检查，每一项只在能确定位置时才写。去掉 `--dry-run`，它会写到一个新的 git 分支上。它从不提交，也从不推送；`marmalade fix --undo` 可撤销上一次运行（[用法](docs/fix.md)）。免费。
+- **把修复写进网站代码。** `marmalade fix yoursite.com --dry-run` 显示它会往网站代码仓库里写什么：robots.txt、llms.txt、llms-full.txt、IndexNow 密钥、身份 JSON-LD 和拉取请求检查，每一项只在配置里没有让位置存疑的设置时才写。去掉 `--dry-run`，它会写到一个新的 git 分支上。它从不提交，也从不推送；`marmalade fix --undo` 可撤销上一次运行（[用法](docs/fix.md)）。免费。
 - **盯着你的网站。** `marmalade watch yoursite.com` 运行免费的网站检查，并说明自上次运行以来发生了什么变化：哪一项现在不通过了或变得更糟，哪一项又通过了。`--cron`、`--launchd`、`--windows` 或 `--github` 会打印或写出每日定时任务，警报发到你设置的 Slack、Discord 或 Teams webhook（[用法](docs/watch.md)）。
 - **一次处理多个网站。** `marmalade audit --batch sites.txt --csv scores.csv` 给文件里的每个网站打分，每个网站写一行。`marmalade indexnow` 会告诉 Bing 以及读取 IndexNow 的引擎，某个页面是新增的或有改动（[两者都见检查说明](docs/audit.md)）。
 - **Bing 和 Google 怎么说。** `marmalade webmaster` 读取你从 Bing Webmaster Tools 的 AI Performance 报告和 Search Console 的生成式 AI 报告里下载的导出文件：引用次数、AI 执行过的搜索、AI 展示次数。每个页面都和你追踪到的回答并排列出，Bing 里你还没追踪的搜索会附上添加它们的命令（[怎么做](docs/webmaster.md)）。

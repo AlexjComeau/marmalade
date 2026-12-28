@@ -12,7 +12,7 @@ Install with `pipx install marmalade-ai`. Try it with `marmalade demo`. Four che
 - [Glossary](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/glossary.md): what Treg, Jev, a first look, the plan and the other product words mean
 - [From an answer to a page](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/next-steps.md): next steps, page briefs and checking a draft
 - [The site audit and the AI-readiness score](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/audit.md): up to 20 checks, how the score is computed, the fix kit, every page, your rivals, a page to hand on, robots.txt, many sites at once, IndexNow
-- [The fixes, in your site's code](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/fix.md): `marmalade fix` writes the audit's drafts on a new git branch, only where their place is certain, and never commits or pushes
+- [The fixes, in your site's code](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/fix.md): `marmalade fix` writes the audit's drafts on a new git branch, only where nothing in the site's config puts their place in doubt, and never commits or pushes
 - [The watch](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/watch.md): the site audit compared with the last run: what broke, got worse or was fixed
 - [The benchmark](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/benchmark.md): the startup sites a score is compared with, and what the number does not mean
 - [The gate](https://raw.githubusercontent.com/AlexjComeau/marmalade/main/docs/gate.md): fail a pull request that makes the site worse for AI bots, held against a baseline in the repo, with a GitHub Action

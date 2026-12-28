@@ -301,8 +301,8 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
   stays, and blocking the bots that only collect training data is your call. Free, no project needed.
 - **The fixes, in your site's code.** `marmalade fix yoursite.com --dry-run` shows what it would write
   into your site's repository: robots.txt, llms.txt, llms-full.txt, the IndexNow key, the identity JSON-LD
-  and the pull request check, each only where its place is certain. Without `--dry-run` it writes them on
-  a new git branch. It never commits or pushes, and `marmalade fix --undo` takes the last run back
+  and the pull request check, each only where nothing in your config puts its place in doubt. Without
+  `--dry-run` it writes them on a new git branch. It never commits or pushes, and `marmalade fix --undo` takes the last run back
   ([how](docs/fix.md)). Free.
 - **A watch on your site.** `marmalade watch yoursite.com` runs the free audit and says what changed since
   its last run: a check that now fails or got worse, or one that passes again. `--cron`, `--launchd`,

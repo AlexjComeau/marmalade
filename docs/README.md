@@ -20,7 +20,7 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 - [From Muse](muse.md): Meta's agent sets Marmalade up on its own computer from one message, with your key in its credential store; Muse Code runs the MCP server.
 - [Your own key](own-key.md): start with the coding agent you already have (Claude Code, Codex, Gemini CLI), or ask models through OpenRouter or another router of your own, with no Treg key, and what each kind of answer does and does not measure.
 - [The site audit and the AI-readiness score](audit.md): up to 20 checks, how the score is computed, the fix kit, every page, your rivals, a page to hand on, robots.txt, many sites at once and IndexNow.
-- [The fixes, in your site's code](fix.md): `marmalade fix` writes the audit's drafts on a new git branch, only where their place is certain. It never commits or pushes.
+- [The fixes, in your site's code](fix.md): `marmalade fix` writes the audit's drafts on a new git branch, only where nothing in the site's config puts their place in doubt. It never commits or pushes.
 - [The watch](watch.md): the site audit compared with the last run: what broke, got worse or was fixed.
 - [AI on your site](traffic.md): AI bots and visits from AI answers, read from your server logs.
 - [Which packages AI picks](picks.md): what your stored answers install or import, coding agents first.

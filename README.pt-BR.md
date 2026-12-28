@@ -307,7 +307,7 @@ se as respostas mudaram ou se a nova página foi citada. O ciclo completo, passo
   precisar de projeto.
 - **As correções, no código do seu site.** `marmalade fix yoursite.com --dry-run` mostra o que ele gravaria no
   repositório do seu site: robots.txt, llms.txt, llms-full.txt, a chave do IndexNow, o JSON-LD de identidade e a
-  verificação de pull request, cada um só onde o lugar é certo. Sem `--dry-run`, ele os grava em um branch novo do
+  verificação de pull request, cada um só onde nada na sua configuração põe o lugar em dúvida. Sem `--dry-run`, ele os grava em um branch novo do
   git. Nunca faz commit nem push, e `marmalade fix --undo` desfaz a última execução ([como](docs/fix.md)). Grátis.
 - **Uma vigia no seu site.** `marmalade watch yoursite.com` roda a auditoria gratuita e diz o que mudou desde a
   última execução: uma verificação que agora falha ou piorou, ou uma que voltou a passar. `--cron`, `--launchd`,

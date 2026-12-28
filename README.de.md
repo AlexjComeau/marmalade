@@ -322,7 +322,7 @@ ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
   entscheidest du. Kostenlos, ohne Projekt.
 - **Die Korrekturen, im Code deiner Website.** `marmalade fix yoursite.com --dry-run` zeigt, was er in das
   Repository deiner Website schreiben würde: robots.txt, llms.txt, llms-full.txt, den IndexNow-Key, das
-  Identitäts-JSON-LD und die Pull-Request-Prüfung, jeweils nur dort, wo der Ort sicher ist. Ohne `--dry-run`
+  Identitäts-JSON-LD und die Pull-Request-Prüfung, jeweils nur dort, wo nichts in deiner Konfiguration den Ort in Frage stellt. Ohne `--dry-run`
   schreibt er sie auf einen neuen Git-Branch. Er committet und pusht nie, und `marmalade fix --undo` nimmt den
   letzten Lauf zurück ([so geht's](docs/fix.md)). Kostenlos.
 - **Eine Überwachung deiner Website.** `marmalade watch yoursite.com` führt das kostenlose Audit aus und sagt, was
