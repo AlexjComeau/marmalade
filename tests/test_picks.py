@@ -303,5 +303,217 @@ class Command(unittest.TestCase):
             data = json.loads(self.run_cli("-C", tmp, "picks", "--json", "--days", "7"))
         self.assertEqual((data["days"], data["coding_agents"]["packages"][0]["package"]), (7, "tidewell-sdk"))
 
+def F(*lines):
+    """The lines as a fenced block of code."""
+    return "```\n" + "\n".join(lines) + "\n```"
+
+
+class Reviewed(unittest.TestCase):
+    """Each shape an independent reading of the feature found wrong, named by its number there."""
+
+    def check(self, cases):
+        for text, names in cases:
+            with self.subTest(text):
+                self.assertEqual(seen(text), sorted(names))
+
+    def test_m1_upgrading_the_installer_picks_nothing(self):
+        self.check([(F("pip install --upgrade pip"), []), (F("python -m pip install -U pip setuptools wheel"), []),
+                    (F("uv pip install -U pip"), []), (F("npm install -g npm@latest"), []), (F("npm i -g pnpm"), []),
+                    (F("pnpm add -g yarn"), []), (F("pip install -U pip quillbase"), ["quillbase"])])
+
+    def test_m2_words_are_not_packages(self):
+        self.check([(F("pip install quillbase (requires Python 3.9+)"), ["quillbase"]),
+                    (F("pip install quillbase   installs the client"), ["quillbase"]),
+                    (F("pip install quillbase installs the client"), ["quillbase"]),
+                    ("pipx install keeps tools isolated.", []), ("uvx downloads tools on demand", []),
+                    ("uv add updates lockfiles.", []), ("poetry add resolves versions", []), ("brew install pulls bottles quickly", []),
+                    ("pipx install keeps self-contained environments", [])])
+
+    def test_a_command_on_a_line_of_its_own(self):
+        self.check([("npx quillbase . --json > report.json", ["quillbase"]), ("npx quillbase init", ["quillbase"]),
+                    ("npx quillbase https://quillbase.example", ["quillbase"]), ("npm install quillbase.", ["quillbase"]),
+                    ("pip install requests-made flask-made", ["flask-made", "requests-made"]), ("pip install made up", [])])
+
+    def test_m3_a_flags_value_is_not_a_package(self):
+        self.check([(F("poetry add -G dev quillbase"), ["quillbase"]), (F("npm install -w web quillbase"), ["quillbase"]),
+                    (F("docker pull --platform linux/amd64 acme/quillbase"), ["acme/quillbase"]),
+                    (F('pip install "quillbase[a, b]"'), ["quillbase"]), (F('cargo add quillbase --features "a b"'), ["quillbase"]),
+                    (F("pip install --trusted-host pypi.example quillbase"), ["quillbase"]),
+                    (F("pip install --invented-flag thing quillbase"), [])])      # a flag nobody knows may take a value
+
+    def test_m4_common_installs_are_read(self):
+        for command in ("pip install -i https://x.example/simple", "pip install -f https://x.example/w", "pip install --only-binary :all:",
+                        "npm --prefix web install", "pnpm --filter web add", "yarn workspace web add", "./venv/bin/pip install",
+                        ".venv\\Scripts\\pip install", "pip3.12 install", "mamba install", "dotnet add App/App.csproj package"):
+            with self.subTest(command):
+                self.assertEqual(seen(F(f"{command} quillbase")), ["quillbase"])
+        self.check([(F("npm i quillbase&&npm test"), ["quillbase"]), (F("npm i quillbase;echo done"), ["quillbase"]),
+                    (F("cd app && npm install quillbase"), ["quillbase"])])
+
+    def test_m5_every_javascript_import(self):
+        self.check([(F('const a = await import("quillbase");'), ["quillbase"]), (F('export * from "quillbase";'), ["quillbase"]),
+                    (F('export { a, b } from "quillbase/sub";'), ["quillbase"]), (F('import type { A } from "quillbase";'), ["quillbase"]),
+                    (F('import a from "quillbase"; import b from "tidewell";'), ["quillbase", "tidewell"]),
+                    (F("import quillbase; import tidewell"), ["quillbase", "tidewell"]), (F('export default "quillbase"'), [])])
+
+    def test_m6_gos_standard_library(self):
+        for path in ("html/template", "regexp", "slices", "maps", "reflect", "runtime", "embed", "image/png", "text/template", "go/ast",
+                     "archive/zip", "container/heap", "unsafe", "syscall", "encoding/json", "net/http", "C"):
+            with self.subTest(path):
+                self.assertEqual(seen(F(f'import "{path}"')), [])
+        self.check([(F('require("image")'), ["image"]), (F('const e = require("errors")'), ["errors"])])   # npm packages of the same name
+
+    def test_m7_the_example_shows_that_package(self):
+        hits = picks.scan("npx first-pkg is popular. " + "x " * 200 + "You can also use npx second-pkg today.")
+        for hit in hits.values():
+            self.assertIn(f"npx {hit['name']}", hit["line"])
+        hit = picks.scan(F("pip install " + " ".join(f"made-up-{i}" for i in range(30))))["made-up-29"]
+        self.assertIn("made-up-29", hit["line"])
+        self.assertLessEqual(len(hit["line"]), 160)
+
+    def test_s1_code_that_installs_nothing(self):
+        self.check([(F('// const a = require("ghost")'), []), (F('/*', 'const a = require("ghost")', '*/'), []),
+                    (F('const x = 1 // require("ghost")'), []), (F("from tasks import add", "from celery_app import celery",
+                                                                     "from myproject.settings import X"), []),
+                    (F("def f():", '    """', "    import ghost", '    """'), []), (F("# pip install ghost"), []),
+                    (F("<!-- npm install ghost -->"), []), (F("# quill.py", "from quill import x"), []),
+                    (F("import dev.langchain4j.model.openai.OpenAiChatModel;"), []), (F("import net.ghost.Client;"), []),
+                    (F("import io.ghost.Client"), []), (F("std::cout << 1; using std::cout;"), [])])
+
+    def test_s2_the_name_you_import_is_not_a_second_package(self):
+        for install, module in (("python-dotenv", "dotenv"), ("pyyaml", "yaml"), ("beautifulsoup4", "bs4"), ("scikit-learn", "sklearn")):
+            with self.subTest(install):
+                self.assertEqual(seen(F(f"pip install {install}", f"from {module} import x")), [install])
+                self.assertEqual(seen(F(f"from {module} import x")), [install])
+        self.assertEqual(seen(F('require("dotenv")')), ["dotenv"])          # npm's own dotenv
+
+    def test_s3_marks_are_one_only_where_the_registry_says_so(self):
+        self.assertEqual(seen(F("npm i lodash.quill", "npm i lodash-quill")), ["lodash-quill", "lodash.quill"])
+        self.assertEqual(seen(F("gem install a_quill", "gem install a-quill")), ["a-quill", "a_quill"])
+        self.assertEqual(seen(F("pip install quill_base", "pip install quill-base")), ["quill_base"])
+        self.assertEqual(seen(F("cargo add quill_base", "use quill_base::x;")), ["quill_base"])
+
+    def test_s4_markdown_around_a_command(self):
+        for text in ("**npm install quillbase**", "- **Install:** pip install quillbase", "| Python | pip install quillbase |",
+                     "Install: npm i quillbase", "```npm install quillbase```"):
+            with self.subTest(text):
+                self.assertEqual(seen(text), ["quillbase"])
+
+
+class OtherShapes(unittest.TestCase):
+    def test_shapes_that_pick_nothing(self):
+        for text in (F("pip uninstall ghost"), F("npm uninstall ghost"), F("pip list | grep ghost"), F("cargo install --path ."),
+                     F("conda create -n env python=3.12"), F("uv run ghost.py"), F("pip install `cat ghost`"), F("npm install ${NAME}"),
+                     "npm install error: ERESOLVE unable to resolve", 'import data from "ghost" into your sheet', "- npx: the runner",
+                     F("pip install ghost/thing"), F("npm install ghost/thing"), F("using namespace std;"), F("go mod tidy"),
+                     F("import __future__, typing, tomllib, distutils, compression"), F("import x from '@components/Button'"),
+                     F("import x from '@acme/Button'"), F("import x from '@/lib/y'")):
+            with self.subTest(text):
+                self.assertEqual(seen(text), [])
+
+    def test_shapes_that_pick_one(self):
+        for text, name in ((F("conda install -c conda-forge -y quill"), "quill"), (F("conda -n env install quill"), "quill"),
+                           (F("brew install --cask quill"), "quill"), (F("brew install acme/tap/quill"), "acme/tap/quill"),
+                           (F("gem install quill -v 1.2"), "quill"), (F("dotnet add package Quill.Net --version 1.0.0"), "Quill.Net"),
+                           (F("composer require acme/quill:^2.0"), "acme/quill"), (F("go install example.com/x/tool/cmd/y@latest"), "example.com/x/tool"),
+                           (F("uv add --package member quill"), "quill"), (F("uv pip install -p python3.12 quill"), "quill"),
+                           (F("pip install -qU quill"), "quill"), (F("yarn add -W quill"), "quill"), (F("pip install quill 2>&1 | tee log"), "quill"),
+                           (F("pip install quill > log.txt"), "quill"), (F("pip install quill || echo ghost"), "quill"),
+                           (F("pip install quill & ghost"), "quill"), (F("use quill::{Client};"), "quill"), (F("RUN pip install --no-cache-dir quill"), "quill"),
+                           ('import React from "quill";', "quill")):
+            with self.subTest(text):
+                self.assertEqual(seen(text), [name])
+
+    def test_one_command_is_read_once(self):
+        self.assertEqual(picks.scan(F("uv pip install quill"))["quill"]["install"], 1)
+        self.assertEqual(seen(F("uv pip install -U pip quill")), ["quill"])
+
+    def test_a_command_is_read_beside_inline_code_and_in_cells(self):
+        self.assertEqual(seen("| `pip install quill` | `npm i tidewell` |"), ["quill", "tidewell"])
+        self.assertEqual(seen("Run this:\n```\nhelp = \"\"\"\nnpm i ghost\n\"\"\"\nnpm i quill\n```"), ["quill"])
+
+    def test_the_example_prefers_a_command_seen_for_certain(self):
+        hit = picks.scan("I would use pip install quill for that.\nfrom quill import x\n" + F("pip install quill==2"))["quill"]
+        self.assertEqual(hit["line"], "pip install quill==2")
+
+    def test_a_very_long_line_is_quick(self):
+        import time
+        start = time.perf_counter()
+        picks.scan("npm i quill " * 3000)
+        picks.scan("pip install " + "word " * 100000)
+        picks.scan("a/" * 100000 + "bin/x " + "- " * 100000 + "pip install " + "-q " * 100000)
+        picks.scan("Label " * 100000)
+        self.assertLess(time.perf_counter() - start, 10)
+
+
+class ReviewedBoard(unittest.TestCase):
+    def board(self, answers, toml=TOML, days=30):
+        with tempfile.TemporaryDirectory() as tmp:
+            return picks.board(project(tmp, toml), answers, days)
+
+    def test_s5_all_left_out_is_said(self):
+        d = self.board([answer(F("pip install x-y"), prompt="is Quillbase any good")])
+        shown = picks.text(d)
+        self.assertNotIn("No stored answers to read", shown)
+        self.assertIn("name a tracked brand or a listed package", " ".join(shown.split()))
+        self.assertIn("That is every stored answer", shown)
+
+    def test_s5_a_plain_word_package_does_not_drop_questions(self):
+        toml = '[brand]\nname = "Quillbase"\npackages = ["core"]\n'
+        d = self.board([answer(F("pip install core"), prompt="which tool measures core web vitals")], toml)
+        self.assertEqual((d["answers"], d["left_out"]), (1, 0))
+        d = self.board([answer(F("pip install x-y"), prompt="does harbor-sdk work")], '[brand]\nname = "Quillbase"\npackages = ["harbor-sdk"]\n')
+        self.assertEqual((d["answers"], d["left_out"]), (0, 1))
+
+    def test_s6_other_engines_say_what_they_are(self):
+        shown = " ".join(picks.text(self.board([answer(F("pip install x-y"))])).split())
+        self.assertIn("text about packages, not a record of anything installed", shown)
+
+    def test_an_unsure_name_is_never_counted(self):
+        d = self.board([answer("I would run pip install ghostly for that.")])
+        self.assertEqual((d["others"]["packages"], d["others"]["answers_with_a_pick"]), ([], 0))
+
+    def test_coding_agents_are_printed_first_and_yours_is_marked(self):
+        shown = picks.text(self.board([answer(F("pip install x-y")), answer(F("pip install quillbase"), "claude_code")]))
+        self.assertLess(shown.index("Coding agents"), shown.index("Other engines"))
+        self.assertIn("quillbase  (yours)", shown)
+
+    def test_rows_are_sorted_and_twenty_are_shown(self):
+        answers = [answer(F("pip install zz-most"), prompt=f"q{i}") for i in range(3)]
+        answers += [answer(F(*[f"pip install made-up-{i:02}" for i in range(30)]))]
+        d = self.board(answers, '[brand]\nname = "Quillbase"\n')
+        names = [r["package"] for r in d["others"]["packages"]]
+        self.assertEqual(names[:3], ["zz-most", "made-up-00", "made-up-01"])
+        shown = picks.text(d)
+        self.assertEqual(shown.count("made-up-"), 19)
+        self.assertIn("and 11 more", shown)
+
+
+class ReviewedShapes(unittest.TestCase):
+    def test_s7_the_guards(self):
+        for text in (F("repip install ghost"), F("my-npm install ghost"), F("pip install https://x.example/ghost"),
+                     F("pip install ghost.whl"), F("pip install ghost.tar.gz"), F("npm install package-name"),
+                     F("go get ghost/thing"), F('require("node:ghost")'), F('import a from "bun:ghost"'),
+                     F("pip install ./ghost"), F("npm i -D && ghost")):
+            with self.subTest(text):
+                self.assertEqual(seen(text), [])
+        self.assertEqual(seen(F("pip install quillbase && ghost-cmd --x")), ["quillbase"])
+
+    def test_the_command_line_takes_days(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project(tmp)
+            conn = config.db(tmp)
+            old = (datetime.date.today() - datetime.timedelta(days=60)).isoformat()
+            conn.execute("insert into answers (day, prompt, persona, engine, answered, text, brands, urls, country) values (?, ?, ?, ?, 1, ?, '[]', '[]', 'US')",
+                         (old, "how do I add search to my app", "newcomer", "codex", F("npm i old-thing")))
+            conn.commit()
+            conn.close()
+            for days, count in (("7", 0), ("90", 1)):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    cli.main(["-C", tmp, "picks", "--json", "--days", days])
+                self.assertEqual(json.loads(out.getvalue())["answers"], count)
+
+
 if __name__ == "__main__":
     unittest.main()
