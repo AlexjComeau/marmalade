@@ -121,6 +121,8 @@ class SiteCheck(unittest.TestCase):
         self.assertTrue(training["bots"][0], "a CDN that turns away only the bots that collect training data blocks no answer")
         self.assertEqual(training["bots"][1], "a request that says it is OAI-SearchBot or PerplexityBot gets the page; GPTBot (403) and ClaudeBot (403) "
                                               "collect training data and are turned away, which is your choice")
+        one = self.audit(lambda url, ua: (403, "") if "ClaudeBot" in ua else (200, self.PAGE))
+        self.assertTrue(one["bots"][1].endswith("gets the page; ClaudeBot (403) collects training data and is turned away, which is your choice"))
         challenge = self.audit(lambda url, ua: (200, "<title>Just a moment...</title>"))
         self.assertFalse(challenge["bots"][0])
         fine = self.audit(lambda url, ua: (200, self.PAGE))

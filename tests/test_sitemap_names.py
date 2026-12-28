@@ -35,6 +35,25 @@ class Names(unittest.TestCase):
             self.assertEqual(len(res.found["urls"]), 4)                 # its pages are read, so the checks that need them run
             self.assertEqual(res["sitemap_named"][0], False)            # a crawler does not guess that name: robots.txt should say it
 
+    def test_a_robots_txt_nobody_could_read_settles_nothing_about_what_it_says(self):
+        pages = {**SITE, "/sitemap.xml": f"<urlset>{PAGES}</urlset>"}
+        down = research.audit_site("t.example", get=site({**pages, "/robots.txt": (503, "")}))
+        self.assertIsNone(down["robots"][0])
+        for key in ("signals", "sitemap_named"):                        # neither a pass nor a fail: the file was not read
+            self.assertEqual(down[key], (None, "could not check: robots.txt could not be read"))
+        self.assertEqual(down["sitemap"], (True, "4 URLs listed"))      # the sitemap itself is still found and judged
+        none = research.audit_site("t.example", get=site(pages))        # a site with no robots.txt was read: it says nothing
+        self.assertEqual((none["signals"][0], none["sitemap_named"][0]), (True, False))
+
+    def test_the_main_sitemap_is_judged_when_robots_txt_names_a_video_one_first(self):
+        video = "<urlset><url><loc>https://t.example/clip</loc></url></urlset>"
+        robots_txt = "Sitemap: https://t.example/video-sitemap.xml\nSitemap: https://t.example/sitemap.xml\n"
+        pages = {**SITE, "/robots.txt": robots_txt, "/video-sitemap.xml": video, "/sitemap.xml": f"<urlset>{PAGES}</urlset>"}
+        res = research.audit_site("t.example", get=site(pages))
+        self.assertEqual(res["sitemap"], (True, "4 URLs listed, at /sitemap.xml"))
+        del pages["/sitemap.xml"]                                       # with no usual name that answers, the order in the file decides
+        self.assertEqual(research.audit_site("t.example", get=site(pages))["sitemap"], (True, "1 URL listed, at /video-sitemap.xml"))
+
     def test_sitemap_xml_is_asked_first_and_wins(self):
         asked = []
         res = research.audit_site("t.example", get=site({**SITE, "/sitemap.xml": f"<urlset>{PAGES}</urlset>", "/sitemap-index.xml": INDEX}, asked))

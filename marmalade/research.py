@@ -516,7 +516,8 @@ def audit_site(domain, get=_get, as_bot=None):
         out["bots"] = (not answering,
                        "turned away a request that said it was " + ", ".join(refused) + ", while an ordinary request got the page" if answering else
                        "a request that says it is " + " or ".join(n for n in BOT_UAS if n not in TRAINING_BOTS) + " gets the page; " + " and ".join(refused)
-                       + " collect training data and are turned away, which is your choice" if refused else
+                       + (" collects training data and is turned away" if len(refused) == 1 else " collect training data and are turned away")
+                       + ", which is your choice" if refused else
                        "a request that says it is GPTBot, OAI-SearchBot, ClaudeBot or PerplexityBot gets the page" + plain)
     is_text = lambda status, body: status == 200 and body.strip() and not body.lstrip().startswith("<")    # an app that answers every path with its HTML shell has no such file
     absent = lambda status: status in (200, 404, 410)                  # anything else is a refusal or an outage, not a missing file
@@ -587,6 +588,10 @@ def audit_site(domain, get=_get, as_bot=None):
     from . import ready  # the checks beyond these, and the score: see ready.py
     out.update(ready.more(domain, base, root, home, robots, sm if s3 == 200 and n else "",
                           out.found["urls"], get, home_at, dates))
+    if out["robots"][0] is None:                # nobody read the file, so nothing is known about what it says
+        for key in ("signals", "sitemap_named"):
+            if key in out:
+                out[key] = (None, "could not check: robots.txt could not be read")
     return out
 
 
@@ -895,13 +900,16 @@ def _named_sitemaps(robots):
 
 def find_sitemap(base, root, robots, get):
     """The site's sitemap -> (status, body, address). The `Sitemap:` lines in robots.txt (`robots` is its text, "" when
-    there is none) decide it: the first NAMED_SITEMAPS are asked in order until one answers with entries, and when none
-    does, a refusal among them is the answer before a missing or empty file. Without such a line, /sitemap.xml is asked
+    there is none) decide it: the first NAMED_SITEMAPS are asked until one answers with entries, those under a usual name
+    (SITEMAPS) before a video, news or section sitemap that happens to be named first, and when none answers so, a
+    refusal among them is the answer before a missing or empty file. Without such a line, /sitemap.xml is asked
     under the site's own folder and then at the host's root, and after that the two usual names of a sitemap index. One
     of those later addresses only counts when it answers with a sitemap, so a site that has none is still judged by what
     /sitemap.xml said."""
     has = lambda body: bool(re.search(r"<loc>", _plain_xml(body or "")))
-    named = _named_sitemaps(robots)[:NAMED_SITEMAPS]
+    lines = _named_sitemaps(robots)
+    usual = [at for at in lines if _path(at).rsplit("/", 1)[-1].lower() in SITEMAPS]
+    named = (usual + [at for at in lines if at not in usual])[:NAMED_SITEMAPS]
     if named:
         answers = []
         for at in named:
