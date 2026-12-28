@@ -154,6 +154,7 @@ class WorseInsideAFailingCheck(unittest.TestCase):
         r = judged(now, {**state, "score": score + 10}, days=1)
         self.assertEqual((r["alert"], r["fell"], keys(r["changed"])), (True, True, ["llms_txt"]))
         self.assertIn(f"the score fell from {score + 10} to {score}", said(r))
+        self.assertEqual(watch.text(r, [], {}, "w").splitlines()[0], f"{SITE}: the score fell from {score + 10} to {score}.")
         for part in ("Was: not found", "Now: found, but it is empty"):
             self.assertIn(part, said(r))
             self.assertIn(part, watch.text(r, [], {}, "w"))
@@ -256,6 +257,7 @@ class NotJudged(unittest.TestCase):
                 self.assertIn("answered 500", said(r))
                 self.assertIn("RFC 9309", said(r))
                 self.assertIn("keep out", said(r))
+                self.assertNotIn("Could not be judged this time: robots.txt", watch.text(r, [], {}, "w"))     # said once, above
             self.assertTrue(state["checks"]["robots"])
         self.assertEqual(alerts, [False, True, False, False, False, False, False])
         del s.status["/robots.txt"]

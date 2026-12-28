@@ -519,7 +519,8 @@ def text(r, posted, failed, where, no_post=False, hooks=True, state_file=None):
             head.append(f"{_count(len(r['rejudged']))} judged differently since Marmalade was updated")
         moved = r["score_before"] is not None and r["score"] != r["score_before"]
         quiet = f"{'no check changed between pass and fail' if moved else 'nothing changed'} since {day(r['last'])}"
-        lines.append(f"{site}: {', '.join(head) or quiet}. {_score_line(r)}".rstrip())
+        said = head == [f"the score fell from {r['score_before']} to {r['score']}"]
+        lines.append(f"{site}: {', '.join(head) or quiet}. {'' if said else _score_line(r)}".rstrip())
         if r["broke"]:
             section("Broke:", _items(r["broke"]))
         if r["worse"]:
@@ -541,8 +542,8 @@ def text(r, posted, failed, where, no_post=False, hooks=True, state_file=None):
         lines += ["", f"Looks different on the pages read, and is waiting for the next run before it counts: {label(r['waiting'])}."]
     if r["unconfirmed"]:
         lines += ["", f"Looked different once and could not be read the second time, so the last result stands: {label(r['unconfirmed'])}."]
-    if r["not_checked"]:
-        lines += ["", f"Could not be judged this time: {label(r['not_checked'])}."]
+    if rest := [k for k in r["not_checked"] if k not in {row["key"] for row in r["stuck"]}]:
+        lines += ["", f"Could not be judged this time: {label(rest)}."]
     news = messages(r)
     if posted:
         lines += ["", f"Posted to {', '.join(notify.LABELS[k] for k in posted)}."]
