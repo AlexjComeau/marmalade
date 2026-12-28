@@ -465,9 +465,9 @@ vergleichen, sagen, was sich seit dem letzten `marmalade watch` geändert hat, u
 schreiben würde, ohne es zu schreiben. `/marmalade:build-page` schreibt die Seite und stellt sie nur dann als Pull
 Request bereit, wenn du es sagst. Kein MCP-Tool gibt Geld aus. Ein kostenpflichtiger Befehl ist für deinen Agenten
 als solcher gekennzeichnet, und der Agent führt ihn erst aus, nachdem er dir den Preis genannt hat und du zugestimmt
-hast. `get_report` übergibt deinem Agenten die Report-Seite samt Zahlen, sodass ein Agent mit Artefakten, Canvas
-oder Vorschaufenster den Report dort zeigt. Die Einrichtung für andere Clients und die vollständige Tool-Liste:
-[docs/agent.md](docs/agent.md).
+hast. `get_report` gibt deinem Agenten die Zahlen des Reports und den Pfad der geschriebenen Seite, sodass ein
+Agent mit Artefakten, Canvas oder Vorschaufenster den Report dort zeigt. Die Einrichtung für andere Clients und die
+vollständige Tool-Liste: [docs/agent.md](docs/agent.md).
 
 ## Was es kostet
 

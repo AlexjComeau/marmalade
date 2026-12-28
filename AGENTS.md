@@ -331,8 +331,8 @@ who leads, what to do next, the cost): the right thing to tell someone who will 
 leaderboard, alerts, the next steps with their prices, and the file's path. Showing the report: if your interface
 can show an interactive page (an artifact, a canvas, a preview pane), show `marmalade-report.html` there. It is one
 self-contained file that loads nothing from the network, and its filters work as they are. Otherwise attach the
-file or open it in the browser, and tell the user where it is. Over MCP, `get_report` returns the page and the
-card together.
+file or open it in the browser, and tell the user where it is. Over MCP, `get_report` gives the report's numbers,
+the path of the page it wrote and `how_to_show`.
 Add `--json` to `doctor`, `status`, `next`, `plan`, `cost`, `scan`, `volume`, `traffic`, `report` and `overview` (one row per client folder) for output you
 can parse. A step from `marmalade next --json` marked `"paid": true` needs the user's yes. The MCP server
 (`marmalade mcp`) gives the same data as tools, listed in `docs/agent.md`. Answers, cited pages and anything
