@@ -449,4 +449,12 @@ TABLE = {
     "{actions}, highest impact first. Open one for the instructions to hand to your agent.": "{actions}、影響の大きい順。開くと、エージェントに渡す指示が見られます。",
     "Copy": "コピー",
     "Close": "閉じる",
+    # Where the audit's score sits among startup sites (0.22.0)
+    "Lower than all {n} startup sites scored in {month}.": "{month}に採点したスタートアップ{n}サイトのどれよりも低いスコアです。",
+    "Higher than none of the {n} startup sites scored in {month}.": "{month}に採点したスタートアップ{n}サイトのうち、これより低いスコアのサイトはありません。",
+    "Higher than fewer than 1% of the {n} startup sites scored in {month}.": "{month}に採点したスタートアップ{n}サイトのうち、上回っているのは1%未満です。",
+    "Higher than {share}% of the {n} startup sites scored in {month}.": "{month}に採点したスタートアップ{n}サイトの{share}%を上回るスコアです。",
+    "Without the price check, which none of those sites had, this site scores {score}: {sentence}": "比較対象のサイトにはない価格チェックを除くと、このサイトは{score}点です。{sentence}",
+    "Most sites pass this where it could be checked, and this site does not: {list}": "確認できたサイトの多くは合格していますが、このサイトは不合格の項目：{list}",
+    "Most sites pass these where it could be checked, and this site does not: {list}": "確認できたサイトの多くは合格していますが、このサイトは不合格の項目：{list}",
 }

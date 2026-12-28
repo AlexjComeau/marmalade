@@ -1217,6 +1217,37 @@ def _sec_accuracy(page):
     return "".join(h)
 
 
+def _place(results, L):
+    """The two lines the terminal prints under the audit's score (benchmark.lines), in the report's language: where the
+    score sits among startup sites, and the failed checks that most of them pass."""
+    from . import benchmark, ready
+    data, score = benchmark.load(), benchmark.score_of(results)
+    if score is None or not data:
+        return ""
+    share, n, month = benchmark.higher_than(score), f"{data['scored']:,}", L.month(data["made"])
+    if not share and not data["scores"][score]:
+        said = L("Lower than all {n} startup sites scored in {month}.", n=n, month=month)
+    elif not share:
+        said = L("Higher than none of the {n} startup sites scored in {month}.", n=n, month=month)
+    elif share < 0.01:
+        said = L("Higher than fewer than 1% of the {n} startup sites scored in {month}.", n=n, month=month)
+    else:
+        said = L("Higher than {share}% of the {n} startup sites scored in {month}.", share=benchmark.percent(share), n=n, month=month)
+    shown = ready.score(results)
+    if shown and shown["score"] != score:               # the price check is in the score above and no benchmark site had one
+        said = L("Without the price check, which none of those sites had, this site scores {score}: {sentence}", score=score,
+                 sentence=said if L.code == "de" else said[0].lower() + said[1:])
+    shares = [(benchmark.pass_share(k), k) for k in ready.CHECKS if k in results and results[k][0] is not None and not results[k][0]]
+    often = sorted((x for x in shares if x[0] is not None and x[0] >= benchmark.MOST), key=lambda x: -x[0])[:benchmark.NAMED]
+    out = f'<p class="note">{e(said)}</p>'
+    if often:
+        named = ", ".join(f"{L(SITE_CHECKS.get(k, k))} ({int(s * 100 + 1e-9)}%)" for s, k in often)
+        line = L.one(len(often), "Most sites pass this where it could be checked, and this site does not: {list}",
+                     "Most sites pass these where it could be checked, and this site does not: {list}", list=named)
+        out += f'<p class="note">{e(line)}</p>'
+    return out
+
+
 def _sec_site(page):
     """Whether the engines can read your site. The app can run the check, so there the section shows before the first one."""
     L, site = page.L, page.site
@@ -1225,10 +1256,12 @@ def _sec_site(page):
     h = [f'<h2 id="site">{L("Can the engines read your site?")}</h2>']
     if site:
         from . import ready
-        scored = ready.score({r["key"]: (r["ok"], r["detail"]) for r in site})
+        results = {r["key"]: (r["ok"], r["detail"]) for r in site}
+        scored = ready.score(results)
         if scored:
             fixes = " " + L("<code>marmalade audit --kit DIR</code> writes a draft of each fix into one folder.") if scored["failed"] else ""
             h.append(f'<p class="note"><b>{L("AI-readiness: {n} of 100", n=scored["score"])}</b>.{fixes}</p>')
+            h.append(_place(results, L))
         h.append(f'<div class="card scroll"><table><tr><th>{L("Check")}</th><th>{L("Result")}</th><th></th></tr>')
         for r in site:
             mark = f'<span class="chip good">{L("Fine")}</span>' if r["ok"] else f'<span class="chip bad">{L("Fix")}</span>'

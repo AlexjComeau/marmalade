@@ -449,4 +449,12 @@ TABLE = {
     "{actions}, highest impact first. Open one for the instructions to hand to your agent.": "{actions}, par impact décroissant. Ouvrez-en une pour les instructions à remettre à votre agent.",
     "Copy": "Copier",
     "Close": "Fermer",
+    # Where the audit's score sits among startup sites (0.22.0)
+    "Lower than all {n} startup sites scored in {month}.": "Score inférieur à celui des {n} sites de startups notés en {month}.",
+    "Higher than none of the {n} startup sites scored in {month}.": "Aucun des {n} sites de startups notés en {month} n'a un score plus bas.",
+    "Higher than fewer than 1% of the {n} startup sites scored in {month}.": "Score supérieur à celui de moins de 1 % des {n} sites de startups notés en {month}.",
+    "Higher than {share}% of the {n} startup sites scored in {month}.": "Score supérieur à celui de {share} % des {n} sites de startups notés en {month}.",
+    "Without the price check, which none of those sites had, this site scores {score}: {sentence}": "Sans la vérification des prix, qu'aucun de ces sites n'a eue, ce site obtient {score} : {sentence}",
+    "Most sites pass this where it could be checked, and this site does not: {list}": "La plupart des sites réussissent cette vérification quand elle est possible, mais pas celui-ci : {list}",
+    "Most sites pass these where it could be checked, and this site does not: {list}": "La plupart des sites réussissent ces vérifications quand elles sont possibles, mais pas celui-ci : {list}",
 }

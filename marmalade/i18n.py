@@ -103,6 +103,14 @@ class Lang:
         month = MONTHS[self.code][d.month - 1]
         return {"de": f"{d.day}. {month}", "es": f"{d.day} de {month}", "pt": f"{d.day} de {month}"}.get(self.code, f"{d.day} {month}")
 
+    def month(self, iso):
+        """2026-12-27 -> "December 2026", for something dated to its month."""
+        d = datetime.date.fromisoformat(iso)
+        if self.code in ("ja", "zh"):
+            return f"{d.year}年{d.month}月"
+        month = MONTHS[self.code][d.month - 1]
+        return f"{month} de {d.year}" if self.code in ("es", "pt") else f"{month} {d.year}"
+
     def day(self, iso):
         """2026-10-31 -> "31 Oct", for an axis inside one report period."""
         d = datetime.date.fromisoformat(iso)

@@ -449,4 +449,12 @@ TABLE = {
     "{actions}, highest impact first. Open one for the instructions to hand to your agent.": "{actions}，影响最大的排在前面。打开一项即可看到交给你的智能体的说明。",
     "Copy": "复制",
     "Close": "关闭",
+    # Where the audit's score sits among startup sites (0.22.0)
+    "Lower than all {n} startup sites scored in {month}.": "低于{month}评分的全部 {n} 个初创公司网站。",
+    "Higher than none of the {n} startup sites scored in {month}.": "在{month}评分的 {n} 个初创公司网站中，没有一个低于本站。",
+    "Higher than fewer than 1% of the {n} startup sites scored in {month}.": "高于{month}评分的 {n} 个初创公司网站中的不到 1%。",
+    "Higher than {share}% of the {n} startup sites scored in {month}.": "高于{month}评分的 {n} 个初创公司网站中的 {share}%。",
+    "Without the price check, which none of those sites had, this site scores {score}: {sentence}": "那些网站都没有价格检查项，去掉它后本站得分为 {score}：{sentence}",
+    "Most sites pass this where it could be checked, and this site does not: {list}": "在能够检查的网站中，多数通过了这一项，本站没有通过：{list}",
+    "Most sites pass these where it could be checked, and this site does not: {list}": "在能够检查的网站中，多数通过了这些项，本站没有通过：{list}",
 }
