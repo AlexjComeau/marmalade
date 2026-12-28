@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from marmalade import agentcheck, cli, connect
+from marmalade import agentcheck, cli, connect, schedule
 
 ROOT = Path(__file__).resolve().parent.parent
 EXE = "marmalade.exe" if os.name == "nt" else "marmalade"
@@ -377,13 +377,16 @@ class Settings(Case):
         self.assertEqual([f["file"] for f in self.check()], list(connect.SETTINGS))
 
     def test_every_file_connect_can_write_is_noted_with_the_command_that_writes_it_again(self):
-        done = connect.connect(self.root, clients=["all"])
+        stand_in = program(self.bin)
+        self.answer = "2.0.0"                           # the marmalade on the PATH is the version running, so it gets no note
+        with mock.patch.object(schedule, "program", lambda: [stand_in]):       # what connect writes as the command: not this machine's own
+            done = connect.connect(self.root, clients=["all"])
         written = [f["file"] for f in done["files"]]
         self.assertEqual(sorted(written), sorted({f[1] for f in connect.FILES.values()}))
-        self.assertEqual(agentcheck.check(self.root, home=self.home, env=dict(os.environ), running=False), [])
+        self.assertEqual(self.check(), [])
         copy = self.root.parent / "copy"
         shutil.copytree(self.root, copy)
-        found = agentcheck.check(copy, home=self.home, env=dict(os.environ), running=False)
+        found = agentcheck.check(copy, home=self.home, env=self.env, version="2.0.0", running=self.running, ask=self.ask)
         self.assertEqual(sorted(f["file"] for f in found), sorted(written))       # one note each, also for the file two agents read
         run = f"marmalade -C {shlex.quote(str(copy))} connect"
         others = {".codex/config.toml": "codex", ".gemini/settings.json": "gemini", "opencode.json": "opencode", ".zed/settings.json": "zed",
