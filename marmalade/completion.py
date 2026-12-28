@@ -3,8 +3,12 @@
 The script is written from the parser itself, which is built from cli.COMMANDS, so a new command or flag is in it the
 next time it is printed. Commands, flags and the choices of a flag are completed; a site, a folder or a file is left to
 the shell's own file completion.
+
+Every word and every description goes into the script quoted for its shell, so nothing in a command's name, a flag's help
+or a choice can run when the script is loaded or when Tab is pressed.
 """
 import argparse
+import re
 import shlex
 
 SHELLS = ("bash", "zsh", "fish")
@@ -32,6 +36,17 @@ def _cases(flags, choose, files):
     return out + ([f"{'|'.join(plain)}) {files} ;;"] if plain else [])
 
 
+def _words(items):
+    """Words in a script, each quoted for the shell: a plain word stays as it is."""
+    return " ".join(shlex.quote(i) for i in items)
+
+
+def _wordlist(items):
+    """A list for bash's `compgen -W`, which expands the list it is given once more: each word is quoted for that, and
+    the whole list for the script."""
+    return shlex.quote(_words(items))
+
+
 def _bash(top, commands):
     out = ["# bash completion for marmalade, written by `marmalade completion bash`.",
            "_marmalade() {",
@@ -49,13 +64,13 @@ def _bash(top, commands):
            "    done",
            '    case "$cmd" in',
            '        "")',
-           '            case "$prev" in ' + " ".join(_cases(top, lambda c: f'words="{" ".join(c)}"', "return")) + " esac",
-           f'            case "$cur" in -*) words="{" ".join(_spellings(top))}" ;; *) words="{" ".join(c[0] for c in commands)}" ;; esac ;;']
+           '            case "$prev" in ' + " ".join(_cases(top, lambda c: f"words={_wordlist(c)}", "return")) + " esac",
+           f'            case "$cur" in -*) words={_wordlist(_spellings(top))} ;; *) words={_wordlist(c[0] for c in commands)} ;; esac ;;']
     for name, _, flags, choices in commands:
         out.append(f"        {name})")
-        if cases := _cases(flags, lambda c: f'COMPREPLY=($(compgen -W "{" ".join(c)}" -- "$cur")); return', "return"):
+        if cases := _cases(flags, lambda c: f'COMPREPLY=($(compgen -W {_wordlist(c)} -- "$cur")); return', "return"):
             out += ['            if [[ $cur != -* ]]; then case "$prev" in', *(f"                {c}" for c in cases), "            esac; fi"]
-        out.append(f'            case "$cur" in -*) words="{" ".join(_spellings(flags))}" ;; *) words="{" ".join(choices)}" ;; esac ;;')
+        out.append(f'            case "$cur" in -*) words={_wordlist(_spellings(flags))} ;; *) words={_wordlist(choices)} ;; esac ;;')
     return out + ["    esac",
                   '    COMPREPLY=($(compgen -W "$words" -- "$cur"))',
                   "}",
@@ -63,7 +78,8 @@ def _bash(top, commands):
 
 
 def _zsh(top, commands):
-    described = " ".join(shlex.quote(f"{name}:{what}") for name, what, _, _ in commands)
+    # _describe reads "name:what it does": a colon in the name is escaped, and the description is one line
+    described = " ".join(shlex.quote(f"{name.replace(':', chr(92) + ':')}:{' '.join(what.split())}") for name, what, _, _ in commands)
     out = ["#compdef marmalade",
            "# zsh completion for marmalade, written by `marmalade completion zsh`.",
            "_marmalade() {",
@@ -78,36 +94,51 @@ def _zsh(top, commands):
            "    done",
            "    case $cmd in",
            "        '')",
-           "            case $prev in " + " ".join(_cases(top, lambda c: f"compadd -- {' '.join(c)}; return", "_files; return")) + " esac",
+           "            case $prev in " + " ".join(_cases(top, lambda c: f"compadd -- {_words(c)}; return", "_files; return")) + " esac",
            "            if [[ $PREFIX == -* ]]; then",
-           f"                compadd -- {' '.join(_spellings(top))}",
+           f"                compadd -- {_words(_spellings(top))}",
            "            else",
            f"                local -a subcommands=({described})",
            "                _describe 'command' subcommands",
            "            fi ;;"]
     for name, _, flags, choices in commands:
         out.append(f"        {name})")
-        if cases := _cases(flags, lambda c: f"compadd -- {' '.join(c)}; return", "_files; return"):
+        if cases := _cases(flags, lambda c: f"compadd -- {_words(c)}; return", "_files; return"):
             out += ["            if [[ $PREFIX != -* ]]; then case $prev in", *(f"                {c}" for c in cases), "            esac; fi"]
-        other = f"compadd -- {' '.join(choices)}" if choices else "_files"
-        out.append(f"            if [[ $PREFIX == -* ]]; then compadd -- {' '.join(_spellings(flags))}; else {other}; fi ;;")
+        other = f"compadd -- {_words(choices)}" if choices else "_files"
+        out.append(f"            if [[ $PREFIX == -* ]]; then compadd -- {_words(_spellings(flags))}; else {other}; fi ;;")
     return out + ["    esac",
                   "}",
                   "# loaded from a folder on $fpath it runs itself; sourced, it registers itself (after compinit)",
                   'if [[ ${funcstack[1]} == _marmalade ]]; then _marmalade "$@"; else compdef _marmalade marmalade; fi']
 
 
+def _fish_string(text):
+    """Text between fish's single quotes, where nothing is expanded and only the quote and the backslash need an escape."""
+    return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
 def _fish_quote(text):
+    """A description for fish: one line, not too long, quoted."""
     text = " ".join(text.split())
     if len(text) > 80:
         text = text[:80].rsplit(" ", 1)[0] + "..."
-    return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
+    return _fish_string(text)
+
+
+_PLAIN = re.compile(r"[\w@%+=:,./-]+", re.ASCII)
+
+
+def _fish_words(items):
+    """The value of fish's `-a`: fish reads it as a list of arguments when Tab is pressed and would run a command
+    substitution in it then, so a word that is not plain is quoted inside the list, and the list for the script."""
+    return _fish_string(" ".join(i if _PLAIN.fullmatch(i) else _fish_string(i) for i in items))
 
 
 def _fish_flag(flag, when):
     spellings, what, _, needs, choices = flag
     named = " ".join(f"-l {s[2:]}" if s.startswith("--") else f"-s {s[1:]}" for s in spellings)
-    value = f" -x -a '{' '.join(choices)}'" if choices else " -r" if needs else ""
+    value = f" -x -a {_fish_words(choices)}" if choices else " -r" if needs else ""
     return f"complete -c marmalade{when} {named}{value} -d {_fish_quote(what)}"
 
 
@@ -139,7 +170,7 @@ def _fish(top, commands):
         when = f" -n 'contains -- {name} (__marmalade_command)'"
         out += [_fish_flag(f, when) for f in flags]
         if choices:
-            out.append(f"complete -c marmalade{when} -f -a '{' '.join(choices)}'")
+            out.append(f"complete -c marmalade{when} -f -a {_fish_words(choices)}")
     return out
 
 
