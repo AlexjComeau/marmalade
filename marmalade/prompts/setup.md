@@ -39,4 +39,7 @@ ChatGPT, Google AI Overviews and Perplexity for about 5 cents with a Treg key.
    say yes. If an answer names my own tools or files, tell me. When it is done, suggest /marmalade:report,
    and /marmalade:site-check for the free checks of my site.
 
-If the Marmalade MCP tools fail because this folder is not a project, step 2 has not run yet. Run it first.
+Before there is a project, the site checks (`run_site_check`, `check_identity`, `draft_llms_txt`) already work on any
+site you name. The other Marmalade MCP tools need the project from step 2. If you have no terminal to run it in,
+call `start_project` with the domain instead: it makes no paid call, and you can go on from step 4 with
+`add_competitor` and `add_question`.
