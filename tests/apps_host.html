@@ -94,7 +94,10 @@ function result(){
 function start(){
   seen={count:0,initialized:false,asked:{},answered:{},calls:[],clicked:null};state={};log.textContent="";draw();
   document.body.className=opt.theme==="dark"?"dark":"";
-  frame.style.width=opt.width+"px";frame.style.height=opt.frame==="fixed"?"500px":"120px";
+  // A new frame for every run: what the old document had already posted comes from another window and is ignored.
+  var next=frame.cloneNode(false);next.removeAttribute("srcdoc");
+  next.style.width=opt.width+"px";next.style.height=opt.frame==="fixed"?"500px":"120px";
+  frame.replaceWith(next);frame=next;
   frame.srcdoc=S.template.replace("<head>",'<head>\n<meta http-equiv="Content-Security-Policy" content="'+POLICY+'">'+PROBE);
 }
 function fromView(msg){
