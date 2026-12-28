@@ -89,6 +89,11 @@ TOOLS = {
                        "AI bots cannot read or use, each with the reason; a large site takes minutes, and the score does not change. Reads public pages; spends nothing.",
                        {"all_pages": {"type": "boolean", "description": "also read every page and name the ones with a problem", "default": False},
                         "pages": {"type": "integer", "description": "with all_pages: the most pages to read, 1 to 5000", "default": 500}}, []),
+    "compare_sites": ("Your site and up to four others, checked the same way and set side by side, as data: sites (yours first, each with its score, every "
+                      "check and where the score sits among startup sites), they_pass_you_fail (each with the command that drafts your fix) and you_pass_they_fail. "
+                      "Free, no key: it reads each site's public pages with the requests run_site_check makes. It saves nothing and never changes a site.",
+                      {"sites": {"type": "array", "items": {"type": "string"}, "description": "the sites to compare with, up to 4 (default: the sites of the competitors the project tracks)"},
+                       "site": {"type": "string", "description": "your site, when it is not the brand's domain"}}, []),
     "get_brand_facts": ("How the engines describe the brand (not facts.md, which holds what is true): the newest sentence naming it from each engine, and the tone mix when answers were graded.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
     "get_webmaster": ("What Bing and Google themselves report about the brand in their AI answers, from exports imported with `marmalade webmaster FILE`: "
                       "Bing's citations of its pages and the grounding queries the AI searched, Search Console's AI impressions and clicks, each page with how many "
@@ -316,6 +321,63 @@ def _every_page(cfg, conn, res, limit):
     return {**result, "pages": worth[:PAGE_ROWS], "pages_left_out": max(0, len(worth) - PAGE_ROWS)}
 
 
+def _public_site(raw):
+    """A typed site as the command line reads it, or a ValueError with the sentence it would show."""
+    try:
+        return services.site_arg(raw, "audit")
+    except SystemExit as e:
+        raise ValueError(str(e)) from None
+
+
+def _compare(args, cfg):
+    """`audit --vs` for an agent: the same sites, the same checks, the same table as data."""
+    from . import compare
+    given = args.get("sites")
+    if given is not None and not (isinstance(given, list) and all(isinstance(s, str) for s in given)):
+        raise ValueError('sites must be a list of sites, such as ["rival.com"]')
+    mine = _text(args, "site")
+    mine = _public_site(mine) if mine else cfg.brand.domain
+    if not mine:
+        raise ValueError("set [brand] domain in marmalade.toml first, or pass site")
+    typed = [s.strip() for s in given or [] if s.strip()]
+    named, notes = typed or [c.domain for c in cfg.competitors if c.domain], []
+    if not typed and (bare := [c.name for c in cfg.competitors if not c.domain]):
+        notes.append(f"Left out, because marmalade.toml gives no site: {', '.join(bare)}.")
+    if not named:
+        raise ValueError("no competitor in marmalade.toml has a site: pass sites, or add a domain under [[competitor]]")
+    key = lambda s: s.lower().removeprefix("www.").rstrip("/")
+    sites, unusable, seen, again = [mine], {}, {key(mine)}, []
+    for raw in named:
+        site, usable = raw, True
+        dotted = "." in raw.split("//")[-1].split("/")[0]
+        if typed:
+            try:
+                site = _public_site(raw)
+            except ValueError:          # one rival that cannot be read gets an empty column, the others still count
+                usable = False
+        else:
+            usable = dotted and research._public(f"https://{raw.split('/')[0]}/")
+        if key(site) in seen:
+            again.append(site)
+            continue
+        seen.add(key(site))
+        sites.append(site)
+        if not usable:
+            unusable[site] = "not a public site, or it does not resolve from this machine" if dotted else "that is not a site name, such as rival.com"
+    if again:
+        notes.append(f"Your own site, or a site named twice, is counted once: {', '.join(again)}.")
+    if len(sites) == 1:
+        raise ValueError("name at least one site other than your own in sites")
+    if len(sites) > compare.MOST + 1:
+        if typed:
+            raise ValueError(f"sites takes up to {compare.MOST} sites, and {len(sites) - 1} were named")
+        notes.append(f"Left out, because {compare.MOST} sites is the most for one table: {', '.join(sites[compare.MOST + 1:])}.")
+        sites = sites[:compare.MOST + 1]
+    results = compare.audit([s for s in sites if s not in unusable], failed=unusable)
+    notes.append("The price check is left out here, so every site is judged alike.")
+    return {**compare.build(sites, results, unusable), "notes": notes}
+
+
 def _call(name, args, cfg, conn):
     """The body of every tool: pick the work by name. Raises on bad input, which `handle` turns into an error reply."""
     days = _int(args, "days", 30, 1, 3650)
@@ -500,6 +562,8 @@ def _call(name, args, cfg, conn):
         if all_pages:
             out["pages_read"] = _every_page(cfg, conn, res, limit)
         return out
+    if name == "compare_sites":
+        return _compare(args, cfg)
     if name == "get_brand_facts":
         return metrics.profile(metrics.scored(metrics.window(conn, days), cfg), cfg)
     if name == "get_webmaster":

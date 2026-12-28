@@ -126,5 +126,33 @@ class SiteCheck(Project):
         self.assertIsNone(self.call("run_site_check", all_pages=True)["pages_read"])
 
 
+class Compare(Project):
+    def test_the_table_comes_back_as_data(self):
+        out = self.call("compare_sites", sites=["bolt.example"])
+        self.assertEqual([c["site"] for c in out["sites"]], ["lumen.example", "bolt.example"])
+        self.assertTrue(out["sites"][0]["you"])
+        self.assertIn("llms_txt", [r["check"] for r in out["they_pass_you_fail"]])
+        self.assertIn("price check", " ".join(out["notes"]))
+
+    def test_without_sites_the_tracked_competitors_are_used_and_one_without_a_site_is_named(self):
+        out = self.call("compare_sites")
+        self.assertEqual([c["site"] for c in out["sites"]], ["lumen.example", "bolt.example"])
+        self.assertIn("Nosite", " ".join(out["notes"]))
+
+    def test_another_first_site_and_a_rival_that_is_no_site(self):
+        out = self.call("compare_sites", site="bolt.example", sites=["lumen.example", "rival", "www.bolt.example"])
+        self.assertEqual([c["site"] for c in out["sites"]], ["bolt.example", "lumen.example", "rival"])
+        self.assertIsNone(out["sites"][2]["score"])
+        self.assertIn("not a site name", out["sites"][2]["why"])
+        self.assertIn("counted once", " ".join(out["notes"]))
+
+    def test_refusals(self):
+        self.assertIn("up to 4", self.call("compare_sites", sites=[f"r{i}.example" for i in range(5)]))
+        self.assertIn("list of sites", self.call("compare_sites", sites="bolt.example"))
+        self.assertIn("other than your own", self.call("compare_sites", sites=["lumen.example"]))
+        self.patch(research, "_public", lambda url: False)
+        self.assertIn("private or local", self.call("compare_sites", site="10.0.0.1", sites=["bolt.example"]))
+
+
 if __name__ == "__main__":
     unittest.main()
