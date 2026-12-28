@@ -1370,7 +1370,7 @@ _REASONS = {
     "quote": (("nosnippet or max-snippet:0", "nosnippet or max-snippet:0"),),
     "redirect": (("goes to (?P<address>.+)", "goes to {address}"),),
 }
-# The two kinds that count words: the row holds the count, and the text is said from it. (one word, several)
+# The two kinds that count words: the row holds the count, and the text is said from it. (the row's field, one word, several)
 _COUNTED = {"empty": ("words", "{n} word before JavaScript runs", "{n} words before JavaScript runs"),
             "thin": ("own", "{n} word of its own", "{n} words of its own")}
 
