@@ -486,7 +486,7 @@ class AgencyTools(unittest.TestCase):
     def test_a_client_is_named_by_name_or_folder(self):
         err, text = self.call("list_clients")
         self.assertFalse(err)
-        self.assertEqual(len(json.loads(text)), 8)
+        self.assertEqual(len(json.loads(text)["clients"]), 8)
         for who in ("Kestrel Payroll", "clients/kestrelpayroll-example", "kestrelpayroll-example"):
             err, text = self.call("get_overview", client=who)
             self.assertFalse(err, text)

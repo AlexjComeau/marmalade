@@ -603,7 +603,8 @@ class OnlyForTheReport(Project):
             text = section(page, "installs")
             self.assertEqual(re.findall(r'class="pkg">([^<]+)</span></td><td>.*?</td><td class="n">([\d,]+)</td><td class="n">([\d,]+)</td>', text), rows, name)
             self.assertIn(f"Answers that install or import a package: {want['others']['answers_with_a_pick']:,} of {want['others']['answers']:,}.", text, name)
-        self.assertEqual(mcp._call("read_picks", {}, self.cfg, self.conn), want)
+        got = mcp._call("read_picks", {}, self.cfg, self.conn)
+        self.assertEqual({k: got[k] for k in want}, want)          # the tool adds where its page sits
         self.assertEqual({k: v for k, v in m["picks"].items() if k != "agent_answers_stored"}, want)
         self.assertEqual(m["picks"]["agent_answers_stored"], 0)
 

@@ -62,7 +62,8 @@ def web(overrides=None):
 
 
 def tree(folder):
-    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(Path(folder).rglob("*")) if p.is_file()}
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(Path(folder).rglob("*"))
+            if p.is_file() and not p.name.endswith(("-wal", "-shm"))}              # SQLite's side files: reading one leaves them behind
 
 
 def texts(value):
@@ -493,7 +494,7 @@ class Fixes(Repository):
         self.assertEqual(shlex.split(out["apply"]), ["marmalade", "-C", str(self.dir), "fix", "--repo", str(self.repo)])
         after = tree(self.base)
         self.assertEqual({k: v for k, v in after.items() if k.startswith("site/")}, {k: v for k, v in files.items() if k.startswith("site/")})
-        self.assertEqual(sorted(set(after) - set(files)), ["project/marmalade.db"])      # the project's own database, made by any tool
+        self.assertEqual(sorted(set(after) - set(files)), [])                            # reading makes no database
 
     def test_a_dry_run_names_no_commit_no_undo_and_no_branch(self):
         out = self.call("plan_site_fixes", repo=str(self.repo))
@@ -673,7 +674,7 @@ class Listed(Project):
     PROMISE = re.compile(r"\bFree\b|; free\.|[Ss]pends nothing")
     FREE = {"get_report", "run_analysis", "get_proof", "explain_question", "get_brief", "get_status", "price_scan", "add_question", "add_competitor",
             "get_paste_pack", "import_pasted_answers", "draft_llms_txt", "check_identity", "run_site_check", "read_picks", "compare_sites",
-            "check_site_changes", "plan_site_fixes", "get_webmaster"}
+            "check_site_changes", "plan_site_fixes", "get_webmaster", "start_project"}
 
     def listed(self):
         return {t["name"]: t for t in mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, str(self.dir))["result"]["tools"]}
@@ -688,7 +689,7 @@ class Listed(Project):
 
     def test_every_tool_that_says_it_is_free_still_says_so(self):
         listed = self.listed()
-        self.assertEqual(len(listed), 35)
+        self.assertEqual(len(listed), 36)
         self.assertEqual({name for name, t in listed.items() if self.PROMISE.search(t["description"])}, self.FREE)
         self.assertTrue(set(self.NEW) < self.FREE and "run_site_check" in self.FREE)
         self.assertTrue(listed["run_site_check"]["description"].endswith("Reads public pages; spends nothing."))

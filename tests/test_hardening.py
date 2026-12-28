@@ -236,9 +236,11 @@ class HostileInput(unittest.TestCase):
 
     def test_the_mcp_server_outlives_bad_requests(self):
         call = lambda name, args: mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}, self.dir)
-        for args in ({"days": None}, {"days": 99999999}, {"days": "30"}, "x", [1], {"days": {"a": 1}}):
+        for args in ({"days": None}, {"days": 99999999}, {"days": "30"}, {"days": {"a": 1}}):
             reply = call("get_overview", args)
             self.assertIn("result", reply, args)
+        for args in ("x", [1], [], 0):                      # arguments that are not an object are the protocol's mistake
+            self.assertEqual(call("get_overview", args)["error"]["code"], -32602, args)
         self.assertTrue(call("get_overview", {"days": {"a": 1}})["result"]["isError"])
         self.assertFalse(call("get_overview", {"days": None})["result"]["isError"])
         self.assertEqual(mcp.handle([1, 2], self.dir)["error"]["code"], -32600)

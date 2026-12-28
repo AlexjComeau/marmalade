@@ -25,7 +25,7 @@
  {
   "name": "get_report",
   "title": "Report card",
-  "description": "The report's card: the headline, the numbers with their noise band, the leaderboard, alerts, the next steps and the page's path. It writes marmalade-report.html in the project, one self-contained page. Show the card and say where the file is. Pass html: true only if your interface can show a page from HTML you hand it: the page adds hundreds of thousands of characters to the reply. Free.",
+  "description": "The report's card: the headline, the numbers with their noise band, the leaderboard, alerts, the next steps and the page's path. It writes marmalade-report.html in the project, one self-contained page too long to send in a reply. Tell the person where the file is and show them the card. Free.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -33,11 +33,6 @@
      "type": "integer",
      "description": "the period to report on, 7, 30 or 90 days",
      "default": 30
-    },
-    "html": {
-     "type": "boolean",
-     "description": "also return the page itself",
-     "default": false
     }
    },
    "required": []
@@ -64,7 +59,7 @@
     },
     "limit": {
      "type": "integer",
-     "description": "questions to return, 1 to 100",
+     "description": "questions a page, 1 to 100",
      "default": 30
     },
     "offset": {
@@ -135,6 +130,16 @@
      "type": "integer",
      "description": "how many days back to read, 1 to 3650",
      "default": 30
+    },
+    "limit": {
+     "type": "integer",
+     "description": "rows a page, 1 to 100",
+     "default": 25
+    },
+    "offset": {
+     "type": "integer",
+     "description": "rows to skip",
+     "default": 0
     }
    },
    "required": []
@@ -164,7 +169,7 @@
     },
     "limit": {
      "type": "integer",
-     "description": "actions to return, 1 to 100",
+     "description": "actions a page, 1 to 100",
      "default": 20
     },
     "offset": {
@@ -269,12 +274,12 @@
    "properties": {
     "limit": {
      "type": "integer",
-     "description": "shipped actions to return, 1 to 100",
+     "description": "rows a page, 1 to 100",
      "default": 10
     },
     "offset": {
      "type": "integer",
-     "description": "shipped actions to skip",
+     "description": "rows to skip",
      "default": 0
     }
    },
@@ -339,6 +344,16 @@
      "type": "integer",
      "description": "how many days back to read, 1 to 3650",
      "default": 30
+    },
+    "limit": {
+     "type": "integer",
+     "description": "rows a page, 1 to 100",
+     "default": 25
+    },
+    "offset": {
+     "type": "integer",
+     "description": "rows to skip",
+     "default": 0
     }
    },
    "required": []
@@ -405,7 +420,7 @@
  {
   "name": "get_brief",
   "title": "Page brief",
-  "description": "A page brief for one write or fix action: the question, who is named now, the cited pages, an outline, requirements and facts. It saves briefs/ID.md and briefs/ID.json. Other kinds of action return only their handoff, and check_page then errors. Reads public pages; spends nothing.",
+  "description": "A page brief for one write or fix action: the question, who is named now, the cited pages, an outline, requirements and facts. It saves briefs/ID.md and briefs/ID.json, and leaves a changed ID.md alone. Other kinds of action return only their handoff, and check_page then errors. Reads public pages; spends nothing.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -460,7 +475,18 @@
   "description": "Whether shipped actions moved the answers for their questions. It saves worked or no_change on each action it can judge. It needs a scan made after the shipped date, and a scan is paid.",
   "inputSchema": {
    "type": "object",
-   "properties": {},
+   "properties": {
+    "limit": {
+     "type": "integer",
+     "description": "rows a page, 1 to 100",
+     "default": 50
+    },
+    "offset": {
+     "type": "integer",
+     "description": "rows to skip",
+     "default": 0
+    }
+   },
    "required": []
   },
   "annotations": {
@@ -738,6 +764,10 @@
   "inputSchema": {
    "type": "object",
    "properties": {
+    "site": {
+     "type": "string",
+     "description": "a site, such as example.com (default: the brand's domain)"
+    },
     "all_pages": {
      "type": "boolean",
      "description": "also read every page and name the ones with a problem",
@@ -773,8 +803,13 @@
     },
     "limit": {
      "type": "integer",
-     "description": "packages and missed questions per group, 1 to 100",
+     "description": "rows a page, 1 to 100",
      "default": 20
+    },
+    "offset": {
+     "type": "integer",
+     "description": "rows to skip",
+     "default": 0
     }
    },
    "required": []
@@ -905,6 +940,16 @@
      "type": "integer",
      "description": "the period of tracked answers to compare with, 1 to 3650",
      "default": 30
+    },
+    "limit": {
+     "type": "integer",
+     "description": "rows a page, 1 to 100",
+     "default": 20
+    },
+    "offset": {
+     "type": "integer",
+     "description": "rows to skip",
+     "default": 0
     }
    },
    "required": []
@@ -928,6 +973,16 @@
      "type": "integer",
      "description": "how many days back to read, 1 to 3650",
      "default": 30
+    },
+    "limit": {
+     "type": "integer",
+     "description": "rows a page, 1 to 100",
+     "default": 20
+    },
+    "offset": {
+     "type": "integer",
+     "description": "rows to skip",
+     "default": 0
     }
    },
    "required": []
@@ -949,7 +1004,7 @@
    "properties": {
     "limit": {
      "type": "integer",
-     "description": "rows to return, 1 to 100",
+     "description": "rows a page, 1 to 100",
      "default": 30
     },
     "offset": {
@@ -966,6 +1021,30 @@
    "destructiveHint": false,
    "idempotentHint": true,
    "openWorldHint": false
+  }
+ },
+ {
+  "name": "start_project",
+  "title": "Start a project",
+  "description": "A new project in this folder for one site, with the name read from its home page. It writes marmalade.toml, facts.md (one already there is kept) and .gitignore, so .env stays out of git. No competitor or question yet: add_competitor and add_question do that. It reads the home page and makes no paid call. Free.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "site": {
+     "type": "string",
+     "description": "the site to track, such as example.com"
+    }
+   },
+   "required": [
+    "site"
+   ]
+  },
+  "annotations": {
+   "title": "Start a project",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": true
   }
  }
 ]

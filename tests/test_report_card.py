@@ -49,10 +49,10 @@ class ReportCard(unittest.TestCase):
             reply = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "get_report", "arguments": args}}, self.project)
             self.assertFalse(reply["result"]["isError"], reply)
             return json.loads(reply["result"]["content"][-2:][0]["text"])
-        self.assertNotIn("html", call({}))              # the page stays in its file unless asked
-        full = call({"html": True})
-        self.assertTrue(full["html"].startswith("<!doctype html"))
-        self.assertEqual(full["html"], Path(full["report"]).read_text(encoding="utf-8"))
+        full = call({})                                 # the page stays in its file, asked for or not
+        self.assertNotIn("html", full)
+        self.assertTrue(Path(full["report"]).read_text(encoding="utf-8").startswith("<!doctype html"))
+        self.assertIn(full["report"], call({"html": True})["page_not_sent"])
         self.assertEqual(full["days"], 30)
         self.assertIn("show", mcp.TOOLS["get_report"][0])
         card = call({"days": 7})

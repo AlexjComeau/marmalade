@@ -19,7 +19,7 @@ from marmalade import mcp
 
 SNAPSHOTS = Path(__file__).parent / "snapshots"
 UPDATE = "MARMALADE_UPDATE_SNAPSHOTS"
-NAMED = re.compile(r"\b(?:get|read|list|price|set|run|add|check|draft|explain|recommend|verify|import|compare|plan)_[a-z_]+\b")
+NAMED = re.compile(r"\b(?:get|read|list|price|set|run|add|check|draft|explain|recommend|verify|import|compare|plan|start)_[a-z_]+\b")
 
 
 def folders():
@@ -32,18 +32,29 @@ def listed(root):
     return mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, root)["result"]["tools"]
 
 
+def introduced(root):
+    return mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}, root)["result"]["instructions"]
+
+
 class ToolList(unittest.TestCase):
+    def same(self, name, now):
+        path = SNAPSHOTS / name
+        if os.environ.get(UPDATE):
+            SNAPSHOTS.mkdir(exist_ok=True)
+            path.write_text(now, encoding="utf-8", newline="\n")
+        kept = path.read_text(encoding="utf-8")
+        if kept != now:
+            diff = "".join(difflib.unified_diff(kept.splitlines(True), now.splitlines(True), f"snapshot {name}", "the server now"))
+            self.fail(f"what the server says about itself changed. If you mean it, rewrite the snapshot with {UPDATE}=1 python3 -m unittest "
+                      f"tests.test_tool_list\n{diff}")
+
     def test_the_list_is_the_one_in_the_snapshot(self):
         for name, root in folders().items():
-            path = SNAPSHOTS / f"{name}.json"
-            now = json.dumps(listed(root), indent=1, ensure_ascii=False) + "\n"
-            if os.environ.get(UPDATE):
-                SNAPSHOTS.mkdir(exist_ok=True)
-                path.write_text(now, encoding="utf-8", newline="\n")
-            kept = path.read_text(encoding="utf-8")
-            if kept != now:
-                diff = "".join(difflib.unified_diff(kept.splitlines(True), now.splitlines(True), f"snapshot {name}", "tools/list now"))
-                self.fail(f"the tool list changed. If you mean it, rewrite the snapshot with {UPDATE}=1 python3 -m unittest tests.test_tool_list\n{diff}")
+            self.same(f"{name}.json", json.dumps(listed(root), indent=1, ensure_ascii=False) + "\n")
+
+    def test_the_instructions_are_the_ones_in_the_snapshot(self):
+        for name, root in folders().items():
+            self.same(f"{name.replace('tools', 'instructions')}.txt", introduced(root) + "\n")
 
     def test_descriptions_are_short_and_open_with_what_comes_back(self):
         for root in folders().values():
@@ -73,13 +84,18 @@ class ToolList(unittest.TestCase):
 class Instructions(unittest.TestCase):
     def test_both_are_short_stand_alone_at_the_start_and_name_real_tools(self):
         for name, root in folders().items():
-            text = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}, root)["result"]["instructions"]
+            text = introduced(root)
             tools = {t["name"] for t in listed(root)}
-            self.assertLess(len(text), 3000, name)
+            self.assertLess(len(text), 1500, name)
             head = text[:500]
-            for said in ("Marmalade tracks whether AI answers name", "No tool here spends money or uses answers from anyone's plan", "commands for the person to run"):
+            for said in ("Marmalade tracks whether AI answers name a brand", "can read its site", "No tool here spends money or uses answers from anyone's plan"):
                 self.assertIn(said, head, name)
-            self.assertIn("Start with get_status" if name == "tools" else "Start with get_hq", head)
+            self.assertIn("commands for the person to run", text[:700])
+            self.assertIn("start with get_status" if name == "tools" else "Start with get_hq", text[:700])
+            self.assertNotRegex(text, r"\byour (brand|site)\b")
+            if name == "tools":
+                for said in ("With no project in the folder", "start_project makes a project", "`marmalade start SITE`"):
+                    self.assertIn(said, text)
             self.assertLessEqual(set(NAMED.findall(text)), tools, name)
             self.assertNotRegex(text, r"\u2014|\bjust\b|\bsimply\b")
         self.assertNotEqual(mcp.INSTRUCTIONS, mcp.AGENCY_INSTRUCTIONS)
