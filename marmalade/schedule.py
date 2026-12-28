@@ -114,8 +114,8 @@ WATCH_WORKFLOW = '''# Marmalade watch: once a day, can AI bots still read the si
 # The run fails when a check that passed now fails, and posts to Slack, Discord or Teams when the repo
 # has that secret. Free: it reads public pages and asks no engine. It needs no checkout and no key.
 #
-# Put this file at .github/workflows/marmalade-watch.yml. To watch another site, write it again with
-# `marmalade watch SITE --github`. Guide: https://github.com/AlexjComeau/marmalade/blob/main/docs/watch.md
+# Put this file in .github/workflows/. To watch another site, run `marmalade watch SITE --github`, which
+# writes a file of its own for it. Guide: https://github.com/AlexjComeau/marmalade/blob/main/docs/watch.md
 name: marmalade watch
 
 on:
@@ -126,7 +126,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: marmalade-watch
+  group: {group}
   cancel-in-progress: false
 
 jobs:
@@ -142,10 +142,11 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: .marmalade-watch.json
-          key: marmalade-watch-{slug}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: marmalade-watch-{slug}-
+          key: {prefix}${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: {prefix}
       - name: Check the site
         env:
+          MARMALADE_WATCH_START_OVER: "1"      # a saved state it cannot use is replaced, or every later run would fail on it
           MARMALADE_SLACK_WEBHOOK: ${{ secrets.MARMALADE_SLACK_WEBHOOK || secrets.SLACK_WEBHOOK }}   # optional: no secret, no Slack
           MARMALADE_DISCORD_WEBHOOK: ${{ secrets.MARMALADE_DISCORD_WEBHOOK }}                      # optional, the same for Discord
           MARMALADE_TEAMS_WEBHOOK: ${{ secrets.MARMALADE_TEAMS_WEBHOOK }}                          # and for Teams
@@ -156,17 +157,17 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: .marmalade-watch.json
-          key: marmalade-watch-{slug}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: {prefix}${{ github.run_id }}-${{ github.run_attempt }}
 '''
 
 
 def watch_workflow(site, hour=7, minute=0, no_post=False):
     """The daily GitHub Actions workflow for `marmalade watch SITE` as text. GitHub reads the time as UTC."""
-    from . import __version__
+    from . import __version__, watch
     run = shlex.join(["marmalade", "watch", site, "--state", ".marmalade-watch.json", *(["--no-post"] if no_post else [])])
-    slug = "".join(ch if ch.isalnum() else "-" for ch in site).strip("-")
     out = WATCH_WORKFLOW
-    for name, value in (("cron", f"{minute} {hour} * * *"), ("when", _when(True, hour, minute)), ("version", __version__), ("slug", slug), ("run", run)):
+    for name, value in (("cron", f"{minute} {hour} * * *"), ("when", _when(True, hour, minute)), ("version", __version__),
+                        ("group", f"marmalade-watch-{watch.slug(site)}"), ("prefix", watch.cache_prefix(site)), ("run", run)):
         out = out.replace("{" + name + "}", value)
     return out
 
@@ -198,7 +199,9 @@ def program():
 def cron_line(root, daily=True, hour=8, minute=0, cmd=("run",)):
     """One crontab line that runs `marmalade run` (or `cmd`) in this folder and appends its output to marmalade.log."""
     root = Path(root).resolve()
-    return f"{minute} {hour} * * {'*' if daily else '1'}  cd {shlex.quote(str(root))} && {shlex.join(program() + list(cmd))} >> marmalade.log 2>&1"
+    command = f"cd {shlex.quote(str(root))} && {shlex.join(program() + list(cmd))} >> marmalade.log 2>&1"
+    percent = command.replace("%", "\\%")                    # cron reads a bare % as the end of the line, even inside quotes
+    return f"{minute} {hour} * * {'*' if daily else '1'}  {percent}"
 
 
 def task_name(root, job=""):

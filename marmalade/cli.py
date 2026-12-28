@@ -9,6 +9,7 @@ import re
 import shlex
 import sqlite3
 import sys
+import unicodedata
 import types
 import urllib.request
 import urllib.parse
@@ -1179,10 +1180,11 @@ COMMANDS = [
             F("--save", action="store_true", help="write what it finds now as the baseline, to commit"),
             F("--markdown", metavar="FILE", help="also write the result as Markdown, for a pull request comment or the run summary"), JSON]),
         ("watch", "a daily check that says when a site stops being readable by AI bots, such as a new firewall rule, CDN setting or noindex, and when "
-                  "it is fixed. It runs the site audit and compares it with the last run. A failure is read twice before it counts and is announced once, "
-                  "to your Slack, Discord or Teams webhook when one is set. Exit 2 when something broke. Free, no key, no engine is asked", [
+                  "it is fixed. It runs the site audit and compares it with the last run. A change is read twice before it counts and is announced once, "
+                  "to your Slack, Discord or Teams webhook when one is set. Exit 2 on an alert: something broke, got worse or could not be read. "
+                  "Free, no key, no engine is asked", [
             F("site", nargs="?", metavar="SITE", help="the site to watch (default: the project's site)"),
-            F("--state", metavar="FILE", help="where to keep what the last run saw (default: the project's database, or .marmalade-watch.json outside a project)"),
+            F("--state", metavar="FILE", help="where to keep what the last run saw (default: the project's database, or .marmalade-watch.json outside a project, and a file of its own for a second site)"),
             F("--no-post", action="store_true", help="post nothing to any webhook"),
             F("--github", action="store_true", only_one_of="where", help="write .github/workflows/marmalade-watch.yml, a daily run on GitHub"),
             F("--launchd", action="store_true", only_one_of="where", help="write a macOS launchd job for a daily run"),
@@ -2328,24 +2330,43 @@ def _cmd_watch(ctx):
         site = ""
     conn = ctx.db(root) if cfg and not args.state and site.rstrip("/") == own.rstrip("/") else None
     try:
+        over, unusable = os.environ.get("MARMALADE_WATCH_START_OVER"), ""     # set by the GitHub workflow, which restores its own file
         if conn is not None:
             saved, where = config.get_meta(conn, "watch"), "this project's database"
             saved = saved if watch.valid(saved) and saved["site"] == site else None      # [brand] domain changed: start over
         else:
-            path = Path(args.state) if args.state else Path(root) / watch.STATE
-            saved, where = watch.load(path), str(path)
+            try:
+                path = Path(args.state) if args.state else watch.state_file(root, site)
+                saved = watch.load(path)
+            except SystemExit as e:
+                if not (over and args.state):
+                    raise
+                saved, unusable = None, str(e)
+            where = str(path)
         if args.site and not (saved and saved["site"] == site):    # a site already watched is not looked up first: if its
             site = _site_arg(args.site, "watch")                   # name stops resolving, that is the outage to report
         if saved and saved["site"] != site:
-            raise SystemExit(f"{where} holds what the watch saw of {saved['site']}. Give {site} its own file with --state.")
+            unusable = f"{where} holds what the watch saw of {saved['site']}."
+            if not over:
+                raise SystemExit(f"{unusable} Give {site} its own file with --state.")
+            saved = None
         found = watch.run(site, saved)
+        found["started_over"] = unusable
         hooks = {} if args.no_post else notify.webhooks()
-        posted, failed = watch.deliver(found, hooks)
-        if conn is not None:
-            config.set_meta(conn, "watch", found["state"])
-            conn.commit()
-        else:
-            watch.save(path, found["state"])
+
+        def keep(state):
+            if conn is not None:
+                config.set_meta(conn, "watch", state)
+                conn.commit()
+            else:
+                watch.save(path, state)
+
+        watch.queue(found, hooks)
+        try:
+            keep(found["state"])                # before anything is posted, so a run cannot say the same thing every day
+        except SystemExit as e:
+            raise SystemExit(f"{e} Nothing was posted.") from None
+        posted, failed = watch.deliver(found, hooks, keep)
     finally:
         if conn is not None:
             conn.close()
@@ -2356,39 +2377,61 @@ def _cmd_watch(ctx):
 
 def _watch_schedule(args, root, site):
     """`marmalade watch --cron | --launchd | --windows | --github`: the daily run, written or printed. Nothing is switched on."""
+    from . import watch
     try:
         hour, minute = (int(x) for x in (args.at or "07:00").split(":"))
         assert 0 <= hour < 24 and 0 <= minute < 60
     except (ValueError, AssertionError):
         raise SystemExit("--at takes a 24-hour time such as 07:00.") from None
     site = ready.typed(site)
+    state = str(Path(args.state).resolve()) if args.state else ""
+    # what is typed here ends up in a shell line, a YAML file or a Windows task, so only plain text goes in
+    if not re.fullmatch(r"[A-Za-z0-9._~/-]+", site) or site.startswith("-"):
+        raise SystemExit(f"{ascii(site)} cannot go into a schedule: a site there may hold letters, digits and . _ ~ / - only "
+                         "(write a name in another alphabet in its xn-- form).")
+    for value in [str(Path(root).resolve()), state, *(schedule.program() if args.windows else [])]:
+        bad = sorted({c for c in value if unicodedata.category(c)[0] == "C" or args.windows and c in '&|<>^%!"'})
+        if bad:
+            raise SystemExit(f"{ascii(value)} cannot go into a schedule because of {', '.join(map(ascii, bad))}. Rename it, or use a folder and file without.")
+    name = watch.slug(site)
+
+    def write(path, content):
+        """Write a schedule file and say so, naming it as replaced when one with other content was there."""
+        old = path.read_text(encoding="utf-8", errors="replace") if path.exists() else content
+        path.write_text(content, encoding="utf-8", newline="\n")
+        return f"Replaced {path}. Changes made to the old one by hand are gone." if old != content else f"Wrote {path}."
+
     if args.github and args.state:
         raise SystemExit("`--state` does not go with `--github`: the workflow keeps its own file between runs.")
     if args.launchd and sys.platform != "darwin":
         raise SystemExit("launchd is macOS only. Use --cron or --github here.")
-    cmd = ["watch", site] + (["--state", str(Path(args.state).resolve())] if args.state else []) + (["--no-post"] if args.no_post else [])
+    cmd = ["watch", site] + (["--state", state] if state else []) + (["--no-post"] if args.no_post else [])
     keep = "" if args.no_post else " To have alerts posted, put a webhook for Slack, Discord or Teams in .env in this folder."
     said = [f"Every day at {hour:02d}:{minute:02d}: `marmalade watch {site}`. Free."]
     out = {"site": site, "at": f"{hour:02d}:{minute:02d}"}
     if args.github:
         path = Path(root) / ".github" / "workflows" / "marmalade-watch.yml"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(schedule.watch_workflow(site, hour, minute, args.no_post), encoding="utf-8", newline="\n")
+        if path.exists():                       # one file a site: another site's workflow is left alone
+            theirs = re.search(r"marmalade watch '?([^'\s]+)'? --state", path.read_text(encoding="utf-8", errors="replace"))
+            if not theirs or theirs.group(1) != site:
+                path = path.with_name(f"marmalade-watch-{name}.yml")
+        wrote = write(path, schedule.watch_workflow(site, hour, minute, args.no_post))
         out["wrote"] = str(path)
-        said += [f"Wrote {path}. GitHub reads the time as UTC. Commit it and push it to the default branch of a GitHub repo to switch it on.",
+        said += [f"{wrote} GitHub reads the time as UTC. Commit it and push it to the default branch of a GitHub repo to switch it on.",
                  "A failed run means something broke."]
         if not args.no_post:
             said.append("For Slack, add the repository secret MARMALADE_SLACK_WEBHOOK: `gh secret set MARMALADE_SLACK_WEBHOOK` asks for the address.")
     elif args.launchd:
-        label = schedule.launchd_label(root, "watch")
+        label = schedule.launchd_label(root, f"watch-{name}")
         path = Path(root) / f"{label}.plist"
-        path.write_text(schedule.launchd_plist(root, True, hour, minute, cmd=cmd, job="watch"), encoding="utf-8")
+        wrote = write(path, schedule.launchd_plist(root, True, hour, minute, cmd=cmd, job=f"watch-{name}"))
         out["wrote"] = str(path)
-        said += [f"Wrote {path}.",
+        said += [wrote,
                  f"To switch it on: cp {shlex.quote(str(path))} ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/{label}.plist",
                  f"Output goes to marmalade.log.{keep}"]
     elif args.windows:
-        create, delete = schedule.schtasks_lines(root, True, hour, minute, cmd=cmd, job="watch")
+        create, delete = schedule.schtasks_lines(root, True, hour, minute, cmd=cmd, job=f"watch {name}")
         out.update(create=create, remove=delete)
         said += ["In a Windows terminal, in this folder, this creates the task:\n  " + create, f"Output goes to marmalade.log.{keep}",
                  f"To remove it:\n  {delete}"]
