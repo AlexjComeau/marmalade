@@ -275,6 +275,29 @@ What to know before acting on the list:
 - It does not run JavaScript, and it asks as Marmalade, so a firewall that treats AI bots differently is what the
   "CDN or firewall" check is for.
 
+## A page to hand on
+
+```
+marmalade audit yoursite.com --html
+marmalade audit yoursite.com --all --html findings.html --open
+marmalade audit yoursite.com --vs rival.com --html
+```
+
+`--html` writes the audit as one file that opens in any browser: `marmalade-audit.html` in the current folder, or the
+name you give, which has to end in `.html`. Put the site before `--html`. `--open` opens it in your browser. The
+terminal output is unchanged apart from a last line naming the file, and `--json` gains `"html"` with the path.
+
+The page has the date, the score, the sentence about what holds it down, the comparison with startup sites, every check
+with its detail, and the command that drafts each fix. With `--all` it lists every page of every problem, the ones
+past the tenth folded. With `--vs` it adds the table and the two lists under it. In a project it also names the pages
+AI answers cite that are gone or hidden. Its sentences are the ones the terminal prints.
+
+The file holds its own styles, follows the reader's light or dark setting and prints. It runs no script and fetches
+nothing, and only web addresses become links. It is written in English.
+
+A file that `--html` did not write is never replaced. When the site cannot be read, no page is written and the command
+says so.
+
 ## Telling search engines a page changed
 
 ```
