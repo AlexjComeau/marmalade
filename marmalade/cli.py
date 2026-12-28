@@ -110,7 +110,7 @@ def _doctor(cfg, conn):
     print("Alerts: " + (", ".join(notify.LABELS[k] for k in d["channels"]) + " webhook set" if d["channels"]
                         else f"not set up. Put {notify.ENV}=... (or the Discord or Teams one) in .env, then run `marmalade notify --test`."))
     print("AI search volume: " + (f"checked {d['volume_checked']}" if d["volume_checked"] else "not fetched yet. `marmalade volume` fetches it for about a cent."))
-    print("Agents: " + ("set up for " + ", ".join({".mcp.json": "Claude Code", ".cursor/mcp.json": "Cursor", ".vscode/mcp.json": "VS Code"}[f] for f in d["agents_connected"])
+    print("Agents: " + ("set up for " + ", ".join(connect.label(f) for f in d["agents_connected"])
                         if d["agents_connected"] else "not connected. `marmalade connect` sets up Claude Code, Cursor and VS Code."))
     for n_ in d["notes"]:
         print("Note: " + n_)
@@ -191,15 +191,22 @@ def _dead_text(dead):
 
 def _ignore_env(root, extra=()):
     """Keep the key file (and any `extra` paths) out of git: write a .gitignore, or add the missing lines
-    to the one already here."""
+    to the one already here. One that cannot be changed, or that is a link out of the project, is named instead."""
     path = Path(root) / ".gitignore"
-    have = path.read_text(encoding="utf-8") if path.exists() else None
-    lines = [] if have is None else [line.strip() for line in have.splitlines()]
-    add = [w for w in ([".env"] + ([] if have is not None else ["marmalade.log"]) + list(extra)) if w not in lines]
-    if have is None:
-        path.write_text("\n".join(add) + "\n", encoding="utf-8")
-    elif add:
-        path.write_text(have + ("" if have.endswith("\n") or not have else "\n") + "\n".join(add) + "\n", encoding="utf-8")
+    wanted = ", ".join((".env", *extra))
+    if not connect.inside(root, path):
+        print(f".gitignore is a link to a place outside this project, so it was left alone. Keep these out of git yourself: {wanted}", file=sys.stderr)
+        return
+    try:
+        have = path.read_text(encoding="utf-8") if path.exists() else None
+        lines = [] if have is None else [line.strip() for line in have.splitlines()]
+        add = [w for w in ([".env"] + ([] if have is not None else ["marmalade.log"]) + list(extra)) if w not in lines]
+        if have is None:
+            path.write_text("\n".join(add) + "\n", encoding="utf-8")
+        elif add:
+            path.write_text(have + ("" if have.endswith("\n") or not have else "\n") + "\n".join(add) + "\n", encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        print(f".gitignore could not be read or written. Keep these out of git yourself: {wanted}", file=sys.stderr)
 
 
 def _connect(root, quiet=False, clients=None, uvx=False, as_json=False):
@@ -209,7 +216,7 @@ def _connect(root, quiet=False, clients=None, uvx=False, as_json=False):
     except SystemExit:
         cfg = None
     done = connect.connect(root, cfg, clients, uvx)
-    ours = [f["file"] for f in done["files"] if not f["result"].startswith("left alone")]
+    ours = [f["file"] for f in done["files"] if f["result"] == "wrote"]       # a file that was here may be shared
     _ignore_env(root, ours if clients else connect.IGNORE)
     rows = [(f["file"], f["result"]) for f in done["files"]] + [("AGENTS.md", done["agents_md"])]
     if quiet:
@@ -224,8 +231,11 @@ def _connect(root, quiet=False, clients=None, uvx=False, as_json=False):
                 print(f"\nLines for {f['file']}:\n{f['add']}")
             if f.get("note"):
                 print(f"{f['file']}: {f['note']}")
+            if f.get("warning"):
+                print(f["warning"])
         for p in done["print"]:
-            print(f"\n{connect.PRINTED[p['client']]}: nothing written. {p['path']}\n{p['how']}\n{p['text']}\nTo try the server yourself: {p['server']}")
+            print(f"\n{connect.PRINTED[p['client']]}: nothing written. {p['path']}\n{p['how']}\n{p['text']}")
+            print(p["server"] if "\n" in p["server"] else f"To try the server yourself: {p['server']}")
     return done
 
 

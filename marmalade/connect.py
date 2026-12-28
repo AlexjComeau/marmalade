@@ -14,7 +14,6 @@ import os
 import re
 import shlex
 import shutil
-import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -51,7 +50,7 @@ FILES = {
     # https://kiro.dev/docs/mcp/configuration/ 2026-12-27
     "kiro": ("Kiro", ".kiro/settings/mcp.json", ("mcpServers",), {}, ""),
     # https://docs.devin.ai/cli/extensibility/mcp/configuration 2026-12-27
-    "devin": ("Devin CLI (was Windsurf)", ".devin/mcp_config.local.json", ("mcpServers",), {},
+    "devin": ("Devin CLI", ".devin/mcp_config.local.json", ("mcpServers",), {},
               "Devin CLI before v3000.3 reads .devin/config.local.json instead."),
     # https://antigravity.google/docs/mcp/?tab=cli 2026-12-27
     "antigravity": ("Antigravity CLI", ".agents/mcp_config.json", ("mcpServers",), {}, "Antigravity reads it once you trust the workspace."),
@@ -143,22 +142,58 @@ def server(uvx=False):
     return cmd[0], cmd[1:]
 
 
-def connected(root):
-    """The settings files in `root` that have a marmalade entry. A file that is not plain JSON (VS Code allows
-    comments) counts when it mentions the server by name."""
-    out = []
-    for name, (key, _) in SETTINGS.items():
-        path = Path(root) / name
-        if not path.is_file():
-            continue
-        text = path.read_text(encoding="utf-8-sig", errors="replace")
+def inside(root, path):
+    """Whether `path`, with every link in it followed, is still in the project folder. A settings file or folder
+    that is a link can point anywhere, such as at the settings for every project in your home folder."""
+    try:
+        return Path(path).resolve().is_relative_to(Path(root).resolve())
+    except (OSError, RuntimeError):                      # such as links that point at each other
+        return False
+
+
+def _has_entry(path, key):
+    """Whether one settings file has a marmalade server. A file that is not plain JSON (VS Code allows comments)
+    counts when it mentions the server by name."""
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding="utf-8-sig", errors="replace")
+    if path.suffix == ".toml":
+        servers = [tomllib.loads(text).get(key)]
+    else:
         try:
             data = json.loads(text or "{}")
-            found = isinstance(data, dict) and isinstance(data.get(key), dict) and "marmalade" in data[key]
         except ValueError:
-            found = '"marmalade"' in text
-        if found:
-            out.append(name)
+            return '"marmalade"' in text
+        servers = [data.get(key)] if isinstance(data, dict) else []
+        if key == "mcp" and servers and isinstance(servers[0], dict):      # opencode's version 2 layout
+            servers.append(servers[0].get("servers"))
+    return any(isinstance(s, dict) and "marmalade" in s for s in servers)
+
+
+def _names():
+    """Every settings file `connect` can write -> (the key that holds its servers, the first client that reads it)."""
+    out = {}
+    for client, (label, name, keys, _, _) in FILES.items():
+        for file in (name, TWINS.get(client)):
+            if file:
+                out.setdefault(file, (keys[0], label))
+    return out
+
+
+def label(file):
+    """The agent a settings file belongs to, by name."""
+    return _names()[file][1]
+
+
+def connected(root):
+    """The settings files in `root` that have a marmalade entry. A file that cannot be read does not count."""
+    out = []
+    for name, (key, _) in _names().items():
+        try:
+            if _has_entry(Path(root) / name, key):
+                out.append(name)
+        except (OSError, ValueError, AttributeError, RecursionError):
+            continue
     return out
 
 
@@ -241,41 +276,85 @@ def _snippet(keys, entry):
 
 
 def _toml(command, args):
-    text = lambda v: json.dumps(v, ensure_ascii=False)          # a JSON string or list of strings reads the same in TOML
+    # A JSON string or list of strings reads the same in TOML, but for DEL, which TOML wants escaped too.
+    text = lambda v: json.dumps(v, ensure_ascii=False).replace("\x7f", "\\u007f")
     return f"[mcp_servers.marmalade]\ncommand = {text(command)}\nargs = {text(args)}\n"
 
 
-def _project_file(root, client, command, args):
+_OTHER_TRANSPORTS = ("url", "httpUrl", "serverUrl", "headers")      # an entry reached over the network names one of these
+
+
+def _entry(client, command, args):
+    """The marmalade server as this client writes it."""
+    extra = FILES[client][3]
+    if client == "opencode":
+        return {**extra, "command": [command, *args]}
+    return {**extra, "command": command, "args": args}
+
+
+def _by_hand(client, command, args, keys=None):
+    """The lines a person adds themselves. Only ours: never anything read from their file."""
+    if client == "codex":
+        return _toml(command, args)
+    keys = keys or FILES[client][2]
+    on = {"enabled": True} if client == "opencode" and keys == ("mcp",) else {}
+    return _snippet(keys, {**_entry(client, command, args), **on})
+
+
+def _is_home(root):
+    try:
+        return os.path.samefile(root, Path.home())       # also when the two are spelled with other capitals
+    except OSError:
+        return False
+
+
+def _project_file(root, client, command, args, named):
     """Write one client's settings file in the project. -> {client, file, result, add?, note?}. A file that
-    cannot be changed without rewriting the rest of it is left as it is, and `add` holds the lines to put in."""
+    cannot be changed without rewriting the rest of it is left as it is, and `add` holds the lines to put in.
+    `named` is a run with --client: without it, the three default files are handled as they always were."""
     _, name, keys, extra, note = FILES[client]
     twin = TWINS.get(client)
     if twin and not (root / name).exists() and (root / twin).exists():
         name = twin
-    path = root / name
     out = {"client": client, "file": name, **({"note": note} if note else {})}
-    if client in DEFAULT:
-        return {**out, "result": _json_file(root, name, keys[0], extra, command, args)}
-    if root == Path.home().resolve():                               # here the same path is the client's settings for every project
-        block = _toml(command, args) if client == "codex" else _snippet(keys, {"command": [command, *args], **extra} if client == "opencode"
-                                                                        else {"command": command, "args": args, **extra})
-        return {**out, "result": "left alone: this is your home folder, where this file covers every project", "add": block}
+    left = lambda why: {**out, "result": f"left alone: {why}", "add": _by_hand(client, command, args)}
     try:
-        text = path.read_bytes().decode("utf-8") if path.exists() else ""
+        if not inside(root, root / name):
+            return left("it is a link to a place outside this project")
+        if not named:
+            return {**out, "result": _json_file(root, name, keys[0], extra, command, args)}
+        if _is_home(root):
+            return left("this is your home folder, not a project folder")
+        return _edit(root / name, client, command, args, out)
+    except RecursionError:
+        return left("it is nested too deep to change safely")
+    except UnicodeEncodeError:
+        return left("it holds text that cannot be written back")
+    except OSError:
+        return left("it could not be read or written")
+
+
+def _edit(path, client, command, args, out):
+    """Put the marmalade entry into one settings file, leaving every other byte as it was."""
+    keys = FILES[client][2]
+    there = path.exists()
+    try:
+        text = path.read_bytes().decode("utf-8") if there else ""
     except (OSError, UnicodeDecodeError):
-        return {**out, "result": "left alone: it could not be read", "add": _snippet(keys, {"command": command, "args": args, **extra})}
+        return {**out, "result": "left alone: it could not be read", "add": _by_hand(client, command, args)}
     bom, text = ("\ufeff", text[1:]) if text.startswith("\ufeff") else ("", text)
+    result = "added to" if there else "wrote"
     if client == "codex":
-        if not text.strip():
-            new, result = _toml(command, args), "wrote"
-        else:
+        if text.strip():
             try:
                 old = tomllib.loads(text).get("mcp_servers", {}).get("marmalade", {})
             except (ValueError, AttributeError):
                 old = {}
             if isinstance(old, dict) and (old.get("command"), old.get("args")) == (command, args):
                 return {**out, "result": "already set"}
-            return {**out, "result": "left alone: add these lines yourself, replacing any [mcp_servers.marmalade] table", "add": _toml(command, args)}
+            why = "left alone: add these lines yourself, replacing any [mcp_servers.marmalade] table"
+            return {**out, "result": why, "add": _toml(command, args)}
+        new = _toml(command, args)
     else:
         try:
             data = json.loads(text) if text.strip() else {}
@@ -286,11 +365,8 @@ def _project_file(root, client, command, args):
             servers = inner.get("servers") if isinstance(inner, dict) else None
             if isinstance(servers, dict) and not {"type", "command", "url"} & set(servers):      # the version 2 layout
                 keys = ("mcp", "servers")
-            entry = {**extra, "command": [command, *args]}
-        else:
-            entry = {**extra, "command": command, "args": args}
-        on = {"enabled": True} if client == "opencode" and keys == ("mcp",) else {}       # said once: a later off stays off
-        by_hand = {**out, "result": "left alone: it has comments or is not plain JSON, so add these lines yourself", "add": _snippet(keys, {**entry, **on})}
+        lines = _by_hand(client, command, args, keys)
+        by_hand = {**out, "result": "left alone: it has comments or is not plain JSON, so add these lines yourself", "add": lines}
         if not isinstance(data, dict):
             return by_hand
         servers = data
@@ -299,28 +375,47 @@ def _project_file(root, client, command, args):
                 return {**by_hand, "result": f"left alone: {key} in it is not an object"}
             servers = servers.setdefault(key, {})
         old = servers.get("marmalade") if isinstance(servers.get("marmalade"), dict) else {}
-        entry = {**on, **old, **entry}                              # keeps anything added by hand, such as env
+        kept = {k: v for k, v in old.items() if k not in _OTHER_TRANSPORTS}
+        if len(kept) < len(old):
+            kept.pop("type", None)                                  # it named the transport that is going
+        on = {"enabled": True} if client == "opencode" and keys == ("mcp",) else {}       # said once: a later off stays off
+        entry = {**on, **kept, **_entry(client, command, args)}      # keeps anything added by hand, such as env
         if servers.get("marmalade") == entry:
             return {**out, "result": "already set"}
-        result = "updated" if "marmalade" in servers else ("added to" if path.exists() else "wrote")
+        if "marmalade" in servers:
+            result = "updated"
         servers["marmalade"] = entry
         if text.strip():
             new = _splice(text, (*keys, "marmalade"), entry)
-            if json.loads(new) != data:                             # such as a key written twice
+            if json.loads(new) != data:                              # a last look: only our entry may differ
                 return by_hand
         else:
             new = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    encoded = (bom + new).encode("utf-8")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes((bom + new).encode("utf-8"))
+        path.write_bytes(encoded)
     except OSError:
-        return {**out, "result": "left alone: it could not be written", "add": new}
+        return {**out, "result": "left alone: it could not be written", "add": _by_hand(client, command, args, keys)}
     return {**out, "result": result}
 
 
+_PLAIN = re.compile(r"[A-Za-z0-9_\-./:\\]+")
+
+
 def command_line(words):
-    """One line to paste into this system's shell."""
-    return subprocess.list2cmdline(words) if os.name == "nt" else shlex.join(words)
+    """One line to paste into this system's shell, or None when no quoting is safe in every Windows shell."""
+    if os.name != "nt":
+        return shlex.join(words)
+    if any(c in word for word in words for c in '%!$`^"'):
+        return None
+    quoted = lambda w: f'"{w}' + "\\" * (len(w) - len(w.rstrip("\\"))) + '"'       # a last backslash would take the quote
+    return " ".join(w if _PLAIN.fullmatch(w) else quoted(w) for w in words)
+
+
+def _paste(words):
+    """The line for a shell, or the words one per line where a line could run something else."""
+    return command_line(words) or "The program and its arguments, one per line:\n" + "\n".join(words)
 
 
 def _desktop_path():
@@ -331,13 +426,15 @@ def _desktop_path():
 
 def printed(client, command, args):
     """What to run or paste for a client whose settings live outside the project: {client, path, how, text, server}."""
-    run = command_line([command, *args])
+    run = _paste([command, *args])
     block = json.dumps({"mcpServers": {"marmalade": {"command": command, "args": args}}}, indent=2, ensure_ascii=False)
     merge = "If the file already has mcpServers, add only the marmalade entry inside it."
     if client == "goose":
         q = lambda v: json.dumps(v, ensure_ascii=False)          # a JSON string or list reads the same in YAML
-        path, how = "~/.config/goose/config.yaml", "Add under extensions: (on Windows the file is %APPDATA%\\Block\\goose\\config\\config.yaml)."
-        text = (f"extensions:\n  marmalade:\n    name: marmalade\n    type: stdio\n    cmd: {q(command)}\n    args: {q(args)}\n"
+        path = "~/.config/goose/config.yaml"
+        how = ("On Windows the file is %APPDATA%\\Block\\goose\\config\\config.yaml.\n"
+               f"In {path}, under `extensions:` (add that line if the file has none):")
+        text = (f"  marmalade:\n    name: marmalade\n    type: stdio\n    cmd: {q(command)}\n    args: {q(args)}\n"
                 "    enabled: true\n    timeout: 300")
     elif client == "lmstudio":
         path, how, text = "mcp.json", f"In LM Studio open the Program tab, then Install, then Edit mcp.json. {merge}", block
@@ -346,7 +443,7 @@ def printed(client, command, args):
     else:
         path = "~/.cline/data/settings/cline_mcp_settings.json"
         how = "For the Cline CLI, run the command. In the IDE extension, open MCP Servers, then Configure, and add the lines below it."
-        text = command_line(["cline", "mcp", "add", "marmalade", "--yes", "--", command, *args]) + "\n\n" + block
+        text = _paste(["cline", "mcp", "add", "marmalade", "--yes", "--", command, *args]) + "\n\n" + block
     return {"client": client, "path": path, "how": how, "text": text, "server": run}
 
 
@@ -367,6 +464,8 @@ def chosen(names):
 def _agents(root, cfg, ready):
     """Write AGENTS.md unless the folder has one -> what happened. `ready` names the agents set up in this run."""
     agents = root / "AGENTS.md"
+    if not inside(root, agents):
+        return "left alone: it is a link to a place outside this project"
     if agents.exists():
         return "left alone: one is already here"
     brand = cfg.brand.name if cfg else "This brand"
@@ -374,23 +473,28 @@ def _agents(root, cfg, ready):
     what = ", ".join(t.lower() for t in topics[:3]) if topics and topics != ["General"] else "what it sells"
     if ready:
         named = ready[0] if len(ready) == 1 else ", ".join(ready[:-1]) + " and " + ready[-1]
-        mcp = f"The MCP server (`marmalade mcp`) is already set up for {named} in this folder."
+        mcp = f"The MCP server (`marmalade mcp`) has settings in this folder for {named}. An agent may ask you to trust or approve it the first time."
     else:
         mcp = "The MCP server is `marmalade mcp`. `marmalade connect --list` names the agents it can be set up for."
-    agents.write_text(AGENTS.format(brand=brand, what=what, mcp=mcp), encoding="utf-8")
+    try:
+        agents.write_text(AGENTS.format(brand=brand, what=what, mcp=mcp), encoding="utf-8")
+    except OSError:
+        return "left alone: it could not be written"
     return "wrote"
 
 
 def connect(root, cfg=None, clients=None, uvx=False):
     """Set up the named clients (the default three when none is named) and AGENTS.md.
-    -> {project, files: [{client, file, result, add?, note?}], print: [...], agents_md: what happened}"""
+    -> {project, files: [{client, file, result, add?, note?, warning?}], print: [...], agents_md: what happened}"""
     root = Path(root).resolve()
     command, pre = server(uvx)
     args = pre + ["-C", str(root), "mcp"]
     names = chosen(clients)
     files, ready = [], []
     for c in (c for c in names if c in FILES):
-        row = _project_file(root, c, command, args)
+        row = _project_file(root, c, command, args, bool(clients))
+        if clients and row["result"] in ("added to", "updated"):
+            row["warning"] = f"{row['file']} now holds this machine's paths. Keep that change out of a commit you share."
         if not row["result"].startswith("left alone"):
             ready.append(FILES[c][0])
         first = next((f for f in files if f["file"] == row["file"]), None)
@@ -398,8 +502,10 @@ def connect(root, cfg=None, clients=None, uvx=False):
             files.append(row)
         elif row.get("note"):                                       # two clients read one file: one row, both notes
             first["note"] = f"{first.get('note', '')} {row['note']}".strip()
-    if not clients:
-        ready = ["Claude Code", "Cursor", "VS Code"]                # the words `connect` has always written
+    if "vscode" in names and not any(f["file"] == ".mcp.json" for f in files):
+        newer = "Newer VS Code reads .mcp.json in the project instead. Plain `marmalade connect` writes both."
+        row = next(f for f in files if f["file"] == ".vscode/mcp.json")
+        row["note"] = newer
     return {"project": str(root), "files": files, "print": [printed(c, command, args) for c in names if c in PRINTED],
             "agents_md": _agents(root, cfg, ready)}
 

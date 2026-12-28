@@ -166,21 +166,25 @@ class ProjectFiles(Base):
         self.assertEqual(both["mcp_servers"]["marmalade"]["args"], self.args)
         self.assertEqual(both["mcp_servers"]["other"], {"command": "x"})
 
-    def test_nothing_new_is_written_when_the_project_is_the_home_folder(self):
-        with mock.patch.object(Path, "home", lambda: self.root):
-            done = connect.connect(self.root, clients=["gemini", "codex", "opencode"])
-        self.assertEqual([f["result"].split(":")[0] for f in done["files"]], ["left alone"] * 3)
-        self.assertTrue(all("marmalade" in f["add"] for f in done["files"]))
-        for name in (".gemini", ".codex", "opencode.json"):
-            self.assertFalse((self.root / name).exists(), name)
-
-    def test_written_files_are_kept_out_of_git_and_others_are_not_listed(self):
-        self.put(".codex/config.toml", 'model = "m"\n')
-        self.connect("--client", "gemini", "--client", "codex")
+    def test_only_files_this_run_made_go_in_gitignore_and_a_changed_one_is_named(self):
+        self.put("opencode.json", '{"instructions": ["a.md"]}')
+        self.put(".zed/settings.json", '{"context_servers": {"marmalade": {"command": "old"}}}')
+        self.put(".codex/config.toml", "")
+        out = self.connect("--client", "gemini", "--client", "opencode", "--client", "zed", "--client", "codex")
         ignored = self.read(".gitignore").split()
         self.assertIn(".gemini/settings.json", ignored)
-        self.assertNotIn(".codex/config.toml", ignored)
-        self.assertNotIn(".mcp.json", ignored)
+        for name in ("opencode.json", ".zed/settings.json", ".codex/config.toml", ".mcp.json"):
+            self.assertNotIn(name, ignored)
+        for name in ("opencode.json", ".zed/settings.json", ".codex/config.toml"):
+            self.assertIn(f"\n{name} now holds this machine's paths. Keep that change out of a commit you share.\n", out)
+        self.assertNotIn(".gemini/settings.json now holds", out)
+
+    def test_vscode_alone_is_told_about_the_newer_file(self):
+        out = self.connect("--client", "vscode")
+        self.assertIn("Newer VS Code reads .mcp.json in the project instead. Plain `marmalade connect` writes both.", out)
+        self.assertFalse((self.root / ".mcp.json").exists())
+        self.assertNotIn("Newer VS Code", self.connect("--client", "vscode", "--client", "claude-code"))
+        self.assertEqual(connect.label(".devin/mcp_config.local.json"), "Devin CLI")
 
     def test_all_writes_every_file_once(self):
         out = self.connect("--client", "all")
@@ -189,6 +193,233 @@ class ProjectFiles(Base):
             self.assertIn(name, self.read(".gitignore").split())
         self.assertEqual(out.count(" .mcp.json\n"), 1)
         self.assertIn("once you trust the folder", out)
+
+
+class Links(Base):
+    """A linked settings file or folder can lead anywhere, so nothing is written through one that leaves the project."""
+
+    def setUp(self):
+        super().setUp()
+        self.out = self.tmp / "outside"
+        self.out.mkdir()
+        (self.out / "settings.json").write_bytes(b'{"theme": "mine"}')
+
+    def link(self, name, target):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            path.symlink_to(target)
+        except OSError:
+            self.skipTest("this system does not let the test make links")
+
+    def outside(self):
+        return {p.relative_to(self.out).as_posix(): p.read_bytes() for p in self.out.rglob("*") if p.is_file()}
+
+    def test_a_file_link_a_dangling_link_and_a_folder_link_are_left_alone(self):
+        self.link(".gemini/settings.json", self.out / "settings.json")
+        self.link(".codex/config.toml", self.out / "not-there.toml")
+        self.link(".kiro", self.out)
+        before = self.outside()
+        out = self.connect("--client", "gemini", "--client", "codex", "--client", "kiro")
+        self.assertEqual(out.count("left alone: it is a link to a place outside this project"), 3)
+        self.assertEqual(out.count("Lines for "), 3)
+        self.assertEqual(self.outside(), before)
+
+    def test_plain_connect_does_not_write_through_a_link_either(self):
+        for extra in ((), ("--client", "claude-code", "--client", "cursor", "--client", "vscode")):
+            with self.subTest(extra):
+                self.link(".mcp.json", self.out / "settings.json")
+                self.link(".cursor", self.out)
+                self.link(".vscode/mcp.json", self.out / "not-there.json")
+                self.link("AGENTS.md", self.out / "not-there.md")
+                before = self.outside()
+                out = self.connect(*extra)
+                self.assertEqual(out.count("left alone: it is a link to a place outside this project"), 4, out)
+                self.assertEqual(self.outside(), before)
+                for name in (".mcp.json", ".cursor", ".vscode/mcp.json", "AGENTS.md"):
+                    (self.root / name).unlink()
+
+    def test_a_link_that_stays_inside_the_project_is_followed(self):
+        self.put("shared/settings.json", "{}")
+        self.link(".gemini/settings.json", self.root / "shared/settings.json")
+        self.assertIn("added to", self.connect("--client", "gemini"))
+        self.assertIn("marmalade", self.read("shared/settings.json"))
+
+    def test_a_linked_gitignore_and_one_that_is_a_folder_are_named_and_not_touched(self):
+        (self.root / ".gitignore").unlink(missing_ok=True)
+        self.link(".gitignore", self.out / "settings.json")
+        before = self.outside()
+        self.assertIn(".gitignore is a link to a place outside this project", self.connect("--client", "gemini"))
+        self.assertEqual(self.outside(), before)
+        (self.root / ".gitignore").unlink()
+        (self.root / ".gitignore").mkdir()
+        for extra in ((), ("--client", "zed")):
+            self.assertIn(".gitignore could not be read or written", self.connect(*extra))
+
+
+class Refusals(Base):
+    """What cannot be changed safely is left alone with a sentence, and only our own lines are printed."""
+
+    KEY = "FAKE-SECRET-123"
+    HELD = '{"mcpServers": {"other": {"command": "x", "env": {"API_KEY": "FAKE-SECRET-123"}}}}\n'
+
+    def test_a_file_that_cannot_be_written_is_not_printed_back(self):
+        for client, name in (("gemini", ".gemini/settings.json"), ("codex", ".codex/config.toml")):
+            with self.subTest(client):
+                held = self.HELD if client == "gemini" else ""
+                self.put(name, held)
+                with mock.patch.object(Path, "write_bytes", side_effect=PermissionError("read only")):
+                    out = self.connect("--client", client)
+                    done = self.connect("--client", client, "--json")
+                for text in (out, done):
+                    self.assertIn("left alone: it could not be written", text)
+                    self.assertNotIn(self.KEY, text)
+                add = json.loads(done)["files"][0]["add"]
+                self.assertEqual(add, connect._toml(PROGRAM[0], self.args) if client == "codex" else
+                                 json.dumps({"mcpServers": {"marmalade": self.entry("gemini")}}, indent=2))
+                self.assertEqual(self.read(name), held)
+
+    def test_an_unreadable_file_or_a_folder_gets_lines_in_its_own_format(self):
+        self.put(".codex/config.toml", "")
+        (self.root / ".codex/config.toml").write_bytes(b"# caf\xe9\n")
+        (self.root / ".gemini/settings.json").mkdir(parents=True)
+        for as_folder in (False, True):
+            if as_folder:
+                (self.root / ".codex/config.toml").unlink()
+                (self.root / ".codex/config.toml").mkdir()
+            done = json.loads(self.connect("--client", "codex", "--client", "gemini", "--json"))
+            codex, gemini = done["files"]
+            self.assertEqual(codex["result"], "left alone: it could not be read")
+            self.assertEqual(tomllib.loads(codex["add"])["mcp_servers"]["marmalade"]["args"], self.args)
+            self.assertEqual(gemini["result"], "left alone: it could not be read")
+
+    def test_folders_where_the_default_files_go_end_in_a_sentence(self):
+        (self.root / ".cursor/mcp.json").mkdir(parents=True)
+        (self.root / ".vscode").write_text("a file", encoding="utf-8")
+        for extra in ((), ("--client", "cursor", "--client", "vscode")):
+            out = self.connect(*extra)
+            self.assertEqual(out.count("left alone: it could not be"), 2, out)
+
+    def test_a_read_only_default_file_ends_in_a_sentence(self):
+        with mock.patch.object(Path, "write_text", side_effect=PermissionError("read only")):
+            done = connect.connect(self.root)
+        self.assertEqual({f["result"] for f in done["files"]}, {"left alone: it could not be read or written"})
+        self.assertEqual(done["agents_md"], "left alone: it could not be written")
+
+    def test_nesting_too_deep_and_text_that_cannot_be_encoded(self):
+        deep = "[" * 500000 + "]" * 500000
+        odd = '{"mcpServers": {"marmalade": {"env": {"A": "\\ud800"}}}}'
+        for before, why in ((deep, "it is nested too deep to change safely"), (odd, "it holds text that cannot be written back")):
+            self.put(".gemini/settings.json", before)
+            self.assertIn(f"left alone: {why}", self.connect("--client", "gemini"))
+            self.assertEqual(self.read(".gemini/settings.json"), before)
+        self.put(".mcp.json", deep)
+        self.assertIn("nested too deep", self.connect())
+
+    def test_a_result_that_differs_by_more_than_our_entry_is_thrown_away(self):
+        self.put(".gemini/settings.json", '{"a": 1}')
+        with mock.patch.object(connect, "_splice", lambda *a: '{"mcpServers": {}}'):
+            self.assertIn("left alone", self.connect("--client", "gemini"))
+        self.assertEqual(self.read(".gemini/settings.json"), '{"a": 1}')
+
+    def test_every_inserted_line_of_a_crlf_file_ends_in_crlf(self):
+        for before in ('{\r\n  "a": 1\r\n}\r\n', '{\r\n  "mcpServers": {\r\n    "o": {}\r\n  }\r\n}', '{\r\n  "mcpServers": {}\r\n}'):
+            self.put(".gemini/settings.json", before)
+            self.connect("--client", "gemini")
+            after = self.read(".gemini/settings.json")
+            self.assertGreater(after.count("\n"), before.count("\n"))
+            self.assertEqual(after.count("\n"), after.count("\r\n"), repr(after))
+
+    def test_an_entry_turned_off_by_hand_stays_off(self):
+        self.put("opencode.json", '{"mcp": {"marmalade": {"type": "local", "command": ["old"], "enabled": false}}}')
+        self.connect("--client", "opencode")
+        self.assertIs(json.loads(self.read("opencode.json"))["mcp"]["marmalade"]["enabled"], False)
+
+    def test_another_transport_is_dropped_and_what_was_added_by_hand_stays(self):
+        self.put(".gemini/settings.json", '{"mcpServers": {"marmalade": {"type": "http", "url": "u", "httpUrl": "u", "serverUrl": "u", '
+                                          '"headers": {}, "env": {"A": "1"}, "timeout": 5}}}')
+        self.assertIn("updated", self.connect("--client", "gemini"))
+        entry = json.loads(self.read(".gemini/settings.json"))["mcpServers"]["marmalade"]
+        self.assertEqual(entry, {**self.entry("gemini"), "env": {"A": "1"}, "timeout": 5})
+
+    def test_toml_holds_a_folder_name_with_control_characters(self):
+        args = ["-C", "a\x7f\x01\n\"b\\c é", "mcp"]
+        self.assertEqual(tomllib.loads(connect._toml("m", args))["mcp_servers"]["marmalade"]["args"], args)
+
+    def test_the_default_clients_named_one_by_one_keep_every_byte_and_refuse_a_wrong_type(self):
+        for client, name, key in (("claude-code", ".mcp.json", "mcpServers"), ("cursor", ".cursor/mcp.json", "mcpServers"),
+                                  ("vscode", ".vscode/mcp.json", "servers")):
+            with self.subTest(client):
+                before = '\ufeff{"é": "é", "%s": {"o": {}}}' % key
+                self.put(name, before)
+                self.connect("--client", client)
+                after = self.read(name)
+                self.only_inserted(before, after)
+                self.assertIn("marmalade", json.loads(after[1:])[key])
+                for wrong in ('"x"', "[]", "null"):
+                    self.put(name, f'{{"{key}": {wrong}}}')
+                    self.assertIn("is not an object", self.connect("--client", client))
+                    self.assertEqual(self.read(name), f'{{"{key}": {wrong}}}')
+
+
+class Home(Base):
+    def test_with_client_nothing_is_written_in_the_home_folder(self):
+        with mock.patch.object(Path, "home", lambda: self.root):
+            done = connect.connect(self.root, clients=["all"])
+        self.assertEqual({f["result"] for f in done["files"]}, {"left alone: this is your home folder, not a project folder"})
+        self.assertTrue(all("marmalade" in f["add"] for f in done["files"]))
+        for _, name, *_ in connect.FILES.values():
+            self.assertFalse((self.root / name).exists(), name)
+
+    def test_the_home_folder_is_known_by_what_it_is_not_how_it_is_spelled(self):
+        other = self.tmp / "another name for it"
+        try:
+            other.symlink_to(self.root, target_is_directory=True)
+        except OSError:
+            self.skipTest("this system does not let the test make links")
+        with mock.patch.object(Path, "home", lambda: other):
+            done = connect.connect(self.root, clients=["codex"])
+        self.assertIn("home folder", done["files"][0]["result"])
+
+    def test_plain_connect_writes_there_as_it_always_has(self):
+        with mock.patch.object(Path, "home", lambda: self.root):
+            done = connect.connect(self.root)
+        self.assertEqual([f["result"] for f in done["files"]], ["wrote"] * 3)
+
+
+class Doctor(Base):
+    def test_doctor_names_what_any_client_run_wrote(self):
+        self.connect("--client", "codex")
+        self.assertIn("Agents: set up for Codex CLI\n", run("-C", str(self.root), "doctor")[1])
+        self.assertEqual(json.loads(run("-C", str(self.root), "doctor", "--json")[1])["agents_connected"], [".codex/config.toml"])
+
+    def test_every_file_connect_can_write_is_looked_at(self):
+        self.connect("--client", "all")
+        self.assertEqual(connect.connected(self.root), list(dict.fromkeys(f[1] for f in connect.FILES.values())))
+        self.assertEqual(run("-C", str(self.root), "doctor")[0], 0)
+
+    def test_both_opencode_layouts_the_twins_and_files_that_cannot_be_read(self):
+        self.put("opencode.jsonc", '{"mcp": {"servers": {"marmalade": {}}}}')
+        self.put(".amp/settings.jsonc", '// mine\n{"amp.mcpServers": {"marmalade": {}}}')
+        self.put(".codex/config.toml", "not toml [")
+        self.put(".gemini/settings.json", "[" * 500000)
+        self.put(".zed/settings.json", "[]")
+        self.put(".kiro/settings/mcp.json", '{"mcpServers": 3}')
+        self.assertEqual(connect.connected(self.root), ["opencode.jsonc", ".amp/settings.jsonc"])
+
+
+class Windows(unittest.TestCase):
+    def test_a_word_cmd_would_read_is_quoted_and_one_no_quoting_holds_is_listed(self):
+        with mock.patch("os.name", "nt"):
+            self.assertEqual(connect.command_line(["C:\\mm\\m.exe", "-C", "C:\\a&calc", "a|b", "a b", "a b\\", "mcp"]),
+                             'C:\\mm\\m.exe -C "C:\\a&calc" "a|b" "a b" "a b\\\\" mcp')
+            for bad in ("%PATH%", "$(x)", "a`b", "a^b", "a!b", 'a"b'):
+                words = ["m.exe", "-C", f"C:\\{bad}", "mcp"]
+                self.assertIsNone(connect.command_line(words), bad)
+                for client in connect.PRINTED:
+                    got = connect.printed(client, "m.exe", words[1:])
+                    self.assertEqual(got["server"], "The program and its arguments, one per line:\n" + "\n".join(words), client)
+                self.assertNotIn("cline mcp add marmalade --yes", connect.printed("cline", "m.exe", words[1:])["text"])
 
 
 class Printed(Base):
@@ -205,6 +436,11 @@ class Printed(Base):
                 self.assertEqual(list(self.home.iterdir()), [])
                 self.assertEqual(shlex.split(line)[-2], str(self.root))
 
+    def test_the_goose_block_adds_no_second_extensions_line(self):
+        out = self.connect("--client", "goose")
+        self.assertIn("under `extensions:` (add that line if the file has none):\n  marmalade:\n    name: marmalade\n", out)
+        self.assertNotIn("\nextensions:", out)
+
     def test_the_cline_command_and_the_printed_settings_carry_the_same_server(self):
         out = self.connect("--client", "cline")
         command = next(x for x in out.splitlines() if x.startswith("cline mcp add "))
@@ -213,6 +449,7 @@ class Printed(Base):
             text = connect.printed(client, PROGRAM[0], self.args)["text"]
             self.assertEqual(json.loads(text[text.index("{\n"):])["mcpServers"]["marmalade"], {"command": PROGRAM[0], "args": self.args})
         goose = connect.printed("goose", PROGRAM[0], self.args)["text"]
+        self.assertTrue(goose.startswith("  marmalade:\n"))
         self.assertIn(f"    cmd: {json.dumps(PROGRAM[0])}\n    args: {json.dumps(self.args)}\n", goose)
 
 
@@ -223,16 +460,18 @@ class Command(Base):
         for name, key, extra in ((".mcp.json", "mcpServers", {"type": "stdio"}), (".cursor/mcp.json", "mcpServers", {}),
                                  (".vscode/mcp.json", "servers", {"type": "stdio"})):
             self.assertEqual(self.read(name), json.dumps({key: {"marmalade": {**extra, "command": PROGRAM[0], "args": self.args}}}, indent=2) + "\n")
-        self.assertIn("\n- The MCP server (`marmalade mcp`) is already set up for Claude Code, Cursor and VS Code in this folder.\n", self.read("AGENTS.md"))
+        self.assertIn("\n- The MCP server (`marmalade mcp`) has settings in this folder for Claude Code, Cursor and VS Code. "
+                      "An agent may ask you to trust or approve it the first time.\n", self.read("AGENTS.md"))
         self.assertEqual(self.read(".gitignore"), ".env\nmarmalade.log\n.mcp.json\n.cursor/mcp.json\n.vscode/mcp.json\n")
         self.assertEqual(sorted(p.name for p in self.root.iterdir() if p.name.startswith(".")), [".cursor", ".gitignore", ".mcp.json", ".vscode"])
 
     def test_agents_md_names_only_what_was_set_up(self):
         self.connect("--client", "gemini")
-        self.assertIn("already set up for Gemini CLI in this folder.", self.read("AGENTS.md"))
+        self.assertIn("has settings in this folder for Gemini CLI. An agent may ask", self.read("AGENTS.md"))
         (self.root / "AGENTS.md").unlink()
         self.connect("--client", "goose")
-        self.assertNotIn("already set up", self.read("AGENTS.md"))
+        self.assertNotIn("has settings in this folder", self.read("AGENTS.md"))
+        self.assertIn("connect --list", self.read("AGENTS.md"))
 
     def test_uvx_runs_the_published_package_with_the_folder_before_the_subcommand(self):
         with mock.patch("shutil.which", lambda name: None):
