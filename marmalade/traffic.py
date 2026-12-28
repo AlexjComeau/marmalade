@@ -9,10 +9,10 @@ AI assistant by its referrer or its utm_source. `tally` counts them by day and p
 in marmalade.db, and `summary` and `text` read them back. Nothing is sent anywhere and nothing costs money.
 
 A user agent is whatever the client says it is: anyone can send "GPTBot". So when the log holds the client's
-address, each bot whose company publishes its addresses (OpenAI, Anthropic, Perplexity, Mistral, DuckDuckGo,
-Common Crawl) is checked against that list: a request from a listed address is verified, one from any other
-address is fake and left out of the counts. The lists are fetched from the companies' own sites and kept for a
-week. Bots with no published list, and every referrer, are counted from what the request says.
+address, each bot with a list in RANGES, published by its company, is checked against it: a request from a
+listed address is verified, one from any other address is fake and left out of the counts. The lists are
+fetched from the addresses the companies give and kept for a week. The other bots, and every referrer, are
+counted from what the request says.
 """
 import csv
 import datetime
@@ -67,8 +67,8 @@ PURPOSES = {"answer": "fetched live to answer someone's question", "search": "cr
             "training": "crawled to train models"}
 
 # The address lists companies publish for their bots, in the {"prefixes": [{"ipv4Prefix": ...}]} form. Anthropic
-# publishes one list for its three crawlers. A bot with no list in this form is counted unchecked: those of Meta,
-# ByteDance and Cohere, and Claude-Agent, Google-GeminiNotebook and MistralAI-Training.
+# publishes one list for its three crawlers. A bot with no entry here is counted unchecked: those of Meta, ByteDance
+# and Cohere, and Claude-Agent, Google-GeminiNotebook and MistralAI-Training.
 _OPENAI, _PPLX, _ANTHROPIC = "https://openai.com/", "https://www.perplexity.ai/", "https://claude.com/crawling/bots.json"
 _AMAZON = "https://amzndevresources.com/amazonbot/"
 RANGES = {
@@ -755,9 +755,8 @@ def text(s):
     elif nr:
         out += ["", f"AI bots read every one of the {nr['sitemap']:,} pages in your sitemap in this period."]
     if s.get("verified_hits") or s.get("fake_hits"):
-        out += [""] + textwrap.wrap("Bots from OpenAI, Anthropic, Perplexity, Mistral, DuckDuckGo and Common Crawl are checked against the "
-                                    "addresses those companies publish (- in the table: no list to check). The rest, and every referrer, "
-                                    "are counted from what the request says.", 100)
+        out += [""] + textwrap.wrap("Bots are checked against the addresses their companies publish, where Marmalade has a list for them "
+                                    "(- in the table: no list to check). The rest, and every referrer, are counted from what the request says.", 100)
     else:
         out += [""] + textwrap.wrap("Counted from the user agent and referrer each request sent. Both can be faked. When the log holds the "
                                     "client's address, bots are checked against the addresses their companies publish.", 100)

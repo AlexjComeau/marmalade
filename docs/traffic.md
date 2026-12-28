@@ -43,7 +43,7 @@ every bot whose company publishes its addresses against that company's own list:
 
 A request from a listed address is **verified**. One from any other public address is **fake**: it is left out of
 every count and shown on its own, so a scraper wearing GPTBot's name does not inflate your numbers or your error
-list. A bot with no list Marmalade can read is counted from what the request says (`-` in the table): those of
+list. A bot Marmalade has no list for is counted from what the request says (`-` in the table): those of
 Meta, ByteDance and Cohere, and Claude-Agent, Google-GeminiNotebook and MistralAI-Training. The lists are fetched when you import a log and kept for a week;
 `--no-verify` skips them.
 

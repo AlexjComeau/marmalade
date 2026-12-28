@@ -3,7 +3,7 @@ title: Can GPTBot, ClaudeBot and PerplexityBot read my website?
 description: Run marmalade audit to check robots.txt and your firewall for AI bots, free with no key. Then use your server logs to see which bots really visit.
 question: can gptbot claudebot and perplexitybot read my website
 action:
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 You can find out in seconds: Marmalade, a free and open source command line tool, reads your `robots.txt` and asks for your home page under AI bots' names. It needs no key and, with a site name, no project.
@@ -46,7 +46,7 @@ marmalade traffic /var/log/nginx/access.log*
 
 It reads nginx, Apache or Caddy logs, JSON lines or CSV, gzipped or not. You get the number of bot requests split into live fetches, search and training, a table of each bot with its requests, pages and errors, the pages bots read most, the pages where they got errors, and the people who arrived from AI answers.
 
-Anyone can send "GPTBot" as a user agent. When the log holds visitors' addresses, bots from OpenAI, Anthropic, Perplexity, Mistral, DuckDuckGo and Common Crawl are checked against the addresses those companies publish, and fakes are counted apart. `--no-verify` skips the check.
+Anyone can send "GPTBot" as a user agent. When the log holds visitors' addresses, bots from OpenAI, Anthropic, Perplexity, Mistral, Amazon, Google, DuckDuckGo and Common Crawl are checked against the addresses those companies publish (not every bot has a list), and fakes are counted apart. `--no-verify` skips the check.
 
 ## What it does not do
 
