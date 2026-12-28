@@ -101,8 +101,11 @@ that opens like a web page is still read for rules.
   the rest of the page, as in a browser.
 - A robots meta tag counts in the `<head>` and in the `<body>`. A canonical link is read from the `<head>`.
 - An `X-Robots-Tag` line that names a training bot alone is your choice and fails nothing.
-- When robots.txt names several sitemaps, the first five are asked in order until one has entries, and the sitemap
-  line says which was used. Addresses and dates written in CDATA are read.
+- When robots.txt names several sitemaps, up to five are asked until one has entries: `sitemap.xml`,
+  `sitemap-index.xml` or `sitemap_index.xml` first, then the rest in the file's order. The sitemap line says which was
+  used. Addresses and dates written in CDATA are read.
+- When robots.txt itself could not be read, "signals against AI answers" and "sitemap named in robots.txt" are
+  "could not check": nobody read the file, so nothing is known about what it says.
 
 ## How the score is computed
 
