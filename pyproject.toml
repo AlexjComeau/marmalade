@@ -25,10 +25,14 @@ marmalade = "marmalade.cli:main"
 marmalade-ai = "marmalade.cli:main"   # the same command under the package name, so `uvx marmalade-ai mcp` works from the MCP Registry
 
 [tool.setuptools]
-packages = ["marmalade", "marmalade.agency", "marmalade.languages"]
+packages = ["marmalade", "marmalade.agency", "marmalade.docs", "marmalade.languages"]
+
+[tool.setuptools.package-dir]
+"marmalade.docs" = "docs"       # the guides install with the package, for `marmalade docs`: no second copy in git
 
 [tool.setuptools.package-data]
-marmalade = ["packs/*.toml", "prompts/*.md", "benchmark.json"]
+marmalade = ["packs/*.toml", "prompts/*.md", "benchmark.json", "runbook.md"]
+"marmalade.docs" = ["*.md"]
 
 [tool.ruff]
 target-version = "py312"

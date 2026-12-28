@@ -466,6 +466,16 @@ class Command(Base):
         self.assertEqual(self.read(".gitignore"), ".env\nmarmalade.log\n.mcp.json\n.cursor/mcp.json\n.vscode/mcp.json\n")
         self.assertEqual(sorted(p.name for p in self.root.iterdir() if p.name.startswith(".")), [".cursor", ".gitignore", ".mcp.json", ".vscode"])
 
+    def test_agents_md_points_at_guides_the_docs_command_has(self):
+        from marmalade import manual
+        self.connect()
+        text = self.read("AGENTS.md")
+        self.assertIn("`marmalade docs` lists the guides that came with the installed version", text)
+        have = {t["topic"] for t in manual.topics()}
+        for topic in ("agent", "runbook"):
+            self.assertIn(f"`{topic}`", text)
+            self.assertIn(topic, have, "AGENTS.md names a guide the docs command does not have")
+
     def test_agents_md_names_only_what_was_set_up(self):
         self.connect("--client", "gemini")
         self.assertIn("has settings in this folder for Gemini CLI. An agent may ask", self.read("AGENTS.md"))

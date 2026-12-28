@@ -28,3 +28,6 @@ atexit.register(shutil.rmtree, ROOT, True)
 from marmalade import build as _build  # noqa: E402
 
 _build._agents_here = lambda: []
+
+# `doctor` also looks at the PATH and the agent folders in the home folder, so its notes would depend on the machine.
+os.environ["MARMALADE_NO_AGENT_CHECKS"] = "1"

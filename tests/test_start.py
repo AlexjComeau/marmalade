@@ -45,7 +45,7 @@ class Start(unittest.TestCase):
         env = mock.patch.dict(os.environ)
         env.start()
         self.addCleanup(env.stop)
-        for name in ("TREG_TOKEN",) + cli.AGENT_MARKERS:       # these tests may run inside an agent's or CI's shell
+        for name in ("TREG_TOKEN", "OPENCODE_TERMINAL") + cli.AGENT_MARKERS:       # these tests may run inside an agent's or CI's shell
             os.environ.pop(name, None)
         self.folder = self.home / "marmalade-acmedesk-example"
         self.scans, self.opened, self.agents_here, self.signed_out = [], [], set(), set()   # no coding agent here unless a test puts one here

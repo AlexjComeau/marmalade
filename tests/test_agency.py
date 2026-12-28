@@ -25,7 +25,7 @@ DRAFTED = {"description": "A fictional business.",
            "audiences": ["owners"],
            "prompts": [{"text": f"best shop for item number {n}", "topic": "Shops", "persona": "shopper", "intent": "shortlist", "audience": None}
                        for n in range(2, 14)]}
-NO_AGENT = {v: "" for v in cli.AGENT_MARKERS}
+NO_AGENT = {v: "" for v in (*cli.AGENT_MARKERS, "OPENCODE_TERMINAL")}
 
 
 def run(*argv, env=None):

@@ -63,7 +63,7 @@ Set up Claude Code, Cursor and VS Code for this project (MCP settings) and write
 
 ### `marmalade doctor [--json]`
 
-The setup check: it reads the config and the key, prices a full scan and a first look, and points out what is thin.
+The setup check: it reads the config and the key, prices a full scan and a first look, and points out what is thin or would give a coding agent the wrong Marmalade.
 
 | Argument | Meaning |
 | - | - |
@@ -76,6 +76,16 @@ Print the tab completion script for your shell: every command, flag and choice, 
 | Argument | Meaning |
 | - | - |
 | `shell` | bash, zsh or fish |
+
+### `marmalade docs [--search WORD] [--json] [TOPIC]`
+
+The guides for the version of Marmalade you are running, so an agent does not follow instructions written for another one. With no topic it lists them, `runbook` is AGENTS.md. Free, no key, no project needed.
+
+| Argument | Meaning |
+| - | - |
+| `topic` | the guide to print, such as audit or runbook (also: agents) |
+| `--search` `WORD` | list the guides that hold this word, with the matching line |
+| `--json` | print the result as JSON, for scripts and agents |
 
 ### `marmalade cost [--questions N] [--engines LIST] [--per-month SCANS] [--json]`
 

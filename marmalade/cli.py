@@ -21,7 +21,7 @@ from . import overview as rollup       # `overview` is the help text below
 from . import services
 
 REPORT = services.REPORT
-DOCS = services.DOCS                    # the guides are not installed with the package
+DOCS = services.DOCS                    # the guides' web address; `marmalade docs` prints the copy installed with the package
 HOW_TO_SHOW = services.HOW_TO_SHOW
 AUDIT_LABELS = services.AUDIT_LABELS
 # The shared work lives in services.py so the MCP server can use it without importing this module. These names stay
@@ -460,13 +460,32 @@ def start_screen():
                         "Every command: marmalade --help"])
 
 
-AGENT_MARKERS = ("CLAUDECODE", "CODEX_SANDBOX", "GEMINI_CLI", "CI", "MARMALADE_NO_INPUT")   # Claude Code, Codex, Gemini CLI and CI set these
+# Variables an agent's shell sets for the commands it runs. A person's terminal can carry some of them too: someone can export
+# AI_AGENT, `codex sandbox` gives their shell the CODEX_SANDBOX pair, GEMINI_CLI and CODEX_THREAD_ID are set for `!` commands they
+# type, and older opencode terminals carry OPENCODE alone. So `start` names the one it saw. Where each comes from:
+AGENT_MARKERS = (
+    "CLAUDECODE", "GEMINI_CLI", "CI", "MARMALADE_NO_INPUT",     # Claude Code, Gemini CLI, CI services, and our own
+    # Codex, on the commands it runs: github.com/openai/codex, codex-rs/core/src/ (spawn.rs, exec_env.rs, unified_exec/process_manager.rs)
+    "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED", "CODEX_CI", "CODEX_THREAD_ID",
+    "CURSOR_AGENT",      # Cursor's agent terminal: cursor.com/docs/agent/terminal. Not CURSOR_TRACE_ID, which a person's terminal in Cursor carries
+    "COPILOT_CLI",       # Copilot CLI, on its subprocesses: github.com/github/copilot-cli changelog.md
+    "OPENCODE",          # opencode sets it in its own process: github.com/anomalyco/opencode, packages/opencode/src/index.ts at fde201c
+    "AI_AGENT",          # the shared name an agent sets for itself: github.com/vercel/vercel, packages/detect-agent/README.md
+)
+
+
+def _agent_mark():
+    """The variable that marks this shell as an agent's or CI's, or None."""
+    marked = [v for v in AGENT_MARKERS if os.environ.get(v)]
+    if os.environ.get("OPENCODE_TERMINAL"):     # a person typing in opencode's own terminal (packages/core/src/pty.ts) inherits OPENCODE
+        marked = [v for v in marked if v != "OPENCODE"]
+    return marked[0] if marked else None
 
 
 def _interactive(args):
     """A person at a terminal can answer the questions `start` asks. An agent or a script must never answer
     for them: with --no-input, with no terminal, or when an agent or CI marks its shell, nothing is asked."""
-    if getattr(args, "no_input", False) or any(os.environ.get(v) for v in AGENT_MARKERS):
+    if getattr(args, "no_input", False) or _agent_mark():
         return False
     return bool(sys.stdin and sys.stdin.isatty())
 
@@ -588,7 +607,7 @@ def _start(args, db):
     config.load_env(folder)
     live = _interactive(args)
     if not live and not args.no_input and sys.stdin and sys.stdin.isatty():
-        print("This shell looks like an agent's or CI's, so nothing is asked and nothing is spent. "
+        print(f"This shell looks like an agent's or CI's ({_agent_mark()} is set), so nothing is asked and nothing is spent. "
               "In your own terminal, `marmalade start` asks as it goes.\n")
     pre = "marmalade" + ("" if here else f" -C {shlex.quote(folder.as_posix())}")
     human = "marmalade " + ("" if args.dir == "." else f"-C {shlex.quote(args.dir)} ") + "start" + (f" {where}" if args.site else "")
@@ -984,10 +1003,14 @@ COMMANDS = [
             F("--list", action="store_true", help="name every agent, and the file it gets or what is printed for it"),
             F("--uvx", action="store_true", help="have the entry run `uvx marmalade-ai` instead of the installed marmalade, for a machine with uv"),
             JSON]),
-        ("doctor", "the setup check: it reads the config and the key, prices a full scan and a first look, and points out what is thin", [JSON]),
+        ("doctor", "the setup check: it reads the config and the key, prices a full scan and a first look, and points out what is thin or would give a coding agent the wrong Marmalade", [JSON]),
         ("completion", "print the tab completion script for your shell: every command, flag and choice, written from the same table the commands are built from. "
                        "For bash, `eval \"$(marmalade completion bash)\"`; docs/completion.md has the line for each shell. Free", [
             F("shell", choices=["bash", "zsh", "fish"], metavar="SHELL", help="bash, zsh or fish")]),
+        ("docs", "the guides for the version of Marmalade you are running, so an agent does not follow instructions written for another one. "
+                 "With no topic it lists them, `runbook` is AGENTS.md. Free, no key, no project needed", [
+            F("topic", nargs="?", metavar="TOPIC", help="the guide to print, such as audit or runbook (also: agents)"),
+            F("--search", metavar="WORD", help="list the guides that hold this word, with the matching line"), JSON]),
         ("cost", "price any setup without a project", [
             F("--questions", type=_whole(1, 100000), default=50, metavar="N", help="how many questions (default 50)"),
             F("--engines", default="chatgpt,gemini,perplexity,aimode,overview,copilot", metavar="LIST", help=ENGINE_LIST + " (default: all except claude)"),
@@ -1282,6 +1305,7 @@ SHORT = {
     "connect": "set up Claude Code, Cursor and VS Code for this project",
     "doctor": "check the setup and price a scan",
     "completion": "tab completion for bash, zsh or fish, free",
+    "docs": "the guides for the version you are running, free",
     "cost": "price any setup, no project needed",
     "scan": "ask every question on every engine and keep the answers",
     "paste": "ask the apps yourself and paste the answers back, free",
@@ -2132,6 +2156,14 @@ def _cmd_identity(ctx):
     return 0 if res["reached"] else 1
 
 
+def _cmd_docs(ctx):
+    """`marmalade docs` (before a project is loaded)."""
+    from . import manual
+    args = ctx.args
+    _say(args, *manual.command(args.topic, args.search))
+    return 0
+
+
 def _cmd_completion(ctx):
     """`marmalade completion` (before a project is loaded)."""
     from . import completion
@@ -2145,10 +2177,15 @@ def _cmd_doctor(ctx):
     """`marmalade doctor`."""
     args = ctx.args
     cfg, conn = ctx.cfg, ctx.conn
+    from . import agentcheck
+    # an older install, a stale skill, settings that point nowhere. MARMALADE_NO_AGENT_CHECKS turns them off (the tests set it).
+    agents = [] if os.environ.get("MARMALADE_NO_AGENT_CHECKS") else agentcheck.check(ctx.root)
     if args.json:
-        print(json.dumps(doctor_data(cfg, conn), indent=1))
+        print(json.dumps(doctor_data(cfg, conn) | {"agent_checks": agents}, indent=1))
     else:
         _doctor(cfg, conn)
+        for line in agentcheck.lines(agents):
+            print(line)
     return 0
 
 
@@ -3184,6 +3221,7 @@ _COMMANDS = {
     "twins": _cmd_twins,
     "doctor": _cmd_doctor,
     "completion": _cmd_completion,
+    "docs": _cmd_docs,
     "connect": _cmd_connect,
     "status": _cmd_status,
     "next": _cmd_next,
@@ -3225,7 +3263,7 @@ _COMMANDS = {
     "schema": _cmd_schema,
 }
 # These commands run before the project loads. `audit` joins them when `_audit_without_project` says so.
-_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "fix", "twins", "robots", "indexnow", "agency", "schema", "gate", "watch", "completion"}
+_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "fix", "twins", "robots", "indexnow", "agency", "schema", "gate", "watch", "completion", "docs"}
 
 
 

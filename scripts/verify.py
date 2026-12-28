@@ -107,6 +107,20 @@ def build_tool(name, module, script):
     return None
 
 
+def wheel_docs(wheel_file):
+    """What is wrong with the docs a wheel carries for `marmalade docs`, or an empty list: every guide in docs/, nothing
+    else from that folder, and a copy of AGENTS.md identical to it."""
+    with zipfile.ZipFile(wheel_file) as z:
+        inside = {n.removeprefix("marmalade/docs/") for n in z.namelist() if n.startswith("marmalade/docs/")}
+        runbook = z.read("marmalade/runbook.md") if "marmalade/runbook.md" in z.namelist() else None
+    want = {p.name for p in (ROOT / "docs").glob("*.md")}
+    wrong = [f"missing from the wheel: docs/{n}" for n in sorted(want - inside)]
+    wrong += [f"in the wheel and not a guide: docs/{n}" for n in sorted(inside - want)]
+    if runbook != (ROOT / "AGENTS.md").read_bytes():
+        wrong.append("marmalade/runbook.md is missing or differs from AGENTS.md: python3 -c 'from marmalade import manual; manual.write_runbook()'")
+    return wrong
+
+
 def wheel():
     """Build the wheel, check it, install it away from the repository and run it."""
     builder, twine = build_tool("build", "build", "pyproject-build"), build_tool("twine", "twine", "twine")
@@ -137,6 +151,11 @@ def wheel():
             log.append(f"    {'ok  ' if has_packs and has_languages else 'FAIL'} the wheel holds the starter packs and the language files")
             ok = has_packs and has_languages
         if ok:
+            wrong = wheel_docs(wheels[0])
+            log.append(f"    {'FAIL' if wrong else 'ok  '} the wheel holds every guide and the runbook, and no image")
+            log += [f"      {line}" for line in wrong]
+            ok = not wrong
+        if ok:
             ok = step("create a clean environment", [PY, "-m", "venv", str(venv)])
         if ok:
             bindir = venv / ("Scripts" if os.name == "nt" else "bin")
@@ -145,6 +164,10 @@ def wheel():
             ok = step("install the wheel", [vpy, "-m", "pip", "install", "--no-index", "--disable-pip-version-check", wheels[0]])
         if ok:
             ok = step("marmalade --version", [exe, "--version"], cwd=work)
+        if ok:
+            ok = step("marmalade docs audit, from the installed copy", [exe, "docs", "audit"], cwd=work, expect="# The site audit")
+        if ok:
+            ok = step("marmalade docs runbook, from the installed copy", [exe, "docs", "runbook"], cwd=work, expect="# Notes for AI agents")
         if ok:
             ok = step("marmalade demo", [exe, "demo"], cwd=work)
         if ok:

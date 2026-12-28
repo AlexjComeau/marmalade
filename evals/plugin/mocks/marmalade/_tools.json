@@ -1,0 +1,256 @@
+{
+ "tools": [
+  {
+   "name": "check_identity",
+   "description": "Check that the brand's site, or any public site, tells AI which company it is: structured data that names it, sameAs links to its other profiles, one name everywhere and a description. Lists sites that share its name (cited in stored answers, or the name at .com, .ai, .io and so on) and returns a JSON-LD draft for the home page. Free, no key. Show the draft to the user to check before it goes live.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "site": {
+      "type": "string",
+      "description": "a site, such as example.com (default: the brand's domain)"
+     }
+    },
+    "required": []
+   }
+  },
+  {
+   "name": "check_page",
+   "description": "Hold a draft against its brief. Pass `path` (a .md, .html or .txt draft inside the project folder) or `text` (the draft itself). Returns each requirement as met or not, and any figures that are not in facts.md.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ]
+   }
+  },
+  {
+   "name": "get_ai_traffic",
+   "description": "AI bots on the brand's site and visits that came from AI answers, from server logs imported with `marmalade traffic LOGFILE`. Bots whose companies publish their addresses are checked against them: verified_hits came from those addresses, fake_hits used a bot's name from other addresses and are left out of every count. never_read lists the sitemap's pages no AI bot read.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "days": {
+      "type": "integer",
+      "description": "how many days back to read, 1 to 3650",
+      "default": 30
+     }
+    },
+    "required": []
+   }
+  },
+  {
+   "name": "get_brand_facts",
+   "description": "How the engines describe the brand (not facts.md, which holds what is true): the newest sentence naming it from each engine, and the tone mix when answers were graded.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "days": {
+      "type": "integer",
+      "description": "how many days back to read, 1 to 3650",
+      "default": 30
+     }
+    },
+    "required": []
+   }
+  },
+  {
+   "name": "get_brief",
+   "description": "A full page brief for one write or fix action on the plan: the question, who the engines name now and what they say, the pages they cite and what those have, an outline, the requirements the page must meet, and the facts you may use. Reads public pages; spends nothing. Also saves briefs/ID.md. Other kinds of action have no outline: they return only their handoff, and check_page then errors.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ]
+   }
+  },
+  {
+   "name": "get_overview",
+   "description": "Visibility, citation share, average position, the leaderboard, engines (each with where its citations come from, by kind of site), topics and the closest misses (questions nearly won) for the last N days.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "days": {
+      "type": "integer",
+      "description": "how many days back to read, 1 to 3650",
+      "default": 30
+     }
+    },
+    "required": []
+   }
+  },
+  {
+   "name": "get_report",
+   "description": "The report: one self-contained HTML page in html, with its card beside it (the headline, the numbers with their noise band, the leaderboard, alerts, the next steps with prices, and where the file is). It also writes marmalade-report.html in the project. If your interface can show an interactive page (an artifact, a canvas, a preview pane), show the html there; otherwise tell the user where the file is. The page loads nothing from the network. Free.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "days": {
+      "type": "integer",
+      "description": "the period to report on, 7, 30 or 90 days",
+      "default": 30
+     },
+     "html": {
+      "type": "boolean",
+      "description": "include the page itself (default true; false returns the card alone, a few KB)",
+      "default": true
+     }
+    },
+    "required": []
+   }
+  },
+  {
+   "name": "get_status",
+   "description": "Use it first when setting up, or before the first scan. Where the project stands: what is set and what is missing (brand, questions, competitors, engines, the Treg key, facts.md, Slack), the price of a full scan and of a first look, the spend cap, notes on a thin setup, and the next step. Free.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  },
+  {
+   "name": "price_scan",
+   "description": "What a scan would cost before anyone runs it. Free: it calls no engine. A scan is paid: show the user the command it returns and its price, and run it only after they say yes.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "engines": {
+      "type": "string",
+      "description": "comma-separated engine keys: chatgpt, gemini, perplexity, aimode, overview, copilot, claude; default: the project's engines"
+     },
+     "sample": {
+      "type": "integer",
+      "description": "ask only this many questions, spread across topics"
+     },
+     "repeats": {
+      "type": "integer",
+      "description": "1 to 5"
+     },
+     "judge": {
+      "type": "boolean",
+      "description": "grade answers with Jev (on unless the project says judge = false; about $0.0001 an answer)"
+     }
+    },
+    "required": []
+   }
+  },
+  {
+   "name": "read_action",
+   "description": "Read one action by its id: the evidence behind it, and handoff, the instructions to hand a coding agent.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ]
+   }
+  },
+  {
+   "name": "read_actions",
+   "description": "The plan, highest impact first. Filter by status (open, doing, pitched, shipped, worked, no_change, skipped or stale) or by kind (write, fix, setup, listing or thread).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "status": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     }
+    },
+    "required": []
+   }
+  },
+  {
+   "name": "read_answers",
+   "description": "Stored AI answers, newest first: full text, brands named in order, and cited URLs.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "prompt": {
+      "type": "string",
+      "description": "only answers to this exact question (the question text)"
+     },
+     "engine": {
+      "type": "string",
+      "description": "only this engine, by its key: chatgpt, gemini, perplexity, aimode, overview, copilot or claude"
+     },
+     "limit": {
+      "type": "integer",
+      "default": 10
+     }
+    },
+    "required": []
+   }
+  },
+  {
+   "name": "read_questions",
+   "description": "Every tracked question with your visibility on it and who wins it, weakest first.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "days": {
+      "type": "integer",
+      "description": "how many days back to read, 1 to 3650",
+      "default": 30
+     }
+    },
+    "required": []
+   }
+  },
+  {
+   "name": "recommend_next_steps",
+   "description": "The few things worth doing now, most useful first: each has a reason, the command for it and the plan action it refers to. A step marked paid spends the user's money: tell them the command and its cost and let them run it. Use it once a scan exists (before the first scan, use get_status).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "type": "integer",
+      "default": 4
+     }
+    },
+    "required": []
+   }
+  },
+  {
+   "name": "run_site_check",
+   "description": "Check whether AI bots can read the brand's site: robots.txt, the CDN or firewall, llms.txt, sitemap, text without JavaScript, structured data and, for a site with docs, Markdown that coding agents can read. pricing says whether the prices in facts.md show on the pricing page without JavaScript. In a project with answers, dead_pages, noindex_pages and canonical_pages list the pages of the brand's site that AI answers cite and that now return 404 or 410, tell search engines not to index them, or name another page in their canonical tag. readiness holds the AI-readiness score out of 100 (capped_by names the check that holds it down), fix gives the free command that drafts the fix for each failed check, and kit is the command that writes every drafted fix into one folder with a checklist. benchmark, when there is one, says where the score sits among startup sites. With all_pages it also reads the pages the sitemap lists (or the ones linked from the home page), up to pages (100 unless told, 500 at most), and asks for no more of them once 45 seconds have passed: pages_read holds the counts and the pages AI bots cannot read or use, each with the reason, and the score does not change. When the time runs out it returns what it read, with partial true and stopped saying how many of the pages found were read. A bigger site is a job for `marmalade audit --all` in a terminal. In a project it saves what it read: the result of each check and, with all_pages, the word count of each page and the list the report shows. Reads public pages; spends nothing.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "all_pages": {
+      "type": "boolean",
+      "description": "also read every page and name the ones with a problem",
+      "default": false
+     },
+     "pages": {
+      "type": "integer",
+      "description": "with all_pages: the most pages to read, 1 to 500",
+      "default": 100
+     }
+    },
+    "required": []
+   }
+  }
+ ]
+}

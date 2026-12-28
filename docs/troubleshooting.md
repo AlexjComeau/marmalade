@@ -5,6 +5,11 @@
 `pipx` puts commands in `~/.local/bin`. Run `pipx ensurepath`, then open a new terminal.
 `python3 -m marmalade` does the same job anywhere the package is installed.
 
+## `marmalade doctor` has a note about your agent
+
+A note about another `marmalade`, an old skill or plugin, or an agent's settings file means an agent could follow the
+wrong Marmalade: do what the note says, or set `MARMALADE_NO_AGENT_CHECKS=1` to turn these notes off.
+
 ## The install fails with a message about `requires-python`
 
 Marmalade needs Python 3.12 or newer. Check with `python3 --version`, install a newer Python, then
