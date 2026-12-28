@@ -459,7 +459,7 @@ TABLE = {
     "Most sites pass these where it could be checked, and this site does not: {list}": "A maioria dos sites passa nestas verificações quando elas puderam ser feitas, e este site não: {list}",
     # Pages AI cannot read: what `audit --all` found (0.22.0)
     "Pages AI cannot read": "Páginas que a IA não consegue ler",
-    "From the last time every page was read, on {day}.": "Resultado da última leitura de todas as páginas, em {day}.",
+    "From the last read of the site's pages, on {day}.": "Resultado da última leitura das páginas do site, em {day}.",
     "Pages listed in the sitemap: {listed}; read: {read}; fine: {fine}; with a problem: {bad}.": "Páginas no sitemap: {listed}; lidas: {read}; sem problema: {fine}; com algum problema: {bad}.",
     "Pages found by following links: {listed}; read: {read}; fine: {fine}; with a problem: {bad}.": "Páginas encontradas seguindo links: {listed}; lidas: {read}; sem problema: {fine}; com algum problema: {bad}.",
     "Could not be read that time: {n}.": "Não puderam ser lidas dessa vez: {n}.",

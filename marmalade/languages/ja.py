@@ -459,7 +459,7 @@ TABLE = {
     "Most sites pass these where it could be checked, and this site does not: {list}": "確認できたサイトの多くが合格しているのに、このサイトが不合格の項目があります：{list}",
     # Pages AI cannot read: what `audit --all` found (0.22.0)
     "Pages AI cannot read": "AIが読めないページ",
-    "From the last time every page was read, on {day}.": "すべてのページを最後に読み込んだ{day}の結果です。",
+    "From the last read of the site's pages, on {day}.": "サイトのページを最後に読み込んだ{day}の結果です。",
     "Pages listed in the sitemap: {listed}; read: {read}; fine: {fine}; with a problem: {bad}.": "サイトマップ掲載ページ：{listed}、読み込み：{read}、問題なし：{fine}、問題あり：{bad}。",
     "Pages found by following links: {listed}; read: {read}; fine: {fine}; with a problem: {bad}.": "リンクをたどって見つかったページ：{listed}、読み込み：{read}、問題なし：{fine}、問題あり：{bad}。",
     "Could not be read that time: {n}.": "そのとき読み込めなかったページ：{n}。",

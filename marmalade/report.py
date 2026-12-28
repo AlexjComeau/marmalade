@@ -1415,7 +1415,7 @@ def _sec_unread(page):
     if not d:
         return ""
     from . import sweep
-    h = [f'<h2 id="unread-pages">{L("Pages AI cannot read")}</h2><p class="note">{L("From the last time every page was read, on {day}.", day=e(L.date(d["day"])))}</p>']
+    h = [f'<h2 id="unread-pages">{L("Pages AI cannot read")}</h2><p class="note">{L("From the last read of the site's pages, on {day}.", day=e(L.date(d["day"])))}</p>']
     counts = {"listed": f"{d['listed']:,}", "read": f"{d['read']:,}", "fine": f"{d['fine']:,}", "bad": f"{d['with_a_problem']:,}"}
     said = [L("Pages listed in the sitemap: {listed}; read: {read}; fine: {fine}; with a problem: {bad}.", **counts) if d["source"] == "sitemap"
             else L("Pages found by following links: {listed}; read: {read}; fine: {fine}; with a problem: {bad}.", **counts)]

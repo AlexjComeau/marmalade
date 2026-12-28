@@ -459,7 +459,7 @@ TABLE = {
     "Most sites pass these where it could be checked, and this site does not: {list}": "在能够检查的网站中，多数通过了这些项，本站没有通过：{list}",
     # Pages AI cannot read: what `audit --all` found (0.22.0)
     "Pages AI cannot read": "AI 读不了的页面",
-    "From the last time every page was read, on {day}.": "以下是{day}最近一次读取全部页面的结果。",
+    "From the last read of the site's pages, on {day}.": "以下是{day}最近一次读取网站页面的结果。",
     "Pages listed in the sitemap: {listed}; read: {read}; fine: {fine}; with a problem: {bad}.": "站点地图中的页面：{listed}；已读取：{read}；正常：{fine}；有问题：{bad}。",
     "Pages found by following links: {listed}; read: {read}; fine: {fine}; with a problem: {bad}.": "顺着链接找到的页面：{listed}；已读取：{read}；正常：{fine}；有问题：{bad}。",
     "Could not be read that time: {n}.": "当时未能读取：{n}。",
