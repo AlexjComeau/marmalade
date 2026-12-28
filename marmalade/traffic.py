@@ -697,9 +697,9 @@ def text(s):
     span = f"{s.get('from', '?')} to {s.get('to', '?')}"
     if not s.get("bot_hits") and not s.get("referrals"):
         return "\n".join([f"No requests from AI bots and no visits from AI answers in the logs for {span}.",
-                          "Marmalade reads access logs in the combined or common format (nginx, Apache, Caddy),",
-                          "JSON lines (Vercel, Cloudflare Logpush, Netlify, Caddy) and CSV with a header row,",
-                          "plain or gzipped."])
+                          "Marmalade reads access logs in the combined or common format (nginx, Apache, Caddy), the W3C",
+                          "format of IIS, JSON lines (Vercel, Cloudflare Logpush, Netlify, Caddy) and CSV with a header",
+                          "row, plain or gzipped."])
     days = s.get("days_with_data", 0)
     out = [f"AI traffic from {span} ({days:,} day{'' if days == 1 else 's'} with data).", ""]
     if s.get("bot_hits"):

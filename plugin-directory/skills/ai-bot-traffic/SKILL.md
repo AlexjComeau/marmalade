@@ -31,6 +31,7 @@ Where the logs are:
 | nginx | `/var/log/nginx/access.log*` |
 | Apache | `/var/log/apache2/access.log*` or `/var/log/httpd/access_log*` |
 | Caddy | its access log, as JSON lines |
+| IIS | `C:\inetpub\logs\LogFiles\W3SVC*\u_ex*.log`, in the W3C format |
 | Vercel, Cloudflare, Netlify | a log drain or export as JSON lines |
 | Anything else | CSV or JSON lines with a user agent, a path, a referrer, a status and a time |
 

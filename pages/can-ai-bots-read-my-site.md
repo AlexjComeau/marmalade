@@ -44,7 +44,7 @@ Then, in that folder, point it at your logs:
 marmalade traffic /var/log/nginx/access.log*
 ```
 
-It reads nginx, Apache or Caddy logs, JSON lines or CSV, gzipped or not. You get the number of bot requests split into live fetches, search and training, a table of each bot with its requests, pages and errors, the pages bots read most, the pages where they got errors, and the people who arrived from AI answers.
+It reads nginx, Apache, Caddy or IIS logs, JSON lines or CSV, gzipped or not. You get the number of bot requests split into live fetches, search and training, a table of each bot with its requests, pages and errors, the pages bots read most, the pages where they got errors, and the people who arrived from AI answers.
 
 Anyone can send "GPTBot" as a user agent. When the log holds visitors' addresses, bots from OpenAI, Anthropic, Perplexity, Mistral, Amazon, Google, DuckDuckGo and Common Crawl are checked against the addresses those companies publish (not every bot has a list), and fakes are counted apart. `--no-verify` skips the check.
 
