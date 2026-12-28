@@ -58,6 +58,19 @@ def as_rows(res):
     return [{"key": k, "ok": int(ok), "detail": d} for k, (ok, d) in res.items()]
 
 
+class Demo(Project):
+    def test_the_demo_report_shows_each_new_section_in_every_language(self):
+        for lang in ("en", *ALL):
+            L = i18n.Lang(lang)
+            page = self.render(lang=lang)
+            for text in ('<h2 id="unread-pages">', '<h2 id="installs">', "lumen-sdk"):
+                self.assertIn(text, page, lang)
+            self.assertIn(L("Picked when yours was not"), html.unescape(page), lang)
+            self.assertIn(L("The site watch last looked on {day}. Checks it follows: {n}.", day=L.date(datetime.date.today().isoformat()), n=len(demo.SITE)),
+                          html.unescape(page), lang)
+            self.assertIn(f"{benchmark.load()['scored']:,}", section(page, "site"), lang)
+
+
 class Benchmark(Project):
     def site_text(self, res, **kw):
         return html.unescape(section(self.render(as_rows(res), **kw), "site"))
@@ -75,7 +88,7 @@ class Benchmark(Project):
 
     def test_every_place_a_score_can_take_reads_as_in_the_terminal(self):
         for score in range(101):
-            with mock.patch.object(benchmark, "score_of", lambda _: score), mock.patch.object(ready, "score", lambda _: {"score": score, "failed": []}):
+            with mock.patch.object(benchmark, "score_of", lambda _, s=score: s), mock.patch.object(ready, "score", lambda _, s=score: {"score": s, "failed": []}):
                 self.assertIn(benchmark.place(score), html.unescape(report._place(results(), i18n.EN)), score)
 
     def test_a_price_check_that_moves_the_score_is_said(self):
@@ -235,8 +248,8 @@ class Picks(Project):
         self.assertNotIn("marmalade", agency)
 
     def test_without_listed_packages_nothing_is_marked_and_it_says_how(self):
-        self.cfg.brand.packages = []
-        self.cfg.competitors[0].packages = []
+        for b in self.cfg.brands:
+            b.packages = []
         self.answer("how to add a crm", "chatgpt", "Run `pip install lumen-sdk`.")
         text = self.text()
         self.assertNotIn(">Whose</th>", text)
