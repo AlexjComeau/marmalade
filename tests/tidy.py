@@ -13,8 +13,11 @@ import time
 _BASE = tempfile.gettempdir()
 for _old in os.listdir(_BASE):
     _path = os.path.join(_BASE, _old)
-    if _old.startswith("marmalade-tests-") and time.time() - os.path.getmtime(_path) > 86400:
-        shutil.rmtree(_path, ignore_errors=True)
+    try:
+        if _old.startswith("marmalade-tests-") and time.time() - os.path.getmtime(_path) > 86400:
+            shutil.rmtree(_path, ignore_errors=True)
+    except OSError:         # another test process removed it between the listing and the look
+        pass
 
 ROOT = tempfile.mkdtemp(prefix="marmalade-tests-")
 tempfile.tempdir = os.environ["TMPDIR"] = ROOT        # subprocesses the tests start use it too
