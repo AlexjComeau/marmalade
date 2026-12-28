@@ -648,7 +648,7 @@ class Atomic(unittest.TestCase):
             def late(*a, root=root, name=name, body=body, real=real):
                 put(root, {name: body})
                 return real(*a)
-            with mock.patch.object(fix, "_plan_twins", late), self.assertRaisesRegex(fix.FixError, "changed while this ran.*as it was"):
+            with mock.patch.object(fix, "_plan_twins", late), self.assertRaisesRegex(fix.FixError, "changed while this ran.*the repository is as it was"):
                 run(root, no_branch=True)
             self.assertEqual((root / name).read_text(encoding="utf-8"), body)
             self.assertEqual(git(root, "status", "--porcelain").split(), ["M" if name == "robots.txt" else "??", name])
