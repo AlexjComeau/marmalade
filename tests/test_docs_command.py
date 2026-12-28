@@ -7,13 +7,14 @@ except ImportError:
 import contextlib
 import io
 import json
+import re
 import shutil
 import tempfile
 import tomllib
 import unittest
 from pathlib import Path
 
-from marmalade import __version__, cli, manual
+from marmalade import __version__, cli, manual, mcp
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -124,6 +125,12 @@ class Docs(unittest.TestCase):
         self.assertIn('"marmalade.docs" = ["*.md"]', text)
         self.assertIn('"runbook.md"', text)
         self.assertIn("marmalade.docs", tomllib.loads(text)["tool"]["setuptools"]["packages"])
+
+    def test_the_agent_guide_names_every_tool_of_a_project_and_of_an_agency(self):
+        text = (ROOT / "docs" / "agent.md").read_text(encoding="utf-8")
+        rows = [line.split("|")[1] for line in text.splitlines() if line.startswith("| `")]      # the first column of each table
+        named = {name for cell in rows for name in re.findall(r"`([a-z_]+)`", cell)}
+        self.assertEqual(sorted({*mcp.TOOLS, *mcp.AGENCY_TOOLS} - named), [])
 
 
 if __name__ == "__main__":

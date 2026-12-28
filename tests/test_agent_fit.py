@@ -5,6 +5,7 @@ try:
     import tidy  # noqa: F401
 except ImportError:
     from tests import tidy  # noqa: F401
+import contextlib
 import datetime
 import io
 import json
@@ -20,7 +21,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from marmalade import build, config, demand, demo, draft, mcp, research, sweep, traffic, webmaster
+from marmalade import build, cli, config, demand, demo, draft, engines, mcp, research, sweep, traffic, webmaster
 from marmalade.agency import demo as agency_demo
 
 BUDGET = 40_000         # characters: under the 50,000 where Claude Code puts a result in a file
@@ -354,7 +355,8 @@ class BigAgency(Walk, unittest.TestCase):
         source = next((self.root / "clients").iterdir())
         for i in range(8):
             shutil.copytree(source, self.root / "clients" / f"copy{i}-example")
-            toml += f'\n[[client]]\nfolder = "clients/copy{i}-example"\nname = "Copy {i} {"long name " * 20}"\nowner = "sam"\nstatus = "active"\nretainer = 100\n'
+            toml += (f'\n[[client]]\nfolder = "clients/copy{i}-example"\nname = "Copy {i} {"long name " * 20}"\n'
+                     f'owner = "sam"\nstatus = "active"\nretainer = 100\n')
         (self.root / "agency.toml").write_text(toml, encoding="utf-8")
 
     def test_hq_and_the_client_list_page_to_the_end(self):
@@ -630,7 +632,8 @@ class Verdicts(unittest.TestCase):
         self.assertEqual((first["total"], first["counts"]), (21, {"worked": 21}))
         later = subprocess.run([os.sys.executable, "-m", "marmalade", "-C", str(self.root), "mcp"], capture_output=True, text=True, cwd=self.root,
                                env={**os.environ, "PYTHONPATH": str(Path(mcp.__file__).parents[1])},          # a new process, as after a restart
-                               input=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "verify_actions", "arguments": {"offset": 5, "limit": 100}}}) + "\n")
+                               input=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                                 "params": {"name": "verify_actions", "arguments": {"offset": 5, "limit": 100}}}) + "\n")
         out = body(json.loads(later.stdout)["result"])
         self.assertEqual((out["total"], out["shown"]), (21, 16))
         self.assertEqual([r["id"] for r in first["results"] + out["results"]], sorted([f"wr_{i:08x}" for i in range(20)] + ["wr_byhand"]))
@@ -725,6 +728,37 @@ class NoProject(unittest.TestCase):
         again = reply(self.root, "start_project", site="lumen.example")
         self.assertTrue(again["isError"])
         self.assertIn("call get_status", again["content"][0]["text"])
+
+    def steps(self):
+        """The first next step as get_status, recommend_next_steps and `marmalade next` each give it."""
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            cli.main(["-C", str(self.root), "next"])
+        return body(reply(self.root, "get_status"))["status"]["next"], body(reply(self.root, "recommend_next_steps"))[0], said.getvalue()
+
+    def test_with_no_key_and_no_agent_a_project_with_no_question_is_still_told_to_add_some(self):
+        self.assertFalse(reply(self.root, "start_project", site="lumen.example")["isError"])
+        with mock.patch.dict(os.environ, {"TREG_TOKEN": ""}), mock.patch.object(engines, "local_ready", lambda e: False):
+            status = body(reply(self.root, "get_status"))["status"]
+        self.assertEqual(status["next"]["step"], "Add your questions")
+
+    def test_a_project_with_no_question_is_told_to_add_some_and_not_to_scan(self):
+        self.assertFalse(reply(self.root, "start_project", site="lumen.example")["isError"])
+        status, step, said = self.steps()
+        self.assertEqual(status, step)
+        self.assertEqual((step["step"], step["command"], "paid" in step), ("Add your questions", "marmalade suggest", False))
+        self.assertIn("a scan would ask nothing", step["why"])
+        self.assertIn("add_question", step["why"])
+        self.assertIn("1. Add your questions", said)
+        self.assertNotIn("marmalade scan", said)
+        for i in range(3):
+            self.assertFalse(reply(self.root, "add_question", text=f"which tool does made up job {i}")["isError"])
+        status, step, said = self.steps()
+        self.assertEqual(status, step)
+        self.assertEqual(step["step"], "Take a first look")
+        for words in ("With no key and no agent CLI, `marmalade paste`", "over MCP: get_paste_pack, then import_pasted_answers"):
+            self.assertIn(words, step["why"])
+            self.assertIn(words, said)
 
     def test_it_refuses_the_home_folder_the_root_and_a_name_that_is_not_a_site(self):
         for folder in (self.base / "home", Path(self.base.anchor)):
@@ -908,7 +942,8 @@ class Demo(unittest.TestCase):
 
     def test_every_tool_that_writes_says_what_it_writes(self):
         writes = {"get_report": "writes marmalade-report.html", "set_action_status": "saves in the project", "run_analysis": "rewrites the plan",
-                  "explain_question": "saves the word counts", "get_brief": "saves briefs/ID.md and briefs/ID.json", "verify_actions": "saves worked or no_change",
+                  "explain_question": "saves the word counts", "get_brief": "saves briefs/ID.md and briefs/ID.json",
+                  "verify_actions": "saves worked or no_change",
                   "add_question": "writes the question to marmalade.toml", "add_competitor": "writes marmalade.toml",
                   "import_pasted_answers": "saves them", "run_site_check": "saves what it read", "get_hq": "writes hq.html and hq.json",
                   "start_project": "writes marmalade.toml, facts.md"}
@@ -970,6 +1005,61 @@ class Demo(unittest.TestCase):
         step = next(s for s in build.next_steps(conn, config.load(self.root), 8) if s.get("paid"))
         conn.close()
         self.assertIn("cost", step)
+
+
+class NoKey(unittest.TestCase):
+    """No Treg key: with real questions and no agent on the machine, the first step offered is the paste pack, which needs neither."""
+    PASTE = "Next: `marmalade paste` gives your questions to ask in an AI app by hand, with no key."
+    KEY = "Next: run `marmalade start` in your own terminal to add your Treg key (from https://treg.to)."
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        for p in (mock.patch.dict(os.environ, {"TREG_TOKEN": "", "HOME": str(self.root), "USERPROFILE": str(self.root)}),
+                  mock.patch.object(build, "_agents_here", lambda: [])):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def project(self, domain="lumen.example", questions=("which tool does a made up job", "what is the best made up thing", "who sells widgets")):
+        toml = f'[brand]\nname = "Lumen"\ndomain = "{domain}"\n'
+        toml += "".join(f'\n[[prompt]]\ntext = "{q}"\n' for q in questions)
+        (self.root / config.CONFIG).write_text(toml, encoding="utf-8")
+
+    def status(self):
+        """`next` as get_status and `status --json` give it, and what `marmalade status` prints."""
+        printed = []
+        for extra in (["--json"], []):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                cli.main(["-C", str(self.root), "status", *extra])
+            printed.append(out.getvalue())
+        step = body(reply(self.root, "get_status"))["status"]["next"]
+        self.assertEqual(json.loads(printed[0])["next"], step)
+        return step, printed[1]
+
+    def test_real_questions_are_offered_the_paste_pack_before_the_key(self):
+        self.project()
+        step, said = self.status()
+        self.assertEqual(step, {
+            "step": "Take a first look by hand", "command": "marmalade paste", "action": None, "paid": False,
+            "why": "No question has been asked yet, so there is nothing to act on. `marmalade paste` gives the questions to ask in an AI app by "
+                   "hand, with no key (over MCP: get_paste_pack, then import_pasted_answers). A Treg key (from https://treg.to) asks the apps for "
+                   "you: run `marmalade start` in your own terminal, or put TREG_TOKEN=... in .env here yourself."})
+        self.assertIn(self.PASTE + " A Treg key (https://treg.to) asks the apps for you: `marmalade start` in your own terminal sets it up.\n", said)
+
+    def test_a_template_project_still_gets_the_key_step(self):
+        for given in ({"questions": (config.PLACEHOLDER,)}, {"domain": "example.com"}):
+            self.project(**given)
+            step, said = self.status()
+            self.assertEqual((step["command"], step["step"].split(" (")[0]), ("marmalade start", "Add a Treg key"), given)
+            self.assertIn(self.KEY, said, given)
+
+    def test_an_agent_on_the_machine_still_gets_the_first_look_on_its_own_plan(self):
+        self.project()
+        with mock.patch.object(build, "_agents_here", lambda: ["claude_code"]):
+            step, said = self.status()
+        self.assertEqual((step["step"], step["command"], step["paid"]), ("Take a first look", "marmalade scan --sample 10 --engines claude_code", False))
+        self.assertIn("Next: `marmalade scan --sample 10 --engines claude_code` asks up to ten of your questions on Claude Code here", said)
 
 
 class Words(unittest.TestCase):

@@ -451,9 +451,9 @@ des brouillons. Ils peuvent aussi lancer l'audit du site, comparer votre site à
 a changé depuis le dernier `marmalade watch` et montrer ce que `marmalade fix` écrirait, sans l'écrire.
 `/marmalade:build-page` écrit la page, et ne la propose en pull request que si vous le demandez. Aucun outil MCP ne
 dépense d'argent. Une commande payante arrive à votre agent marquée comme payante, et l'agent ne la lance qu'après
-vous avoir indiqué le prix et avoir obtenu votre accord. `get_report` remet à votre agent la page du rapport et ses
-chiffres : un agent doté d'artefacts, d'un canvas ou d'un volet d'aperçu y affiche le rapport. Configuration pour
-les autres clients et liste complète des outils : [docs/agent.md](docs/agent.md).
+vous avoir indiqué le prix et avoir obtenu votre accord. `get_report` donne à votre agent les chiffres du rapport
+et le chemin de la page qu'il a écrite : un agent doté d'artefacts, d'un canvas ou d'un volet d'aperçu y affiche le
+rapport. Configuration pour les autres clients et liste complète des outils : [docs/agent.md](docs/agent.md).
 
 ## Combien ça coûte
 

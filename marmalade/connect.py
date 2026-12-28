@@ -157,33 +157,57 @@ def inside(root, path):
         return False
 
 
+def _servers(path, key, text):
+    """The server tables of one settings file's text. ValueError when it is not plain TOML or JSON."""
+    if path.suffix == ".toml":
+        return [tomllib.loads(text).get(key)]
+    data = json.loads(text or "{}")
+    servers = [data.get(key)] if isinstance(data, dict) else []
+    if key == "mcp" and servers and isinstance(servers[0], dict):      # opencode's version 2 layout
+        servers.append(servers[0].get("servers"))
+    return servers
+
+
+def _text(path):
+    return path.read_text(encoding="utf-8-sig", errors="replace")
+
+
+def entry(path, key):
+    """The `marmalade` entry of one settings file, or None when there is none or the file is not there.
+    ValueError when the file is not plain TOML or JSON."""
+    if not path.is_file():
+        return None
+    return next((s["marmalade"] for s in _servers(path, key, _text(path)) if isinstance(s, dict) and "marmalade" in s), None)
+
+
 def _has_entry(path, key):
     """Whether one settings file has a marmalade server. A file that is not plain JSON (VS Code allows comments)
     counts when it mentions the server by name."""
     if not path.is_file():
         return False
-    text = path.read_text(encoding="utf-8-sig", errors="replace")
-    if path.suffix == ".toml":
-        servers = [tomllib.loads(text).get(key)]
-    else:
-        try:
-            data = json.loads(text or "{}")
-        except ValueError:
-            return '"marmalade"' in text
-        servers = [data.get(key)] if isinstance(data, dict) else []
-        if key == "mcp" and servers and isinstance(servers[0], dict):      # opencode's version 2 layout
-            servers.append(servers[0].get("servers"))
+    text = _text(path)
+    try:
+        servers = _servers(path, key, text)
+    except ValueError:
+        if path.suffix == ".toml":
+            raise
+        return '"marmalade"' in text
     return any(isinstance(s, dict) and "marmalade" in s for s in servers)
 
 
 def _names():
-    """Every settings file `connect` can write -> (the key that holds its servers, the first client that reads it)."""
+    """Every settings file `connect` can write -> (the key that holds its servers, the first client that reads it, its name)."""
     out = {}
     for client, (label, name, keys, _, _) in FILES.items():
         for file in (name, TWINS.get(client)):
             if file:
-                out.setdefault(file, (keys[0], label))
+                out.setdefault(file, (keys[0], label, client))
     return out
+
+
+def files():
+    """Every settings file `connect` can write -> (the key that holds its servers, the client to name to write it again)."""
+    return {file: (key, client) for file, (key, _, client) in _names().items()}
 
 
 def label(file):
@@ -194,7 +218,7 @@ def label(file):
 def connected(root):
     """The settings files in `root` that have a marmalade entry. A file that cannot be read does not count."""
     out = []
-    for name, (key, _) in _names().items():
+    for name, (key, _, _) in _names().items():
         try:
             if _has_entry(Path(root) / name, key):
                 out.append(name)
@@ -489,8 +513,8 @@ def _agents(root, cfg, ready):
     return "wrote"
 
 
-def connect(root, cfg=None, clients=None, uvx=False):
-    """Set up the named clients (the default three when none is named) and AGENTS.md.
+def connect(root, cfg=None, clients=None, uvx=False, agents=True):
+    """Set up the named clients (the default three when none is named) and, with `agents`, AGENTS.md.
     -> {project, files: [{client, file, result, add?, note?, warning?}], print: [...], agents_md: what happened}"""
     root = Path(root).resolve()
     command, pre = server(uvx)
@@ -515,7 +539,7 @@ def connect(root, cfg=None, clients=None, uvx=False):
         row = next(f for f in files if f["file"] == ".vscode/mcp.json")
         row["note"] = newer
     return {"project": str(root), "files": files, "print": [printed(c, command, args) for c in names if c in PRINTED],
-            "agents_md": _agents(root, cfg, ready)}
+            "agents_md": _agents(root, cfg, ready) if agents else "left alone: an agency workspace keeps its own"}
 
 
 def write(root, cfg=None):

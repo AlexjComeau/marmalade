@@ -4,14 +4,18 @@ does what it did before."""
 import contextlib
 import io
 import json
+import os
 import shlex
+import subprocess
+import sys
 import tempfile
 import tomllib
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from marmalade import cli, connect, demo, schedule
+from marmalade import cli, connect, demo, mcp, schedule
+from marmalade.agency import demo as agency_demo
 from tests import tidy  # noqa: F401  (sends temporary folders to one place and removes them)
 
 PROGRAM = ["/opt/tools/marmalade"]
@@ -509,6 +513,54 @@ class Command(Base):
         self.assertEqual(done["project"], str(self.root))
         self.assertEqual([(f["file"], f["result"]) for f in done["files"]], [(".kiro/settings/mcp.json", "wrote")])
         self.assertEqual([p["client"] for p in done["print"]], ["goose"])
+
+
+
+class AgencyWorkspace(unittest.TestCase):
+    """`connect` in a folder with agency.toml and no marmalade.toml sets the workspace up and makes no project there."""
+    def setUp(self):
+        base = Path(tempfile.mkdtemp()).resolve()
+        self.root, home = base / "agency", base / "home"
+        home.mkdir()
+        agency_demo.build(self.root)
+        repo = str(Path(__file__).resolve().parents[1])
+        for patch in (mock.patch.object(schedule, "program", lambda: [sys.executable, "-m", "marmalade"]), mock.patch.object(Path, "home", lambda: home),
+                      mock.patch.dict("os.environ", {"HOME": str(home), "USERPROFILE": str(home), "PYTHONPATH": repo})):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def connect(self, *extra):
+        code, out = run("-C", str(self.root), "connect", *extra)
+        self.assertEqual(code, 0, out)
+        return out
+
+    def test_the_file_it_writes_starts_the_server_with_the_agency_tools(self):
+        theirs = (self.root / "AGENTS.md").read_bytes()
+        out = self.connect("--client", "codex")
+        self.assertIn(".codex/config.toml", out)
+        entry = tomllib.loads((self.root / ".codex" / "config.toml").read_text(encoding="utf-8"))["mcp_servers"]["marmalade"]
+        sent = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}) + "\n"
+        done = subprocess.run([entry["command"], *entry["args"]], input=sent, capture_output=True, encoding="utf-8", timeout=60, cwd=self.root.parent,
+                              env=os.environ)
+        names = [t["name"] for t in json.loads(done.stdout)["result"]["tools"]]
+        self.assertEqual(names, list(mcp.tools(self.root)))
+        self.assertIn("price_agency_run", names)
+        self.assertEqual((self.root / "AGENTS.md").read_bytes(), theirs)
+        self.assertIn(".codex/config.toml", (self.root / ".gitignore").read_text(encoding="utf-8").splitlines())
+        self.assertFalse((self.root / "marmalade.toml").exists())
+
+    def test_plain_connect_json_and_list_work_and_no_project_agents_md_appears(self):
+        (self.root / "AGENTS.md").unlink()
+        (self.root / ".mcp.json").unlink(missing_ok=True)
+        self.connect()
+        self.assertEqual(json.loads((self.root / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]["marmalade"]["args"][-3:],
+                         ["-C", str(self.root), "mcp"])
+        done = json.loads(self.connect("--json"))
+        self.assertEqual([f["result"] for f in done["files"]], ["already set"] * 3)
+        self.assertTrue(done["agents_md"].startswith("left alone"))
+        self.assertIn("codex", self.connect("--list"))
+        self.assertFalse((self.root / "AGENTS.md").exists())
+        self.assertFalse((self.root / "marmalade.toml").exists())
 
 
 if __name__ == "__main__":

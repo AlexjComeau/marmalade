@@ -50,6 +50,8 @@ def _status(cfg, conn):
         print("Next: `marmalade start` prices a first look and asks before it spends anything." if not missing
               else f"Next: `{look['command']}` asks up to ten of your questions on {look['on'][0]} here, on your own plan, with no Treg key. A Treg key "
                    "(https://treg.to) adds the apps your buyers use: `marmalade start` in your own terminal sets it up." if missing[0] == "TREG_TOKEN" and look
+              else "Next: `marmalade paste` gives your questions to ask in an AI app by hand, with no key. A Treg key (https://treg.to) asks the apps "
+                   "for you: `marmalade start` in your own terminal sets it up." if missing[0] == "TREG_TOKEN" and d["next"]["command"] == "marmalade paste"
               else "Next: run `marmalade start` in your own terminal to add your Treg key (from https://treg.to)." if missing[0] == "TREG_TOKEN"
               else f"Next: put {missing[0]}=... in .env here. It is the key for the router your {engines.ROUTER}MODEL engines are asked through.")
         return
@@ -210,14 +212,17 @@ def _ignore_env(root, extra=()):
 
 
 def _connect(root, quiet=False, clients=None, uvx=False, as_json=False):
-    """Write the agent settings and AGENTS.md (see connect.py) and keep the settings files out of git."""
+    """Write the agent settings and AGENTS.md (see connect.py) and keep the settings files out of git. An agency
+    workspace gets the settings only: its AGENTS.md is the agency's own."""
     try:
         cfg = config.load(root)
     except SystemExit:
         cfg = None
-    done = connect.connect(root, cfg, clients, uvx)
+    agency = bool(mcp.agency_root(root))
+    done = connect.connect(root, cfg, clients, uvx, agents=not agency)
     ours = [f["file"] for f in done["files"] if f["result"] == "wrote"]       # a file that was here may be shared
-    _ignore_env(root, ours if clients else connect.IGNORE)
+    keys = ("**/.env", "**/marmalade.log") if agency else ()                  # as `agency setup` ignores them, for each client's folder
+    _ignore_env(root, (*keys, *(ours if clients else connect.IGNORE)))
     rows = [(f["file"], f["result"]) for f in done["files"]] + [("AGENTS.md", done["agents_md"])]
     if quiet:
         wrote = [f for f, what in rows if what in ("wrote", "added to", "updated")]
@@ -1003,7 +1008,8 @@ COMMANDS = [
             F("--list", action="store_true", help="name every agent, and the file it gets or what is printed for it"),
             F("--uvx", action="store_true", help="have the entry run `uvx marmalade-ai` instead of the installed marmalade, for a machine with uv"),
             JSON]),
-        ("doctor", "the setup check: it reads the config and the key, prices a full scan and a first look, and points out what is thin or would give a coding agent the wrong Marmalade", [JSON]),
+        ("doctor", "the setup check: it reads the config and the key, prices a full scan and a first look, "
+                   "and points out what is thin or would give a coding agent the wrong Marmalade", [JSON]),
         ("completion", "print the tab completion script for your shell: every command, flag and choice, written from the same table the commands are built from. "
                        "For bash, `eval \"$(marmalade completion bash)\"`; docs/completion.md has the line for each shell. Free", [
             F("shell", choices=["bash", "zsh", "fish"], metavar="SHELL", help="bash, zsh or fish")]),
@@ -3263,7 +3269,8 @@ _COMMANDS = {
     "schema": _cmd_schema,
 }
 # These commands run before the project loads. `audit` joins them when `_audit_without_project` says so.
-_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "fix", "twins", "robots", "indexnow", "agency", "schema", "gate", "watch", "completion", "docs"}
+_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "fix", "twins", "robots", "indexnow", "agency", "schema",
+                "gate", "watch", "completion", "docs"}
 
 
 
@@ -3300,7 +3307,8 @@ def _main(argv, db):
         return 0
 
     ctx = types.SimpleNamespace(args=args, root=root, db=db, cfg=None, conn=None)
-    if args.cmd in _NO_PROJECT or (args.cmd == "audit" and _audit_without_project(args, root)) or (args.cmd == "connect" and args.list):
+    if (args.cmd in _NO_PROJECT or (args.cmd == "audit" and _audit_without_project(args, root))
+            or (args.cmd == "connect" and (args.list or mcp.agency_root(root)))):
         return _COMMANDS[args.cmd](ctx)
     cfg, conn = config.load(root), db(root)
     ctx.cfg, ctx.conn = cfg, conn

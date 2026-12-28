@@ -447,9 +447,9 @@ revisan borradores. También pueden ejecutar la auditoría del sitio, comparar t
 competidores, decir qué cambió desde el último `marmalade watch` y mostrar lo que escribiría `marmalade fix`,
 sin escribirlo. `/marmalade:build-page` escribe la página y la publica como pull request solo cuando tú lo
 indicas. Ninguna herramienta MCP gasta dinero. Un comando de pago llega a tu agente marcado como de pago, y el
-agente lo ejecuta solo después de decirte el precio y de que tú digas que sí. `get_report` entrega a tu agente
-la página del informe y sus cifras, así que un agente con artifacts, canvas o un panel de vista previa muestra
-el informe ahí. Configuración para otros clientes y lista completa de herramientas:
+agente lo ejecuta solo después de decirte el precio y de que tú digas que sí. `get_report` da a tu agente las
+cifras del informe y la ruta de la página que ha escrito, así que un agente con artifacts, canvas o un panel de
+vista previa muestra el informe ahí. Configuración para otros clientes y lista completa de herramientas:
 [docs/agent.md](docs/agent.md).
 
 ## Cuánto cuesta

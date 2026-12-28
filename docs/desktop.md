@@ -52,7 +52,7 @@ The site checks fetch public pages of the sites you name. With no project, they 
 - **Paid scans**, where Marmalade asks the AI engines your questions itself.
 - **Anything else that needs a key.**
 
-These stay in a terminal, because a key is never typed into a chat. [Install the command](install.md), open a
+These stay in a terminal, because a key is never typed into a chat. [Install the command](quickstart.md), open a
 terminal in your project folder and run `marmalade start`. It works on the same files, so what it finds is there the
 next time you ask Claude.
 

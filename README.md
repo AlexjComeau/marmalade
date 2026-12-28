@@ -434,9 +434,9 @@ can also run the site audit, compare your site with your competitors', say what 
 `marmalade watch` and show what `marmalade fix` would write, without writing it. `/marmalade:build-page`
 writes the page, and puts it up as a pull request only when you say so. No MCP tool spends money. A paid
 command reaches your agent marked as paid, and the agent runs it only after it tells you the price and you
-say yes. `get_report` hands your agent the report page and its numbers, so an agent with an artifact,
-canvas or preview pane shows the report there. Setup for other clients and the full list of tools:
-[docs/agent.md](docs/agent.md).
+say yes. `get_report` gives your agent the report's numbers and the path of the page it wrote, so an agent
+with an artifact, canvas or preview pane shows the report there. Setup for other clients and the full list of
+tools: [docs/agent.md](docs/agent.md).
 
 ## What it costs
 

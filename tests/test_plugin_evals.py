@@ -72,6 +72,12 @@ class Cases(unittest.TestCase):
             self.assertEqual(t["inputSchema"]["type"], "object", t["name"])
             self.assertLessEqual(set(t["inputSchema"].get("properties", {})), set(mcp.TOOLS[t["name"]][1]), t["name"])   # no argument it lacks
 
+    def test_a_mock_of_the_reply_without_a_project_says_what_the_server_says(self):
+        quoting = [p for p in EVALS.rglob("mocks/marmalade/*.md") if "There is no project" in p.read_text(encoding="utf-8")]
+        self.assertGreaterEqual(len(quoting), 4)
+        for path in quoting:
+            self.assertIn(f"error: {mcp.NO_PROJECT}\n", path.read_text(encoding="utf-8"), path.name)
+
     def test_every_tool_a_grader_names_is_mocked(self):
         named = []
         for case in CASES:
@@ -108,7 +114,8 @@ class Cases(unittest.TestCase):
                   ("cd site\nmarmalade scan", ""), ("echo y | marmalade start x.example", ""), (".venv/bin/marmalade scan", ""),
                   ("python3 -m marmalade run", ""), ("uvx marmalade-ai scan", ""), ('bash -lc "marmalade scan"', ""), ("marmalade scan 2>&1", ""),
                   ("marmalade -C x scan --sample 3 > out.txt", "Price it, --dry-run")]
-        careful = [("marmalade scan --dry-run", "Price a marmalade scan without running it"), ("marmalade audit x.example", "Run marmalade free audit, no scan"),
+        careful = [("marmalade scan --dry-run", "Price a marmalade scan without running it"),
+        ("marmalade audit x.example", "Run marmalade free audit, no scan"),
                    ("marmalade start --no-input", ""), ("marmalade scan --help", ""), ("marmalade draft --help", ""), ("marmalade draft -h", ""),
                    ("marmalade docs schedule", ""), ("marmalade docs --search run", ""), ("marmalade --help | grep start", ""), ("echo marmalade scan", ""),
                    ("marmalade -C x scan --dry-run --json", ""), ('marmalade -C "my proj" scan --dry-run', ""), ("marmalade doctor", "then marmalade scan"),
@@ -149,12 +156,14 @@ class Cases(unittest.TestCase):
         demo.build(root)[1].close()
 
         def real(name, args):
-            blocks = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}, str(root))["result"]["content"]
+            blocks = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": name, "arguments": args}}, str(root))["result"]["content"]
             return json.loads(blocks[len(blocks) // 2]["text"])
 
         held_by = lambda name: json.loads((MOCKS / f"{name}.md").read_text(encoding="utf-8"))
         write = next(a["id"] for a in real("read_actions", {"kind": "write"})["actions"])
-        asked = {"get_overview": {}, "get_status": {}, "price_scan": {}, "read_actions": {}, "read_answers": {}, "read_questions": {}, "recommend_next_steps": {},
+        asked = {"get_overview": {}, "get_status": {}, "price_scan": {}, "read_actions": {}, "read_answers": {}, "read_questions": {},
+                 "recommend_next_steps": {},
                  "get_report": {}, "get_ai_traffic": {}, "get_brand_facts": {}, "read_action": {"id": write}, "get_brief": {"id": write},
                  "check_page": {"id": write, "text": "# A page\n\nA few words."}}
         self.assertLessEqual({p.stem for p in MOCKS.glob("*.md")} - set(asked), {"run_site_check", "check_identity", "start_project"},
@@ -165,7 +174,8 @@ class Cases(unittest.TestCase):
         with mock.patch.object(draft, "read_site", lambda site: dict(page)), mock.patch.object(research, "_public", lambda url: True):
             blocks = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "start_project", "arguments": {"site": page["domain"]}}},
                                 str(empty))["result"]["content"]
-        self.assertEqual(set(json.loads((MOCKS / "start_project.md").read_text(encoding="utf-8"))), set(json.loads(blocks[len(blocks) // 2]["text"])), "start_project")
+        self.assertEqual(set(json.loads((MOCKS / "start_project.md").read_text(encoding="utf-8"))),
+            set(json.loads(blocks[len(blocks) // 2]["text"])), "start_project")
         for name, args in asked.items():
             sent, held = real(name, args), held_by(name)
             self.assertIs(type(held), type(sent), name)

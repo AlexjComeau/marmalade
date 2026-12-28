@@ -282,7 +282,7 @@ claude mcp add marmalade -- marmalade -C /path/to/project mcp
 
 没有 Node.js 22？把 [plugin/skills](plugin/skills/) 中的文件夹复制到你的智能体的技能文件夹，例如 Claude Code 在项目里的 `.claude/skills/`。
 
-这些工具可以设置项目、读取已存的回答、推进计划、写简报和检查草稿。它们还可以运行网站检查、把你的网站和竞争对手的网站比较、说明自上次 `marmalade watch` 以来的变化，以及显示 `marmalade fix` 会写什么（不实际写入）。`/marmalade:build-page` 会写出页面，只有在你同意时才会把它作为拉取请求提交。没有任何 MCP 工具会花钱。付费命令传到智能体手里时会标明是付费的，智能体只有在告诉你价格、并得到你的确认后，才会运行它。`get_report` 会把报告页面和数字交给智能体，因此带有 artifact、画布或预览面板的智能体会直接在那里展示报告。其他客户端的设置和完整工具列表：[docs/agent.md](docs/agent.md)。
+这些工具可以设置项目、读取已存的回答、推进计划、写简报和检查草稿。它们还可以运行网站检查、把你的网站和竞争对手的网站比较、说明自上次 `marmalade watch` 以来的变化，以及显示 `marmalade fix` 会写什么（不实际写入）。`/marmalade:build-page` 会写出页面，只有在你同意时才会把它作为拉取请求提交。没有任何 MCP 工具会花钱。付费命令传到智能体手里时会标明是付费的，智能体只有在告诉你价格、并得到你的确认后，才会运行它。`get_report` 会把报告的数字和它写出的报告页面路径交给智能体，因此带有 artifact、画布或预览面板的智能体会直接在那里展示报告。其他客户端的设置和完整工具列表：[docs/agent.md](docs/agent.md)。
 
 ## 费用
 

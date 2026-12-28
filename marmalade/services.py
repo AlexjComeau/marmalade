@@ -96,13 +96,18 @@ def status_data(cfg, conn):
         missing = keys_missing(cfg)
         out["keys_missing"] = [name for name, _ in missing]
         look = build.first_look(cfg)
+        real = not config.has_placeholders(cfg) and cfg.brand.domain != "example.com"           # questions worth asking someone
         # no Treg key, a coding agent here, and real questions to ask it: the first look needs no key
-        on_agent = (bool(missing) and missing[0][0] == "TREG_TOKEN" and bool(look) and engines.local_engines(look) == list(look)
-                    and not config.has_placeholders(cfg) and cfg.brand.domain != "example.com")
-        if not missing or on_agent:
+        on_agent = bool(missing) and missing[0][0] == "TREG_TOKEN" and bool(look) and engines.local_engines(look) == list(look) and real
+        if not missing or on_agent or not cfg.prompts:                       # adding the first question needs no key
             out["next"] = build.next_steps(conn, cfg, 1)[0]
             if on_agent:
                 out["first_look"] = {"command": build.first_look_command(cfg), "on": [engines.ENGINES[e]["label"] for e in look]}
+        elif missing[0][0] == "TREG_TOKEN" and real:                  # no key and no agent: the free way first, not the key
+            out["next"] = {"step": "Take a first look by hand",
+                           "why": f"{build.UNASKED} {build.BY_HAND}, with no key {build.BY_HAND_MCP}. A Treg key (from https://treg.to) asks the apps for "
+                                  "you: run `marmalade start` in your own terminal, or put TREG_TOKEN=... in .env here yourself.",
+                           "command": "marmalade paste", "action": None, "paid": False}
         elif missing[0][0] == "TREG_TOKEN":
             out["next"] = {"command": "marmalade start", "step": "Add a Treg key (from https://treg.to). Run this in your own terminal, or put TREG_TOKEN=... in .env here yourself", "paid": False}
         else:
