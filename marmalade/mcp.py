@@ -464,7 +464,11 @@ def _site_code(raw, root):
 
     from . import fix
     typed = Path(raw).expanduser()
-    repo = (typed if typed.is_absolute() else Path(root) / typed).resolve()       # where it really is, behind any link or ".."
+    try:
+        repo = (typed if typed.is_absolute() else Path(root) / typed).resolve()       # where it really is, behind any link or ".."
+        there = repo.is_dir()
+    except OSError as e:                        # a name too long for the disk, a loop of links
+        raise ValueError(f"repo cannot be read as a folder: {e.strerror or type(e).__name__}") from None
     try:
         home = Path.home().resolve()
     except (RuntimeError, OSError):
@@ -473,7 +477,7 @@ def _site_code(raw, root):
         raise ValueError("repo must be the folder of one site's code, not the home folder or a folder above it")
     if any(part.startswith(".") for part in repo.parts[1:]):
         raise ValueError("repo must not be, or sit inside, a folder whose name starts with a dot, such as .ssh or .config")
-    if not repo.is_dir():
+    if not there:
         raise ValueError(f"There is no folder {repo}.")
     if shutil.which("git") is None:
         raise ValueError("git is not installed here, so this tool cannot tell whether repo is a repository. `marmalade fix --dry-run` in a terminal shows the plan")
