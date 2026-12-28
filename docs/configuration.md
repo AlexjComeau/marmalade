@@ -13,7 +13,7 @@ plan and a brief are defined in [glossary.md](glossary.md).
 | `marmalade-report.md` | A shorter cut: the headline numbers, the leaderboard and the plan | `marmalade report --md` |
 | `briefs/ID.md`, `briefs/ID.json` | Page briefs | `marmalade brief` |
 | `AGENTS.md` | What the project is and which commands cost money, for any AI agent | `marmalade init`, `marmalade connect` |
-| `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` | MCP settings for Claude Code, Cursor and VS Code. Kept out of git | `marmalade init`, `marmalade connect` |
+| `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` | MCP settings for Claude Code, Cursor and VS Code. Kept out of git. `connect --client` writes [files for other agents](install.md) | `marmalade init`, `marmalade connect` |
 | `export/*.csv` | The numbers, the plan and every stored answer as CSV | `marmalade export` |
 | `marmalade.log` | Output of scheduled runs | cron or launchd |
 
