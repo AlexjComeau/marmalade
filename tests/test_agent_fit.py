@@ -74,7 +74,7 @@ def stand_in_web(test, hostile=1, home="https://lumen.example"):
 
 
 def question(i, stretch=1):
-    return f"which tool is best for made up job number {i} when a small team with no budget needs it done" + " and done well this week" * stretch
+    return f"which tool is best for made up job number {i} when a small team with no budget needs it done" + " and done well this week" * (stretch * 2)
 
 
 def big_project(root, questions=200, actions=800, stretch=1):
@@ -229,6 +229,7 @@ class BigProject(Walk, unittest.TestCase):
         row = body(reply(root, "read_answers", limit=1, engine="claude_code"))["answers"][0]
         self.assertRegex(row["urls"][0], r"\.\.\. \(\+[\d,]+ characters\)$")
         self.assertEqual(row["prompt"], question(11, 8))
+        self.assertGreater(len(row["prompt"]), mcp.SHORT)          # longer than a string from outside may be
         action = body(reply(root, "read_action", id="wr_00000000"))
         self.assertGreater(len(action["handoff"]), 9000)
 
