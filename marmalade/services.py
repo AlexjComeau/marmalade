@@ -225,7 +225,7 @@ def site_arg(raw, cmd):
     reads the site where it lives; a pasted page address (site.com/pricing?ref=1) still means the site. A project page on
     github.io or gitlab.io (name.github.io/project) is kept with or without the slash."""
     raw = (raw or "").strip()
-    free = cmd in ("audit", "llms-txt", "gate", "identity", "twins", "robots", "indexnow", "watch")     # the commands that need no project
+    free = cmd in ("audit", "llms-txt", "gate", "identity", "twins", "robots", "indexnow", "watch", "fix")     # the commands that need no project
     try:                                        # the host exactly as typed (www. kept), without a query, port or login
         site, section, project = config.site_parts(raw)
         if not (free or (project and cmd == "start")):      # a project to track keeps a folder only for a project page

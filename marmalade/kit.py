@@ -169,6 +169,42 @@ def _from_page(html, headers):
     return None
 
 
+_CODE = r"\.(?:ts|js|mjs|cjs|tsx|jsx)"
+
+# What `marmalade fix` needs on top, to put a file into the site's own code. It says nothing in the checklist.
+# "head": the files that may hold the home page's <head>, as patterns over paths in the repository. `fix` writes only when
+#         exactly one file it finds under "heads" holds </head> and that file also matches "head".
+# "moved": (config files, pattern): a setting that moves the folder root files are served from, so `fix` cannot name it.
+# "routes": the paths whose code writes a root file at build or run time; {name} is the file's name, "robots" or "llms".
+SITE_CODE = {
+    "nextjs": {"also_static": ("app", "src/app"),
+               "routes": (r"(?:src/)?app/(?:.*/)?{name}" + _CODE, r"(?:src/)?(?:app|pages)/(?:.*/)?{name}\.txt(?:" + _CODE + "|/.*)",
+                          r"(?:src/)?pages/api/{name}(?:\.txt)?" + _CODE)},
+    "astro": {"moved": (r"astro\.config" + _CODE, r"\bpublicDir\b"), "routes": (r"src/pages/{name}\.txt" + _CODE,)},
+    "nuxt": {"moved": (r"nuxt\.config" + _CODE, r"""\bpublic\s*:\s*["'`]"""),
+             "routes": (r"(?:.*/)?server/(?:routes|middleware)/{name}(?:\.txt)?(?:\.get)?" + _CODE,)},
+    "sveltekit": {"moved": (r"svelte\.config" + _CODE, r"\bassets\s*:"),
+                  "routes": (r"src/routes/(?:.*/)?{name}\.txt/\+server" + _CODE,)},
+    "gatsby": {"routes": (r"src/pages/{name}\.txt" + _CODE,)},
+    "docusaurus": {"moved": (r"docusaurus\.config" + _CODE, r"\bstaticDirectories\b"), "routes": (r"src/pages/{name}\.txt" + _CODE,)},
+    "hugo": {"heads": r"layouts/.*\.html", "head": r"layouts/(?:_default/)?baseof\.html|layouts/_?partials/head\.html",
+             "moved": (r"(?:hugo|config)\.(?:toml|yaml|json)|config/.*\.(?:toml|yaml|json)", r"(?i)\bstaticDir\b|\bmounts\b"),
+             # https://gohugo.io/templates/robots/: with enableRobotsTXT, Hugo writes robots.txt from a template
+             "robots_setting": (r"(?:hugo|config)\.(?:toml|yaml|json)|config/.*\.(?:toml|yaml|json)",
+                                r"""(?i)\benableRobotsTXT\b["']?\s*[:=]\s*true""")},
+    "jekyll": {"heads": r"(?:_layouts|_includes)/.*\.html|index\.html", "head": r"_includes/head\.html|_layouts/default\.html",
+               "moved": (r"_config\.yml", r"(?m)^(?:source|destination_root)\s*:"), "routes": ()},
+    "eleventy": {"heads": r"(?:src/)?(?:_includes|_layouts)/.*\.(?:html|njk|liquid)|(?:src/)?index\.(?:html|njk|liquid)",
+                 "head": r"(?:src/)?(?:_includes|_layouts)/(?:.*/)?(?:base|default|layout|main|head)[^/]*\.(?:html|njk|liquid)",
+                 "routes": (r"(?!public/)(?:.*/)?{name}(?:\.txt)?\.(?:njk|liquid|md|html|hbs|ejs|pug|webc|11ty\.(?:js|cjs|mjs))",),
+                 # https://www.11ty.dev/docs/copy/: public/ reaches the site root only when the config maps it there
+                 "copies": (r"\.?eleventy(?:\.config)?\.(?:js|cjs|mjs|ts)",
+                            r"""addPassthroughCopy\(\s*\{[^}]*["']?(?:\./)?public/?["']?\s*:\s*(?:"(?:/|\./?)?"|'(?:/|\./?)?')""")},
+    "vite": {"heads": r"index\.html", "head": r"index\.html", "moved": (r"vite\.config" + _CODE, r"\bpublicDir\b|\broot\s*:")},
+    "static": {"heads": r"index\.html", "head": r"index\.html"},
+}
+
+
 def detect(repo=None, html="", headers=None):
     """The framework a site is built with -> {"framework": a key of FRAMEWORKS, "evidence": one plain phrase}.
     The repository folder is read first, then the page and its response headers. Signals that point two ways decide
