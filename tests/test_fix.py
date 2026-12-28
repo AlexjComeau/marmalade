@@ -1209,6 +1209,100 @@ def why(result, what="llms.txt"):
     return left(result)[what]["why"]
 
 
+# the stock site-path lines; the two templates with a comment that names the setting are further down
+STOCK_HUGO = "baseURL = 'https://example.org/'\nlanguageCode = 'en-us'\ntitle = 'My New Hugo Site'\n"
+STOCK_DOCUSAURUS = ("// @ts-check\n\n/** @type {import('@docusaurus/types').Config} */\nconst config = {\n  title: 'My Site',\n"
+                    "  url: 'https://example.org',\n  baseUrl: '/',\n  onBrokenLinks: 'throw',\n};\n\nmodule.exports = config;\n")
+STOCK_JEKYLL = ('title: Your awesome title\nbaseurl: "" # the subpath of your site, e.g. /blog\n'
+                'url: "" # the base hostname & protocol for your site, e.g. http://example.com\ntheme: minima\n')
+
+
+def docusaurus(body, **more):
+    return dependency("@docusaurus/core", **{"docusaurus.config.js": body, **more})
+
+
+def hugo(body, name="hugo.toml"):
+    return {**{k: v for k, v in HUGO.items() if k != "hugo.toml"}, name: body}
+
+
+def jekyll(body):
+    return {**JEKYLL, "_config.yml": body}
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Stock(unittest.TestCase):
+    """The site-path setting in its stock form does not hold the root files. Any other mention of it does."""
+
+    def written(self, files, folder):
+        r = run(repo(files), dry_run=True)
+        for name in ("robots.txt", "llms.txt", "llms-full.txt", f"{r['indexnow_key']}.txt"):
+            self.assertIn(folder + name, paths(r), (files, r["left"]))
+            self.assertIn(folder + name, fix.text(r))
+
+    def held(self, files, address=SITE):
+        folder = lambda url, **_: site()(url.replace("/docs", "", 1).replace(".example//", ".example/"))      # the same pages in /docs
+        r = fix.run(address, repo(files), get=folder if "/" in address else site(), dry_run=True)
+        self.assertEqual(roots(r), [], (files, paths(r)))
+        self.assertIn("--root", left(r)[f"{r['indexnow_key']}.txt"]["how"])
+
+    def test_stock_configs_get_their_root_files(self):
+        self.written(hugo(STOCK_HUGO), "static/")
+        self.written(docusaurus(STOCK_DOCUSAURUS), "static/")
+        self.written(jekyll(STOCK_JEKYLL), "")
+
+    def test_every_stock_shape(self):
+        for body, name in (('baseURL="http://example.org"\n', "hugo.toml"), ('baseURL = "/" # root\r\n', "hugo.toml"),
+                           ("baseURL: https://example.org/\n", "hugo.yaml"), ("baseURL: '/'  # c\ntitle: x\n", "hugo.yml"),
+                           ('{\n  "baseURL": "https://example.org/",\n  "title": "x"\n}\n', "hugo.json"),
+                           ('{\n  "title": "x",\n  "baseURL": "/"\n}\n', "hugo.json")):
+            self.written(hugo(body, name), "static/")
+        for line in ("baseUrl: '/'", 'baseUrl:"/", // root', "  baseUrl: '/' // root"):
+            self.written(docusaurus(f"module.exports = {{\n{line}\n}};\n"), "static/")
+        for line in ("baseurl:", "baseurl: ''", 'baseurl: ""  # c'):
+            self.written(jekyll(f"{line}\ntitle: x\n"), "")
+
+    def test_hugo_other_forms_are_left(self):
+        stock = "baseURL = 'https://example.org/'\n"
+        for body in ("baseURL = '/docs/'\n", "baseURL = 'https://example.org/blog/'\n", "baseURL = 'https://example.org:8080/'\n",
+                     "baseURL = 'https://example.org/?a'\n", "baseURL = '{{ .Env.U }}'\n", "baseURL = '$URL'\n",
+                     "baseURL = 'https://exa mple.org/'\n", "baseURL =\n'/'\n", "  baseURL = '/'\n", "[params]\n  baseURL = '/'\n",
+                     stock + "baseURL = '/docs/'\n", stock + "# set baseURL\n", "baseURL = '/' # baseURL\n",
+                     "# x\rbaseURL = '/docs/'\n", "baseURL = '/' # c\rbaseURL = '/docs/'\n", 'BASEURL = "/docs/"\n'):
+            self.held(hugo(body))
+        for body in ("params:\n  baseURL: /\n", "baseURL: https://example.org\n  /docs\n", "baseURL:\n  /docs\n",
+                     "baseURL: &a /\n", "baseURL: /docs\n"):
+            self.held(hugo(body, "hugo.yaml"))
+        self.held(hugo('{"baseURL": "/"}\n', "hugo.json"))
+        self.held({**hugo(stock), "config/production/hugo.toml": "baseURL = 'https://example.org/blog/'\n"})
+        for name in ("staticDir = 'assets'\n", "publishDir = 'x'\n", "[module]\n[[module.mounts]]\n"):
+            self.held(hugo(stock + name))
+
+    def test_docusaurus_other_forms_are_left(self):
+        def config_(lines):
+            return f"const config = {{\n{lines}\n}};\nmodule.exports = config;\n"
+        for lines in ("  baseUrl: '/docs/',", "  baseUrl: `/`,", "  baseUrl: base,", "  baseUrl,", "  baseUrl: p ? '/a/' : '/',",
+                      "  baseUrl: '/' + 'docs/',", "  baseUrl: '/'\n    + 'docs/',", "  baseUrl: '/' // c\n  ? '/a/' : '/b/',",
+                      "  baseUrl: process.env.BASE,", "  baseUrl:\n    '/docs/',", "  baseUrl: '/',\n  baseUrl: '/docs/',",
+                      "  baseUrl: '/',\n  // baseUrl", "  baseUrl: '/', // baseUrl", "  baseUrl: '/', /* c */",
+                      "  baseUrl: '/', // c\u2028baseUrl: '/docs/',", "  baseUrl: '/', // c\u2028...other,", "  /*\n  baseUrl: '/',\n  */"):
+            self.held(docusaurus(config_(lines)))
+        self.held(docusaurus(STOCK_DOCUSAURUS, **{"docusaurus.config.ts": "export default { baseUrl: '/docs/' }\n"}))
+        self.held(docusaurus(STOCK_DOCUSAURUS.replace("  onBroken", "  staticDirectories: ['a'],\n  onBroken")))
+        self.held(docusaurus(STOCK_DOCUSAURUS.replace("  title", "  // Set the /<baseUrl>/ pathname\n  title")))   # create-docusaurus
+
+    def test_jekyll_other_forms_are_left(self):
+        for body in ("baseurl: /docs\n", 'baseurl: "/"\n', "baseurl: {{ x }}\n", "baseurl: $X\n", "baseurl:\n  /blog\n",
+                     "baseurl:\n# c\n  /blog\n", "baseurl:\n- a\n", 'baseurl:""\n', "  baseurl: ''\n", "a:\n  baseurl:\n",
+                     'baseurl: ""\nbaseurl: /docs\n', 'baseurl: ""\n# baseurl\n'):
+            self.held(jekyll(body))
+        self.held(jekyll('baseurl: ""\nsource: docs\n'))
+        self.held(jekyll('description: >- # until "baseurl:"\n  x\nbaseurl: ""\n'))                                # jekyll new
+
+    def test_a_site_in_a_folder_keeps_the_plain_rule(self):
+        for files in (hugo(STOCK_HUGO), docusaurus(STOCK_DOCUSAURUS), jekyll(STOCK_JEKYLL)):
+            self.held(files, address=SITE + "/docs")
+
+
 @unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
 class Named(unittest.TestCase):
     """One rule: a setting that could move things, named anywhere in a config, leaves its step to the person."""

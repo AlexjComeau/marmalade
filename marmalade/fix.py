@@ -331,6 +331,33 @@ def _moved(configs, problem, names, what):
     return f"{found[0]} names `{found[1]}`, which can change {what}" if found else None
 
 
+def _stock(configs, stock):
+    """Whether every mention of the site-path setting is a whole line in the stock form, which leaves the site at its root."""
+    name, shapes = stock
+    word = re.compile(rf"(?i)\b{name}\b")
+    for rel, text in configs:
+        lines = text.split("\n")
+        for i, line in enumerate(lines):
+            mentions = len(word.findall(line))
+            if not mentions:
+                continue
+            shape, after = next(((s, a) for files, s, a in shapes if re.search(files, rel)), (None, None))
+            found = shape and re.fullmatch("(?i)" + shape, line.removesuffix("\r"))
+            if not found or mentions != 1:
+                return False
+            comment = "//" if after == "js" else "#"
+            follow = next((x for x in lines[i + 1:] if x.strip() and not x.strip().startswith(comment)), "")
+            # a value can carry on below: an indented or listed line in YAML, and in code anything but "}" after no comma
+            if after == "yaml" and follow.startswith((" ", "\t", "-")):
+                return False
+            if after == "js" and not found["comma"] and not follow.strip().startswith("}"):
+                return False
+            before = "\n".join(lines[:i])
+            if rel.endswith(("js", "ts", "jsx", "tsx")) and before.rfind("/*") > before.rfind("*/"):
+                return False                                   # the line sits inside a block comment
+    return True
+
+
 def _scripts(repo, files):
     """The commands the repository builds and deploys with -> [(the file, the line or script)]."""
     out = []
@@ -451,7 +478,7 @@ def _nuxt_major(repo):
     return int(match[1]) if match else None
 
 
-def _root_folder(repo, files, framework, configs, problem):
+def _root_folder(repo, files, framework, configs, problem, section=""):
     """-> (the folder root files are served from, why it is that one) or (None, why it cannot be named)."""
     facts, static = kit.SITE_CODE.get(framework, {}), kit.FRAMEWORKS[framework]["static_dir"]
     major = None
@@ -460,7 +487,10 @@ def _root_folder(repo, files, framework, configs, problem):
         if major not in (2, 3, 4):
             return None, "the Nuxt version cannot be told from the repository, and version 2 serves static/ while 3 and 4 serve public/"
         static = "static" if major == 2 else "public"
-    why = _many_sites(repo, framework) or _moved(configs, problem, facts.get("root"), "which folder is served at the site root")
+    names = facts.get("root")
+    if not section and "stock" in facts and _stock(configs, facts["stock"]):       # a site in a folder keeps the plain rule
+        names = tuple(n for n in names if n != facts["stock"][0])
+    why = _many_sites(repo, framework) or _moved(configs, problem, names, "which folder is served at the site root")
     if why:
         return None, why
     for name, line in _scripts(repo, files) if "flags" in facts else ():
@@ -1162,7 +1192,7 @@ def _run(site, repo, get, branch, no_branch, dry_run, training, key, root):
     configs, problem = _read_configs(repo, files, framework)
     where, reason, unsure, doubt = named, None, None, None
     if named is None:
-        where, reason = _root_folder(repo, files, framework, configs, problem)
+        where, reason = _root_folder(repo, files, framework, configs, problem, site.partition("/")[2])
         if where is not None and framework == "static":
             other = _plain_doubt(repo, top, files)
             if other:

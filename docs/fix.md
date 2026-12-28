@@ -44,11 +44,21 @@ reads puts that in doubt. It says which folder and why, in one sentence, in the 
 sentence: it is an assumption about your build and your host. A setting made only in a host's dashboard, or in a
 package your config loads by name, is out of its sight.
 
-`fix` reads no value from a config file. It only looks for names. When one of the names below is anywhere in a config,
+`fix` does not load or run a config file. It looks for names. When one of the names below is anywhere in a config,
 as a key, a shorthand, a variable or a word in a comment, the step it governs is left to you, with the name and the
-file. `baseUrl: '/'` holds back like any other value. So do the scaffolds that write such a name for you: a new Hugo
-site sets `baseURL`, a new Docusaurus site sets `baseUrl`, and `jekyll new` sets `baseurl` and `theme`. In those,
-pass `--root`.
+file.
+
+There is one exception, for the root files of a site whose address has no folder. Docusaurus `baseUrl`, Hugo `baseURL`
+and Jekyll `baseurl` do not hold them back when every mention of the name is a whole line in its stock form:
+
+- Docusaurus: `baseUrl: '/'` or `baseUrl: "/"`, with an optional comma and `//` comment.
+- Hugo: `baseURL` set to `/`, or to an `http` or `https` host with no path and no port. In TOML and YAML the key has no
+  indentation.
+- Jekyll: `baseurl:` with no indentation, empty or `""`.
+
+A new Hugo site passes. The configs `create-docusaurus` and `jekyll new` write also name the setting in a comment, so
+they are still held: delete the words from the comment, or pass `--root`. `jekyll new` also sets `theme`, which holds
+the head.
 
 | Framework | Root files go in | The JSON-LD goes in | Names that hold the root files | Names that hold the head | Config files read | Read in |
 |---|---|---|---|---|---|---|
