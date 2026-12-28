@@ -1,4 +1,4 @@
-"""The review of the audit's accuracy rules: each case here is a verdict it got wrong, or a rule no test held."""
+"""Rules of the audit that a verdict once got wrong, or that no test held: each with the case that showed it (no network)."""
 
 import gzip
 import io
@@ -51,7 +51,7 @@ def index(*urls):
     return "<sitemapindex>" + "".join(f"<sitemap><loc>{u}</loc></sitemap>" for u in urls) + "</sitemapindex>"
 
 
-class CdataDates(unittest.TestCase):                    # must fix 1
+class CdataDates(unittest.TestCase):
     def test_a_date_in_cdata_is_a_date(self):
         ok, detail = audit({B + "/": HOME, B + "/sitemap.xml": urlset("/a", "/b", dated=True)})["lastmod"]
         self.assertEqual((ok, detail), (True, "2 of 2 entries carry a date, the newest 2026-12-01"))
@@ -72,7 +72,7 @@ class CdataDates(unittest.TestCase):                    # must fix 1
         self.assertLess(time.monotonic() - started, 2)
 
 
-class NamedSitemaps(unittest.TestCase):                 # must fix 2 and should fix 8
+class NamedSitemaps(unittest.TestCase):
     def pages(self, *named, **extra):
         return {B + "/": HOME, ROBOTS: "User-agent: *\n" + "".join(f"Sitemap: {B}/{n}\n" for n in named),
                 **{f"{B}/{k}.xml": v for k, v in extra.items()}}
@@ -117,7 +117,7 @@ class NamedSitemaps(unittest.TestCase):                 # must fix 2 and should 
         self.assertLess(time.monotonic() - started, 5)
 
 
-class Memory(unittest.TestCase):                        # must fix 3
+class Memory(unittest.TestCase):
     """A file of the largest size read: parsing and asking cost what the file holds, not names times rules."""
 
     def cost(self, text):
@@ -169,7 +169,7 @@ class Memory(unittest.TestCase):                        # must fix 3
         self.assertTrue(rules.allowed("b", B + "/x/z"))
 
 
-class Comments(unittest.TestCase):                      # must fix 4
+class Comments(unittest.TestCase):
     def test_a_commented_noindex_is_not_there(self):
         for page in (f"<head><!-- {NOINDEX} --></head>", f"<head><!--[if IE]>{NOINDEX}<![endif]--></head>", f"<body><!--\n{NOINDEX}\n--!></body>",
                      f"<head><!-- <body> {NOINDEX} --></head>"):
@@ -216,7 +216,7 @@ class Comments(unittest.TestCase):                      # must fix 4
             self.assertLess(time.monotonic() - started, 3, page[:10])
 
 
-class TrainingBotHeader(unittest.TestCase):             # should fix 5
+class TrainingBotHeader(unittest.TestCase):
     def test_a_line_for_a_training_bot_is_the_owners_choice(self):
         for bot in ("gptbot", "ccbot", "claudebot", "google-extended"):
             with self.subTest(bot):
@@ -243,7 +243,7 @@ def real(pages, cut=(), how="time"):
 STUB = '<head><meta http-equiv="refresh" content="0;url={}"></head>'
 
 
-class Forwarded(unittest.TestCase):                     # should fix 6, breakage 3, small
+class Forwarded(unittest.TestCase):
     def test_a_target_that_did_not_arrive_in_time_is_not_judged(self):
         found = real({B + "/": STUB.format("/en/"), B + "/en/": "<body>" + "word " * 60}, cut=[B + "/en/"])
         self.assertEqual(found["renders"], (None, "could not check: the page the home page forwards to did not arrive in full in time"))
@@ -273,7 +273,7 @@ class Forwarded(unittest.TestCase):                     # should fix 6, breakage
         self.assertEqual(research._forwards_to('<head><meta http-equiv="refresh" content="30"></head>', B + "/", B), "")
 
 
-class Refused(unittest.TestCase):                       # should fix 7
+class Refused(unittest.TestCase):
     def run_(self, first, as_answer):
         asked = []
 
@@ -335,7 +335,7 @@ class SweptDamaged(unittest.TestCase):
         self.assertEqual(row["not_judged"], "it arrived damaged")
 
 
-class Canonical(unittest.TestCase):                     # should fix 9
+class Canonical(unittest.TestCase):
     def test_naming_the_address_asked_for_is_naming_itself(self):
         h = f'<head><link rel="canonical" href="{B}"></head>'
         self.assertTrue(ready._indexable({B + "/": (h, {":url": B + "/international"})})[0])
@@ -349,7 +349,7 @@ class Canonical(unittest.TestCase):                     # should fix 9
         self.assertFalse(ready._indexable({B + "/": (h, {":url": B + "/international"})})[0])
 
 
-class BodyMeta(unittest.TestCase):                      # should fix 10
+class BodyMeta(unittest.TestCase):
     def test_noindex_and_nosnippet_in_the_body_count(self):
         self.assertEqual(research._noindex(f"<head></head><body>{NOINDEX}</body>", {}), "meta")
         self.assertFalse(ready._snippets({B + "/": ('<body><meta name="robots" content="nosnippet"></body>', {})})[0])
@@ -365,7 +365,7 @@ class BodyMeta(unittest.TestCase):                      # should fix 10
         self.assertEqual(research._noindex('<head><meta data-a="x > y" name="robots" content="noindex"></head>', {}), "meta")
 
 
-class OtherHost(unittest.TestCase):                     # should fix 11
+class OtherHost(unittest.TestCase):
     def test_sitemaps_that_were_not_asked_are_not_called_unreadable(self):
         found = audit({B + "/": HOME, B + "/sitemap.xml": index("https://cdn.example/a.xml")})
         self.assertEqual(found["lastmod"], (None, "could not check: the sitemaps in the index are on another host"))
@@ -377,7 +377,7 @@ class OtherHost(unittest.TestCase):                     # should fix 11
         self.assertEqual(found["lastmod"][1], "could not check: none of the sitemaps in the index could be read")
 
 
-class Breakages(unittest.TestCase):                     # should fix 12: rules that no test held
+class Breakages(unittest.TestCase):
     def test_the_end_of_a_rule_is_not_counted_twice(self):
         self.assertFalse(robotstxt.covers("/a*a$", B + "/a"))
         self.assertTrue(robotstxt.covers("/a*a$", B + "/aa"))

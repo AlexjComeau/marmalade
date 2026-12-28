@@ -2327,7 +2327,7 @@ def stuck_run(case, root, **patches):
 
 @unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
 class Unnoticed(unittest.TestCase):
-    """The second review's deliberate breakages that no test noticed."""
+    """Deliberate breakages that no test used to notice: each now fails one of these."""
 
     def test_rollback_takes_the_new_folders_away(self):
         root = repo(PLAIN)
