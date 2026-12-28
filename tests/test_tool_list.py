@@ -15,7 +15,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from marmalade import mcp
+from marmalade import mcp, views
 
 SNAPSHOTS = Path(__file__).parent / "snapshots"
 UPDATE = "MARMALADE_UPDATE_SNAPSHOTS"
@@ -51,6 +51,11 @@ class ToolList(unittest.TestCase):
     def test_the_list_is_the_one_in_the_snapshot(self):
         for name, root in folders().items():
             self.same(f"{name}.json", json.dumps(listed(root), indent=1, ensure_ascii=False) + "\n")
+
+    def test_the_list_a_client_that_draws_apps_gets_is_in_its_own_snapshot(self):
+        self.addCleanup(views.hello, {})
+        views.hello({"capabilities": {"extensions": {views.EXTENSION: {"mimeTypes": [views.MIME]}}}})
+        self.same("tools_apps.json", json.dumps(listed(folders()["tools"]), indent=1, ensure_ascii=False) + "\n")
 
     def test_the_instructions_are_the_ones_in_the_snapshot(self):
         for name, root in folders().items():

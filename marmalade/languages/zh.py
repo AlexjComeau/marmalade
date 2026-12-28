@@ -526,4 +526,14 @@ TABLE = {
     "the score fell from {was} to {now}": "得分从 {was} 降到 {now}",
     "the site could not be read": "网站无法读取",
     "the site could be read again": "网站可以重新读取了",
+    # The views a chat app draws (MCP Apps)
+    "{action}: set to {status}.": "{action}：已设为{status}。",
+    "Undo": "撤销",
+    "No actions to show here.": "这里没有可显示的行动。",
+    "And {n} more: ask for the next page.": "还有 {n} 项：请让它显示下一页。",
+    "{gained} gained, {lost} lost": "新增 {gained}，丢失 {lost}",
+    "Paste the address of the live page first.": "请先粘贴上线页面的网址。",
+    "The full report is the file at {path}. <code>marmalade report --open</code> shows it.": "完整报告是文件 {path}。用 <code>marmalade report --open</code> 查看。",
+    "Paid, about {cost}": "付费，约 {cost}",
+    "The full result is in the conversation.": "完整结果在对话中。",
 }

@@ -189,15 +189,20 @@ def _set(a, L, token):
             f'<form class="ship" method="post" action="/action">{hidden}{box}{button("shipped", status_label("shipped", L))}</form></div>')
 
 
+def track(a, L, letter, made):
+    """The steps of an action as a list with the current one marked, or "" when there are none."""
+    items = "".join(f'<li{" class=" + chr(34) + state + chr(34) if state else ""}{" aria-current=" + chr(34) + "step" + chr(34) if state == "now" else ""}>{name}</li>'
+                    for name, state in steps(a, L, letter, made))
+    return f'<ol class="steps" aria-label="{e(L("Where it stands"))}">{items}</ol>' if items else ""
+
+
 def _card(n, a, L, letter, made, token, terminal):
     """One action as a card."""
-    track = "".join(f'<li{" class=" + chr(34) + state + chr(34) if state else ""}{" aria-current=" + chr(34) + "step" + chr(34) if state == "now" else ""}>{name}</li>'
-                    for name, state in steps(a, L, bool(letter), made))
     out = [f'<li class="card act" id="a-{e(a["id"])}" data-kind="{e(a["kind"])}" data-status="{e(a["status"])}">'
            f'<div class="act-h"><span class="act-n">{n}</span><h3>{e(a["title"])}</h3></div><p class="act-why">{e(a["why"])}</p>'
            f'<div class="act-meta"><span class="chip">{e(L(research.KIND_LABEL[a["kind"]]))}</span>'
            f'<span class="chip{" good" if a["status"] == "worked" else ""}">{e(status_label(a["status"], L))}</span><code class="act-id">{e(a["id"])}</code>'
-           + (f'<ol class="steps" aria-label="{e(L("Where it stands"))}">{track}</ol>' if track else "") + "</div>", _shipped(a, L)]
+           + track(a, L, bool(letter), made) + "</div>", _shipped(a, L)]
     rows = commands(a, L, made) if terminal else []
     if rows:
         out.append('<div class="cmds">' + "".join(f'<span class="lbl">{label}</span><code id="plan-c{n}-{k}">{e(command)}</code>{_copy(L, L("Copy"), f"plan-c{n}-{k}")}'

@@ -526,4 +526,14 @@ TABLE = {
     "the score fell from {was} to {now}": "スコアが{was}から{now}に下がった",
     "the site could not be read": "サイトを読み込めなかった",
     "the site could be read again": "サイトを再び読み込めるようになった",
+    # The views a chat app draws (MCP Apps)
+    "{action}: set to {status}.": "{action}：{status}に設定しました。",
+    "Undo": "元に戻す",
+    "No actions to show here.": "ここに表示するアクションはありません。",
+    "And {n} more: ask for the next page.": "ほかに {n} 件あります。次のページを頼んでください。",
+    "{gained} gained, {lost} lost": "獲得 {gained}、喪失 {lost}",
+    "Paste the address of the live page first.": "先に公開ページのアドレスを貼り付けてください。",
+    "The full report is the file at {path}. <code>marmalade report --open</code> shows it.": "完全なレポートは {path} のファイルです。<code>marmalade report --open</code> で表示できます。",
+    "Paid, about {cost}": "有料、約 {cost}",
+    "The full result is in the conversation.": "完全な結果は会話の中にあります。",
 }

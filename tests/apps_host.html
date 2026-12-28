@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marmalade views: a stand-in chat app</title>
+<style>
+body{margin:0;padding:16px;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;background:#e9e9ec;color:#111}
+body.dark{background:#1b1b1f;color:#eee}
+h1{font-size:18px;margin:0 0 4px}p{margin:0 0 10px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;align-items:center}.bar b{min-width:64px}
+button{font:inherit;padding:4px 10px;border:1px solid #777;border-radius:6px;background:#fff;color:#111;cursor:pointer}
+button[aria-pressed="true"]{background:#111;color:#fff}
+body.dark button[aria-pressed="true"]{background:#e26f00;color:#111}
+button:focus-visible{outline:2px solid #e26f00;outline-offset:2px}
+.cols{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+iframe{border:1px solid #999;border-radius:12px;background:transparent;display:block;height:120px}
+.side{flex:1;min-width:300px}
+#rules li.pass::marker{content:"PASS  ";color:#15803d;font-weight:700}
+#rules li.fail::marker{content:"FAIL  ";color:#dc2626;font-weight:700}
+#rules li.wait::marker{content:"wait  "}
+#rules{padding-left:56px}
+#log{max-height:520px;overflow:auto;background:#fff;color:#111;border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h1>A stand-in chat app for Marmalade's views</h1>
+<p>It plays the host's side of MCP Apps (spec 2026-01-26). Not a real app: it only shows that the page keeps to the rules below.</p>
+<div class="bar" id="kinds"><b>Result</b></div>
+<div class="bar" id="options"><b>Host</b></div>
+<div class="bar" id="actions"><b>Send</b></div>
+<div class="cols">
+<div><iframe id="frame" title="The view" sandbox="allow-scripts"></iframe></div>
+<div class="side"><ul id="rules"></ul><div id="log"></div></div>
+</div>
+<script src="apps-samples.js"></script>
+<script>
+(function(){
+"use strict";
+// The default policy of the spec, for a resource that declares none.
+var POLICY="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; connect-src 'none'";
+// Runs inside the frame beside the page: it says when the frame asked for anything, and presses a button when told to.
+var PROBE="<scr"+"ipt>(function(){function tell(t,d){parent.postMessage({probe:t,detail:d},'*')}" +
+  "document.addEventListener('securitypolicyviolation',function(e){tell('network',e.violatedDirective+' '+e.blockedURI)});" +
+  "new PerformanceObserver(function(l){l.getEntries().forEach(function(e){tell('network',e.name)})}).observe({type:'resource',buffered:true});" +
+  "window.addEventListener('message',function(e){if(e.source!==parent||!e.data)return;" +
+  "if(e.data.probe==='click'){var el=document.querySelector(e.data.detail);if(el)el.click()}" +
+  "if(e.data.probe==='scroll'){var m=document.querySelector('main'),was=m.scrollTop;m.scrollTop=1e6;var moved=m.scrollTop>0;m.scrollTop=was;" +
+  "tell('scrolled',{box:m.clientHeight,content:m.scrollHeight,moved:moved,style:getComputedStyle(m).overflowY})}})})()</scr"+"ipt>";
+var S=window.SAMPLES,frame=document.getElementById("frame"),log=document.getElementById("log"),list=document.getElementById("rules");
+var given={};
+location.hash.slice(1).split("&").forEach(function(p){var kv=p.split("=");if(kv[0])given[kv[0]]=decodeURIComponent(kv[1]||"")});
+var opt={kind:given.kind||"site-check",theme:given.theme||"light",width:+(given.width||720),frame:given.frame||"tall",tools:given.tools!=="0",links:given.links!=="0",fragment:given.fragment!=="0"};
+var seen,state;
+var RULES=[
+  ["first","The view's first message is ui/initialize"],
+  ["params","ui/initialize carries the protocol version and appCapabilities"],
+  ["order","The view sends nothing else until it has the answer, then ui/notifications/initialized"],
+  ["size","A ui/notifications/size-changed arrived after initialized"],
+  ["drawn","The view drew the result (its height is more than the waiting line)"],
+  ["network","The frame asked the network for nothing"],
+  ["shapes","Every message from the view is JSON-RPC 2.0 with a method the host knows, or an answer"],
+  ["answers","The view answered ping and ui/resource-teardown, each with its own id (press both buttons)"],
+  ["status","A status button: set_action_status, then read_actions, then ui/update-model-context"],
+  ["undo","Undo after it sends set_action_status with the status the action had before"],
+  ["short","In a short frame (500) the view reports at most 500 and scrolls inside it (press a short frame button)"]
+];
+var KNOWN=["ui/initialize","ui/notifications/initialized","ui/notifications/size-changed","tools/call","ui/open-link","ui/update-model-context"];
+function rule(id,ok){if(state[id]!=="fail")state[id]=ok?"pass":"fail";draw()}
+function draw(){
+  list.textContent="";
+  RULES.forEach(function(r){var li=document.createElement("li");li.className=state[r[0]]||"wait";li.textContent=r[1];list.appendChild(li)});
+  document.title="rules: "+RULES.map(function(r){return r[0]+"="+(state[r[0]]||"wait")}).join(" ");
+}
+function note(dir,msg){
+  var text=JSON.stringify(msg);
+  if(text.length>240)text=text.slice(0,240)+" ... ("+text.length+" characters)";
+  log.textContent+=dir+" "+text+"\n";log.scrollTop=log.scrollHeight;
+}
+function send(msg){msg.jsonrpc="2.0";note("host ->",msg);frame.contentWindow.postMessage(msg,"*")}
+function dimensions(){
+  return opt.frame==="fixed"?{width:opt.width,height:500}:{width:opt.width,maxHeight:opt.frame==="short"?500:6000};
+}
+function context(){
+  var c={displayMode:"inline",containerDimensions:dimensions(),platform:"web"};
+  if(opt.theme!=="system")c.theme=opt.theme;
+  return c;
+}
+function result(){
+  var r=JSON.parse(JSON.stringify(S.kinds[opt.kind].result));
+  if(!opt.fragment)delete r._meta;
+  return r;
+}
+function start(){
+  seen={count:0,initialized:false,asked:{},answered:{},calls:[],clicked:null};state={};log.textContent="";draw();
+  document.body.className=opt.theme==="dark"?"dark":"";
+  // A new frame for every run: what the old document had already posted comes from another window and is ignored.
+  var next=frame.cloneNode(false);next.removeAttribute("srcdoc");
+  next.style.width=opt.width+"px";next.style.height=opt.frame==="fixed"?"500px":"120px";
+  frame.replaceWith(next);frame=next;
+  frame.srcdoc=S.template.replace("<head>",'<head>\n<meta http-equiv="Content-Security-Policy" content="'+POLICY+'">'+PROBE);
+}
+function fromView(msg){
+  note("view ->",msg);
+  seen.count++;
+  if(msg.jsonrpc!=="2.0"||(msg.method!==undefined&&KNOWN.indexOf(msg.method)<0))rule("shapes",false);
+  else rule("shapes",true);
+  if(seen.count===1)rule("first",msg.method==="ui/initialize");
+  if(msg.method===undefined){
+    var asked=seen.asked[msg.id];
+    if(asked){
+      delete seen.asked[msg.id];
+      if(msg.error||!msg.result)rule("answers",false);
+      else{seen.answered[asked]=true;if(seen.answered.ping&&seen.answered["ui/resource-teardown"])rule("answers",true)}
+    }
+    return;
+  }
+  if(msg.method==="ui/initialize"){
+    var p=msg.params||{};
+    rule("params",p.protocolVersion==="2026-01-26"&&typeof p.appCapabilities==="object");
+    var can={};if(opt.tools)can.serverTools={};if(opt.links)can.openLinks={};
+    send({id:msg.id,result:{protocolVersion:"2026-01-26",hostInfo:{name:"stand-in",version:"1"},hostCapabilities:can,hostContext:context()}});
+    seen.greeted=true;
+    return;
+  }
+  if(msg.method==="ui/notifications/initialized"){
+    rule("order",seen.greeted===true&&seen.count===2);
+    seen.initialized=true;
+    send({method:"ui/notifications/tool-input",params:{arguments:S.kinds[opt.kind].arguments}});
+    send({method:"ui/notifications/tool-result",params:result()});
+    (given.click?given.click.split(";"):[]).forEach(function(sel,i){setTimeout(function(){frame.contentWindow.postMessage({probe:"click",detail:sel},"*")},600+600*i)});
+    if(given.ping)setTimeout(function(){ask("ping");ask("ui/resource-teardown")},600);
+    return;
+  }
+  if(!seen.initialized){rule("order",false);return}
+  if(msg.method==="ui/notifications/size-changed"){
+    rule("size",msg.params.height>0&&msg.params.width>0);
+    if(opt.frame!=="fixed")frame.style.height=Math.min(msg.params.height,dimensions().maxHeight)+"px";
+    if(msg.params.height>160){rule("drawn",true);rule("network",true)}
+    if(opt.frame!=="tall"&&msg.params.height>160){
+      if(msg.params.height>500)rule("short",false);
+      else setTimeout(function(){frame.contentWindow.postMessage({probe:"scroll"},"*")},100);
+    }
+    return;
+  }
+  if(msg.method==="tools/call"){
+    var name=msg.params.name,a=msg.params.arguments||{};
+    if(name==="set_action_status"){
+      seen.calls=[];                                   // each click is judged by itself
+      var before=seen.clicked;
+      if(before&&before.id===a.id&&a.status!==before.status){
+        var row=S.kinds[opt.kind].result.structuredContent.actions.filter(function(x){return x.id===a.id})[0];
+        rule("undo",!!row&&a.status===row.status);seen.clicked=null;
+      }else seen.clicked={id:a.id,status:a.status};
+    }
+    seen.calls.push(name);
+    if(name==="set_action_status"){seen.reply=(S.calls[opt.kind]||{})[a.id+" "+a.status];send({id:msg.id,result:seen.reply?seen.reply.set:{content:[{type:"text",text:"error: no canned reply"}],isError:true}})}
+    else if(name==="read_actions"&&seen.reply)send({id:msg.id,result:seen.reply.read});
+    else send({id:msg.id,error:{code:-32000,message:"the stand-in host has no canned reply for "+name}});
+    return;
+  }
+  if(msg.method==="ui/update-model-context")rule("status",seen.calls.join()==="set_action_status,read_actions");
+  send({id:msg.id,result:{}});
+}
+var asks=0;
+function ask(method){var id="h"+(++asks);seen.asked[id]=method;send({id:id,method:method,params:{}})}
+window.addEventListener("message",function(e){
+  if(e.source!==frame.contentWindow||!e.data)return;
+  if(e.data.probe){
+    var d=e.data.detail;
+    if(e.data.probe==="network"){note("probe  ",e.data);rule("network",false)}
+    if(e.data.probe==="scrolled"){note("probe  ",e.data);rule("short",d.box<=500&&(d.content<=d.box||(d.moved&&d.style==="auto")))}
+    return;
+  }
+  fromView(e.data);
+});
+function buttons(where,items,current,pick){
+  items.forEach(function(it){
+    var b=document.createElement("button");b.type="button";b.textContent=it[0];
+    if(current)b.setAttribute("aria-pressed",String(current()===it[1]));
+    b.addEventListener("click",function(){
+      pick(it[1]);
+      if(current)Array.prototype.forEach.call(where.querySelectorAll("button[data-g='"+b.getAttribute("data-g")+"']"),function(x){x.setAttribute("aria-pressed",String(x===b))});
+    });
+    b.setAttribute("data-g",items[0][0]);
+    where.appendChild(b);
+  });
+}
+if(!S){log.textContent="No apps-samples.js beside this page. Run: python3 scripts/apps_samples.py FOLDER, then open FOLDER/apps_host.html.";return}
+var kinds=document.getElementById("kinds"),options=document.getElementById("options"),actions=document.getElementById("actions");
+buttons(kinds,Object.keys(S.kinds).map(function(k){return [k,k]}),function(){return opt.kind},function(v){opt.kind=v;start()});
+buttons(options,[["375 px",375],["720 px",720]],function(){return opt.width},function(v){
+  opt.width=v;frame.style.width=v+"px";send({method:"ui/notifications/host-context-changed",params:{containerDimensions:dimensions()}})});
+buttons(options,[["any height","tall"],["maxHeight 500","short"],["height 500","fixed"]],function(){return opt.frame},function(v){opt.frame=v;start()});
+buttons(options,[["light","light"],["dark","dark"]],function(){return opt.theme},function(v){
+  opt.theme=v;document.body.className=v==="dark"?"dark":"";send({method:"ui/notifications/host-context-changed",params:{theme:v}})});
+[["proxies tools","tools"],["opens links","links"],["passes _meta","fragment"]].forEach(function(t){
+  var b=document.createElement("button");b.type="button";b.textContent=t[0];b.setAttribute("aria-pressed",String(opt[t[1]]));
+  b.addEventListener("click",function(){opt[t[1]]=!opt[t[1]];b.setAttribute("aria-pressed",String(opt[t[1]]));start()});
+  options.appendChild(b);
+});
+buttons(actions,[["ping",function(){ask("ping")}],["ui/resource-teardown",function(){ask("ui/resource-teardown")}],
+  ["tool-cancelled (before a result)",function(){
+    var real=S.kinds[opt.kind].result;start();
+    window.addEventListener("message",function once(e){
+      if(e.source===frame.contentWindow&&e.data&&e.data.method==="ui/notifications/initialized"){
+        window.removeEventListener("message",once);frame.contentWindow.postMessage({jsonrpc:"2.0",method:"ui/notifications/tool-cancelled",params:{reason:"stopped by the person"}},"*");
+      }
+    },true);
+  }],["start over",start]],null,function(f){f()});
+start();
+})();
+</script>
+</body>
+</html>
