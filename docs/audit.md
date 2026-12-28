@@ -58,7 +58,7 @@ The score is held at 30 until "robots.txt" is fixed: nothing else helps before t
 | | docs for coding agents | the docs are not served as Markdown | `marmalade twins` |
 | Can your pages be found? | sitemap | there is no sitemap.xml | publish one |
 | | sitemap named in robots.txt | robots.txt has no `Sitemap:` line | `marmalade robots` |
-| | dates in the sitemap | fewer than half of the entries carry `<lastmod>` | add the dates |
+| | dates in the sitemap | fewer than half of the entries carry `<lastmod>`; for a sitemap index, the entries of the first sitemap in it that can be read | add the dates |
 
 A check that could not run (the site timed out, the sitemap is too small to sample) prints as `SKIP` and counts for
 neither side. The audit reads the home page, robots.txt, the sitemap, llms.txt and a few pages from the sitemap.

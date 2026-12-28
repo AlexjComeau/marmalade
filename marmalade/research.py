@@ -391,7 +391,12 @@ def audit_site(domain, get=_get, as_bot=None):
         where = f", on {_path(home_at)}, where the home page forwards" if forward else ""
         out["renders"] = (words >= 120, f"{words} word{'s' if words != 1 else ''} readable without JavaScript{where}")
     out["schema"] = ("application/ld+json" in home, "structured data found on the home page" if "application/ld+json" in home else "no structured data on the home page")
-    groups = sitemap_urls(base, sm, get) if s3 == 200 and n else []
+    read = {}                                   # the sitemaps an index lists, as they were read: their dates are judged below
+    groups = sitemap_urls(base, sm, lambda u: read.setdefault(u, get(u))) if s3 == 200 and n else []
+    dates = None                                # for an index: (the sitemap whose dates stand for it, its text), or ("", "")
+    if index:
+        dates = next(((u, body) for u, (status_, body) in read.items()
+                      if status_ == 200 and "<loc>" in body and "<sitemapindex" not in body[:2000].lower()), ("", ""))
     out["thin"], rows = _thin(base, groups, get, home, home_at)
     docs = _agent_docs(base, [u for g in groups for u in g], sm if s3 == 200 else "", get, home, stub)
     if docs:                                    # a site with no docs gets no docs check
@@ -399,7 +404,7 @@ def audit_site(domain, get=_get, as_bot=None):
     out.found = {"urls": [u for g in groups for u in g], "pages": rows, "sitemap": sitemap_at if s3 == 200 and n else ""}
     from . import ready  # the checks beyond these, and the score: see ready.py
     out.update(ready.more(domain, base, root, home, robots if is_text(status, robots) else "", sm if s3 == 200 and n else "",
-                          out.found["urls"], get, home_at))
+                          out.found["urls"], get, home_at, dates))
     return out
 
 

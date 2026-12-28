@@ -179,20 +179,24 @@ def _indexable(pages, also=""):
     return True, f"the {n} page{'s' if n != 1 else ''} read can be indexed"
 
 
-def _lastmod(sitemap):
-    """A sitemap that dates its entries tells a crawler what changed. -> (ok, detail), or None with no sitemap."""
+def _lastmod(sitemap, where=""):
+    """A sitemap that dates its entries tells a crawler what changed. -> (ok, detail), or None with no sitemap. `where`
+    names the sitemap when it is one of those an index lists."""
     entries = len(re.findall(r"<loc>", sitemap or ""))
     if not entries:
         return None
     dates = sorted(re.findall(r"<lastmod>\s*(\d{4}-\d{2}-\d{2})", sitemap))
+    of = f" in {where}, the first sitemap of the index that could be read" if where else ""
     if len(dates) * 2 >= entries:
-        return True, f"{len(dates)} of {entries} entries carry a date, the newest {dates[-1]}"
-    return False, (f"{len(dates)} of {entries} entries carry a date" if dates else f"none of the {entries} entries carries a date")
+        return True, f"{len(dates)} of {entries} entries carry a date, the newest {dates[-1]}{of}"
+    return False, (f"{len(dates)} of {entries} entries carry a date{of}" if dates else f"none of the {entries} entries carries a date" if not where
+                   else f"no entry carries a date{of} ({entries} read)")
 
 
-def more(domain, base, root, home, robots, sitemap, urls, get, home_at):
+def more(domain, base, root, home, robots, sitemap, urls, get, home_at, dates=None):
     """The checks beyond the original audit -> {key: (ok, detail)}. `robots` and `sitemap` are the texts the audit read
-    ("" when there is none), `home` the page judged as the home page and `home_at` its address."""
+    ("" when there is none), `home` the page judged as the home page and `home_at` its address. When `sitemap` is an index,
+    `dates` is the sitemap it lists whose dates are judged, (address, text), or ("", "") when none could be read."""
     from . import identity, twins
     out = {}
     pages = _pages(base, urls, home, get, home_at)
@@ -221,9 +225,12 @@ def more(domain, base, root, home, robots, sitemap, urls, get, home_at):
     if sitemap:
         named = bool(re.search(r"(?im)^\s*sitemap\s*:\s*\S+", robots or ""))
         out["sitemap_named"] = (named, "robots.txt names the sitemap" if named else "robots.txt does not name the sitemap")
-        dated = _lastmod(sitemap)
-        if dated:
-            out["lastmod"] = dated
+        if dates and not dates[0]:           # an index dates its sitemaps, not the pages: it says nothing about them
+            out["lastmod"] = (None, "could not check: none of the sitemaps in the index could be read")
+        else:
+            dated = _lastmod(dates[1], research._path(dates[0])) if dates else _lastmod(sitemap)
+            if dated:
+                out["lastmod"] = dated
     return out
 
 

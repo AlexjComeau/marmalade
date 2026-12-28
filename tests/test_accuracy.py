@@ -140,5 +140,38 @@ class Forward(unittest.TestCase):
                 self.assertGreater(en["own"], 100)
 
 
+def urlset(n, dated=0):
+    return "<urlset>" + "".join(f"<url><loc>https://shop.example/p{i}</loc>{'<lastmod>2026-11-02</lastmod>' if i < dated else ''}</url>"
+                                for i in range(n)) + "</urlset>"
+
+
+def index(*names, date=True):
+    stamp = "<lastmod>2026-12-01</lastmod>" if date else ""
+    return "<sitemapindex>" + "".join(f"<sitemap><loc>https://shop.example/{n}</loc>{stamp}</sitemap>" for n in names) + "</sitemapindex>"
+
+
+class Dates(unittest.TestCase):
+    def check(self, **files):
+        pages = {"https://shop.example/": HOME, **{f"https://shop.example/{k}.xml": v for k, v in files.items()}}
+        return audit(pages)
+
+    def test_a_dated_index_over_undated_pages_fails(self):          # was: passed on the dates of the list of sitemaps
+        found = self.check(sitemap=index("a.xml"), a=urlset(4))
+        self.assertEqual(found["lastmod"], (False, "no entry carries a date in /a.xml, the first sitemap of the index that could be read (4 read)"))
+
+    def test_an_undated_index_over_dated_pages_passes(self):        # was: failed
+        found = self.check(sitemap=index("a.xml", date=False), a=urlset(4, 4))
+        self.assertEqual(found["lastmod"], (True, "4 of 4 entries carry a date, the newest 2026-11-02 in /a.xml, the first sitemap of "
+                                                  "the index that could be read"))
+
+    def test_the_first_that_can_be_read_is_judged_and_read_once(self):
+        found = self.check(sitemap=index("gone.xml", "b.xml"), b=urlset(4, 1))
+        self.assertIn("1 of 4 entries carry a date in /b.xml", found["lastmod"][1])
+        self.assertEqual(found.asked.count("https://shop.example/b.xml"), 1)
+
+    def test_an_index_with_nothing_readable_is_not_judged(self):
+        self.assertIsNone(self.check(sitemap=index("gone.xml"))["lastmod"][0])
+
+
 if __name__ == "__main__":
     unittest.main()
