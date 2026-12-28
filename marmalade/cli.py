@@ -2206,7 +2206,8 @@ def _cmd_watch(ctx):
     finally:
         if conn is not None:
             conn.close()
-    _say(args, watch.data(found, posted, failed, where), watch.text(found, posted, failed, where, no_post=args.no_post, hooks=bool(hooks), state_file=args.state))
+    said = watch.text(found, posted, failed, where, no_post=args.no_post, hooks=bool(hooks), state_file=args.state)
+    _say(args, watch.data(found, posted, failed, where), said)
     return 2 if found["alert"] else 0
 
 
@@ -2232,8 +2233,9 @@ def _watch_schedule(args, root, site):
         path.write_text(schedule.watch_workflow(site, hour, minute, args.no_post), encoding="utf-8", newline="\n")
         out["wrote"] = str(path)
         said += [f"Wrote {path}. GitHub reads the time as UTC. Commit it and push it to the default branch of a GitHub repo to switch it on.",
-                 "For Slack, add the repository secret MARMALADE_SLACK_WEBHOOK: `gh secret set MARMALADE_SLACK_WEBHOOK` asks for the address. "
                  "A failed run means something broke."]
+        if not args.no_post:
+            said.append("For Slack, add the repository secret MARMALADE_SLACK_WEBHOOK: `gh secret set MARMALADE_SLACK_WEBHOOK` asks for the address.")
     elif args.launchd:
         label = schedule.launchd_label(root, "watch")
         path = Path(root) / f"{label}.plist"
