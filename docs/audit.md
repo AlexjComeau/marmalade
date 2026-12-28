@@ -65,6 +65,21 @@ neither side. The audit reads the home page, robots.txt, the sitemap, llms.txt a
 
 Blocking the bots that only collect training data (GPTBot, ClaudeBot, CCBot, Google-Extended) is your choice. It fails nothing and costs no points.
 
+## How robots.txt is read
+
+The way the large crawlers read it, after [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.txt) and Google's page
+[How Google interprets the robots.txt specification](https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt):
+
+- A bot follows the groups that name it, all of them joined, and the `*` groups only when none does. The name has to
+  match as a whole, in any case: a group for `Claude` says nothing to `ClaudeBot`.
+- Of the `Allow` and `Disallow` rules that match an address, the longest decides, and `Allow` wins a tie.
+- `*` stands for any run of characters, `$` at the end of a rule for the end of the address.
+- An empty `Disallow:` closes nothing. Lines such as `Sitemap:` and `Crawl-delay:` are skipped. The first 500 KiB
+  are read.
+
+The same reading serves `marmalade robots`, `marmalade fix` and `audit --all`. A robots.txt that answers with an error
+such as 403 or 500 is still reported as not checked.
+
 ## How the score is computed
 
 Each check has a weight. The score is the weight of the checks that pass, over the weight of the checks that could be
@@ -219,7 +234,7 @@ What to know before acting on the list:
   audit's own check. On more pages than that, a line has to show on 5 of them to count as menu or footer, so a page that
   lists your posts in full does not leave every post looking empty.
 - A page that robots.txt closes to unnamed crawlers is not opened.
-- The robots.txt rules are read as the site audit reads them: `*` and `$` inside a path are not understood.
+- The robots.txt rules are read as the site audit reads them (see "How robots.txt is read" above).
 - Compressed sitemaps (`.xml.gz`) are not read; the run says when a sitemap could not be read.
 - It does not run JavaScript, and it asks as Marmalade, so a firewall that treats AI bots differently is what the
   "CDN or firewall" check is for.
