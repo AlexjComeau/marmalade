@@ -37,12 +37,16 @@
   points say which rules changed.
 - robots.txt is read the way crawlers read it, after RFC 9309 and Google's documentation: `*` and `$` work, the longest
   rule wins and `Allow` wins a tie, a group has to name the whole bot, and repeated groups are joined. `audit`, `robots`
-  and `fix` share the one reading.
+  and `fix` share the one reading. A robots.txt that answers 401 or 403 is asked for once more the way an answer bot
+  asks, and one that still answers so is read as no rules, as crawlers read it. When the file cannot be read at all,
+  the checks on what it says are "could not check", not a pass or a fail.
 - A home page that only forwards is judged on the page it forwards to. `none` in a robots meta tag counts as `noindex`,
-  an `X-Robots-Tag` line naming a crawler that is neither an AI bot, Googlebot nor Bingbot no longer counts against the
-  page, and a canonical naming `index.html` of the same folder is not another page.
-- Sitemaps are found as `sitemap-index.xml` and `sitemap_index.xml` too, gzipped ones and addresses in CDATA are read,
-  and dates in a sitemap index are judged on the pages' sitemap, not on the list of sitemaps.
+  a tag inside an HTML comment no longer counts and a robots meta tag in the body does, an `X-Robots-Tag` line naming
+  any crawler other than Googlebot, Bingbot or a bot that answers questions no longer counts against the page, and a
+  canonical naming `index.html` of the same folder is not another page.
+- Sitemaps are found as `sitemap-index.xml` and `sitemap_index.xml` too, and gzipped ones and addresses and dates in
+  CDATA are read. When robots.txt names several, up to five are tried, the one under a usual name first. Dates in a
+  sitemap index are judged on the pages' sitemap, not on the list of sitemaps.
 - Chinese, Japanese, Thai, Lao, Khmer and Burmese pages are no longer counted as a handful of words. A refused
   llms-full.txt, Markdown twin or docs page is "could not check", not "not found". A page that sends its bytes slowly
   is stopped at the time limit.
