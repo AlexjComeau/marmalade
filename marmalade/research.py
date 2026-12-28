@@ -332,13 +332,12 @@ def audit_site(domain, get=_get, as_bot=None):
         s2, llms = get(root + "/llms.txt")      # a site in a subfolder may keep it at the root
     has_llms = bool(is_text(s2, llms)) and len(llms.strip()) > 20
     out["llms_txt"] = (has_llms, "found" if has_llms else "not found") if has_llms or absent(s2) else refused("/llms.txt", s2)
-    listed = re.findall(r"(?im)^sitemap:\s*(\S+)", robots) if is_text(status, robots) else []
-    s3, sm = get(listed[0] if listed else base + "/sitemap.xml")
-    if section and not listed and absent(s3) and not re.search(r"<loc>", sm or ""):
-        s3, sm = get(root + "/sitemap.xml")     # likewise the sitemap
+    s3, sm, sitemap_at = find_sitemap(base, root, robots if is_text(status, robots) else "", get)
     n = len(re.findall(r"<loc>", sm))
     index = "<sitemapindex" in sm[:2000].lower()
     listed_ = f"a sitemap index of {n} sitemap{'s' if n != 1 else ''}" if index else f"{n} URL{'s' if n != 1 else ''} listed"
+    if _path(sitemap_at).rsplit("/", 1)[-1] in SITEMAPS[1:]:       # found under a name a crawler does not guess: say where
+        listed_ += f", at {_path(sitemap_at)}"
     out["sitemap"] = ((True, listed_) if s3 == 200 and n else (False, "not found") if absent(s3) else refused("the sitemap", s3))
     words = len(_TAG.sub(" ", _strip(home, ("script", "style", "noscript"))).split())
     if words < 120 and len(home) >= HOME_LIMIT and "<body" not in home.lower():      # too big to reach the text: say so, judge nothing
@@ -351,7 +350,7 @@ def audit_site(domain, get=_get, as_bot=None):
     docs = _agent_docs(base, [u for g in groups for u in g], sm if s3 == 200 else "", get, home)
     if docs:                                    # a site with no docs gets no docs check
         out["agent_docs"] = docs
-    out.found = {"urls": [u for g in groups for u in g], "pages": rows}
+    out.found = {"urls": [u for g in groups for u in g], "pages": rows, "sitemap": sitemap_at if s3 == 200 and n else ""}
     from . import ready  # the checks beyond these, and the score: see ready.py
     out.update(ready.more(domain, base, root, home, robots if is_text(status, robots) else "", sm if s3 == 200 and n else "",
                           out.found["urls"], get))
@@ -581,6 +580,33 @@ def _same_site(url, base):
     return score.domain(url) == score.domain(base) and urllib.parse.urlsplit(url).scheme in ("http", "https")
 
 
+SITEMAPS = ("sitemap.xml", "sitemap-index.xml", "sitemap_index.xml")     # the usual name, then the index Astro and Yoast write
+
+
+def find_sitemap(base, root, robots, get):
+    """The site's sitemap -> (status, body, address). A `Sitemap:` line in robots.txt (`robots` is its text, "" when
+    there is none) decides it. Without one, /sitemap.xml is asked under the site's own folder and then at the host's
+    root, and after that the two usual names of a sitemap index. One of those later addresses only counts when it
+    answers with a sitemap, so a site that has none is still judged by what /sitemap.xml said."""
+    has = lambda body: bool(re.search(r"<loc>", body or ""))
+    listed = re.findall(r"(?im)^sitemap:\s*(\S+)", robots or "")
+    at = listed[0] if listed else base + "/sitemap.xml"
+    status, body = get(at)
+    if listed or has(body) or status not in (200, 404, 410):       # named, found, or refused: nothing more to ask
+        return status, body, at
+    if root != base:                                                # a site in a subfolder may keep its sitemap at the root
+        at = root + "/sitemap.xml"
+        status, body = get(at)
+        if has(body) or status not in (200, 404, 410):
+            return status, body, at
+    for where in dict.fromkeys((base, root)):
+        for name in SITEMAPS[1:]:
+            s, b = get(f"{where}/{name}")
+            if s == 200 and has(b):
+                return s, b, f"{where}/{name}"
+    return status, body, at
+
+
 def sitemap_urls(base, first, get, cap=500, children=10):
     """The page addresses a sitemap lists -> [[url, ...], ...], one list per sitemap. `first` is the sitemap, or
     the sitemap index, already read; an index is followed one level down, to its first `children` sitemaps."""
@@ -685,10 +711,7 @@ def llms_txt_draft(domain, get=None, pages=40):
     name = (re.split(r"\s+[|\-\u2013\u2014:\u00b7]\s+", title)[0].strip() if title else "") or host     # "Acme - CRM for agencies" -> Acme
     about = _meta_description(front)
     s1, robots = get(root + "/robots.txt")
-    listed = re.findall(r"(?im)^sitemap:\s*(\S+)", robots) if s1 == 200 and not robots.lstrip().startswith("<") else []
-    s2, sm = get(listed[0] if listed else base + "/sitemap.xml")
-    if s2 != 200 and not listed and root != base:
-        s2, sm = get(root + "/sitemap.xml")        # a site in a subfolder may keep its sitemap at the root
+    s2, sm, _ = find_sitemap(base, root, robots if s1 == 200 and not robots.lstrip().startswith("<") else "", get)
     urls = [u for g in sitemap_urls(base, sm, get) for u in g] if s2 == 200 else []
     source = "sitemap" if urls else "home page"
     if not urls:
@@ -825,10 +848,7 @@ def site_urls(conn, cfg, get=None, days=7, today=None):
     get, base = get or _get, f"https://{cfg.brand.domain}"
     root = f"https://{cfg.brand.domain.partition('/')[0]}"            # robots.txt is the host's, whatever part of the site is yours
     status, robots = get(root + "/robots.txt")
-    listed = re.findall(r"(?im)^sitemap:\s*(\S+)", robots) if status == 200 and not robots.lstrip().startswith("<") else []
-    s2, sm = get(listed[0] if listed else base + "/sitemap.xml")
-    if s2 != 200 and not listed and root != base:
-        s2, sm = get(root + "/sitemap.xml")     # a site in a subfolder may keep its sitemap at the root
+    s2, sm, _ = find_sitemap(base, root, robots if status == 200 and not robots.lstrip().startswith("<") else "", get)
     urls = [u for g in sitemap_urls(base, sm, get) for u in g] if s2 == 200 else []
     config.set_meta(conn, "sitemap", {"checked": today.isoformat(), "urls": urls})
     conn.commit()

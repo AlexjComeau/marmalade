@@ -1639,8 +1639,8 @@ def _cmd_robots(ctx):
     if status not in (200, 404, 410):
         raise SystemExit(f"Could not read https://{host}/robots.txt (it answered {status or 'nothing'}), so there is nothing safe to draft from. Try again later.")
     current = current if status == 200 and not current.lstrip().startswith("<") else ""
-    s3, sm = research._get(f"https://{site.rstrip('/')}/sitemap.xml")
-    new, changes = robots.draft(current, training=args.training, sitemap=f"https://{site.rstrip('/')}/sitemap.xml" if s3 == 200 and "<loc>" in sm else None)
+    s3, sm, sitemap_at = research.find_sitemap(f"https://{site.rstrip('/')}", f"https://{host}", "", research._get)
+    new, changes = robots.draft(current, training=args.training, sitemap=sitemap_at if s3 == 200 and "<loc>" in sm else None)
     if args.out and changes:
         Path(args.out).write_text(new, encoding="utf-8", newline="\n")
     said = robots.text(new, changes) + (f"\n\nWrote {args.out}. Read it against the one you have before you upload it to https://{host}/robots.txt."

@@ -336,8 +336,7 @@ def page_urls(site, get=None, pages=100):
     base = f"https://{site}".rstrip("/")
     s0, front = get(base + "/")
     s1, robots = get(f"https://{host}/robots.txt")
-    listed = re.findall(r"(?im)^sitemap:\s*(\S+)", robots) if s1 == 200 and not robots.lstrip().startswith("<") else []
-    s2, sm = get(listed[0] if listed else base + "/sitemap.xml")
+    s2, sm, _ = research.find_sitemap(base, f"https://{host}", robots if s1 == 200 and not robots.lstrip().startswith("<") else "", get)
     urls = [u for g in research.sitemap_urls(base, sm, get, cap=MOST_PAGES) for u in g] if s2 == 200 else []
     source = "sitemap" if urls else "home page"
     if not urls and s0 == 200:

@@ -74,7 +74,8 @@ def write(site, res, out, get=None, repo=None, training="keep", key=None):
     if _failed(res, "robots", "sitemap_named"):
         s, current = get(root + "/robots.txt")
         current = current if s == 200 and not current.lstrip().startswith("<") else ""
-        sitemap = f"{base}/sitemap.xml" if res.get("sitemap", (None, ""))[0] else None
+        found = (getattr(res, "found", None) or {}).get("sitemap")            # where this audit found it; a stored result holds no address
+        sitemap = (found or f"{base}/sitemap.xml") if res.get("sitemap", (None, ""))[0] else None
         text, changes = robots.draft(current, training=training, sitemap=sitemap)
         if changes:
             lead = "the corrected file, with your own rules kept. " if current.strip() else "a robots.txt for the site. "
