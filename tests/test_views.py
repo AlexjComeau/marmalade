@@ -272,7 +272,8 @@ class Views(Base):
         failed = reply(root, "read_actions", status="no such status")
         self.assertEqual((failed["isError"], sorted(failed)), (True, ["content", "isError"]))
         note = {"content": [{"type": "text", "text": '{"done":true,"how_to_get_less":"x"}'}], "isError": False}
-        self.assertNotIn("_meta", views.attach(note, "get_report", {}, str(root), mcp.REPLY_MOST))
+        for tool in THREE:                                  # a site check of a note would draw "could not be checked"
+            self.assertNotIn("_meta", views.attach(note, tool, {}, str(root), mcp.REPLY_MOST), tool)
 
 
 class Hostile(Base):
@@ -379,6 +380,8 @@ class Sizes(Base):
         for said in ("43 others", "6 others", "Made up 40", '<span class="you">you</span>'):
             self.assertIn(said, made)
         self.assertNotIn("Made up 6<", made)
+        self.assertIn("made up alert 2", made)
+        self.assertNotIn("made up alert 3", made)
 
 
 if __name__ == "__main__":

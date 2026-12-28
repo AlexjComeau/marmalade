@@ -69,7 +69,7 @@ def site_check(root, title, blocked):
 def after_clicks(base, work, plan):
     """What a status button gets back: for each card and status, the two calls the page makes, on a copy of the project."""
     out = {}
-    for n, row in enumerate(plan["result"]["structuredContent"]["actions"][:views.CARDS]):
+    for row in plan["result"]["structuredContent"]["actions"][:views.CARDS]:
         for status in ("doing", "pitched", "open", "skipped", "shipped"):
             copy = work / "click"
             shutil.copytree(base, copy)
