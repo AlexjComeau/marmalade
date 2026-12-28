@@ -89,8 +89,11 @@ class Bundle(unittest.TestCase):
     def test_holds_the_package_and_nothing_else(self):
         package = {p.relative_to(ROOT).as_posix() for p in (ROOT / "marmalade").rglob("*")
                    if p.is_file() and "__pycache__" not in p.parts and not p.name.startswith(".")}
-        want = {"manifest.json", "pyproject.toml", "LICENSE", "src/server.py"} | {f"src/{rel}" for rel in package}
+        guides = {f"src/marmalade/docs/{p.name}" for p in (ROOT / "docs").glob("*.md")}       # pyproject.toml maps the docs folder into the package
+        want = {"manifest.json", "pyproject.toml", "LICENSE", "src/server.py"} | {f"src/{rel}" for rel in package} | guides
         self.assertEqual(sorted(i.filename for i in self.infos), sorted(want))
+        self.assertIn("src/marmalade/docs/audit.md", want)
+        self.assertFalse([i.filename for i in self.infos if "/docs/" in i.filename and not i.filename.endswith(".md")], "a picture from docs/ in the bundle")
         for needed in ("src/marmalade/benchmark.json", "src/marmalade/languages/__init__.py", "src/marmalade/agency/__init__.py"):
             self.assertIn(needed, want)
 
@@ -123,6 +126,9 @@ class Bundle(unittest.TestCase):
             shutil.copytree(ROOT / name, copy / name, ignore=shutil.ignore_patterns("__pycache__"))
         for name in ("pyproject.toml", "LICENSE"):
             shutil.copy(ROOT / name, copy / name)
+        (copy / "docs").mkdir()
+        for guide in (ROOT / "docs").glob("*.md"):
+            shutil.copy(guide, copy / "docs" / guide.name)
         return copy
 
     def start(self, setting):

@@ -31,13 +31,20 @@ def project():
     return tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
 
+def folder(name, setup):
+    """Where a package's files sit in the repository: pyproject.toml may map a package to another folder, as it does for the guides."""
+    return ROOT / setup.get("package-dir", {}).get(name, name.replace(".", "/"))
+
+
 def package_files():
-    """The files the wheel holds, from pyproject.toml's package list and package data -> sorted paths under ROOT."""
+    """The files the wheel holds, from pyproject.toml's packages, their folders and their package data -> {path in the wheel: file}."""
     setup = project()["tool"]["setuptools"]
-    found = {p for name in setup["packages"] for p in (ROOT / name.replace(".", "/")).glob("*.py")}
-    for name, patterns in setup["package-data"].items():
-        found |= {p for pattern in patterns for p in (ROOT / name.replace(".", "/")).glob(pattern)}
-    return sorted(p.relative_to(ROOT).as_posix() for p in found)
+    found = {}
+    for name in setup["packages"]:
+        where, inside = folder(name, setup), name.replace(".", "/")
+        for pattern in ("*.py", *setup["package-data"].get(name, ())):
+            found.update({f"{inside}/{p.relative_to(where).as_posix()}": p for p in where.glob(pattern)})
+    return dict(sorted(found.items()))
 
 
 def summary(text):
@@ -73,7 +80,7 @@ def contents():
            "pyproject.toml": pyproject.encode(),
            "src/server.py": (ROOT / "bundle" / "server.py").read_bytes(),
            "LICENSE": (ROOT / "LICENSE").read_bytes()}
-    out.update({f"src/{rel}": (ROOT / rel).read_bytes() for rel in package_files()})
+    out.update({f"src/{rel}": path.read_bytes() for rel, path in package_files().items()})
     return out
 
 
@@ -100,8 +107,9 @@ def problems():
         rel = path.relative_to(ROOT).as_posix()
         if path.is_file() and "__pycache__" not in path.parts and not path.name.startswith(".") and rel not in have:
             out.append(f"{rel} is not in pyproject.toml's packages or package-data, so the wheel and the bundle leave it out")
-    for name, patterns in meta["tool"]["setuptools"]["package-data"].items():
-        out += [f"package-data {p!r} of {name} matches no file" for p in patterns if not any((ROOT / name.replace('.', '/')).glob(p))]
+    setup = meta["tool"]["setuptools"]
+    for name, patterns in setup["package-data"].items():
+        out += [f"package-data {p!r} of {name} matches no file" for p in patterns if not any(folder(name, setup).glob(p))]
     for name in ("manifest.json", "server.py", "project.toml"):
         if not (ROOT / "bundle" / name).is_file():
             out.append(f"bundle/{name} is missing")
