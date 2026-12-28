@@ -4,6 +4,7 @@ The site audit judges a handful of pages and gives the score. This reads the res
 ones linked from the home page when there is none, and holds each to the audit's own rules. It changes no score.
 """
 import csv
+import datetime
 import html
 import os
 import re
@@ -16,7 +17,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import ready, report, research, robotstxt, score
+from . import config, ready, report, research, robotstxt, score
 
 DEFAULT_PAGES, MOST_PAGES = 500, 5000
 AT_ONCE = 4                     # requests to the site at any moment
@@ -31,7 +32,9 @@ STRETCH = 3                     # this many in a row with no answer is the conne
 BUSY_LIMIT = 5                  # pages in a row still "too many requests" after waiting before the run stops
 GAP, WAIT, PAUSE = 1, 10, 30    # seconds: between pages once told to slow down, after a 429, and after GIVE_UP silent pages
 WIDE = 100                      # columns of the text
+KEPT_PAGES = 500                # pages with a problem kept for the report
 UNREAD = "could not be read this time: "
+STOPPED = "Stopped after "      # how the note of a run that ended early starts
 ANSWERING = [b for b in research.AI_BOTS if b not in research.TRAINING_BOTS]
 
 # kind -> the CSV column, the heading in the text, and the part of the text it sits in. In order, worst first.
@@ -80,18 +83,21 @@ def _short(url):
     return url if len(url) <= 70 else url[:45] + "..." + url[-22:]
 
 
-def _listed(base, root, section, robots, read, inside):
+def _listed(base, root, section, robots, read, inside, late=lambda: False):
     """The pages the sitemaps list -> (addresses, notes, whether part of the list is missing). The sitemaps robots.txt
     names come first, then the names the audit itself tries (research.SITEMAPS), under the site's folder and at the host's
-    root. Every sitemap that is named or found and cannot be read is said."""
+    root. Every sitemap that is named or found and cannot be read is said. Once `late()` is true no more are asked for."""
     named = [urllib.parse.urljoin(root + "/", s) for s in re.findall(r"(?im)^sitemap:\s*(\S+)", robots)]
     guesses = [[f"{where}/{name}"] for name in research.SITEMAPS for where in dict.fromkeys((base, root) if section else (base,))]
     failed, short = {}, {}                              # {address: None}: not read, and read only in part
-    urls, over, full, elsewhere, odd = [], 0, False, set(), 0
+    urls, over, full, elsewhere, odd, timed = [], 0, False, set(), 0, False
     for group, guessed in [(named, False)] * bool(named) + [(g, True) for g in guesses]:
         urls, seen, elsewhere, over, full, odd = [], set(), set(), 0, False, 0
         files = list(dict.fromkeys(group))
         for at, address in enumerate(files):                # the list grows: an index adds its sitemaps to the end
+            if late():
+                timed = True
+                break
             if len(urls) >= MOST_LISTED or at >= SITEMAPS + len(group):
                 full = full or len(urls) >= MOST_LISTED
                 over += 0 if full else len(files) - at
@@ -123,7 +129,7 @@ def _listed(base, root, section, robots, read, inside):
                         break
                     seen.add(_key(u))
                     urls.append(u)
-        if urls or (not guessed and elsewhere):
+        if urls or timed or (not guessed and elsewhere):
             break
     notes = []
     for files, what in ((failed, "could not be read"), (short, "arrived cut short or damaged")):
@@ -135,7 +141,9 @@ def _listed(base, root, section, robots, read, inside):
         notes.append(f"The sitemaps list more than {MOST_LISTED:,} pages; the count stops there.")
     if odd:
         notes.append(f"Left out of the sitemap's list: {_n(odd, 'entry', 'entries')} that could not be understood as a web address.")
-    partial = bool(failed or short or over or full or odd)
+    if timed:
+        notes.append("The time for this read ran out while the sitemaps were being read, so pages may be missing from this list.")
+    partial = bool(failed or short or over or full or odd or timed)
     if elsewhere:
         notes.append(f"The sitemap lists pages on other hosts: {_n(len(elsewhere), 'address on another host was', 'addresses on other hosts were')}"
                      f" left out, such as {_short(min(elsewhere))}.")
@@ -145,29 +153,33 @@ def _listed(base, root, section, robots, read, inside):
 class _Reader:
     """Asks the site for its pages, politely. After "429, too many requests" it waits, goes on one request at a time,
     and stops when that keeps happening. A page with no answer is asked again by `sweep` itself, which sees the pages
-    in order: several readers at once cannot tell one lost page from an outage."""
+    in order: several readers at once cannot tell one lost page from an outage. Once `late()` is true it asks for nothing."""
 
-    def __init__(self, fetch, wait):
-        self.fetch, self.wait = fetch, wait
+    def __init__(self, fetch, wait, late=lambda: False):
+        self.fetch, self.wait, self.late = fetch, wait, late
         self.slow = self.stopped = False
         self.busy = 0
         self.turn = threading.Lock()
 
     def __call__(self, url):
-        """-> (status, text, headers), or None when the run has stopped and the page was not asked for."""
+        """-> (status, text, headers), or None when the run has stopped or its time is up and the page was not asked for."""
+        if self.late():
+            return None
         if not self.slow:
             got = self.fetch(url)
             if got[0] != 429:
                 return got
             self.slow = True
         with self.turn:
-            if self.stopped:
+            if self.stopped or self.late():
                 return None
             self.wait(GAP)
+            if self.late():
+                return None
             got = self.fetch(url)
             if got[0] == 429:
                 self.wait(WAIT)
-                got = self.fetch(url)
+                got = got if self.late() else self.fetch(url)
             self.busy = self.busy + 1 if got[0] == 429 else 0
             self.stopped = self.busy >= BUSY_LIMIT
             return got
@@ -263,14 +275,20 @@ def _no_answer_stretches(rows):
         run = []
 
 
-def sweep(site, limit=DEFAULT_PAGES, get=None, say=None, wait=time.sleep):
+def sweep(site, limit=DEFAULT_PAGES, get=None, say=None, wait=time.sleep, deadline=None, clock=time.monotonic):
     """Read up to `limit` pages of `site` ("host" or "host/folder") -> what was found. `get(url)` is a stand-in for the
     real fetch and gives (status, text) or (status, text, headers); `say(read, total)` hears how far it has got;
-    `wait(seconds)` is how it pauses."""
+    `wait(seconds)` is how it pauses. With `deadline`, a number of seconds, it asks for nothing more once they have
+    passed, lets the requests under way finish and returns what it has read; `clock()` tells the time."""
     host, _, section = site.partition("/")
     section = section.strip("/")
     root = f"https://{host}"
     base = root + (f"/{section}" if section else "")
+    end = None if deadline is None else clock() + deadline
+    late = lambda: end is not None and clock() >= end
+    if end is not None:                                     # no pause outlasts the time that is left
+        pause = wait
+        wait = lambda seconds: pause(max(0, min(seconds, end - clock())))
     fetch = (lambda u: (*get(u), {})[:3]) if get else (lambda u: research._get_page(u, limit=PAGE_LIMIT))
     ask_for = (lambda u: tuple(get(u)[:2])) if get else (lambda u: research._get(u, limit=SITEMAP_LIMIT))
 
@@ -278,7 +296,7 @@ def sweep(site, limit=DEFAULT_PAGES, get=None, say=None, wait=time.sleep):
         got = ask_for(url)
         if got[0] == 429:
             wait(WAIT)
-            got = ask_for(url)
+            got = got if late() else ask_for(url)
         return got
 
     def inside(url):
@@ -295,14 +313,14 @@ def sweep(site, limit=DEFAULT_PAGES, get=None, say=None, wait=time.sleep):
         rules = robotstxt.parse(robots)
     elif status not in (200, 404, 410):
         notes.append(f"robots.txt answered {status or 'nothing'}, so its rules were not checked.")
-    urls, said, partial = _listed(base, root, section, robots, read, inside)
+    urls, said, partial = _listed(base, root, section, robots, read, inside, late)
     notes += said
     source = "sitemap" if urls else "links"
-    reader = _Reader(fetch, wait)
+    reader = _Reader(fetch, wait, late)
     home_url = base + "/"
     home = _key(home_url)
     ask = lambda u: reader(u) if not rules or rules.allowed(research.UA, u) else (0, "", {})
-    got = ask(home_url)
+    got = ask(home_url) or (0, "", {})
     # a home page that is only a forward: the page it names is the home page, as in the site check
     forward = research._forwards_to(got[1], got[2].get(":url") or home_url, base) if got[0] == 200 and got[1] else ""
     if forward:
@@ -318,7 +336,7 @@ def sweep(site, limit=DEFAULT_PAGES, get=None, say=None, wait=time.sleep):
     rows, texts, silent, paused, stopped, at = [], [], 0, False, "", 0
 
     def judge(url):
-        if reader.stopped:
+        if reader.stopped or late():
             return None
         links = [] if source == "links" else None
         # the forward itself: all there is to say is where it goes
@@ -334,7 +352,7 @@ def sweep(site, limit=DEFAULT_PAGES, get=None, say=None, wait=time.sleep):
             at += len(batch)
             results = list(pool.map(judge, batch))
             quiet = [i for i, done in enumerate(results) if done and done[0]["status"] == 0]
-            if quiet and len(quiet) < GIVE_UP and not reader.stopped:       # a few lost pages, not an outage: ask those once more
+            if quiet and len(quiet) < GIVE_UP and not reader.stopped and not late():    # a few lost pages, not an outage: ask those once more
                 wait(GAP)
                 for i, done in zip(quiet, pool.map(judge, [batch[i] for i in quiet])):
                     if done is not None:
@@ -352,6 +370,8 @@ def sweep(site, limit=DEFAULT_PAGES, get=None, say=None, wait=time.sleep):
                         queue.append(u)
             if reader.stopped:
                 stopped = "the site kept answering 429 (too many requests)"
+            elif late() and len(rows) < min(len(queue), limit):
+                stopped = f"the {deadline:g} seconds this read is given ran out"
             elif silent >= GIVE_UP and not paused:          # a short outage: wait, and ask for that stretch once more
                 wait(PAUSE)
                 del rows[-silent:], texts[-silent:]
@@ -366,7 +386,7 @@ def sweep(site, limit=DEFAULT_PAGES, get=None, say=None, wait=time.sleep):
         notes.append("The site answered 429 (too many requests), so this run waited and went on one page at a time.")
     if stopped:
         left = len(queue) - len(rows)
-        notes.append(f"Stopped after {len(rows):,} of {len(queue):,} pages: {stopped}. "
+        notes.append(f"{STOPPED}{len(rows):,} of {len(queue):,} pages: {stopped}. "
                      + (f"The other {left:,} were not tried." if left > 1 else "The last one was not tried." if left else ""))
     problems = sum(bool(r["findings"]) for r in rows)
     unread = sum(r["not_judged"].startswith(UNREAD) and not r["findings"] for r in rows)
@@ -532,3 +552,23 @@ def write_csv(result, path):
 def page_rows(result):
     """The pages that were read, in the shape research.save_pages stores."""
     return [{"url": r["url"], "title": r["title"], "words": r["words"], "own": r["own"]} for r in result["pages"] if r["own"] is not None]
+
+
+def keep(conn, site, result):
+    """What reading every page found in a project, for the report: the counts and the pages with a problem. At most 500
+    pages, taken from each kind of problem in turn, so a long list of one kind does not crowd out the others. A run
+    that read nothing keeps the last list. `audit --all` and the agent tool both call this."""
+    if not result["read"] and not result["with_a_problem"]:
+        return
+    worst = {"thin": lambda r: r["own"], "empty": lambda r: r["words"], "status": lambda r: r["findings"]["status"]}
+    hits = {k: sorted((r for r in result["pages"] if k in r["findings"]), key=worst.get(k, lambda r: 0)) for k in KINDS}
+    kept = {}
+    for turn in range(max(map(len, hits.values()))):
+        for rows in hits.values():
+            if turn < len(rows) and len(kept) < KEPT_PAGES:
+                kept.setdefault(rows[turn]["url"], rows[turn])
+    config.set_meta(conn, "pages_read", {
+        "site": site, "day": datetime.date.today().isoformat(), **{k: result[k] for k in ("source", "listed", "read", "fine", "with_a_problem", "unread", "not_judged")},
+        "whole": not (result["partial"] or result["cut"] or result["stopped"] or result["unread"] or result["not_judged"]),
+        "counts": {k: len(v) for k, v in hits.items() if v},
+        "pages": [{"url": r["url"], "findings": r["findings"], "words": r["words"], "own": r["own"]} for r in kept.values()]})
