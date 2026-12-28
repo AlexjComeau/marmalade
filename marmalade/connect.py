@@ -513,8 +513,8 @@ def _agents(root, cfg, ready):
     return "wrote"
 
 
-def connect(root, cfg=None, clients=None, uvx=False):
-    """Set up the named clients (the default three when none is named) and AGENTS.md.
+def connect(root, cfg=None, clients=None, uvx=False, agents=True):
+    """Set up the named clients (the default three when none is named) and, with `agents`, AGENTS.md.
     -> {project, files: [{client, file, result, add?, note?, warning?}], print: [...], agents_md: what happened}"""
     root = Path(root).resolve()
     command, pre = server(uvx)
@@ -539,7 +539,7 @@ def connect(root, cfg=None, clients=None, uvx=False):
         row = next(f for f in files if f["file"] == ".vscode/mcp.json")
         row["note"] = newer
     return {"project": str(root), "files": files, "print": [printed(c, command, args) for c in names if c in PRINTED],
-            "agents_md": _agents(root, cfg, ready)}
+            "agents_md": _agents(root, cfg, ready) if agents else "left alone: an agency workspace keeps its own"}
 
 
 def write(root, cfg=None):

@@ -210,14 +210,17 @@ def _ignore_env(root, extra=()):
 
 
 def _connect(root, quiet=False, clients=None, uvx=False, as_json=False):
-    """Write the agent settings and AGENTS.md (see connect.py) and keep the settings files out of git."""
+    """Write the agent settings and AGENTS.md (see connect.py) and keep the settings files out of git. An agency
+    workspace gets the settings only: its AGENTS.md is the agency's own."""
     try:
         cfg = config.load(root)
     except SystemExit:
         cfg = None
-    done = connect.connect(root, cfg, clients, uvx)
+    agency = bool(mcp.agency_root(root))
+    done = connect.connect(root, cfg, clients, uvx, agents=not agency)
     ours = [f["file"] for f in done["files"] if f["result"] == "wrote"]       # a file that was here may be shared
-    _ignore_env(root, ours if clients else connect.IGNORE)
+    keys = ("**/.env", "**/marmalade.log") if agency else ()                  # as `agency setup` ignores them, for each client's folder
+    _ignore_env(root, (*keys, *(ours if clients else connect.IGNORE)))
     rows = [(f["file"], f["result"]) for f in done["files"]] + [("AGENTS.md", done["agents_md"])]
     if quiet:
         wrote = [f for f, what in rows if what in ("wrote", "added to", "updated")]
@@ -3300,7 +3303,7 @@ def _main(argv, db):
         return 0
 
     ctx = types.SimpleNamespace(args=args, root=root, db=db, cfg=None, conn=None)
-    if args.cmd in _NO_PROJECT or (args.cmd == "audit" and _audit_without_project(args, root)) or (args.cmd == "connect" and args.list):
+    if args.cmd in _NO_PROJECT or (args.cmd == "audit" and _audit_without_project(args, root)) or (args.cmd == "connect" and (args.list or mcp.agency_root(root))):
         return _COMMANDS[args.cmd](ctx)
     cfg, conn = config.load(root), db(root)
     ctx.cfg, ctx.conn = cfg, conn
