@@ -1,6 +1,6 @@
 ---
 name: ai-crawler-check
-description: "When the user asks whether AI crawlers such as GPTBot, OAI-SearchBot, ClaudeBot or PerplexityBot can read their site, why ChatGPT or Perplexity never cite their pages, whether robots.txt, a CDN or a firewall blocks AI bots, or whether they need an llms.txt, a sitemap or structured data. Runs Marmalade's free site audit: no account, no key, no project. Not for reading server logs (use ai-bot-traffic) or for which brands AI names (use ai-visibility-tracking)."
+description: "When the user asks whether AI crawlers such as GPTBot, OAI-SearchBot, ClaudeBot or PerplexityBot can read their site, why ChatGPT or Perplexity never cite their pages, whether robots.txt, a CDN or a firewall blocks AI bots, or whether they need an llms.txt, a sitemap or structured data. Also which pages AI cannot read, how the site compares with rivals, and being told when it breaks. Runs Marmalade's free site audit: no account, no key, no project. Not for reading server logs (use ai-bot-traffic) or for which brands AI names (use ai-visibility-tracking)."
 license: MIT
 metadata:
   version: 0.21.1
@@ -89,6 +89,37 @@ explain it in plain words and offer the change:
 
 `SKIP` means the check could not run, often because the site turned the request away. Suggest trying
 again later or from another network. Never call a skipped check a pass.
+
+## Every page, and rivals
+
+The audit judges the home page and a sample of pages. When the user asks which pages AI cannot read, or
+after a fix to a large site, run `marmalade audit THEIR-SITE.com --all`. It reads the pages the sitemap
+lists, or follows links from the home page when there is none, up to 500 (`--pages N`, at most 5000), and
+names each one with a problem and the reason: it does not answer, robots.txt keeps answer bots out, noindex,
+a canonical that names another page, or too little text without JavaScript. `--csv FILE` writes one row for
+each page. The score does not change with it.
+
+When the user asks how they compare, run `marmalade audit THEIR-SITE.com --vs RIVAL.com` with up to four
+rivals they name. It prints one table and the checks each side passes that the other fails.
+
+## Put the fixes in the code
+
+When the user wants the fixes applied and you have the site's repository:
+
+1. `marmalade fix THEIR-SITE.com --repo DIR --dry-run`. Show what it would write, what is left for the
+   user, and anything it says would stop a real run.
+2. Wait for the user's yes. Never run it without the dry run shown first.
+3. Run the same command without `--dry-run`. It writes on a new branch, never commits or pushes, and lists
+   what it wrote. Show the diff and let the user decide about the commit and the pull request.
+
+The score it expects afterwards is an estimate. Run the audit again after the deploy.
+
+## Notice when it breaks
+
+`marmalade watch THEIR-SITE.com` saves today's result. Later runs say which checks broke or got fixed, and
+post to Slack, Discord or Teams when `.env` holds a webhook (`--no-post` posts nothing). Say so before the
+first run. `--cron`, `--launchd`, `--windows` and `--github` set it to run once a day. `--launchd` and
+`--github` write a file, the second into the repository, so ask before those.
 
 ## Then offer step 2
 
