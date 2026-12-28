@@ -102,6 +102,7 @@ class Brand:
     domain: str = ""
     aliases: list = field(default_factory=list)
     own: bool = False
+    packages: list = field(default_factory=list)     # package names this brand ships, for `marmalade picks`
 
 
 @dataclass
@@ -213,6 +214,15 @@ def _strings(v, where):
     return [x.strip() for x in v if x.strip()]
 
 
+def _packages(v, where):
+    """A brand's package names, as they are installed or imported: no version, no spaces."""
+    names = _strings(v, where)
+    for n in names:
+        if not re.fullmatch(r"(github:)?@?[A-Za-z0-9_][\w.+\-]*(/[\w.+\-]+)*", n, re.ASCII):
+            raise SystemExit(f'{CONFIG}: {where} takes package names alone, such as "quillbase" or "@scope/name", not "{n}".')
+    return names
+
+
 def _number(table, key, where, default, kind=float):
     v = table.get(key, default)
     if isinstance(v, bool) or not isinstance(v, (int, float)):
@@ -290,14 +300,22 @@ def load(root="."):
     if not isinstance(b.get("name"), str) or not b["name"].strip():
         raise SystemExit(f"{CONFIG}: [brand] needs a name.")
     host = _dom(_str(b, "domain", "[brand] domain"))        # a path narrows the site to the part that is yours: a Pages project, a repo
-    brand = Brand(b["name"].strip(), host + (_section(_str(b, "path", "[brand] path")) if host else ""), _strings(b.get("aliases"), "[brand] aliases"), own=True)
+    brand = Brand(b["name"].strip(), host + (_section(_str(b, "path", "[brand] path")) if host else ""), _strings(b.get("aliases"), "[brand] aliases"), own=True,
+                  packages=_packages(b.get("packages"), "[brand] packages"))
     comps = []
     for c in _tables(d, "competitor"):
         if not isinstance(c.get("name"), str) or not c["name"].strip():
             raise SystemExit(f"{CONFIG}: every [[competitor]] needs a name.")
         name = c["name"].strip()
         host = _dom(_str(c, "domain", f"the domain of {name}"))   # a path narrows it to one product of a big vendor's site
-        comps.append(Brand(name, host + (_section(_str(c, "path", f"the path of {name}")) if host else ""), _strings(c.get("aliases"), f"the aliases of {name}")))
+        comps.append(Brand(name, host + (_section(_str(c, "path", f"the path of {name}")) if host else ""), _strings(c.get("aliases"), f"the aliases of {name}"),
+                           packages=_packages(c.get("packages"), f"the packages of {name}")))
+    listed = {}
+    for x in [brand] + comps:                   # one package has one owner, or nothing could say whose a pick was
+        for n in x.packages:
+            k = n.lower() if n.startswith("@") else re.sub(r"[-_.]", "-", n.lower())
+            if listed.setdefault(k, x.name) != x.name:
+                raise SystemExit(f'{CONFIG}: the package "{n}" is listed under both {listed[k]} and {x.name}. Keep it under one.')
     scan, treg = _table(d, "scan"), _table(d, "treg")
     home = (_str(scan, "country", "[scan] country", "US") or "US", _str(scan, "language", "[scan] language", "en") or "en")
     prompts = []
