@@ -30,6 +30,12 @@ FIRST_LOOK = ("chatgpt", "overview", "perplexity")     # engines for a cheap fir
 DRAFT_COST = 0.01      # one draft call: under a cent
 
 
+# Said wherever no question has been asked yet: by next_steps here and by services.status_data.
+UNASKED = "No question has been asked yet, so there is nothing to act on."
+BY_HAND = "`marmalade paste` gives the questions to ask in an AI app by hand"
+BY_HAND_MCP = "(over MCP: get_paste_pack, then import_pasted_answers)"
+
+
 def _agents_here():
     """The coding agents on this machine, in the order a first look would try them."""
     return [e for e in engines.LOCAL if engines.local_ready(e)]
@@ -75,8 +81,7 @@ def next_steps(conn, cfg, limit=4, today=None):
                             "to write them; an agent connected over MCP adds each with add_question.",
                      "command": "marmalade suggest", "action": None}]
         return [{"step": "Take a first look",                                                                       # the same first look `doctor` prices
-                 "why": "No question has been asked yet, so there is nothing to act on. With no key and no agent CLI, `marmalade paste` gives the "
-                        "questions to ask in an AI app by hand (over MCP: get_paste_pack, then import_pasted_answers).",
+                 "why": f"{UNASKED} With no key and no agent CLI, {BY_HAND} {BY_HAND_MCP}.",
                  "command": first_look_command(cfg), "action": None, **paid(10, first_look(cfg))}]
     out = []
     under_way = scan.running(conn)

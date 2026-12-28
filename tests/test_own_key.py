@@ -614,7 +614,7 @@ class TheFirstRun(OwnKey):
         step = services.status_data(cfg, conn)["next"]
         self.assertEqual((step["command"], step["through"]), ("marmalade scan --sample 10", "openrouter.ai"))
         self.project(names=("chatgpt", MODEL))
-        self.assertIn("add your Treg key", run("-C", self.dir, "status")[1])
+        self.assertIn("Next: `marmalade paste` gives your questions", run("-C", self.dir, "status")[1])      # no key: the free way first
 
     def test_the_first_look_follows_the_projects_own_engines(self):
         self.project(names=(MODEL, "claude_code"))

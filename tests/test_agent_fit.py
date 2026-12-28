@@ -1007,6 +1007,61 @@ class Demo(unittest.TestCase):
         self.assertIn("cost", step)
 
 
+class NoKey(unittest.TestCase):
+    """No Treg key: with real questions and no agent on the machine, the first step offered is the paste pack, which needs neither."""
+    PASTE = "Next: `marmalade paste` gives your questions to ask in an AI app by hand, with no key."
+    KEY = "Next: run `marmalade start` in your own terminal to add your Treg key (from https://treg.to)."
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        for p in (mock.patch.dict(os.environ, {"TREG_TOKEN": "", "HOME": str(self.root), "USERPROFILE": str(self.root)}),
+                  mock.patch.object(build, "_agents_here", lambda: [])):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def project(self, domain="lumen.example", questions=("which tool does a made up job", "what is the best made up thing", "who sells widgets")):
+        toml = f'[brand]\nname = "Lumen"\ndomain = "{domain}"\n'
+        toml += "".join(f'\n[[prompt]]\ntext = "{q}"\n' for q in questions)
+        (self.root / config.CONFIG).write_text(toml, encoding="utf-8")
+
+    def status(self):
+        """`next` as get_status and `status --json` give it, and what `marmalade status` prints."""
+        printed = []
+        for extra in (["--json"], []):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                cli.main(["-C", str(self.root), "status", *extra])
+            printed.append(out.getvalue())
+        step = body(reply(self.root, "get_status"))["status"]["next"]
+        self.assertEqual(json.loads(printed[0])["next"], step)
+        return step, printed[1]
+
+    def test_real_questions_are_offered_the_paste_pack_before_the_key(self):
+        self.project()
+        step, said = self.status()
+        self.assertEqual(step, {
+            "step": "Take a first look by hand", "command": "marmalade paste", "action": None, "paid": False,
+            "why": "No question has been asked yet, so there is nothing to act on. `marmalade paste` gives the questions to ask in an AI app by "
+                   "hand, with no key (over MCP: get_paste_pack, then import_pasted_answers). A Treg key (from https://treg.to) asks the apps for "
+                   "you: run `marmalade start` in your own terminal, or put TREG_TOKEN=... in .env here yourself."})
+        self.assertIn(self.PASTE + " A Treg key (https://treg.to) asks the apps for you: `marmalade start` in your own terminal sets it up.\n", said)
+
+    def test_a_template_project_still_gets_the_key_step(self):
+        for given in ({"questions": (config.PLACEHOLDER,)}, {"domain": "example.com"}):
+            self.project(**given)
+            step, said = self.status()
+            self.assertEqual((step["command"], step["step"].split(" (")[0]), ("marmalade start", "Add a Treg key"), given)
+            self.assertIn(self.KEY, said, given)
+
+    def test_an_agent_on_the_machine_still_gets_the_first_look_on_its_own_plan(self):
+        self.project()
+        with mock.patch.object(build, "_agents_here", lambda: ["claude_code"]):
+            step, said = self.status()
+        self.assertEqual((step["step"], step["command"], step["paid"]), ("Take a first look", "marmalade scan --sample 10 --engines claude_code", False))
+        self.assertIn("Next: `marmalade scan --sample 10 --engines claude_code` asks up to ten of your questions on Claude Code here", said)
+
+
 class Words(unittest.TestCase):
     def test_a_control_character_is_written_the_toml_way(self):
         for text in ("a\x00b", "a\x01b", "a\rb", "a\x0bb", "a\x7fb", "a\tb", 'q"\\'):
