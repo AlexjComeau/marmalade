@@ -14,6 +14,7 @@ import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import tempfile
 from pathlib import Path
@@ -60,6 +61,18 @@ def _bytes(path):
         return None if path.is_symlink() or not path.is_file() else path.read_bytes()
     except OSError:
         return None
+
+
+def _odd(repo, rel):
+    """Whether something sits at this path that fix does not open: a pipe, a device, or a package.json linked from outside."""
+    path = repo.joinpath(*rel.split("/"))
+    try:
+        mode = path.stat().st_mode                  # follows links and opens nothing
+    except OSError:
+        return False
+    if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+        return True
+    return rel == "package.json" and not path.resolve().is_relative_to(repo)
 
 
 def _norm(data):
@@ -458,7 +471,8 @@ def recognise(repo, publish=".", named=False):
         return {"framework": "static", "evidence": "the folder has index.html and no build setup"}
     if named:
         return {"framework": None, "evidence": "you named the folder with --root; the framework could not be told"}
-    raise FixError(f"Nothing was written. Could not tell how this site is built from {repo}. Point --repo at the folder of the site's own code, pass "
+    unread = " package.json is not a regular file inside it, so it was not read." if _odd(repo, "package.json") else ""
+    raise FixError(f"Nothing was written. Could not tell how this site is built from {repo}.{unread} Point --repo at the folder of the site's own code, pass "
                    "--root DIR with the folder your site serves at its root, or run `marmalade audit SITE --kit DIR`, which writes "
                    "the same fixes into a folder.")
 
@@ -522,6 +536,17 @@ def _named_root(repo, root):
     if not root or (path != repo and (unsafe(repo, path / "x") or not path.is_dir())):
         raise FixError(f"Nothing was written. --root {root!r} is not a plain folder inside {repo}. Name the folder your site serves at its root.")
     return path
+
+
+def _old_key(repo, folder):
+    """The IndexNow key already in the served folder, or None. Only a plain file of this repository is opened."""
+    for path in sorted(folder.glob("*.txt")):
+        stem = path.stem
+        if indexnow.valid_key(stem) and len(stem) == 32:
+            real = path.resolve()
+            if real.is_relative_to(repo) and (_read(real) or "").strip() == stem:
+                return stem
+    return None
 
 
 def _generator(repo, files, framework, name, configs, problem):
@@ -940,7 +965,7 @@ def _plan_identity(plan, files, framework, made, drafts, site, home, published, 
         return plan.done(path, "already holds this block" if same else
                          "the block is already there, left as you have it; delete it and run again to have it written fresh", passes)
     org = identity._org(identity._ld_items(home))
-    if "application/ld+json" in old or (org and identity._types(org) - {"website"}):
+    if "application/ld+json" in research._uncomment(old) or (org and identity._types(org) - {"website"}):
         return person("the page already has structured data, and a second block could contradict it: merge the two by hand")
     new, why = with_identity(old, body)
     if new is None:
@@ -974,7 +999,7 @@ def _load(path):
     if not os.path.lexists(path):
         return []
     try:
-        if path.is_symlink():
+        if path.is_symlink() or not path.is_file():
             raise ValueError
         try:
             raw = path.read_bytes()
@@ -1190,6 +1215,9 @@ def _run(site, repo, get, branch, no_branch, dry_run, training, key, root):
         why = next((d for _, d in res.values()), "the site could not be read")
         raise FixError(f"Nothing was written. {why.removeprefix('could not check: ')}.")
     configs, problem = _read_configs(repo, files, framework)
+    odd = next((f for f in files if _odd(repo, f)), None)
+    if odd:                                          # what it holds is not known, so no step that reads the settings is sure
+        problem = f"{odd} is not a regular file inside the repository, so it could not be read"
     where, reason, unsure, doubt = named, None, None, None
     if named is None:
         where, reason = _root_folder(repo, files, framework, configs, problem, site.partition("/")[2])
@@ -1210,7 +1238,7 @@ def _run(site, repo, get, branch, no_branch, dry_run, training, key, root):
         plan.notes.append(f"git runs at the top of the repository, {top}. The site's files go under {repo}.")
     with tempfile.TemporaryDirectory() as tmp:
         drafts = Path(tmp).resolve()
-        kept = fixkit._old_key(where) if where is not None and where.is_dir() and (where == repo or unsafe(repo, where / "x") is None) else None
+        kept = _old_key(repo, where) if where is not None and where.is_dir() and (where == repo or unsafe(repo, where / "x") is None) else None
         key = key if indexnow.valid_key(key) else None          # it becomes a file name
         made = fixkit.write(site, res, drafts, get=get, repo=repo, training=training, key=kept or key)
         status, home = get(f"https://{site}".rstrip("/") + "/")

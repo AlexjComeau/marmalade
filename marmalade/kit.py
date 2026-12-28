@@ -95,9 +95,13 @@ def _found(framework, evidence):
 
 
 def _dependencies(root):
-    """The names in package.json's dependencies and devDependencies; empty when it is missing, broken or huge."""
+    """The names in package.json's dependencies and devDependencies; empty when it is missing, broken or huge. A pipe or a
+    link out of the folder is not opened."""
+    path = root / "package.json"
     try:
-        with open(root / "package.json", "rb") as f:
+        if not path.is_file() or not path.resolve().is_relative_to(root.resolve()):
+            return set()
+        with open(path, "rb") as f:
             raw = f.read(LIMIT + 1)
         data = json.loads(raw.decode("utf-8-sig")) if len(raw) <= LIMIT else {}
     except (OSError, ValueError, RecursionError):

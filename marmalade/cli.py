@@ -1058,7 +1058,8 @@ COMMANDS = [
             F("--no-lookups", action="store_true", help="do not look up your name at other endings (.com, .ai, .io and so on)"),
             F("--out", metavar="FILE", help="write the JSON-LD draft to this file"), JSON]),
         ("fix", "put the audit's drafted fixes into your site's own code, on a new git branch: robots.txt, llms.txt, the IndexNow key, the identity "
-                "JSON-LD and the pull request check, each only where its place is certain. The rest is listed for you. It never commits or pushes. "
+                "JSON-LD and the pull request check, each only where nothing it reads puts its place in doubt. The rest is listed for you. "
+                "It never commits or pushes. "
                 "Free, no key and, with a site name, no project", [
             F("site", nargs="?", metavar="SITE", help="the site to fix, such as yoursite.com; leave it out inside a project"),
             F("--repo", metavar="DIR", default=".", help="the folder of the site's own code (default: this one)"),

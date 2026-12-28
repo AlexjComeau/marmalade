@@ -109,6 +109,8 @@ review on the branch is yours.
 
 - It does not commit, push, open a pull request, change a remote, change your git config or run a build.
 - It does not replace a file that differs from its draft, apart from the two changes above.
+- It opens nothing in your repository that is not an ordinary file. A pipe or a device, or a `package.json` linked from
+  outside the repository, counts as a file that could not be read: the root files and the head are left to you.
 - It does not write through a symlink, outside the repository, into a nested repository, into a file git ignores, or
   where git tracks a file that is not in the work tree.
 - It starts no program your repository names: git hooks and the fsmonitor program are off, and when the repository's

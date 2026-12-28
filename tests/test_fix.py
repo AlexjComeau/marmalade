@@ -5,6 +5,7 @@ import json
 import os
 import shlex
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -1227,6 +1228,78 @@ def hugo(body, name="hugo.toml"):
 
 def jekyll(body):
     return {**JEKYLL, "_config.yml": body}
+
+
+@unittest.skipIf(GIT is None or not hasattr(os, "mkfifo") or not hasattr(signal, "SIGALRM"), "needs git, named pipes and an alarm")
+class Pipes(unittest.TestCase):
+    """A named pipe blocks whoever opens it, so fix must not. The alarm turns a regression into a failure."""
+
+    def setUp(self):
+        def hung(*_):
+            raise AssertionError("fix opened a named pipe and hung")
+        old = signal.signal(signal.SIGALRM, hung)
+        self.addCleanup(signal.signal, signal.SIGALRM, old)
+        self.addCleanup(signal.alarm, 0)
+        signal.alarm(60)
+
+    def piped(self, files, *names):
+        root = repo(files)
+        for name in names:
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).unlink(missing_ok=True)
+            os.mkfifo(root / name)
+        return root
+
+    def test_a_pipe_for_package_json(self):
+        for files in (hugo(STOCK_HUGO), {**PLAIN, "public/a": "x"}):
+            root = self.piped(files, "package.json")
+            if "index.html" in files:
+                with self.assertRaisesRegex(fix.FixError, "package.json is not a regular file"):
+                    run(root, dry_run=True)
+                r = run(root, dry_run=True, root="public")
+            else:
+                r = run(root, dry_run=True)
+                self.assertEqual(roots(r), [])
+                self.assertNotIn("layouts/_default/baseof.html", paths(r))
+            self.assertIn("package.json is not a regular file", why(r))
+        outside = Path(tempfile.mkdtemp()) / "pipe"
+        os.mkfifo(outside)
+        root = repo(hugo(STOCK_HUGO))
+        os.symlink(outside, root / "package.json")
+        self.assertIn("package.json is not a regular file", why(run(root, dry_run=True)))
+
+    def test_a_package_json_linked_from_outside_is_not_read(self):
+        outside = Path(tempfile.mkdtemp()) / "package.json"
+        outside.write_text('{"dependencies": {"next": "15"}}', encoding="utf-8")
+        root = repo(hugo(STOCK_HUGO))
+        os.symlink(outside, root / "package.json")
+        r = run(root, dry_run=True)
+        self.assertEqual(r["framework"], "hugo")
+        self.assertIn("package.json is not a regular file inside", why(r))
+
+    def test_pipes_elsewhere(self):
+        key = "a" * 32
+        r = run(self.piped(hugo(STOCK_HUGO), f"static/{key}.txt"), dry_run=True)
+        self.assertNotEqual(r["indexnow_key"], key)
+        self.assertEqual(roots(r), [])
+        r = run(self.piped(hugo(STOCK_HUGO), f"static/{key}.txt"), dry_run=True, root="static")
+        self.assertNotEqual(r["indexnow_key"], key)
+        r = run(self.piped(NEXT, "netlify.toml"), dry_run=True)
+        self.assertIn("netlify.toml is not a regular file", why(r))
+        root = self.piped(NEXT)
+        os.mkfifo(root / ".git" / fix.RECORD)
+        with self.assertRaisesRegex(fix.FixError, "is not a record"):
+            run(root, dry_run=True)
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Commented(unittest.TestCase):
+    def test_json_ld_inside_a_comment_is_not_on_the_page(self):
+        block = '<script type="application/ld+json">{"@type": "Organization"}</script>'
+        index = INDEX.replace("  </head>", f"    <!-- {block} -->\n  </head>")
+        self.assertIn("index.html", paths(run(repo({"index.html": index}), dry_run=True)))
+        live = INDEX.replace("  </head>", f"    {block}\n  </head>")
+        self.assertIn("identity JSON-LD", left(run(repo({"index.html": live}), dry_run=True)))
 
 
 @unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
