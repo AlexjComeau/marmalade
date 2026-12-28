@@ -7,7 +7,7 @@ try:
 except ImportError:
     from tests import tidy  # noqa: F401
 
-from marmalade import research, sweep
+from marmalade import fix, research, sweep
 
 TEXT = "<p>" + "word " * 200 + "</p>"
 HOME = f"<html><head><title>Shop</title></head><body>{TEXT}</body></html>"
@@ -61,6 +61,10 @@ class RobotsVerdicts(unittest.TestCase):
                  **{u: HOME for u in urls}}
         found = sweep.sweep("shop.example", get=lambda u: (200, pages[u]) if u in pages else (404, ""))
         self.assertEqual([r["url"] for r in found["pages"] if "robots" in r["findings"]], urls[:2])
+    def test_a_draft_that_opens_a_wildcard_path_is_refused(self):
+        before = "User-agent: *\nDisallow: /*.pdf$\n"
+        after = "User-agent: OAI-SearchBot\nAllow: /\n\n" + before
+        self.assertIn("/*.pdf$", fix.robots_problem(before, after))           # was not seen: "*" was read as text
 
 
 if __name__ == "__main__":
