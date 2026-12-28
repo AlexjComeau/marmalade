@@ -36,7 +36,7 @@ class ReleaseGates(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr[-400:])
         p = subprocess.run([sys.executable, str(ROOT / "scripts" / "verify.py"), "--only", "drift"], cwd=ROOT, env=env, capture_output=True, timeout=120)
         self.assertEqual(p.returncode, 0, (p.stdout + p.stderr)[-600:])
-        self.assertIn(b"4 of 4 steps passed", p.stdout)
+        self.assertIn(b"5 of 5 steps passed", p.stdout)
 
     def test_verify_script_pins_its_linters(self):
         text = (ROOT / "scripts" / "verify.py").read_text(encoding="utf-8")
