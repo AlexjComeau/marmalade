@@ -93,6 +93,12 @@ class Made(unittest.TestCase):
         self.assertNotIn(".example", str(stop.exception))
         with self.assertRaises(SystemExit):
             self.made(rows(), listed=10)
+        blocked = ready.row("cap.example", {k: (k != "robots", "") for k in ready.CHECKS})
+        self.assertEqual(blocked["capped_by"], "robots")
+        self.made([*rows(), blocked])
+        with self.assertRaises(SystemExit) as stop:
+            self.made([*rows(), {**blocked, "score": 31}])       # held at 30 by that cap, so 31 is not from these weights
+        self.assertIn("under today's weights", str(stop.exception))
 
     def test_the_sentence_rounds_down_and_claims_no_more_than_the_counts(self):
         low, mid = sorted({int(r["score"]) for r in rows()})[:2]

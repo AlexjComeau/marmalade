@@ -3,11 +3,11 @@ try:
     import tidy  # noqa: F401
 except ImportError:
     from tests import tidy  # noqa: F401
+import _thread
 import contextlib
 import io
 import json
 import os
-import _thread
 import tempfile
 import threading
 import time
@@ -210,6 +210,7 @@ class Vs(unittest.TestCase):
         out = compare.text(compare.build([mine, *others], {mine: fails, **dict.fromkeys(others, passes)}))
         self.assertEqual([x for x in out.splitlines() if len(x) > 99], [])
         self.assertIn(f"  marmalade twins {mine}/ --full\n", out, "a command is whole, so it can be pasted")
+        self.assertTrue(out.startswith(f"{mine} beside 4 other sites,\n    checked the same way\n"), out[:200])
 
     def test_a_cut_header_shows_two_dots_and_a_few_sites_get_wider_columns(self):
         one = {"robots": (True, "")}
