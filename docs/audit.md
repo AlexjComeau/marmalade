@@ -187,6 +187,44 @@ check (`pass`, `fix` or `skip`). Run it again and it asks only the
 sites that have no score yet, so a long list can be stopped and picked up. It ends with the middle score and the checks
 that fail most often.
 
+## Every page
+
+```
+marmalade audit yoursite.com --all
+marmalade audit yoursite.com --all --pages 5000 --csv pages.csv
+```
+
+The audit judges a handful of pages. `--all` then reads every page your sitemap lists, up to `--pages` of them (500
+unless you say otherwise, 5,000 at most), and names the ones AI bots cannot read or will not use. With no sitemap it
+follows the links from your home page instead, and says so. It asks for each page once, at most four at a time.
+
+| A page is listed when | What it means |
+|---|---|
+| it does not answer 200 | an error status, no answer, or a challenge page |
+| robots.txt keeps out a bot that answers questions | the bots are named; keeping out training bots is your choice and is not listed |
+| it is marked `noindex` | in a meta tag or the `X-Robots-Tag` header |
+| its canonical names another page | AI is pointed to that page instead |
+| it has fewer than 50 words before JavaScript runs | there is next to nothing to read |
+| it carries `nosnippet` or `max-snippet:0` | AI answers may not quote it |
+| it has fewer than 60 words of its own | once the text it shares with other pages is taken out |
+| its address redirects to another page | worth updating the sitemap or the link |
+
+The text shows up to ten pages for each problem. `--csv FILE` writes one row for every page read, with its status, its
+word counts, its title and what is wrong. `--json` carries the same list under `pages_read`. The score does not change:
+it stays the site audit's, so you can compare it with other sites.
+
+What to know before acting on the list:
+
+- "Words of its own": on up to 12 pages, text that another page or the home page also shows does not count, as in the
+  audit's own check. On more pages than that, a line has to show on 5 of them to count as menu or footer, so a page that
+  lists your posts in full does not leave every post looking empty.
+- A page that robots.txt closes to unnamed crawlers is not opened.
+- The robots.txt rules are read as the site audit reads them: `*` and `$` inside a path are not understood.
+- Compressed sitemaps (`.xml.gz`) are not read; the run says when a sitemap could not be read.
+- It does not run JavaScript, and it asks as Marmalade, so a firewall that treats AI bots differently is what the
+  "CDN or firewall" check is for.
+- After 40 pages in a row with no answer, or with "429, too many requests", it stops.
+
 ## Telling search engines a page changed
 
 ```

@@ -681,7 +681,7 @@ def _links(page, base):
     """The addresses a page links to on the same site, in page order, each once; files and anchors left out."""
     out = []
     for href in re.findall(r'(?i)<a\s[^>]*?href\s*=\s*["\']([^"\'#]+)', page or ""):
-        u = urllib.parse.urljoin(base, html.unescape(href.strip())).split("?", 1)[0]
+        u = _join(base, html.unescape(href.strip())).split("?", 1)[0]
         if _parses(u) and _same_site(u, base) and not _SKIP.search(_path(u)) and u not in out:
             out.append(u)
     return out

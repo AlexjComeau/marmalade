@@ -1008,8 +1008,11 @@ COMMANDS = [
             F("--repo", metavar="DIR", help="with --kit: the site's own code, so the checklist names the right folders for its framework"),
             F("--training", choices=["keep", "block", "allow"], default="keep",
               help="with --kit: what the drafted robots.txt does with bots that only collect training data (default keep: leave them as they are)"),
+            F("--all", action="store_true", help="also read every page the sitemap lists and name the ones AI bots cannot read or use, with the reason"),
+            F("--pages", type=int, metavar="N", help="with --all: the most pages to read, from 1 to 5000 (default 500)"),
             F("--batch", metavar="FILE", help="score every site in this file, one per line, and write the results as CSV (see --csv)"),
-            F("--csv", metavar="FILE", help="with --batch: where the CSV goes (default audit-batch.csv); sites already in it are not asked again"),
+            F("--csv", metavar="FILE", help="with --batch: where the CSV goes (default audit-batch.csv); sites already in it are not asked again. "
+              "With --all: write one row for each page to this file"),
             F("--badge", action="store_true", help="also print a README badge with the score"),
             F("--vs", nargs="*", metavar="SITE", help="compare your site with up to four others, check by check; in a project, leave the sites out to use the competitors it tracks"),
             JSON]),
@@ -1512,10 +1515,18 @@ def _cmd_audit(ctx):
     cfg, conn = ctx.cfg, ctx.conn
     if args.vs is not None:
         return _audit_vs(ctx)
+    if args.all and args.batch:
+        raise SystemExit("`--all` reads every page of one site: leave out `--batch`, which scores many sites.")
     if args.batch and (args.site or args.kit or args.badge):
         raise SystemExit("`--batch` scores the sites in its file: leave out the site, `--kit` and `--badge`.")
-    if args.csv and not args.batch:
-        raise SystemExit("`--csv` names the file a batch writes: add `--batch FILE`.")
+    if args.pages is not None and not args.all:
+        raise SystemExit("`--pages` sets how many pages `--all` reads: add `--all`.")
+    if args.pages is not None and not 1 <= args.pages <= 5000:
+        raise SystemExit("`--pages` takes a number from 1 to 5000.")
+    if args.csv and not (args.batch or args.all):
+        raise SystemExit("`--csv` names the file a batch writes: add `--batch FILE`. Or add `--all` for one row for each page.")
+    if args.csv and args.all and (Path(args.csv).is_dir() or not Path(args.csv).parent.is_dir()):
+        raise SystemExit(f"Cannot write {args.csv}: there is no folder to put it in, or it is a folder itself.")
     if (args.repo or args.training != "keep") and not args.kit:
         raise SystemExit("`--repo` and `--training` shape the kit: add `--kit DIR`.")
     if args.batch:
@@ -1524,9 +1535,10 @@ def _cmd_audit(ctx):
         site = _site_arg(args.site, "audit")
         res = research.audit_site(site)
         in_project = (Path(root) / config.CONFIG).exists()
+        swept, listing = _sweep(args, site, res)
         _say(args, {"site": site, "score": ready.score(res), "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
-                    "kit": _kit(args, site, res), **_ready_badge(args, res), **_benchmark_key(res)},
-             _audit_text(site, res, project=in_project, kit=bool(args.kit)) + _kit_text(args) + _ready_badge(args, res, said=True))
+                    "kit": _kit(args, site, res), **_ready_badge(args, res), **_benchmark_key(res), **swept},
+             _audit_text(site, res, project=in_project, kit=bool(args.kit)) + listing + _kit_text(args) + _ready_badge(args, res, said=True))
         return 0
     if not cfg.brand.domain:
         raise SystemExit("Set [brand] domain in marmalade.toml first.")
@@ -1537,10 +1549,12 @@ def _cmd_audit(ctx):
     found = _cited_check(cfg, conn, res)
     pages = lambda k: found.get(k) if found else None       # None: the cited pages were not checked this time
     lines = _cited_text(found)
+    swept, listing = _sweep(args, cfg.brand.domain, res, conn)
     _say(args, {"site": cfg.brand.domain, "score": ready.score(res), "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
                 "dead_pages": pages("dead"), "noindex_pages": pages("noindex"), "canonical_pages": pages("canonical"),
-                "kit": _kit(args, cfg.brand.domain, res, conn), **_ready_badge(args, res), **_benchmark_key(res)},
-         _audit_text(cfg.brand.domain, res, project=True, kit=bool(args.kit)) + ("\n" + lines if lines else "") + _kit_text(args) + _ready_badge(args, res, said=True))
+                "kit": _kit(args, cfg.brand.domain, res, conn), **_ready_badge(args, res), **_benchmark_key(res), **swept},
+         _audit_text(cfg.brand.domain, res, project=True, kit=bool(args.kit)) + ("\n" + lines if lines else "") + listing + _kit_text(args)
+         + _ready_badge(args, res, said=True))
     return 0
 
 
@@ -1554,7 +1568,7 @@ def _audit_vs(ctx):
     """`audit --vs`: your site and up to four others, the same checks on each, side by side. Nothing is saved."""
     args, root = ctx.args, ctx.root
     extra = [f for f, on in (("--batch", args.batch), ("--csv", args.csv), ("--kit", args.kit), ("--repo", args.repo), ("--training", args.training != "keep"),
-                             ("--badge", args.badge), ("--all", getattr(args, "all", False))) if on]
+                             ("--badge", args.badge), ("--all", args.all), ("--pages", args.pages)) if on]
     if extra:
         raise SystemExit(f"`--vs` only compares sites: run it without {', '.join(extra)}.")
     in_project = (Path(root) / config.CONFIG).exists()
@@ -1602,6 +1616,27 @@ def _audit_vs(ctx):
         notes.append("The price check is left out here, so every site is judged alike.")
     _say(args, {**made, "notes": notes}, "\n".join([compare.text(made), *([""] if notes else []), *(line for n in notes for line in compare.wrap(n, after="  "))]))
     return 0
+
+
+def _sweep(args, site, res, conn=None):
+    """`audit --all`: read every page after the audit -> ({"pages_read": ...} for --json, the text that follows the
+    audit's). A project (`conn`) keeps the word counts, as the audit does for the pages it samples."""
+    if not args.all:
+        return {}, ""
+    if all(ok is None for ok, _ in res.values()):
+        return {"pages_read": None}, "\n\nNo other pages were read: the site itself could not be read."
+    from . import sweep
+    tell = (lambda done, of: print(f"  read {done:,} of {of:,} pages", file=sys.stderr)) if sys.stderr.isatty() else None
+    result = sweep.sweep(site, limit=args.pages or sweep.DEFAULT_PAGES, say=tell)
+    if args.csv:
+        try:
+            sweep.write_csv(result, args.csv)
+        except OSError as err:
+            raise SystemExit(f"Could not write {args.csv}: {err.strerror or err}.")
+    if conn is not None:
+        research.save_pages(conn, sweep.page_rows(result))
+        conn.commit()
+    return {"pages_read": result}, "\n\n" + sweep.text(result, site, args.csv)
 
 
 def _ready_badge(args, res, said=False):
