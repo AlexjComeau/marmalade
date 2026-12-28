@@ -447,6 +447,10 @@ def compute(conn, cfg, days=30, today=None):
     swept = config.get_meta(conn, "pages_read")          # what `audit --all` found, in the report only for the site it read
     if swept and swept.get("site") == cfg.brand.domain:
         m["swept"] = swept
+    from . import picks                                  # here, because picks reads metrics
+    found = picks.board(cfg, everything, days)           # the packages the answers install or import
+    if found["coding_agents"]["packages"] or found["others"]["packages"]:
+        m["picks"] = found
     m["traffic"] = traffic.summary(conn, days, today)
     m["webmaster"] = webmaster.summary(conn, cfg, days, today if isinstance(today, datetime.date) else None)
     m["alerts"] = alerts(m)

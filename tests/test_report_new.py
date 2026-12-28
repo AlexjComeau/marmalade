@@ -186,5 +186,73 @@ class Unread(Project):
         self.assertEqual(config.get_meta(self.conn, "pages_read")["counts"], {"noindex": 1})
 
 
+class Picks(Project):
+    def setUp(self):
+        super().setUp()
+        self.conn.execute("delete from answers")
+        self.cfg.brand.packages = ["lumen-sdk"]
+        self.cfg.competitors[0].packages = ["harborline-sdk"]
+
+    def answer(self, prompt, engine, text, n=0):
+        day = (datetime.date.today() - datetime.timedelta(days=n)).isoformat()
+        self.conn.execute("insert into answers (day, prompt, country, topic, persona, engine, answered, text, brands, urls, queries, cost, grade) values (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                          (day, prompt, "US", "SDK", "expert", engine, 1, text, "[]", "[]", None, 0.0, None))
+
+    def text(self, **kw):
+        return section(self.render(**kw), "installs")
+
+    def test_nothing_without_a_pick(self):
+        self.answer("how to add a crm", "chatgpt", "Use a hosted one.")
+        self.assertNotIn('id="installs"', self.render())
+
+    def test_coding_agents_come_first_and_apart(self):
+        self.answer("how to add a crm", "claude_code", "Run `pip install harborline-sdk`.")
+        self.answer("how to add a crm", "chatgpt", "Run `pip install lumen-sdk`.")
+        text = self.text()
+        coding, others = text.split("<h3>Other engines</h3>")
+        self.assertIn("<h3>Coding agents</h3>", coding)
+        self.assertIn("harborline-sdk", coding)
+        self.assertNotIn(">lumen-sdk</span>", coding)
+        self.assertIn(">lumen-sdk</span>", others)
+        self.assertIn('<span class="chip me">you</span>', others)
+        self.assertIn(">Harborline</td>", coding)
+        self.assertIn("Picked when yours was not", coding)
+        self.assertIn("how to add a crm", coding)
+
+    def test_with_no_coding_agent_answer_it_says_so(self):
+        self.answer("how to add a crm", "chatgpt", "Run `pip install lumen-sdk`.")
+        text = self.text()
+        self.assertIn("No coding agent has been asked", text)
+        self.assertIn("<code>marmalade scan --engines claude_code</code>", text)
+        agency = self.text(brand=AGENCY)
+        self.assertNotIn("<code>", agency)
+        self.assertNotIn("marmalade", agency)
+
+    def test_without_listed_packages_nothing_is_marked_and_it_says_how(self):
+        self.cfg.brand.packages = []
+        self.cfg.competitors[0].packages = []
+        self.answer("how to add a crm", "chatgpt", "Run `pip install lumen-sdk`.")
+        text = self.text()
+        self.assertNotIn(">Whose</th>", text)
+        self.assertNotIn("Picked when yours was not", text)
+        self.assertIn("<code>packages</code>", text)
+        self.assertNotIn("<code>", self.text(brand=AGENCY))
+
+    def test_ten_packages_show(self):
+        for i in range(14):
+            self.answer(f"question {i}", "chatgpt", f"Run `pip install made-up-{i:02}`.")
+        text = self.text()
+        self.assertEqual(text.count('class="pkg"'), 10)
+        self.assertIn("and 4 more", text)
+
+    def test_names_and_questions_are_escaped(self):
+        self.cfg.competitors[0].name = "<i>Harbor</i>"
+        self.answer("<script>alert(1)</script> how to add a crm", "chatgpt", "Run `pip install harborline-sdk`.")
+        text = self.text()
+        self.assertNotIn("<script>", text)
+        self.assertNotIn("<i>", text)
+        self.assertIn("&lt;i&gt;Harbor", text)
+
+
 if __name__ == "__main__":
     unittest.main()

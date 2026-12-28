@@ -971,6 +971,53 @@ def _sec_profile(page):
     return "".join(h)
 
 
+def _sec_picks(page):
+    """The packages the period's answers install or import (picks.board): coding agents first and apart, since what one
+    installs is the point, then the questions where another package was picked and yours was not."""
+    m, L = page.m, page.L
+    d = m.get("picks")
+    if not d:
+        return ""
+    h = [f'<h2 id="installs">{L("What AI answers install")}</h2><p class="note">{L("Packages the answers install or import in this period. Questions that already name a tracked brand or package are left out.")}</p>']
+    whose = bool(d["listed"])
+    for title, key in ((L("Coding agents"), "coding_agents"), (L("Other engines"), "others")):
+        group = d[key]
+        if not group["answers"] and key == "others":
+            continue
+        h.append(f"<h3>{title}</h3>")
+        if not group["answers"]:
+            run = "" if page.brand else " " + L("To ask yours, on your own plan, run <code>marmalade scan --engines claude_code</code>.")
+            h.append(f'<p class="note">{L("No coding agent has been asked, so this does not show what one installs.")}{run}</p>')
+            continue
+        if not group["packages"]:
+            h.append(f'<p class="note">{L("None of these answers installs or imports a package.")}</p>')
+            continue
+        h.append(f'<p class="note">{L("Answers that install or import a package: {n} of {total}.", n=f"{group["answers_with_a_pick"]:,}", total=f"{group["answers"]:,}")}</p>'
+                 f'<div class="card scroll"><table><tr><th>{L("Package")}</th>' + (f'<th>{L("Whose")}</th>' if whose else "")
+                 + f'<th class="n">{L("Answers")}</th><th class="n">{L("Questions")}</th><th>{L("Engines")}</th></tr>')
+        for r in group["packages"][:10]:
+            owner = ""
+            if whose:
+                owner = f'<td><span class="chip me">{L("you")}</span></td>' if r["yours"] else f'<td>{e(r["owner"] or "-")}</td>'
+            h.append(f'<tr><td class="wrap"><span class="pkg">{e(r["package"])}</span></td>{owner}<td class="n">{r["answers"]:,}</td><td class="n">{r["questions"]:,}</td>'
+                     f'<td class="note">{e(", ".join(page.engine(x) for x in r["engines"]))}</td></tr>')
+        h.append("</table></div>")
+        if len(group["packages"]) > 10:
+            h.append(f'<p class="note">{L("and {n} more", n=len(group["packages"]) - 10)}</p>')
+        if group["missed"]:
+            h.append(f'<p><b>{L("Picked when yours was not")}</b></p><div class="card scroll"><table><tr><th>{L("Question")}</th><th class="n">{L("Answers")}</th><th>{L("Picked")}</th></tr>'
+                     + "".join(f'<tr><td class="wrap">{e(q["prompt"])}</td><td class="n">{q["answers"]:,}</td><td class="wrap">'
+                               + e(", ".join(f"{p['package']} ({p['answers']})" for p in q["picked"][:6])) + "</td></tr>" for q in group["missed"][:10])
+                     + "</table></div>")
+            if len(group["missed"]) > 10:
+                h.append(f'<p class="note">{L("and {n} more", n=len(group["missed"]) - 10)}</p>')
+    if not page.brand and not d["listed"]:
+        h.append(f'<p class="note">{L("To mark which packages are yours and your competitors\', add <code>packages</code> under [brand] and each [[competitor]] in marmalade.toml.")}</p>')
+    elif not page.brand and not d["yours_listed"]:
+        h.append(f'<p class="note">{L("Add <code>packages</code> under [brand] in marmalade.toml to see what was picked when yours was not.")}</p>')
+    return "".join(h)
+
+
 def _sec_engines(page):
     """Your numbers on each engine."""
     m, L = page.m, page.L
@@ -1427,7 +1474,7 @@ def _sec_footer(page):
 GROUPS = (
     ("top", (_sec_live, _sec_alerts, _sec_tiles, _sec_first)),
     ("changes", (_sec_changes, _sec_proof, _sec_trends)),
-    ("rivals", (_sec_leaderboard, _sec_grid, _sec_openings, _sec_rivals, _sec_map, _sec_profile)),
+    ("rivals", (_sec_leaderboard, _sec_grid, _sec_openings, _sec_rivals, _sec_map, _sec_profile, _sec_picks)),
     ("breakdowns", (_sec_engines, _sec_countries, _sec_segments, _sec_topics, _sec_niche)),
     ("questions", (_sec_misses, _sec_questions, _sec_searches)),
     ("sources", (_sec_cited, _sec_own_pages, _sec_outreach, _sec_leaned_on)),
