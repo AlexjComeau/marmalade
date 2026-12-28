@@ -6,12 +6,13 @@ except ImportError:
     from tests import tidy  # noqa: F401
 import datetime
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from marmalade import config, engines, mcp, notify, research, sweep
+from marmalade import config, engines, mcp, notify, research, sweep, watch
 
 HOME = "https://lumen.example"
 TOML = """[brand]
@@ -175,6 +176,45 @@ class Picks(Project):
 
     def test_no_answers_is_not_an_error(self):
         self.assertEqual(self.call("read_picks")["answers"], 0)
+
+
+class Changes(Project):
+    BLOCKED = {HOME + "/robots.txt": "User-agent: GPTBot\nUser-agent: OAI-SearchBot\nDisallow: /\n"}
+
+    def setUp(self):
+        super().setUp()
+        self.patch(watch, "WAIT", 0)
+
+    def watched(self):
+        """What a `marmalade watch` run leaves in the project today."""
+        conn = config.db(self.dir)
+        config.set_meta(conn, "watch", watch.run("lumen.example")["state"])
+        conn.commit()
+        conn.close()
+
+    def stored(self):
+        conn = config.db(self.dir)
+        self.addCleanup(conn.close)
+        return config.get_meta(conn, "watch")
+
+    def test_a_break_is_reported_and_left_for_the_watch_to_announce(self):
+        self.watched()
+        before = self.stored()
+        self.serve(self.BLOCKED)
+        files = sorted(tree(self.base))
+        with mock.patch.dict(os.environ, {"SLACK_WEBHOOK_URL": "https://hooks.slack.example/x"}):
+            out = self.call("check_site_changes")
+        self.assertEqual(([r["key"] for r in out["broke"]], out["alert"], out["posted"], out["recorded"]), (["robots"], True, [], False))
+        self.assertNotIn("hooks.slack", json.dumps(out))
+        self.assertEqual(self.stored(), before)
+        self.assertEqual(sorted(tree(self.base)), files)
+        self.assertEqual([r["key"] for r in self.call("check_site_changes")["broke"]], ["robots"])
+
+    def test_without_a_watch_it_is_a_first_look_and_none_is_started(self):
+        out = self.call("check_site_changes")
+        self.assertEqual((out["first"], out["alert"], out["recorded"]), (True, False, False))
+        self.assertIn("marmalade watch", out["note"])
+        self.assertIsNone(self.stored())
 
 
 if __name__ == "__main__":

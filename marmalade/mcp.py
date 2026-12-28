@@ -98,6 +98,10 @@ TOOLS = {
                       "Free, no key: it reads each site's public pages with the requests run_site_check makes. It saves nothing and never changes a site.",
                       {"sites": {"type": "array", "items": {"type": "string"}, "description": "the sites to compare with, up to 4 (default: the sites of the competitors the project tracks)"},
                        "site": {"type": "string", "description": "your site, when it is not the brand's domain"}}, []),
+    "check_site_changes": ("Whether AI bots can still read the brand's site: what `marmalade watch --no-post` reports, held against the last watch run in this project: "
+                           "broke, fixed, worse, failing (with the date each started), the score then and now, and alert. A change is read twice before it counts, so "
+                           "allow half a minute or so. Free: it reads public pages and asks no engine. It never posts to a channel, never writes a schedule and records nothing, "
+                           "so the next `marmalade watch` still announces the change. A watch kept with --state, as in GitHub Actions, is not read.", {}, []),
     "get_brand_facts": ("How the engines describe the brand (not facts.md, which holds what is true): the newest sentence naming it from each engine, and the tone mix when answers were graded.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
     "get_webmaster": ("What Bing and Google themselves report about the brand in their AI answers, from exports imported with `marmalade webmaster FILE`: "
                       "Bing's citations of its pages and the grounding queries the AI searched, Search Console's AI impressions and clicks, each page with how many "
@@ -382,6 +386,21 @@ def _compare(args, cfg):
     return {**compare.build(sites, results, unusable), "notes": notes}
 
 
+def _site_changes(cfg, conn):
+    """One watch look at the project's site, read only: saving it would make the scheduled watch treat a change as already told."""
+    from . import watch
+    site = cfg.brand.domain
+    if not site:
+        raise ValueError("set [brand] domain in marmalade.toml first")
+    saved = config.get_meta(conn, "watch")
+    saved = saved if watch.valid(saved) and saved["site"] == site else None
+    found = watch.run(site, saved)
+    note = ("Nothing was recorded or posted. The next `marmalade watch` run still announces these changes." if saved else
+            "No watch of this site has run in this project, so there is nothing to compare with: this is a first look, and it was not "
+            "recorded. Run `marmalade watch` in a terminal to start one.")
+    return {**watch.data(found, [], {}, "this project's database"), "recorded": False, "note": note}
+
+
 def _call(name, args, cfg, conn):
     """The body of every tool: pick the work by name. Raises on bad input, which `handle` turns into an error reply."""
     days = _int(args, "days", 30, 1, 3650)
@@ -571,6 +590,8 @@ def _call(name, args, cfg, conn):
         return picks.board(cfg, metrics.window(conn, days), days)
     if name == "compare_sites":
         return _compare(args, cfg)
+    if name == "check_site_changes":
+        return _site_changes(cfg, conn)
     if name == "get_brand_facts":
         return metrics.profile(metrics.scored(metrics.window(conn, days), cfg), cfg)
     if name == "get_webmaster":
