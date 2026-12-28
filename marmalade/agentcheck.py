@@ -37,6 +37,7 @@ NAMES = ("marmalade",)
 TIMEOUT = 5                                             # seconds for the one `--version` call
 CAP = 4096                                              # bytes of that call's answer that are read before it is stopped
 LONGEST = 120                                           # characters of a value from a file that are shown
+PATH_LONGEST = 1024                                     # and of a path: a person has to be able to use it, so it is shown whole
 VERSION = re.compile(r"\d+(\.\d+)+[0-9A-Za-z.+-]*")
 HOMEPAGE = "https://github.com/AlexjComeau/marmalade"  # in the front matter of each shipped skill; a test holds them to it
 UNKNOWN = "?"                                           # running as a command whose own file cannot be found
@@ -45,20 +46,30 @@ PASSED_ON = {"PATH", "HOME", "LANG", "LANGUAGE", "TMPDIR", "TMP", "TEMP", "SYSTE
              "APPDATA", "LOCALAPPDATA"}
 
 
-def clean(value):
+def clean(value, most=LONGEST):
     """A value from a file or a folder name, safe to show: line breaks, control and formatting characters become spaces,
-    and it is cut to 120 characters."""
+    and it is cut to 120 characters. A path gets `PATH_LONGEST`: cut short, nobody could go to it."""
     text = _flat(value)
-    return text if len(text) <= LONGEST else text[:LONGEST - 3] + "..."
+    return text if len(text) <= most else text[:most - 3] + "..."
+
+
+def place(value):
+    """A path, cleaned and whole."""
+    return clean(value, PATH_LONGEST)
 
 
 def _flat(value):
     return "".join(c if c.isprintable() else " " for c in str(value))
 
 
-def shown(value):
+def shown(value, most=LONGEST):
     """The same in quotes, so a sentence cannot run on from it."""
-    return f'"{clean(value)}"'
+    return f'"{clean(value, most)}"'
+
+
+def at(value):
+    """A path in quotes."""
+    return shown(value, PATH_LONGEST)
 
 
 def quoted(value):
@@ -184,13 +195,13 @@ def _path_check(env, version, running, ask):
         folder = os.path.dirname(running) if running else ""
         on_it = folder and any(os.path.isabs(p) and _same(p, folder) for p in env.get("PATH", "").split(os.pathsep))
         do = f"Upgrade it with {upgrade}, or remove it"
-        do += f", or put {shown(folder)} earlier on your PATH." if on_it else f". The one running this check was started as {shown(this)}."
+        do += f", or put {at(folder)} earlier on your PATH." if on_it else f". The one running this check was started as {at(this)}."
     elif _older(version, theirs):
         do = "The one running this check is the older one: upgrade it, or call `marmalade` by name."
     else:
         do = f"The two differ ({clean(theirs)} and {version}): check which one you mean to use."
-    return [{"kind": "path", "first": clean(first), "first_version": clean(theirs) if theirs else None, "running": clean(this), "running_version": version,
-             "message": f"typing `marmalade` here runs {shown(first)} ({said}), not the one running this check, {shown(this)} (version {version}). {do}"}]
+    return [{"kind": "path", "first": place(first), "first_version": clean(theirs) if theirs else None, "running": place(this), "running_version": version,
+             "message": f"typing `marmalade` here runs {at(first)} ({said}), not the one running this check, {at(this)} (version {version}). {do}"}]
 
 
 def skill_front(path):
@@ -245,11 +256,11 @@ def _skill_check(root, home, env, version):
                 stale.append((name, clean(found)))
         if stale:
             update = f"npx skills update {' '.join(n for n, _ in stale)}" + ("" if project else " -g")
-            run_in = clean(project) if project and not _same(project, os.getcwd()) else None
+            run_in = place(project) if project and not _same(project, os.getcwd()) else None
             listed = ", ".join(f"{n} {shown(v)}" for n, v in stale)
-            where = f" in the folder {shown(run_in)}" if run_in else ""
-            out.append({"kind": "stale_skill", "folder": clean(folder), "skills": dict(stale), "update": update, "run_in": run_in,
-                        "message": f"old Marmalade skills in {shown(folder)}, older than {version}: {listed}. An agent may follow them. Update them "
+            where = f" in the folder {at(run_in)}" if run_in else ""
+            out.append({"kind": "stale_skill", "folder": place(folder), "skills": dict(stale), "update": update, "run_in": run_in,
+                        "message": f"old Marmalade skills in {at(folder)}, older than {version}: {listed}. An agent may follow them. Update them "
                                    f"with `{update}`{where}, or copy them again from {HOMEPAGE}/tree/main/plugin/skills if you copied them by hand."})
     return out
 
@@ -315,8 +326,8 @@ def _plugin_check(root, home, env, version):
             continue
         update = f"claude plugin marketplace update {quoted(market)} && claude plugin update {quoted('marmalade@' + market)}"
         update += "" if scope == "user" else f" --scope {quoted(scope)}"
-        out.append({"kind": "stale_plugin", "folder": clean(folder), "version": clean(found), "update": update,
-                    "message": f"the Marmalade plugin in Claude Code ({shown(folder)}) is version {shown(found)}, older than {version}. "
+        out.append({"kind": "stale_plugin", "folder": place(folder), "version": clean(found), "update": update,
+                    "message": f"the Marmalade plugin in Claude Code ({at(folder)}) is version {shown(found)}, older than {version}. "
                                f"Update it with `{update}`, then restart Claude Code."})
     return out
 
@@ -364,10 +375,10 @@ def _settings_check(root, env):
             wrong.append(f"its command {shown(command)} is not on this machine")
         folder = _folder_named(args)
         if folder and "${" not in folder and not _same(os.path.join(root, folder), root):
-            wrong.append(f"it opens the project in {shown(folder)}, not this one")
+            wrong.append(f"it opens the project in {at(folder)}, not this one")
         if wrong:
             fix = "marmalade connect" if str(root) == "." else f"marmalade -C {shlex.quote(_flat(root))} connect"      # not cut: it has to run
-            out.append({"kind": "settings", "file": name, "command": clean(command), "folder": clean(folder) if folder else None, "update": fix,
+            out.append({"kind": "settings", "file": name, "command": clean(command), "folder": place(folder) if folder else None, "update": fix,
                         "message": f"{name}: {' and '.join(wrong)}. `{fix}` writes the entry again."})
     return out
 

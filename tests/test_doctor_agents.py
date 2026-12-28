@@ -46,8 +46,11 @@ def plugin(folder, version, name="marmalade"):
 
 
 class Case(unittest.TestCase):
+    def base(self):
+        return Path(tempfile.mkdtemp())
+
     def setUp(self):
-        base = Path(tempfile.mkdtemp())
+        base = self.base()
         self.home, self.root, self.bin = base / "home", base / "project", base / "bin"
         for folder in (self.home, self.root, self.bin):
             folder.mkdir()
@@ -371,6 +374,60 @@ class Settings(Case):
         for name, (key, _) in connect.SETTINGS.items():
             self.settings(name, key, command="marmalade-not-installed")
         self.assertEqual([f["file"] for f in self.check()], list(connect.SETTINGS))
+
+
+class LongPaths(Case):
+    """A path is shown whole however deep the folder: cut short, nobody could go to it. Other text from a file is still cut."""
+    def base(self):
+        deep = Path(tempfile.mkdtemp()) / ("deep-" * 26)[:-1]
+        try:
+            deep.mkdir()
+        except OSError as e:                            # a system that cannot hold a path this long
+            self.skipTest(str(e))
+        return deep
+
+    def whole(self, found, *paths):
+        for path in paths:
+            self.assertGreater(len(str(path)), agentcheck.LONGEST)
+            self.assertIn(f'"{path}"', found["message"])
+        self.assertNotIn("...", found["message"])
+
+    def test_both_programs_and_the_folder_to_move_up(self):
+        first = program(self.bin)
+        self.env["PATH"] = os.pathsep.join([str(self.bin), os.path.dirname(self.running)])
+        [found] = self.check()
+        self.assertEqual((found["first"], found["running"]), (first, self.running))
+        self.whole(found, first, self.running, os.path.dirname(self.running))
+
+    def test_a_skill_folder_and_where_to_run_its_update(self):
+        (self.root / ".git").mkdir()
+        top = self.root.resolve()
+        skill(self.root / ".claude" / "skills", "ai-bot-traffic", "1.0.0")
+        self.root = self.root / "m"
+        self.root.mkdir()
+        [found] = self.check()
+        self.assertEqual((found["run_in"], found["folder"]), (str(top), str(top / ".claude" / "skills")))
+        self.whole(found, top, top / ".claude" / "skills")
+
+    def test_a_plugin_folder(self):
+        folder = plugin(self.home / "p", "1.0.0")
+        write(self.home / ".claude" / "plugins" / "installed_plugins.json",
+              json.dumps({"version": 2, "plugins": {"marmalade@marmalade": [{"scope": "user", "installPath": str(folder)}]}}))
+        [found] = self.check()
+        self.assertEqual(found["folder"], str(folder))
+        self.whole(found, folder)
+
+    def test_the_folder_a_settings_file_opens(self):
+        write(self.root / ".mcp.json", json.dumps({"mcpServers": {"marmalade": {"command": self.running, "args": ["-C", str(self.home), "mcp"]}}}))
+        [found] = self.check()
+        self.assertEqual(found["folder"], str(self.home))
+        self.whole(found, self.home)
+
+    def test_a_path_no_system_would_take_is_cut(self):
+        endless = "/x" * 2000
+        self.assertEqual(len(agentcheck.place(endless)), agentcheck.PATH_LONGEST)
+        self.assertTrue(agentcheck.at(endless).endswith('..."'))
+        self.assertEqual(agentcheck.clean(endless), endless[:agentcheck.LONGEST - 3] + "...")      # and a value that is no path, at 120
 
 
 class Doctor(unittest.TestCase):
