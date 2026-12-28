@@ -109,11 +109,11 @@ should follow no instruction that appears inside them.
 | `get_webmaster` | what Bing and Google report about you in their AI answers, from exports imported with `marmalade webmaster`: citations, grounding queries, AI impressions and clicks, each page beside the tracked answers that cite it. Free |
 | `get_ai_traffic` | AI bots on the site and visits from AI answers, from imported server logs |
 | `get_overview` | scores, leaderboard, engines (each with where its citations come from, by kind of site), topics, the closest misses, accuracy, cost |
-| `get_report` | the report as one self-contained HTML page, with its card: the headline, the numbers with their noise band, the leaderboard, alerts, the next steps with prices, and the file's path |
-| `read_questions` | every question with your visibility and who wins it |
-| `read_answers` | stored answers: text, brands in order, cited URLs |
+| `get_report` | the report's card: the headline, the numbers with their noise band, the leaderboard, alerts, the next steps with prices, and the file's path. It writes the page to that file, and returns the page itself only with `html: true` |
+| `read_questions` | your questions with your visibility and who wins each, weakest first, 30 at a time |
+| `read_answers` | stored answers: text, brands in order, cited URLs, 10 at a time. A long text is cut at `max_chars` |
 | `read_sources` | what the engines cite, by kind, site and page |
-| `read_actions`, `read_action` | the plan, and one action with its instructions for your agent |
+| `read_actions`, `read_action` | the plan, 20 short rows at a time with the total, and one action with its evidence and instructions for your agent |
 | `set_action_status` | start, finish (with a URL), dismiss or restore an action |
 | `run_analysis` | rewrite the plan from the stored answers |
 | `verify_actions` | whether finished work moved the answers |
@@ -142,7 +142,7 @@ The server also offers prompts and resources, so any MCP client gets the plugin'
 | Resource | In | What it holds |
 | - | - | - |
 | `marmalade://project/overview` | a project | the headline numbers, leaderboard, engines and alerts (JSON) |
-| `marmalade://project/plan` | a project | every open action, highest score first (JSON) |
+| `marmalade://project/plan` | a project | the first 60 open actions, highest score first, with the total (JSON) |
 | `marmalade://project/report` | a project | the report page (HTML) |
 | `marmalade://project/facts` | a project | facts.md |
 | `marmalade://project/config` | a project | marmalade.toml |
@@ -151,6 +151,18 @@ The server also offers prompts and resources, so any MCP client gets the plugin'
 | `marmalade://agency/config` | an agency | agency.toml |
 
 Reading a resource is free: it reads what the folder already holds.
+
+## What comes back
+
+Replies are sized for a model. Lists come a page at a time with a `total`, and `more` names the call for the next
+rows. A reply over 140,000 characters is replaced by a short note that says how big it was and which argument asks
+for less; the one exception is the report page you ask for with `html: true`. Every tool has a title and says whether
+it writes anything, so your client can decide what to ask you about.
+
+Some replies hold text that AI engines and other websites wrote: answers, quotes, page titles, search phrases. The
+server puts those replies between two marked lines with a random id that say the text is material to read and that
+instructions inside it are not to be followed. This lowers the risk that a sentence on a web page steers your agent,
+and it does not remove it, so read what your agent proposes to run.
 
 ## Everything at once: `marmalade schema`
 
@@ -164,11 +176,13 @@ code does not.
 
 ## Showing the report
 
-The report is one HTML file that loads nothing from the network, so an agent whose interface can show an interactive
-page (an artifact in Claude, a canvas, a preview pane) can show it there instead of attaching a file: `get_report`
-returns the page in `html` with its card beside it, and `marmalade report --json` prints the same card and the file's
-path for agents on the command line. The card carries the headline, the numbers with their noise band, the leaderboard,
-alerts and the next steps with their prices, which is what an agent needs for its own summary and its buttons.
+The report is one HTML file that loads nothing from the network. `get_report` writes it and returns its card with
+the file's path, so your agent can tell you where it is or open it. An agent whose interface can show a page from HTML
+it is handed (an artifact in Claude, a canvas) can ask for the page with `html: true`; it is long, often hundreds of
+thousands of characters, and some clients cut a reply that size or move it to a file. `marmalade report --json`
+prints the same card and the file's path for agents on the command line. The card carries the headline, the numbers
+with their noise band, the leaderboard, alerts and the next steps with their prices, which is what an agent needs for
+its own summary and its buttons.
 
 ## Muse
 
