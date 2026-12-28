@@ -250,6 +250,23 @@ class Refused(unittest.TestCase):
         self.assertFalse(self.audit(docs)["agent_docs"][0])
         self.assertTrue(self.audit({**docs, ROOT + "/llms-full.txt": (503, ""), ROOT + "/docs/start.md": "# Start\n\ntext"})["agent_docs"][0])
 
+    def test_each_docs_file_that_is_refused_times_out_or_fails_gives_no_verdict(self):
+        docs = {ROOT + "/sitemap.xml": f"<urlset><url><loc>{ROOT}/docs/start</loc></url></urlset>"}
+        for url in (ROOT + "/llms-full.txt", ROOT + "/docs/start.md"):
+            for status in (0, 401, 403, 429, 500, 502, 503):
+                self.assertIsNone(self.audit({**docs, url: (status, "")})["agent_docs"][0], (url, status))
+            for status in (404, 410):
+                self.assertFalse(self.audit({**docs, url: (status, "")})["agent_docs"][0], (url, status))
+
+    def test_a_docs_folder_that_is_refused_is_not_read_as_no_docs(self):
+        for status in (0, 401, 403, 429, 500, 503):
+            got = self.audit({ROOT + "/docs": (status, "")})["agent_docs"]
+            self.assertEqual(got, (None, f"could not check: quill.example/docs answered {status or 'nothing'}"))
+        challenge = self.audit({ROOT + "/docs": "<title>Just a moment...</title>"})["agent_docs"]
+        self.assertIn("challenge page", challenge[1])
+        for status in (404, 410):
+            self.assertNotIn("agent_docs", self.audit({ROOT + "/docs": (status, "")}))
+
 
 if __name__ == "__main__":
     unittest.main()

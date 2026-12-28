@@ -501,7 +501,9 @@ def _agent_docs(base, urls, sitemap, get, home, stub=""):
     else:
         status, front, seen = (_get_page if get is _get else lambda u: (*get(u), {}))(base + "/docs")[:3]
         title = _title(front)
-        if status != 200 or _turned_away(status, front) or title in (_title(home), _title(stub) or None) or re.search(r"\b404\b|not found", title):
+        if status not in (200, 404, 410) or status == 200 and _turned_away(status, front):     # refused or down: there may well be docs
+            return None, f"could not check: {_short(base + '/docs')} answered {'with a challenge page' if status == 200 else status or 'nothing'}"
+        if status != 200 or title in (_title(home), _title(stub) or None) or re.search(r"\b404\b|not found", title):
             return None                         # no docs, a "not found" page, or an app that answers every address with its home page
         start = seen.get(":url") or base + "/docs"          # where a redirect landed, such as a docs. host
         root = _path(start).rstrip("/")
