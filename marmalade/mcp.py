@@ -135,7 +135,7 @@ TOOLS = {
                        "user before it goes live. Free, no key.",
                        {"site": {"type": "string", "description": "a site, such as example.com (default: the brand's domain)"}}, []),
     "run_site_check": ("Each check on whether AI bots can read the brand's site: robots.txt, CDN, llms.txt, sitemap, text without JavaScript, data. "
-                       "readiness is the score out of 100, with the command that drafts each fix, and kit writes all fixes to a folder. In a project "
+                       "readiness is the score out of 100, with the command that drafts each fix, and kit is the command that writes them all to a folder. In a project "
                        "with answers it lists cited pages that are gone, noindex or point elsewhere. With all_pages it also reads the pages the "
                        f"sitemap or home page lists ({PAGES} unless told, {MOST_PAGES} at most) and asks for no more of them once {PAGE_SECONDS} "
                        "seconds have passed: pages_read names the pages with a problem, with partial true and stopped saying how many of the pages "
@@ -674,8 +674,9 @@ def _fix_plan(args, cfg, conn):
 
 
 def _compact(value):
-    """A reply as JSON with no indent and real characters: a quarter smaller, and Japanese costs what it says."""
-    return json.dumps(value, separators=(",", ":"), ensure_ascii=False, default=str)
+    """A reply as JSON with no indent and real characters: a quarter smaller, and Japanese costs what it says. Half a surrogate
+    pair, which a web page's data can hold, becomes "?": some clients refuse a whole message that carries one."""
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False, default=str).encode("utf-8", "replace").decode("utf-8")
 
 
 def _line(text, most):

@@ -325,6 +325,11 @@ class Demo(unittest.TestCase):
         self.assertTrue(out.getvalue().isascii())                       # the line on the wire stays ASCII
 
 
+class HalfACharacter(unittest.TestCase):
+    def test_half_a_surrogate_pair_does_not_reach_the_wire(self):
+        self.assertEqual(json.loads(mcp._compact({"name": "a\ud800b é"})), {"name": "a?b é"})
+
+
 class Manners(unittest.TestCase):
     def setUp(self):
         self.empty = Path(tempfile.mkdtemp())
