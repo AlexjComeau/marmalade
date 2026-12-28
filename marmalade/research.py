@@ -188,7 +188,7 @@ def _get(url, timeout=20, local=False, ua=None, limit=600_000, into=None):
         req = urllib.request.Request(url, headers={"User-Agent": ua or UA})
         with (urllib.request.urlopen if local else _open)(req, timeout=timeout) as r:
             if into is not None:
-                into.update({k.lower(): ", ".join(r.headers.get_all(k)) for k in r.headers})
+                into.update({k.lower(): ("\n" if k.lower() == "x-robots-tag" else ", ").join(r.headers.get_all(k)) for k in r.headers})    # one X-Robots-Tag line may be for one bot alone
                 into[":url"] = r.url
             return r.status, _read_until(r, limit, timeout * 3, into)
     except urllib.error.HTTPError as e:
@@ -493,7 +493,7 @@ def _agent_docs(base, urls, sitemap, get, home, stub=""):
     host = lambda u: (urllib.parse.urlsplit(u).hostname or "").lower()
     in_docs = lambda u: not _SKIP.search(_path(u)) and (host(u).startswith("docs.") and score._is(host(u), [score.domain(base)])
                                                         or _same_site(u, base) and (_path(u) + "/").startswith("/docs/"))
-    listed = [html.unescape(u) for u in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", sitemap or "")]   # docs. hosts too
+    listed = [html.unescape(u) for u in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", _plain_xml(sitemap or ""))]   # docs. hosts too
     docs = [u for u in dict.fromkeys(urls + listed) if _parses(u) and in_docs(u)]
     if docs:
         start = docs[0]
@@ -562,13 +562,33 @@ def _head_tags(page, name):
             for m in re.finditer(r"(?i)<" + name + r"\b([^<>]*)>", head)]
 
 
+_WITH_VALUE = ("unavailable_after", "max-snippet", "max-image-preview", "max-video-preview")     # rules that carry a colon of their own
+
+
+def _for_readers(value):
+    """The part of an X-Robots-Tag header that speaks to search engines and AI bots, in lower case, one rule per
+    comma. A line may open with a bot's name (`googlebot: noindex`); one that names a bot outside AI_BOTS, Googlebot
+    and Bingbot is that bot's alone and is left out. Each header line is taken on its own."""
+    readers = {"googlebot", "bingbot", *(b.lower() for b in AI_BOTS)}
+    kept = []
+    for line in (value or "").lower().splitlines():
+        name, colon, rest = line.partition(":")
+        if colon and name.strip() not in _WITH_VALUE and re.fullmatch(r"[\w .\-]+", name.strip()):
+            if name.strip() not in readers:
+                continue
+            line = rest
+        kept.append(line.strip())
+    return ", ".join(k for k in kept if k)
+
+
 def _noindex(page, headers):
     """Where a page tells search engines not to index it -> "meta" (a robots, googlebot or bingbot meta tag), "header"
-    (X-Robots-Tag), or "" when it does not."""
-    if any(t.get("name", "").strip().lower() in ("robots", "googlebot", "bingbot") and "noindex" in t.get("content", "").lower()
+    (X-Robots-Tag), or "" when it does not. `none` is the short way to write `noindex, nofollow`."""
+    stops = lambda rules: bool({"noindex", "none"} & {r.strip() for r in rules.lower().split(",")})
+    if any(t.get("name", "").strip().lower() in ("robots", "googlebot", "bingbot") and stops(t.get("content", ""))
            for t in _head_tags(page, "meta")):
         return "meta"
-    return "header" if "noindex" in " ".join(v for k, v in (headers or {}).items() if k.lower() == "x-robots-tag").lower() else ""
+    return "header" if stops(_for_readers("\n".join(v for k, v in (headers or {}).items() if k.lower() == "x-robots-tag"))) else ""
 
 
 def _canonical_href(url, page):
@@ -733,6 +753,11 @@ def _same_site(url, base):
 SITEMAPS = ("sitemap.xml", "sitemap-index.xml", "sitemap_index.xml")     # the usual name, then the index Astro and Yoast write
 
 
+def _plain_xml(body):
+    """A sitemap with its CDATA wrappers taken off, so an address written as <![CDATA[https://...]]> reads like any other."""
+    return re.sub(r"<!\[CDATA\[(.*?)\]\]>", lambda m: m.group(1).strip(), body, flags=re.S) if "<![CDATA[" in body else body
+
+
 def find_sitemap(base, root, robots, get):
     """The site's sitemap -> (status, body, address). A `Sitemap:` line in robots.txt (`robots` is its text, "" when
     there is none) decides it. Without one, /sitemap.xml is asked under the site's own folder and then at the host's
@@ -760,7 +785,7 @@ def find_sitemap(base, root, robots, get):
 def sitemap_urls(base, first, get, cap=500, children=10):
     """The page addresses a sitemap lists -> [[url, ...], ...], one list per sitemap. `first` is the sitemap, or
     the sitemap index, already read; an index is followed one level down, to its first `children` sitemaps."""
-    locs = lambda body: [html.unescape(u) for u in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", body or "")]
+    locs = lambda body: [html.unescape(u) for u in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", _plain_xml(body or ""))]
     if "<sitemapindex" in (first or "")[:2000].lower():
         groups = []
         for u in [u for u in locs(first) if _same_site(u, base)][:children]:

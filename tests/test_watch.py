@@ -384,7 +384,7 @@ class Upgrade(unittest.TestCase):
 class TwoLooks(unittest.TestCase):
     def test_one_bad_reading_on_the_first_run_is_not_stored(self):
         s = Site()
-        s.status["/llms-full.txt"] = 503
+        s.status["/llms-full.txt"] = 404                      # the file is missing on the first look only
         s.then = s.status.clear
         state = s.watch()["state"]
         self.assertEqual((state["checks"]["llms_full"], len(s.waits)), (True, 1))

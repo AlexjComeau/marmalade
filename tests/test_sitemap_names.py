@@ -94,6 +94,43 @@ class Names(unittest.TestCase):
         self.assertGreater(found["checks"], without["checks"])
 
 
+class Rules(unittest.TestCase):
+    def page(self, meta=""):
+        return f"<html><head><title>T</title>{meta}</head><body>{BODY}</body></html>"
+
+    def test_none_is_noindex(self):
+        self.assertEqual(research._noindex(self.page('<meta name="robots" content="none">'), {}), "meta")
+        self.assertEqual(research._noindex(self.page('<meta name="robots" content="NoIndex, follow">'), {}), "meta")
+        self.assertEqual(research._noindex(self.page(), {"x-robots-tag": "none"}), "header")
+        self.assertEqual(research._noindex(self.page('<meta name="robots" content="index, follow, nonexistent">'), {}), "")      # a word that only holds "none"
+
+    def test_a_header_line_for_another_bot_is_that_bots_alone(self):
+        self.assertEqual(research._noindex(self.page(), {"x-robots-tag": "archivebot: noindex"}), "")
+        self.assertEqual(research._noindex(self.page(), {"x-robots-tag": "googlebot: noindex, nofollow"}), "header")
+        self.assertEqual(research._noindex(self.page(), {"x-robots-tag": "OAI-SearchBot: none"}), "header")
+        self.assertEqual(research._noindex(self.page(), {"x-robots-tag": "archivebot: noindex\nnoindex"}), "header")     # two lines: the second is for everyone
+        self.assertEqual(research._noindex(self.page(), {"x-robots-tag": "archivebot: noindex\nmax-snippet: 50"}), "")
+
+    def test_a_rule_with_a_value_is_not_a_bots_name(self):
+        self.assertEqual(research._for_readers("unavailable_after: 25 Jun 2030 15:00:00 PST, noindex"), "unavailable_after: 25 jun 2030 15:00:00 pst, noindex")
+        self.assertEqual(research._noindex(self.page(), {"x-robots-tag": "max-snippet: 0, noindex"}), "header")
+
+    def test_a_limit_on_quoting_for_another_bot_is_not_counted(self):
+        pages = {"https://t.example/": (self.page(), {"x-robots-tag": "archivebot: nosnippet"})}
+        self.assertTrue(ready._snippets(pages)[0])
+        pages = {"https://t.example/": (self.page(), {"x-robots-tag": "bingbot: nosnippet"})}
+        self.assertFalse(ready._snippets(pages)[0])
+        pages = {"https://t.example/": (self.page(), {"x-robots-tag": "max-snippet: 0"})}
+        self.assertFalse(ready._snippets(pages)[0])
+
+    def test_addresses_wrapped_in_cdata_are_read(self):
+        wrapped = "<urlset>" + "".join(f"<url><loc><![CDATA[ https://t.example/p{i} ]]></loc></url>" for i in range(4)) + "</urlset>"
+        res = research.audit_site("t.example", get=site({**SITE, "/sitemap.xml": wrapped}))
+        self.assertEqual(res["sitemap"], (True, "4 URLs listed"))
+        self.assertEqual(res.found["urls"], [f"https://t.example/p{i}" for i in range(4)])
+        self.assertEqual(research._plain_xml("<loc>https://t.example/a</loc>"), "<loc>https://t.example/a</loc>")
+
+
 class Key(unittest.TestCase):
     def test_a_stored_key_that_is_not_a_key_never_names_a_file(self):
         get = site(SITE)

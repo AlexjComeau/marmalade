@@ -152,7 +152,7 @@ def _snippets(pages):
     for url, (page, headers) in pages.items():
         metas = " ".join(t.get("content", "") for t in research._head_tags(page, "meta")
                          if t.get("name", "").strip().lower() in ("robots", "googlebot"))
-        if _QUOTE.search(metas) or _QUOTE.search(headers.get("x-robots-tag", "")):
+        if _QUOTE.search(metas) or _QUOTE.search(research._for_readers(headers.get("x-robots-tag", ""))):
             hit.append(_name(url, pages))
     n = len(pages)
     if hit:

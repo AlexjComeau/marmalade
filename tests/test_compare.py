@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import os
+import signal
 import tempfile
 import threading
 import time
@@ -291,6 +292,8 @@ class Workers(unittest.TestCase):
         self.assertEqual(failed, {"b.example": "it was not finished after 0.5 seconds"})
 
     def test_ctrl_c_stops_without_waiting_for_the_sites(self):
+        if signal.getsignal(signal.SIGINT) is not signal.default_int_handler:
+            self.skipTest("Ctrl-C is switched off for this process (a shell does that to a job it starts in the background)")
         stop = threading.Event()
         self.addCleanup(stop.set)
         press = threading.Timer(0.3, _thread.interrupt_main)
