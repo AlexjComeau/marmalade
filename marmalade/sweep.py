@@ -531,10 +531,11 @@ def check_csv(path):
     """Before any page is read: why `path` cannot take the list, or "". An existing file is replaced only when this
     command wrote it."""
     at = Path(path)
-    if at.is_dir() or not at.parent.is_dir():
-        return f"Cannot write {path}: there is no folder to put it in, or it is a folder itself."
-    there = os.path.lexists(path)
+    name = path if len(str(path)) <= 120 else str(path)[:117] + "..."      # a name too long for the disk is not printed whole
     try:
+        if at.is_dir() or not at.parent.is_dir():
+            return f"Cannot write {name}: there is no folder to put it in, or it is a folder itself."
+        there = os.path.lexists(path)
         if at.is_file() and at.stat().st_size:
             with open(path, encoding="utf-8-sig", errors="replace") as f:
                 if f.readline().strip() != ",".join(COLUMNS):
@@ -543,8 +544,8 @@ def check_csv(path):
             pass
         if not there:
             at.unlink()
-    except OSError as err:
-        return f"Could not write {path}: {err.strerror or err}."
+    except (OSError, ValueError) as err:        # ValueError: a name with a NUL in it
+        return f"Could not write {name}: {getattr(err, 'strerror', None) or err}."
     return ""
 
 

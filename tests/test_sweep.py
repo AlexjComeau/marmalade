@@ -621,6 +621,12 @@ class Command(unittest.TestCase):
         self.run_cli("audit", SITE, "--all", "--csv", "new.csv")
         self.run_cli("audit", SITE, "--all", "--csv", "new.csv")          # its own file may be written again
 
+    def test_a_csv_name_the_disk_cannot_hold_gets_a_sentence(self):
+        for bad in ("a" * 300 + ".csv", "a\0b.csv"):
+            why = sweep.check_csv(bad)
+            self.assertTrue(why.startswith("Could not write a"), why)
+            self.assertLess(len(why), 220)
+
     def test_a_csv_that_fails_at_the_end_still_prints_everything(self):
         out = io.StringIO()
         with mock.patch.object(sweep, "write_csv", side_effect=OSError(28, "No space left on device")), self.assertRaises(SystemExit) as stop:
