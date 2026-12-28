@@ -47,7 +47,9 @@ def _status(cfg, conn):
         print("No scan yet.")
         missing = d.get("keys_missing") or []
         look = d.get("first_look") or {}
-        print("Next: `marmalade start` prices a first look and asks before it spends anything." if not missing
+        print("Next: add your questions, since a scan would ask nothing yet. `marmalade suggest` prints instructions for your agent to write them, and "
+              "`marmalade add-prompt` adds one by hand." if (d.get("next") or {}).get("command") == "marmalade suggest"
+              else "Next: `marmalade start` prices a first look and asks before it spends anything." if not missing
               else f"Next: `{look['command']}` asks up to ten of your questions on {look['on'][0]} here, on your own plan, with no Treg key. A Treg key "
                    "(https://treg.to) adds the apps your buyers use: `marmalade start` in your own terminal sets it up." if missing[0] == "TREG_TOKEN" and look
               else "Next: `marmalade paste` gives your questions to ask in an AI app by hand, with no key. A Treg key (https://treg.to) asks the apps "

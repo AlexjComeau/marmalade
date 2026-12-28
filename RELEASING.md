@@ -32,8 +32,8 @@ PyPI's trusted publishing, so no PyPI token is stored in GitHub or anywhere else
    ```
 
 4. Watch the release run in the Actions tab. When it is green, `pipx install marmalade-ai` installs it.
-5. Build the desktop bundle outside `dist/` and attach it to the GitHub release (`gh release create v0.1.0 --generate-notes`
-   makes the release first when the tag has none):
+5. Build the desktop bundle outside `dist/` and attach it to the version's GitHub release. If the tag has no release yet,
+   make it first, with that version's section of `CHANGELOG.md` as its notes:
 
    ```bash
    python3 scripts/mcpb.py --out build/marmalade-0.1.0.mcpb

@@ -98,7 +98,8 @@ def status_data(cfg, conn):
         look = build.first_look(cfg)
         real = not config.has_placeholders(cfg) and cfg.brand.domain != "example.com"           # questions worth asking someone
         # no Treg key, a coding agent here, and real questions to ask it: the first look needs no key
-        on_agent = bool(missing) and missing[0][0] == "TREG_TOKEN" and bool(look) and engines.local_engines(look) == list(look) and real
+        on_agent = (bool(missing) and missing[0][0] == "TREG_TOKEN" and bool(look) and engines.local_engines(look) == list(look) and real
+                    and bool(cfg.prompts))                                    # with no question yet there is nothing to look at
         if not missing or on_agent or not cfg.prompts:                       # adding the first question needs no key
             out["next"] = build.next_steps(conn, cfg, 1)[0]
             if on_agent:

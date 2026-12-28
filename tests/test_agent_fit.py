@@ -742,6 +742,21 @@ class NoProject(unittest.TestCase):
             status = body(reply(self.root, "get_status"))["status"]
         self.assertEqual(status["next"]["step"], "Add your questions")
 
+    def test_status_in_words_says_the_same_for_a_project_with_no_question(self):
+        self.assertFalse(reply(self.root, "start_project", site="lumen.example")["isError"])
+        for here in (["claude_code"], []):              # a coding agent on this machine, and none
+            said = io.StringIO()
+            with mock.patch.dict(os.environ, {"TREG_TOKEN": ""}), mock.patch.object(build, "_agents_here", lambda here=here: here), \
+                    contextlib.redirect_stdout(said):
+                cli.main(["-C", str(self.root), "status"])
+                status = body(reply(self.root, "get_status"))["status"]
+            line = next(row for row in said.getvalue().splitlines() if row.startswith("Next:"))
+            self.assertIn("`marmalade suggest`", line, here)
+            self.assertIn("`marmalade add-prompt`", line, here)
+            self.assertNotIn("Treg", line, here)
+            self.assertNotIn("marmalade scan", line, here)
+            self.assertNotIn("first_look", status, here)         # no command for a look that would ask nothing
+
     def test_a_project_with_no_question_is_told_to_add_some_and_not_to_scan(self):
         self.assertFalse(reply(self.root, "start_project", site="lumen.example")["isError"])
         status, step, said = self.steps()
