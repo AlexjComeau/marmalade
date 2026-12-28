@@ -1,5 +1,6 @@
 {
  "saved_to": "briefs/wr_0e7dbfd7.md",
+ "brief_file": "written",
  "brief": {
   "id": "wr_0e7dbfd7",
   "kind": "write",

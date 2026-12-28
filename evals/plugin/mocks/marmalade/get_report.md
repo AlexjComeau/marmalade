@@ -6,7 +6,7 @@
  "answers": 863,
  "report": "/home/you/pinefold/marmalade-report.html",
  "bytes": 226741,
- "how_to_show": "One self-contained HTML page that loads nothing from the network. If your interface can show an interactive page (an artifact, a canvas, a preview pane), show it there. Otherwise attach the file, or open it in the browser, and say where it is.",
+ "how_to_show": "The page is the file at /home/you/pinefold/marmalade-report.html. Tell the person where it is, or open it for them if you can run a command (`marmalade report --open`).",
  "headline": "AI named Pinefold in 41% of 863 answers, 3rd of the 5 brands you track. Ledgerlark was named most, in 52%.",
  "covers": "Every question was asked as a buyer in the US, in English.",
  "lines": [

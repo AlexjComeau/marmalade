@@ -62,7 +62,8 @@ def web(overrides=None):
 
 
 def tree(folder):
-    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(Path(folder).rglob("*")) if p.is_file()}
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(Path(folder).rglob("*"))
+            if p.is_file() and not p.name.endswith(("-wal", "-shm"))}              # SQLite's side files: reading one leaves them behind
 
 
 def texts(value):
@@ -121,7 +122,7 @@ class Project(unittest.TestCase):
 
     def call(self, name, **args):
         r = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}, str(self.dir))["result"]
-        text = r["content"][0]["text"]
+        text = r["content"][-2:][0]["text"]
         return text if r["isError"] else json.loads(text)
 
     def meta(self, key):
@@ -493,7 +494,7 @@ class Fixes(Repository):
         self.assertEqual(shlex.split(out["apply"]), ["marmalade", "-C", str(self.dir), "fix", "--repo", str(self.repo)])
         after = tree(self.base)
         self.assertEqual({k: v for k, v in after.items() if k.startswith("site/")}, {k: v for k, v in files.items() if k.startswith("site/")})
-        self.assertEqual(sorted(set(after) - set(files)), ["project/marmalade.db"])      # the project's own database, made by any tool
+        self.assertEqual(sorted(set(after) - set(files)), [])                            # reading makes no database
 
     def test_a_dry_run_names_no_commit_no_undo_and_no_branch(self):
         out = self.call("plan_site_fixes", repo=str(self.repo))
@@ -673,7 +674,7 @@ class Listed(Project):
     PROMISE = re.compile(r"\bFree\b|; free\.|[Ss]pends nothing")
     FREE = {"get_report", "run_analysis", "get_proof", "explain_question", "get_brief", "get_status", "price_scan", "add_question", "add_competitor",
             "get_paste_pack", "import_pasted_answers", "draft_llms_txt", "check_identity", "run_site_check", "read_picks", "compare_sites",
-            "check_site_changes", "plan_site_fixes", "get_webmaster"}
+            "check_site_changes", "plan_site_fixes", "get_webmaster", "start_project"}
 
     def listed(self):
         return {t["name"]: t for t in mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, str(self.dir))["result"]["tools"]}
@@ -688,7 +689,7 @@ class Listed(Project):
 
     def test_every_tool_that_says_it_is_free_still_says_so(self):
         listed = self.listed()
-        self.assertEqual(len(listed), 35)
+        self.assertEqual(len(listed), 36)
         self.assertEqual({name for name, t in listed.items() if self.PROMISE.search(t["description"])}, self.FREE)
         self.assertTrue(set(self.NEW) < self.FREE and "run_site_check" in self.FREE)
         self.assertTrue(listed["run_site_check"]["description"].endswith("Reads public pages; spends nothing."))
@@ -826,7 +827,7 @@ class Echo(Project):
                            ("read_actions", {"kind": huge}), ("get_paste_pack", {"engine": huge}), ("price_scan", {"engines": huge}),
                            ("plan_site_fixes", {"repo": long}), ("plan_site_fixes", {"repo": f"/{long}/site"}), ("read_action", {"id": f"  {long}\n"})):
             said = self.reply("tools/call", name=name, arguments=args)
-            self.assertIn('"isError": true', said, name[:40])
+            self.assertIn('"isError": true' if name in mcp.TOOLS else '"code": -32602', said, name[:40])
             self.assertLess(len(said), 1200, name[:40])
             self.assertNotRegex(said, r"(?i)a{201}|b{201}", name[:40])
         said = self.reply("tools/call", name="read_action", arguments={"id": long})
@@ -841,7 +842,7 @@ class Echo(Project):
 
     def test_a_short_argument_comes_back_whole(self):
         self.assertIn("no action a1b2", self.reply("tools/call", name="read_action", arguments={"id": "a1b2"}))
-        self.assertIn("unknown tool no_such_tool", self.reply("tools/call", name="no_such_tool", arguments={}))
+        self.assertIn("no tool called no_such_tool", self.reply("tools/call", name="no_such_tool", arguments={}))
 
     def test_the_other_methods_hold_it_too(self):
         huge = "a" * 100_000

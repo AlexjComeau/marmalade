@@ -271,5 +271,10 @@
    "goals": 6,
    "visits": 190
   }
- ]
+ ],
+ "total": 7,
+ "shown": 7,
+ "offset": 0,
+ "next_offset": null,
+ "more": null
 }

@@ -124,7 +124,7 @@ class InTheReport(unittest.TestCase):
 
     def test_the_agent_tool(self):
         res = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "get_proof", "arguments": {}}}, str(self.root))["result"]
-        data = json.loads(res["content"][0]["text"])
+        data = json.loads(res["content"][-2:][0]["text"])
         self.assertEqual(len(data["timeline"]), 2)
 
 

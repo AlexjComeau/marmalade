@@ -152,13 +152,13 @@ class NextSteps(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     run("-C", self.dir, *bad)
             call = lambda name, args: mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}, self.dir)["result"]
-            steps = json.loads(call("recommend_next_steps", {})["content"][0]["text"])
+            steps = json.loads(call("recommend_next_steps", {})["content"][-2:][0]["text"])
             self.assertTrue(steps and steps[0]["command"])
-            got = json.loads(call("get_brief", {"id": self.page["id"]})["content"][0]["text"])
+            got = json.loads(call("get_brief", {"id": self.page["id"]})["content"][-2:][0]["text"])
             self.assertIn("# Brief:", got["markdown"])
-            checked = json.loads(call("check_page", {"id": self.page["id"], "text": GOOD})["content"][0]["text"])
+            checked = json.loads(call("check_page", {"id": self.page["id"], "text": GOOD})["content"][-2:][0]["text"])
             self.assertIn("results", checked)
-            self.assertIn("summary", json.loads(call("check_page", {"id": self.page["id"], "path": "draft.md"})["content"][0]["text"]))
+            self.assertIn("summary", json.loads(call("check_page", {"id": self.page["id"], "path": "draft.md"})["content"][-2:][0]["text"]))
             outside = Path(tempfile.mkdtemp()) / "notes.md"                 # an agent may read drafts only inside the project
             outside.write_text("Pro is $99 a month.", encoding="utf-8")
             self.assertTrue(call("check_page", {"id": self.page["id"], "path": str(outside)})["isError"])

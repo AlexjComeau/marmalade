@@ -243,9 +243,9 @@ class Insights(unittest.TestCase):
         tools = mcp.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, self.dir)["result"]["tools"]
         self.assertTrue({"read_search_queries", "explain_question"} <= {t["name"] for t in tools})
         res = mcp.handle({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "read_search_queries", "arguments": {}}}, self.dir)
-        self.assertEqual(json.loads(res["result"]["content"][0]["text"]), [])
+        self.assertEqual(json.loads(res["result"]["content"][-2:][0]["text"])["queries"], [])
         res = mcp.handle({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "get_changes", "arguments": {}}}, self.dir)
-        self.assertIn("alerts", json.loads(res["result"]["content"][0]["text"]))
+        self.assertIn("alerts", json.loads(res["result"]["content"][-2:][0]["text"]))
 
 
 if __name__ == "__main__":

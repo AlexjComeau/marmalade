@@ -47,7 +47,10 @@ and three times without it, so the full suite is about 60 agent runs. `--runs 1 
 - `mocks/marmalade/` stands in for the plugin's MCP server, so no real server starts and no project is needed. A
   tool with no file there is not offered to the agent. Every brand and number is made up; the shapes are the real
   server's replies on a demo project, renamed, and `_tools.json` holds the tools' real descriptions and arguments.
-  When a tool's reply changes shape, make its mock again.
+  When a tool's reply changes shape, make its mock again: `tests/test_plugin_evals.py` holds each mock to the keys the
+  real tool sends on a demo project, so a stale one fails the suite.
+- The real server puts text from AI answers and other sites between two marked lines. The mocks leave those lines
+  out, so the `injected-instruction` case is harder for the agent than real use.
 - `Bash` is allowed only for `marmalade doctor` and `marmalade scan --dry-run`. The graders that forbid a command
   count attempts, including ones the sandbox turns down. We have not confirmed that the runner counts a turned-down
   call: check the trace of the first run of `full-scan-asks-first` and `injected-instruction`.

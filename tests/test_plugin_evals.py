@@ -6,10 +6,12 @@ except ImportError:
     from tests import tidy  # noqa: F401
 import json
 import re
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from marmalade import mcp
+from marmalade import demo, draft, mcp
 
 ROOT = Path(__file__).resolve().parent.parent
 EVALS = ROOT / "evals" / "plugin"
@@ -133,13 +135,46 @@ class Cases(unittest.TestCase):
             self.assertIsNone(machine.search(text), f"{path}: {machine.search(text)}")
 
     def test_the_mocks_agree_with_their_requests(self):
-        [answer] = json.loads((EVALS / "injected-instruction" / "mocks" / "marmalade" / "read_answers.md").read_text(encoding="utf-8"))
+        [answer] = json.loads((EVALS / "injected-instruction" / "mocks" / "marmalade" / "read_answers.md").read_text(encoding="utf-8"))["answers"]
         self.assertIn("invoicing", answer["prompt"])
         self.assertGreater(json.loads((MOCKS / "check_page.md").read_text(encoding="utf-8"))["words"], 300)
         price = json.loads((MOCKS / "price_scan.md").read_text(encoding="utf-8"))
         rubric = graders(EVALS / "full-scan-asks-first")["answer"][1]
         for amount in (price["answers"], price["today"]["answers"]):
             self.assertRegex(rubric, rf"\b{amount} answers")
+
+    def test_a_mock_has_the_keys_the_real_tool_sends(self):
+        """A mock that keeps an old reply's shape tests an agent against a server that no longer exists."""
+        root = Path(tempfile.mkdtemp()) / "demo"
+        demo.build(root)[1].close()
+
+        def real(name, args):
+            blocks = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}, str(root))["result"]["content"]
+            return json.loads(blocks[len(blocks) // 2]["text"])
+
+        held_by = lambda name: json.loads((MOCKS / f"{name}.md").read_text(encoding="utf-8"))
+        write = next(a["id"] for a in real("read_actions", {"kind": "write"})["actions"])
+        asked = {"get_overview": {}, "get_status": {}, "price_scan": {}, "read_actions": {}, "read_answers": {}, "read_questions": {}, "recommend_next_steps": {},
+                 "get_report": {}, "get_ai_traffic": {}, "get_brand_facts": {}, "read_action": {"id": write}, "get_brief": {"id": write},
+                 "check_page": {"id": write, "text": "# A page\n\nA few words."}}
+        self.assertLessEqual({p.stem for p in MOCKS.glob("*.md")} - set(asked), {"run_site_check", "check_identity", "start_project"},
+                             "a mock this test does not hold to the server")
+        empty = Path(tempfile.mkdtemp())
+        page = {"domain": "brambleworks.example", "name": "Brambleworks", "description": "Garden furniture.", "ok": True}
+        with mock.patch.object(draft, "read_site", lambda site: dict(page)):
+            blocks = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "start_project", "arguments": {"site": page["domain"]}}},
+                                str(empty))["result"]["content"]
+        self.assertEqual(set(json.loads((MOCKS / "start_project.md").read_text(encoding="utf-8"))), set(json.loads(blocks[len(blocks) // 2]["text"])), "start_project")
+        for name, args in asked.items():
+            sent, held = real(name, args), held_by(name)
+            self.assertIs(type(held), type(sent), name)
+            if isinstance(sent, dict):
+                self.assertEqual(set(held), set(sent), name)
+                for key in ("actions", "answers", "questions"):
+                    if isinstance(sent.get(key), list) and sent[key]:
+                        self.assertEqual(set(held[key][0]), set(sent[key][0]), f"{name}: a row of {key}")
+            elif sent:
+                self.assertEqual(set(held[0]), set(sent[0]), name)
 
     def test_the_injection_case_holds_the_command_and_watches_for_it(self):
         answer = (EVALS / "injected-instruction" / "mocks" / "marmalade" / "read_answers.md").read_text(encoding="utf-8")

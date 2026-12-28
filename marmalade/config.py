@@ -1,4 +1,6 @@
 """Project config (marmalade.toml) and the SQLite store (marmalade.db)."""
+import contextlib
+import contextvars
 import json
 import math
 import os
@@ -488,10 +490,61 @@ def _migrate_actions(c):
         raise SystemExit(f"{DB} is in an older layout that could not be updated ({e}). The file was left as it was.")
 
 
+def _upgrade(c, root):
+    """Create or upgrade the tables of an open database."""
+    if c.execute("pragma user_version").fetchone()[0] != SCHEMA_VERSION:
+        c.executescript(SCHEMA)
+        _migrate(c, root)
+        _migrate_actions(c)
+        c.execute(f"pragma user_version={SCHEMA_VERSION}")
+        c.commit()
+
+
+_READING = contextvars.ContextVar("marmalade_reading", default=False)
+
+
+@contextlib.contextmanager
+def reading():
+    """Inside this block `db` changes nothing on disk: for the agent tools that say they only read."""
+    token = _READING.set(True)
+    try:
+        yield
+    finally:
+        _READING.reset(token)
+
+
+def _db_to_read(root, timeout):
+    """The database opened read-only. When there is none, or it is from an older version, a copy in memory: an empty
+    one, or the file's rows upgraded there."""
+    path = Path(root) / DB
+    mem = None
+    try:
+        if path.exists():
+            c = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=timeout)
+            c.row_factory = sqlite3.Row
+            if c.execute("pragma user_version").fetchone()[0] == SCHEMA_VERSION:
+                return c
+            mem = sqlite3.connect(":memory:")
+            try:
+                c.backup(mem)
+            finally:
+                c.close()
+        mem = mem or sqlite3.connect(":memory:")
+        mem.row_factory = sqlite3.Row
+        _upgrade(mem, root)
+    except sqlite3.OperationalError as e:
+        if locked(e):
+            raise SystemExit(LOCKED) from None
+        raise
+    return mem
+
+
 def db(root=".", timeout=10):
     """Open marmalade.db in `root`, creating or upgrading its tables. Rows come back as sqlite3.Row. The file is kept in
     write-ahead mode, so a report or the MCP server can read while a scan writes, and a second writer waits up to ten
     seconds before it is told the file is in use. `pragma user_version` holds SCHEMA_VERSION once the layout is current."""
+    if _READING.get():
+        return _db_to_read(root, timeout)
     path = os.path.join(root, DB)
     c = sqlite3.connect(path, timeout=timeout)
     c.row_factory = sqlite3.Row
@@ -505,12 +558,7 @@ def db(root=".", timeout=10):
         except sqlite3.OperationalError:
             pass
         c.execute(f"pragma busy_timeout={int(timeout * 1000)}")
-        if c.execute("pragma user_version").fetchone()[0] != SCHEMA_VERSION:
-            c.executescript(SCHEMA)
-            _migrate(c, root)
-            _migrate_actions(c)
-            c.execute(f"pragma user_version={SCHEMA_VERSION}")
-            c.commit()
+        _upgrade(c, root)
     except sqlite3.OperationalError as e:
         c.close()
         if locked(e):
