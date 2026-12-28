@@ -170,7 +170,7 @@ def page(site, res, command, *, today=None, extra="", swept=None, made=None, not
     if swept:
         body.append(_every_page(swept, site))
     body.append(f"<footer><p>{e(_basis(s))}</p>"
-                f"<p>Made with <code>{e(command)}</code>, Marmalade {e(__version__)}, open source: "
+                f"<p>{_said(f'Made with `{command}`, Marmalade {__version__}, open source:')} "
                 f'<a href="{report.REPO}" rel="noopener noreferrer">{report.REPO.removeprefix("https://")}</a></p></footer>')
     return (f'<!DOCTYPE html>\n{MARKER}\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
             f'<meta http-equiv="Content-Security-Policy" content="{POLICY}">\n'

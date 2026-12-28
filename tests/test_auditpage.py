@@ -214,12 +214,12 @@ class Parts(unittest.TestCase):
     def test_more_pages_with_a_problem_than_were_read_are_explained(self):
         closed = {"status": None, "words": None, "own": None, "findings": {"robots": "robots.txt keeps out every bot that answers questions"}}
         cut = {"not_judged": sweep.UNREAD + "it did not arrive in full in time", "findings": {"redirect": "goes to " + ROOT + "/x"}}
-        for rows, words in (([closed], "1 of the pages with a problem is not among the 0 read: this check did not get the whole of it."),
-                            ([closed, cut], "2 of the pages with a problem are not among the 0 read: this check did not get the whole of them.")):
+        for rows, words in (([closed], "1 page with a problem was not read in full, so it is not counted as read."),
+                            ([closed, cut], "2 pages with a problem were not read in full, so they are not counted as read.")):
             swept = swept_as(rows, read=0)
             self.assertIn(words, " ".join(sweep.text(swept, SITE).split()))
             self.assertIn(words, text_of(auditpage.page(SITE, res_with(), "marmalade audit", today=DAY, swept=swept)))
-        self.assertNotIn("not among", sweep.text(swept_as([{"findings": {"noindex": "x"}}]), SITE))
+        self.assertNotIn("not counted as read", sweep.text(swept_as([{"findings": {"noindex": "x"}}]), SITE))
 
     def test_the_score_compared_leaves_out_the_price_check(self):
         page = auditpage.page(SITE, res_with("pricing", "llms_txt"), "marmalade audit", today=DAY)
@@ -246,6 +246,10 @@ class Parts(unittest.TestCase):
             table = auditpage._table(made)
         self.assertIn('<div class="scroll" tabindex="0" role="region" aria-label="Sites side by side">', table)
         self.assertIn("<td>&lt;1%</td>", table)
+
+    def test_a_flag_in_the_footer_command_is_not_broken(self):
+        page = auditpage.page(SITE, res_with(), "marmalade audit x --all --html", today=DAY)
+        self.assertIn('<span class="nw">--all</span>', page.split("<footer>")[1])
 
     def test_folded_pages_are_printed(self):
         printed = auditpage.EXTRA.split("@media print{")[1]

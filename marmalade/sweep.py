@@ -422,8 +422,8 @@ def intro(result):
            + (f" {unread:,} could not be read this time." if unread else "")]
     # a page robots.txt closes, or one cut off on the way, has a problem and is not counted as read: say so, or the counts look wrong
     if apart := sum(bool(r["findings"]) and (r["status"] is None or r["not_judged"].startswith(UNREAD)) for r in rows):
-        out.append(f"{apart:,} of the pages with a problem {'is' if apart == 1 else 'are'} not among the {result['read']:,} read: "
-                   f"this check did not get the whole of {'it' if apart == 1 else 'them'}.")
+        out.append(f"{_n(apart, 'page')} with a problem {'was' if apart == 1 else 'were'} not read in full, so "
+                   f"{'it is' if apart == 1 else 'they are'} not counted as read.")
     if result["source"] == "links":
         out.append("No sitemap with pages was read, so they come from following links from the home page.")
     if result["cut"] and not result["stopped"]:
