@@ -1162,6 +1162,17 @@ COMMANDS = [
             F("--baseline", metavar="FILE", help="the baseline file (default .marmalade-gate.json in the project folder)"),
             F("--save", action="store_true", help="write what it finds now as the baseline, to commit"),
             F("--markdown", metavar="FILE", help="also write the result as Markdown, for a pull request comment or the run summary"), JSON]),
+        ("watch", "a daily check that says when a site stops being readable by AI bots, such as a new firewall rule, CDN setting or noindex, and when "
+                  "it is fixed. It runs the site audit and compares it with the last run. A failure is read twice before it counts and is announced once, "
+                  "to your Slack, Discord or Teams webhook when one is set. Exit 2 when something broke. Free, no key, no engine is asked", [
+            F("site", nargs="?", metavar="SITE", help="the site to watch (default: the project's site)"),
+            F("--state", metavar="FILE", help="where to keep what the last run saw (default: the project's database, or .marmalade-watch.json outside a project)"),
+            F("--no-post", action="store_true", help="post nothing to any webhook"),
+            F("--github", action="store_true", only_one_of="where", help="write .github/workflows/marmalade-watch.yml, a daily run on GitHub"),
+            F("--launchd", action="store_true", only_one_of="where", help="write a macOS launchd job for a daily run"),
+            F("--windows", action="store_true", only_one_of="where", help="print the Windows Task Scheduler commands for a daily run"),
+            F("--cron", action="store_true", only_one_of="where", help="print a crontab line for a daily run"),
+            F("--at", metavar="HH:MM", help="the time of the daily run, 24-hour (default 07:00)"), JSON]),
         ("mcp", "let Claude, Cursor and other agents run Marmalade commands directly (an MCP server). The agent starts it, not you", []),
         ("schema", "every command, its arguments, whether it can spend, its exit codes and the MCP tools, prompts and resources, "
                    "as one JSON document for an agent. Free, no project needed", [
@@ -1263,6 +1274,7 @@ SHORT = {
     "mcp": "the MCP server your agent starts",
     "schema": "every command as JSON, for agents",
     "gate": "fail a PR that makes your site worse for AI bots. Free",
+    "watch": "a daily check that AI bots can still read your site. Free",
     "agency": "Agency Mode: every client, pitch and HQ in one folder",
 }
 ASKS = ("Marmalade asks AI engines your buyers' questions through a coding agent you already have\n"
@@ -2155,6 +2167,94 @@ def _cmd_notify(ctx):
     return 0
 
 
+def _cmd_watch(ctx):
+    """`marmalade watch` (before a project is loaded): today's site audit against the last one, or a schedule for it. Free."""
+    from . import watch
+    args, root = ctx.args, ctx.root
+    cfg = config.load(root) if (Path(root) / config.CONFIG).exists() else None
+    own = cfg.brand.domain if cfg else ""
+    if not (args.site or own):
+        raise SystemExit("Name the site to watch: `marmalade watch yoursite.com`, or run it in a project folder.")
+    if args.cron or args.launchd or args.windows or args.github:
+        return _watch_schedule(args, root, _site_arg(args.site, "watch") if args.site else own)
+    if args.at:
+        raise SystemExit("`--at` sets the time of a schedule: add --cron, --launchd, --windows or --github.")
+    try:
+        site = "".join(config.site_parts(args.site.strip())[:2]) if args.site else own
+    except ValueError:
+        site = ""
+    conn = ctx.db(root) if cfg and not args.state and site.rstrip("/") == own.rstrip("/") else None
+    try:
+        if conn is not None:
+            saved, where = config.get_meta(conn, "watch"), "this project's database"
+            saved = saved if watch.valid(saved) and saved["site"] == site else None      # [brand] domain changed: start over
+        else:
+            path = Path(args.state) if args.state else Path(root) / watch.STATE
+            saved, where = watch.load(path), str(path)
+        if args.site and not (saved and saved["site"] == site):    # a site already watched is not looked up first: if its
+            site = _site_arg(args.site, "watch")                   # name stops resolving, that is the outage to report
+        if saved and saved["site"] != site:
+            raise SystemExit(f"{where} holds what the watch saw of {saved['site']}. Give {site} its own file with --state.")
+        found = watch.run(site, saved)
+        hooks = {} if args.no_post else notify.webhooks()
+        posted, failed = watch.deliver(found, hooks)
+        if conn is not None:
+            config.set_meta(conn, "watch", found["state"])
+            conn.commit()
+        else:
+            watch.save(path, found["state"])
+    finally:
+        if conn is not None:
+            conn.close()
+    _say(args, watch.data(found, posted, failed, where), watch.text(found, posted, failed, where, no_post=args.no_post, hooks=bool(hooks), state_file=args.state))
+    return 2 if found["alert"] else 0
+
+
+def _watch_schedule(args, root, site):
+    """`marmalade watch --cron | --launchd | --windows | --github`: the daily run, written or printed. Nothing is switched on."""
+    try:
+        hour, minute = (int(x) for x in (args.at or "07:00").split(":"))
+        assert 0 <= hour < 24 and 0 <= minute < 60
+    except (ValueError, AssertionError):
+        raise SystemExit("--at takes a 24-hour time such as 07:00.") from None
+    site = ready.typed(site)
+    if args.github and args.state:
+        raise SystemExit("`--state` does not go with `--github`: the workflow keeps its own file between runs.")
+    if args.launchd and sys.platform != "darwin":
+        raise SystemExit("launchd is macOS only. Use --cron or --github here.")
+    cmd = ["watch", site] + (["--state", str(Path(args.state).resolve())] if args.state else []) + (["--no-post"] if args.no_post else [])
+    keep = "" if args.no_post else " To have alerts posted, put a webhook for Slack, Discord or Teams in .env in this folder."
+    said = [f"Every day at {hour:02d}:{minute:02d}: `marmalade watch {site}`. Free."]
+    out = {"site": site, "at": f"{hour:02d}:{minute:02d}"}
+    if args.github:
+        path = Path(root) / ".github" / "workflows" / "marmalade-watch.yml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(schedule.watch_workflow(site, hour, minute, args.no_post), encoding="utf-8", newline="\n")
+        out["wrote"] = str(path)
+        said += [f"Wrote {path}. GitHub reads the time as UTC. Commit it and push it to the default branch of a GitHub repo to switch it on.",
+                 "For Slack, add the repository secret MARMALADE_SLACK_WEBHOOK: `gh secret set MARMALADE_SLACK_WEBHOOK` asks for the address. "
+                 "A failed run means something broke."]
+    elif args.launchd:
+        label = schedule.launchd_label(root, "watch")
+        path = Path(root) / f"{label}.plist"
+        path.write_text(schedule.launchd_plist(root, True, hour, minute, cmd=cmd, job="watch"), encoding="utf-8")
+        out["wrote"] = str(path)
+        said += [f"Wrote {path}.",
+                 f"To switch it on: cp {shlex.quote(str(path))} ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/{label}.plist",
+                 f"Output goes to marmalade.log.{keep}"]
+    elif args.windows:
+        create, delete = schedule.schtasks_lines(root, True, hour, minute, cmd=cmd, job="watch")
+        out.update(create=create, remove=delete)
+        said += ["In a Windows terminal, in this folder, this creates the task:\n  " + create, f"Output goes to marmalade.log.{keep}",
+                 f"To remove it:\n  {delete}"]
+    else:
+        out["line"] = schedule.cron_line(root, True, hour, minute, cmd=cmd)
+        said += [out["line"], "Windows has no cron: use --windows or --github." if sys.platform == "win32"
+                 else f"To switch it on: run `crontab -e` and paste that line. Output goes to marmalade.log.{keep}"]
+    _say(args, out, "\n".join(said))
+    return 0
+
+
 def _cmd_schedule(ctx):
     """`marmalade schedule`."""
     args, root = ctx.args, ctx.root
@@ -2664,6 +2764,7 @@ SPENDS = {
     "init": "with --site and without --no-draft: drafting, under a cent",
     "start": "only after the person types yes at a terminal; never with --no-input",
     "schedule": "the timer it sets up starts paid runs",
+    # watch is not listed: it is free (no key, no engine is asked), and so is the timer it sets up
     "agency": "setup, add, pitch, prospects and run, only with --yes; schedule sets up paid runs",
 }
 EXIT_CODES = {"0": "done", "1": "stopped: the message on stderr says why and what to run",
@@ -2725,6 +2826,7 @@ _COMMANDS = {
     "cost": _cmd_cost,
     "audit": _cmd_audit,
     "gate": _cmd_gate,
+    "watch": _cmd_watch,
     "llms-txt": _cmd_llms_txt,
     "identity": _cmd_identity,
     "robots": _cmd_robots,
@@ -2771,7 +2873,7 @@ _COMMANDS = {
     "schema": _cmd_schema,
 }
 # These commands run before the project loads. `audit` joins them when `_audit_without_project` says so.
-_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "twins", "robots", "indexnow", "agency", "schema", "gate"}
+_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "twins", "robots", "indexnow", "agency", "schema", "gate", "watch"}
 
 
 
