@@ -1724,8 +1724,35 @@ def _sweep(args, site, res, conn=None):
             written, unwritten = None, f"Could not write {args.csv}: {err.strerror or err}."
     if conn is not None:
         research.save_pages(conn, sweep.page_rows(result))
+        _keep_swept(conn, site, result)
         conn.commit()
     return {"pages_read": result}, "\n\n" + sweep.text(result, site, written), unwritten
+
+
+KEPT_PAGES = 500        # pages with a problem kept for the report
+
+
+def _keep_swept(conn, site, result):
+    """What `audit --all` found in a project, for the report: the counts and the pages with a problem. At most 500
+    pages, taken from each kind of problem in turn, so a long list of one kind does not crowd out the others. A run
+    that read nothing keeps the last list."""
+    import datetime
+
+    from . import sweep
+    if not result["read"] and not result["with_a_problem"]:
+        return
+    worst = {"thin": lambda r: r["own"], "empty": lambda r: r["words"], "status": lambda r: r["findings"]["status"]}
+    hits = {k: sorted((r for r in result["pages"] if k in r["findings"]), key=worst.get(k, lambda r: 0)) for k in sweep.KINDS}
+    kept = {}
+    for turn in range(max(map(len, hits.values()))):
+        for rows in hits.values():
+            if turn < len(rows) and len(kept) < KEPT_PAGES:
+                kept.setdefault(rows[turn]["url"], rows[turn])
+    config.set_meta(conn, "pages_read", {
+        "site": site, "day": datetime.date.today().isoformat(), **{k: result[k] for k in ("source", "listed", "read", "fine", "with_a_problem", "unread", "not_judged")},
+        "whole": not (result["partial"] or result["cut"] or result["stopped"] or result["unread"] or result["not_judged"]),
+        "counts": {k: len(v) for k, v in hits.items() if v},
+        "pages": [{"url": r["url"], "findings": r["findings"], "words": r["words"], "own": r["own"]} for r in kept.values()]})
 
 
 def _ready_badge(args, res, said=False):
@@ -2458,6 +2485,8 @@ def _cmd_watch(ctx):
                 watch.save(path, state)
 
         watch.queue(found, hooks)
+        if conn is not None:
+            _keep_watch_change(conn, found)
         try:
             keep(found["state"])                # before anything is posted, so a run cannot say the same thing every day
         except SystemExit as e:
@@ -2469,6 +2498,15 @@ def _cmd_watch(ctx):
     said = watch.text(found, posted, failed, where, no_post=args.no_post, hooks=bool(hooks), state_file=args.state)
     _say(args, watch.data(found, posted, failed, where), said)
     return 2 if found["alert"] else 0
+
+
+def _keep_watch_change(conn, r):
+    """What the watch last saw change, for the report: its state only holds how things stand now."""
+    change = {k: [row["key"] for row in r[k]] for k in ("broke", "worse", "fixed")}
+    fell = [r["score_before"], r["score"]] if r["fell"] else None
+    down = bool(r["unreadable"]) and r["alert"]
+    if any(change.values()) or fell or down or r["back"]:
+        config.set_meta(conn, "watch_change", {"site": r["site"], "day": r["day"], **change, "fell": fell, "down": down, "back": r["back"]})
 
 
 def _watch_schedule(args, root, site):

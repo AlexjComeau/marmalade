@@ -444,6 +444,18 @@ def compute(conn, cfg, days=30, today=None):
     m["currency"] = cfg.currency
     m["rival_domains"] = {c.name: c.domain for c in cfg.competitors}
     m["goal_value"] = cfg.goal_value
+    swept = config.get_meta(conn, "pages_read")          # what `audit --all` found, in the report only for the site it read
+    if swept and swept.get("site") == cfg.brand.domain:
+        m["swept"] = swept
+    from . import picks                                  # here, because picks reads metrics
+    found = picks.board(cfg, everything, days)           # the packages the answers install or import
+    if found["coding_agents"]["packages"] or found["others"]["packages"]:
+        m["picks"] = found
+    seen = config.get_meta(conn, "watch")                # `marmalade watch`, when it has run on this site
+    if seen and seen.get("site") == cfg.brand.domain and seen.get("day"):
+        change = config.get_meta(conn, "watch_change")
+        m["watch"] = {"day": seen["day"], "checks": len(seen.get("checks") or {}), "unreadable": bool(seen.get("unreadable")),
+                      "change": change if change and change.get("site") == seen["site"] else None}
     m["traffic"] = traffic.summary(conn, days, today)
     m["webmaster"] = webmaster.summary(conn, cfg, days, today if isinstance(today, datetime.date) else None)
     m["alerts"] = alerts(m)

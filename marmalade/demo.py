@@ -14,14 +14,17 @@ TOML = '''[brand]
 name = "Lumen"
 domain = "lumen.example"
 aliases = ["Lumen CRM"]
+packages = ["lumen-sdk"]
 
 [[competitor]]
 name = "Harborline"
 domain = "harborline.example"
+packages = ["harborline-sdk"]
 
 [[competitor]]
 name = "Pipewell"
 domain = "pipewell.example"
+packages = ["pipewell-js"]
 
 [[competitor]]
 name = "Folio Desk"
@@ -59,6 +62,14 @@ PROMPTS = [
 OPEN = ("how can a small agency keep track of client follow-ups", "Client follow-ups", "newcomer")
 OPEN_URLS = ["https://agencyplaybook.example/client-follow-ups", "https://smallagencyhq.example/blog/follow-up-system"]
 RIVAL_BASE = {"Harborline": 0.62, "Pipewell": 0.44, "Folio Desk": 0.30, "Tallyrow": 0.18}
+# How an answer to a developer's question installs each made-up package, for "What AI answers install"
+INSTALL = {"Lumen": "pip install lumen-sdk", "Harborline": "pip install harborline-sdk", "Pipewell": "npm install pipewell-js"}
+# Every page of lumen.example as `marmalade audit --all` would leave it: robots.txt keeps two answer bots out of all 212,
+# as the site check says, and a few pages have a fault of their own. (path, what else is wrong)
+KEPT_OUT = "robots.txt keeps out Claude-SearchBot, Claude-User"
+PAGES = [("/old-pricing", {"status": "answers 404"}), ("/blog/launch-week", {"noindex": "noindex in a meta tag"}), ("/docs/changelog", {"thin": "34 words of its own"}),
+         ("/pricing-2025", {"redirect": "goes to https://lumen.example/pricing"}), ("/", {}), ("/pricing", {}), ("/agencies", {}), ("/docs/api", {}),
+         ("/blog/crm-for-small-agencies", {}), ("/compare/harborline", {})]
 THIRD = ["https://www.g2.com/demo/best-small-business-crm", "https://www.capterra.com/demo/crm-for-agencies",
          "https://www.reddit.com/r/crm/comments/demo1/crm_that_actually_syncs_with_gmail", "https://www.reddit.com/r/smallbusiness/comments/demo2/what_do_small_agencies_use",
          "https://crmroundup.example/best-crm-2026", "https://agencytools.example/crm-comparison", "https://harborline.example/blog/gmail-crm-guide",
@@ -136,6 +147,7 @@ def build(root):
         db_file.unlink()
     cfg, conn = config.load(root), config.db(root)
     rng = random.Random(42)
+    code = random.Random(11)                             # which answers install a package: its own draws, so the rest stay as they were
     today = datetime.date.today()
     base = {t: b for t, _, _, b in PROMPTS}
     for back in range(58, -1, -2):                       # a scan every other day, two 30-day periods
@@ -150,6 +162,9 @@ def build(root):
                 text, urls = _answer(rng, p["text"], base[p["text"]], engine, lift)
                 grade = None
                 named = score.brands_in(text, cfg.brands)
+                offered = [n for n in named if n in INSTALL]
+                if p["topic"] == "CRM with an API" and offered and code.random() < 0.5:
+                    text += f" From code, start with `{INSTALL[code.choice(offered)]}`."
                 if named and rng.random() < 0.6:        # as if Jev had graded the answer
                     tones = {n: rng.choice(["positive", "positive", "neutral", "neutral", "mixed"]) for n in named}
                     grade = {"tones": tones, "recommended": named[0] if rng.random() < 0.6 else None, "model": engines.JUDGE_MODEL,
@@ -174,9 +189,22 @@ def build(root):
     conn.commit()
     traffic.save(conn, _traffic(rng, today))
     research.save_audit(conn, SITE)
+    _checked(conn, today)
     research.write_plan(conn, cfg)
     _shipped(conn, cfg, today)
     return cfg, conn
+
+
+def _checked(conn, today):
+    """What `marmalade audit --all` and `marmalade watch` would have left in the project."""
+    counts = {"status": 1, "robots": 212, "noindex": 1, "thin": 1, "redirect": 1}
+    pages = [{"url": "https://lumen.example" + path, "findings": {"robots": KEPT_OUT, **more}, "words": 400, "own": 34 if "thin" in more else 320}
+             for path, more in PAGES]
+    config.set_meta(conn, "pages_read", {"site": "lumen.example", "day": (today - datetime.timedelta(days=3)).isoformat(), "source": "sitemap", "listed": 212,
+                                         "read": 212, "fine": 0, "with_a_problem": 212, "unread": 0, "not_judged": 0, "whole": True, "counts": counts, "pages": pages})
+    config.set_meta(conn, "watch", {"marmalade_watch": 1, "site": "lumen.example", "day": today.isoformat(), "checks": {k: ok for k, (ok, _) in SITE.items()}})
+    config.set_meta(conn, "watch_change", {"site": "lumen.example", "day": (today - datetime.timedelta(days=9)).isoformat(), "broke": ["robots"], "worse": [],
+                                           "fixed": [], "fell": None, "down": False, "back": False})
 
 
 # Work the demo agency "shipped", on the days the answers above start to name Lumen more: the proof section shows

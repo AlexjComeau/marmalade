@@ -971,6 +971,53 @@ def _sec_profile(page):
     return "".join(h)
 
 
+def _sec_picks(page):
+    """The packages the period's answers install or import (picks.board): coding agents first and apart, since what one
+    installs is the point, then the questions where another package was picked and yours was not."""
+    m, L = page.m, page.L
+    d = m.get("picks")
+    if not d:
+        return ""
+    h = [f'<h2 id="installs">{L("What AI answers install")}</h2><p class="note">{L("Packages the answers install or import in this period. Questions that already name a tracked brand or package are left out.")}</p>']
+    whose = bool(d["listed"])
+    for title, key in ((L("Coding agents"), "coding_agents"), (L("Other engines"), "others")):
+        group = d[key]
+        if not group["answers"] and key == "others":
+            continue
+        h.append(f"{H3}{title}</h3>")
+        if not group["answers"]:
+            run = "" if page.brand else L.sp + L("To ask yours, on your own plan, run <code>marmalade scan --engines claude_code</code>.")
+            h.append(f'<p class="note">{L("No coding agent has been asked, so this does not show what one installs.")}{run}</p>')
+            continue
+        if not group["packages"]:
+            h.append(f'<p class="note">{L("None of these answers installs or imports a package.")}</p>')
+            continue
+        h.append(f'<p class="note">{L("Answers that install or import a package: {n} of {total}.", n=f"{group["answers_with_a_pick"]:,}", total=f"{group["answers"]:,}")}</p>'
+                 f'<div class="card scroll"><table><tr><th>{L("Package")}</th>' + (f'<th>{L("Whose")}</th>' if whose else "")
+                 + f'<th class="n">{L("Answers")}</th><th class="n">{L("Questions")}</th><th>{L("Engines")}</th></tr>')
+        for r in group["packages"][:10]:
+            owner = ""
+            if whose:
+                owner = f'<td><span class="chip me">{L("you")}</span></td>' if r["yours"] else f'<td>{e(r["owner"] or "-")}</td>'
+            h.append(f'<tr><td class="nw"><span class="pkg">{e(r["package"])}</span></td>{owner}<td class="n">{r["answers"]:,}</td><td class="n">{r["questions"]:,}</td>'
+                     f'<td class="note" style="min-width:12em">{e(", ".join(page.engine(x) for x in r["engines"]))}</td></tr>')
+        h.append("</table></div>")
+        if len(group["packages"]) > 10:
+            h.append(f'<p class="note">{L("and {n} more", n=len(group["packages"]) - 10)}</p>')
+        if group["missed"]:
+            h.append(f'<p><b>{L("Picked when yours was not")}</b></p><div class="card scroll"><table><tr><th>{L("Question")}</th><th class="n">{L("Answers")}</th><th>{L("Picked")}</th></tr>'
+                     + "".join(f'<tr><td class="wrap">{e(q["prompt"])}</td><td class="n">{q["answers"]:,}</td><td class="wrap">'
+                               + e(", ".join(f"{p['package']} ({p['answers']})" for p in q["picked"][:6])) + "</td></tr>" for q in group["missed"][:10])
+                     + "</table></div>")
+            if len(group["missed"]) > 10:
+                h.append(f'<p class="note">{L("and {n} more", n=len(group["missed"]) - 10)}</p>')
+    if not page.brand and not d["listed"]:
+        h.append(f'<p class="note">{L("To mark which packages are yours and your competitors\', add <code>packages</code> under [brand] and each [[competitor]] in marmalade.toml.")}</p>')
+    elif not page.brand and not d["yours_listed"]:
+        h.append(f'<p class="note">{L("Add <code>packages</code> under [brand] in marmalade.toml to see what was picked when yours was not.")}</p>')
+    return "".join(h)
+
+
 def _sec_engines(page):
     """Your numbers on each engine."""
     m, L = page.m, page.L
@@ -1217,26 +1264,133 @@ def _sec_accuracy(page):
     return "".join(h)
 
 
+def _place(results, L):
+    """The two lines the terminal prints under the audit's score (benchmark.lines), in the report's language: where the
+    score sits among startup sites, and the failed checks that most of them pass."""
+    from . import benchmark, ready
+    data, score = benchmark.load(), benchmark.score_of(results)
+    if score is None or not data:
+        return ""
+    share, n, month = benchmark.higher_than(score), f"{data['scored']:,}", L.month(data["made"])
+    if not share and not data["scores"][score]:
+        said = L("Lower than all {n} startup sites scored in {month}.", n=n, month=month)
+    elif not share:
+        said = L("Higher than none of the {n} startup sites scored in {month}.", n=n, month=month)
+    elif share < 0.01:
+        said = L("Higher than fewer than 1% of the {n} startup sites scored in {month}.", n=n, month=month)
+    else:
+        said = L("Higher than {share}% of the {n} startup sites scored in {month}.", share=benchmark.percent(share), n=n, month=month)
+    shown = ready.score(results)
+    if shown and shown["score"] != score:               # the price check is in the score above and no benchmark site had one
+        said = L("Without the price check, which none of those sites had, this site scores {score}: {sentence}", score=score,
+                 sentence=said if L.code == "de" else said[0].lower() + said[1:])
+    shares = [(benchmark.pass_share(k), k) for k in ready.CHECKS if k in results and results[k][0] is not None and not results[k][0]]
+    often = sorted((x for x in shares if x[0] is not None and x[0] >= benchmark.MOST), key=lambda x: -x[0])[:benchmark.NAMED]
+    out = f'<p class="note">{e(said)}</p>'
+    if often:
+        named = ", ".join(f"{L(SITE_CHECKS.get(k, k))} ({int(s * 100 + 1e-9)}%)" for s, k in often)
+        line = L.one(len(often), "Most sites pass this where it could be checked, and this site does not: {list}",
+                     "Most sites pass these where it could be checked, and this site does not: {list}", list=named)
+        out += f'<p class="note">{e(line)}</p>'
+    return out
+
+
+def _watched(w, L):
+    """One line on `marmalade watch`: when it last looked, how many checks it follows and what changed last."""
+    said = [L("The site watch last looked on {day}. Checks it follows: {n}.", day=L.date(w["day"]), n=w["checks"])]
+    if w["unreadable"]:
+        said.append(L("It could not read the site that time."))
+    c = w["change"]
+    if not c:
+        said.append(L("It has recorded no change."))
+    else:
+        names = lambda keys: ", ".join(L(SITE_CHECKS.get(k, k)) for k in keys)
+        what = [L("now failing: {list}", list=names(c["broke"]))] if c["broke"] else []
+        what += [L("got worse: {list}", list=names(c["worse"]))] if c["worse"] else []
+        what += [L("fixed: {list}", list=names(c["fixed"]))] if c["fixed"] else []
+        what += [L("the score fell from {was} to {now}", was=c["fell"][0], now=c["fell"][1])] if c["fell"] else []
+        what += [L("the site could not be read")] if c["down"] else []
+        what += [L("the site could be read again")] if c["back"] else []
+        said.append(L("Last change, on {day}: {what}.", day=L.date(c["day"]), what=("；" if not L.sp else "; ").join(what)))
+    return f'<p class="note">{e(L.sp.join(said))}</p>'
+
+
 def _sec_site(page):
     """Whether the engines can read your site. The app can run the check, so there the section shows before the first one."""
-    L, site = page.L, page.site
-    if not site and not page.live:
+    L, site, watched = page.L, page.site, page.m.get("watch")
+    if not site and not page.live and not watched:
         return ""
     h = [f'<h2 id="site">{L("Can the engines read your site?")}</h2>']
     if site:
         from . import ready
-        scored = ready.score({r["key"]: (r["ok"], r["detail"]) for r in site})
+        results = {r["key"]: (r["ok"], r["detail"]) for r in site}
+        scored = ready.score(results)
         if scored:
             fixes = " " + L("<code>marmalade audit --kit DIR</code> writes a draft of each fix into one folder.") if scored["failed"] else ""
             h.append(f'<p class="note"><b>{L("AI-readiness: {n} of 100", n=scored["score"])}</b>.{fixes}</p>')
+            h.append(_place(results, L))
+        if watched:
+            h.append(_watched(watched, L))
         h.append(f'<div class="card scroll"><table><tr><th>{L("Check")}</th><th>{L("Result")}</th><th></th></tr>')
         for r in site:
             mark = f'<span class="chip good">{L("Fine")}</span>' if r["ok"] else f'<span class="chip bad">{L("Fix")}</span>'
             h.append(f'<tr><td>{e(L(SITE_CHECKS.get(r["key"], r["key"])))}</td><td>{e(r["detail"])}</td><td>{mark}</td></tr>')
         h.append("</table></div>")
-    else:
+    elif page.live:
         h.append(f'<p class="note">{L("The site has not been checked yet.")}</p>')
+    if watched and not site:
+        h.append(_watched(watched, L))
     h.append(_form(page, "/audit", "", L("Check the site now"), L("Free. It fetches a few pages of your own site.")))
+    return "".join(h)
+
+
+# A heading inside a section: a step down from the section's own, set on the tag so no other page's styles change.
+H3 = '<h3 style="font-size:15px;margin:22px 0 6px">'
+
+
+def _sec_unread(page):
+    """What `marmalade audit --all` found the last time it read every page: the counts, then the pages behind each kind
+    of problem, the first ten in sight and the rest folded."""
+    m, L = page.m, page.L
+    d = m.get("swept")
+    if not d:
+        return ""
+    from . import sweep
+    h = [f'<h2 id="unread-pages">{L("Pages AI cannot read")}</h2><p class="note">{L("From the last time every page was read, on {day}.", day=e(L.date(d["day"])))}</p>']
+    counts = {"listed": f"{d['listed']:,}", "read": f"{d['read']:,}", "fine": f"{d['fine']:,}", "bad": f"{d['with_a_problem']:,}"}
+    said = [L("Pages listed in the sitemap: {listed}; read: {read}; fine: {fine}; with a problem: {bad}.", **counts) if d["source"] == "sitemap"
+            else L("Pages found by following links: {listed}; read: {read}; fine: {fine}; with a problem: {bad}.", **counts)]
+    if d.get("unread"):
+        said.append(L("Could not be read that time: {n}.", n=f"{d['unread']:,}"))
+    if d.get("not_judged"):
+        said.append(L("Not judged: {n}.", n=f"{d['not_judged']:,}"))
+    if not d["with_a_problem"]:
+        said.append(L("No page has a problem.") if d["whole"] else L("None of the pages read has a problem."))
+    if not d["whole"]:
+        said.append(L("That read did not cover the whole site, so there can be more pages with problems."))
+    h.append(f'<p><b>{L.sp.join(said)}</b></p>')
+
+    def table(rows, kind):
+        body = "".join('<tr><td class="wrap">' + (f'<a href="{e(r["url"])}">' if _web(r["url"]) else "") + e(re.sub(r"^https?://(www[.])?", "", r["url"]))
+                       + ("</a>" if _web(r["url"]) else "") + f'</td><td class="note">{e(r["findings"][kind])}</td></tr>' for r in rows)
+        return f'<div class="card scroll"><table><tr><th>{L("Page")}</th><th>{L("Why")}</th></tr>{body}</table></div>'
+
+    part = None
+    for kind, (_, heading, group) in sweep.KINDS.items():
+        total = d["counts"].get(kind)
+        if not total:
+            continue
+        if group != part:
+            part = group
+            h.append(f'{H3}{e(L(sweep.PARTS[group]))}</h3>')
+        rows = [r for r in d["pages"] if kind in r["findings"]]
+        h.append(f'<p><b>{e(L(heading))}</b> ({total:,})</p>' + table(rows[:10], kind))
+        if len(rows) > 10:
+            h.append(f'<details><summary>{L("and {n} more", n=len(rows) - 10)}</summary>{table(rows[10:], kind)}</details>')
+        if total > len(rows):
+            h.append(f'<p class="note">{L("{n} more are not listed here.", n=f"{total - len(rows):,}")}</p>')
+    if not page.brand:                                  # an agency's client runs nothing
+        h.append(f'<p class="note">{L("<code>marmalade audit --all</code> reads every page again. Add <code>--csv FILE</code> for one row for each page.")}</p>')
     return "".join(h)
 
 
@@ -1348,11 +1502,11 @@ def _sec_footer(page):
 GROUPS = (
     ("top", (_sec_live, _sec_alerts, _sec_tiles, _sec_first)),
     ("changes", (_sec_changes, _sec_proof, _sec_trends)),
-    ("rivals", (_sec_leaderboard, _sec_grid, _sec_openings, _sec_rivals, _sec_map, _sec_profile)),
+    ("rivals", (_sec_leaderboard, _sec_grid, _sec_openings, _sec_rivals, _sec_map, _sec_profile, _sec_picks)),
     ("breakdowns", (_sec_engines, _sec_countries, _sec_segments, _sec_topics, _sec_niche)),
     ("questions", (_sec_misses, _sec_questions, _sec_searches)),
     ("sources", (_sec_cited, _sec_own_pages, _sec_outreach, _sec_leaned_on)),
-    ("site", (_sec_accuracy, _sec_site, _sec_traffic, _sec_webmaster)),
+    ("site", (_sec_accuracy, _sec_site, _sec_unread, _sec_traffic, _sec_webmaster)),
     ("plan", (_sec_plan,)),
 )
 _H2 = re.compile(r'<h2 id="([^"]+)">(.*?)</h2>')
