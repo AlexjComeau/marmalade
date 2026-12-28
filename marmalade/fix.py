@@ -13,10 +13,9 @@ import shlex
 import shutil
 import subprocess
 import tempfile
-import urllib.robotparser
 from pathlib import Path
 
-from . import fixkit, identity, indexnow, kit, ready, research, robots
+from . import fixkit, identity, indexnow, kit, ready, research, robots, robotstxt
 
 BRANCH = "marmalade/ai-readiness"
 START, END = "<!-- marmalade:identity start -->", "<!-- marmalade:identity end -->"
@@ -216,20 +215,18 @@ def _blocker(top, repo, branch):
 def robots_problem(before, after):
     """Why the new robots.txt is not safe to write, or None: every bot that answers questions may read "/", and a path
     that was closed to every crawler stays closed to them."""
-    everyone = [r for g in robots.groups(before) if "*" in g["agents"] for r in g["rules"]]
+    everyone = [r for g in robots.groups(before) if robots._for_everyone(g) for r in g["rules"]]
     if robots._closed(everyone):
         return "the file closes the site to every crawler, which is usually deliberate (a staging or private site)"
     shut = [b for b in robots.blocked(after) if b in robots.ANSWER_BOTS]
     if shut:
         return f"the draft still keeps {', '.join(shut)} out"
-    old, new = urllib.robotparser.RobotFileParser(), urllib.robotparser.RobotFileParser()
-    old.parse(before.removeprefix("\ufeff").splitlines())
-    new.parse(after.splitlines())
+    old, new = robotstxt.parse(before), robotstxt.parse(after)
     for field, value in everyone:
         if field != "disallow" or not value or robots._covers_root(value):
             continue
         url = "https://site.example/" + value.replace("*", "x").removesuffix("$").lstrip("/")
-        if not old.can_fetch("SomeOtherBot", url) and any(new.can_fetch(b, url) for b in robots.ANSWER_BOTS):
+        if not old.allowed("SomeOtherBot", url) and any(new.allowed(b, url) for b in robots.ANSWER_BOTS):
             return f"the draft would open {value}, which is closed to every crawler"
     return None
 
