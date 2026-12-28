@@ -65,6 +65,11 @@ neither side. The audit reads the home page, robots.txt, the sitemap, llms.txt a
 
 Blocking the bots that only collect training data (GPTBot, ClaudeBot, CCBot, Google-Extended) is your choice. It fails nothing and costs no points.
 
+Some sites answer `/` with a page that only sends the visitor on, to `/en/` for instance. When that page has under 50
+words and an `http-equiv="refresh"` of 5 seconds or less to an address on the same site, the audit reads that address
+once and judges it as the home page, and says so beside "text without JavaScript". It does not follow a second forward,
+or one that leaves the site. `audit --all` lists the front address as a redirect.
+
 ## How robots.txt is read
 
 The way the large crawlers read it, after [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.txt) and Google's page

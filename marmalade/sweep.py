@@ -195,15 +195,26 @@ def sweep(site, limit=DEFAULT_PAGES, get=None, say=None):
     source = "sitemap" if urls else "links"
     home_url = base + "/"
     home = _key(home_url)
-    got = fetch(home_url) if not rules or rules.allowed(research.UA, home_url) else (0, "", {})
+    ask = lambda u: fetch(u) if not rules or rules.allowed(research.UA, u) else (0, "", {})
+    got = ask(home_url)
+    # a home page that is only a forward: the page it names is the home page, as in the site check
+    forward = research._forwards_to(got[1], got[2].get(":url") or home_url, base) if got[0] == 200 and got[1] else ""
+    if forward:
+        landed = ask(forward)
+        if landed[0] == 200 and landed[1] and not research._turned_away(*landed[:2]) and inside(landed[2].get(":url") or forward):
+            got, home = landed, _key(forward)
+        else:
+            forward = ""
     home_blocks = set(map(hash, research._blocks(got[1]))) if got[0] == 200 else set()
     one = lambda u: got if _key(u) == home else fetch(u)
-    queue = list(urls) if urls else [home_url]
+    queue = list(urls) if urls else list(dict.fromkeys([home_url, forward or home_url]))
     seen = {_key(u) for u in queue}
     rows, texts, silent, stopped, at = [], [], 0, False, 0
 
     def judge(url):
         links = [] if source == "links" else None
+        if forward and _key(url) == _key(home_url):         # the forward itself: all there is to say is where it goes
+            return (*_judge(url, rules, lambda _: (200, "", {":url": forward}), lambda _: False, None), links)
         row, text = _judge(url, rules, one, inside, links)
         return row, text, links
 

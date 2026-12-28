@@ -101,12 +101,12 @@ def groups(results):
     return out
 
 
-def _pages(base, urls, home, get):
-    """The home page and a spread of up to SAMPLE pages from the sitemap -> {url: (html, headers)}. Headers are only
+def _pages(base, urls, home, get, home_at):
+    """The home page (at `home_at`: the site's "/", or where that only forwards to) and a spread of up to SAMPLE pages from the sitemap -> {url: (html, headers)}. Headers are only
     known when the real fetch is in use; a stand-in gives none. The home page is asked once more for its headers: they
     say where a redirect ended, and may carry a noindex of their own."""
-    home_url = base + "/"
-    rest = [u for u in dict.fromkeys(urls) if u.rstrip("/") != base.rstrip("/")]
+    home_url = home_at
+    rest = [u for u in dict.fromkeys(urls) if u.rstrip("/") not in (base.rstrip("/"), home_at.rstrip("/"))]
     step = max(1, len(rest) // SAMPLE)
     out = {home_url: (home, {})}
     if get is research._get:
@@ -160,15 +160,17 @@ def _snippets(pages):
     return True, f"no limit on quoting in the {n} page{'s' if n != 1 else ''} read"
 
 
-def _indexable(pages):
-    """A page marked noindex, or whose canonical names another page, is left out of the indexes AI answers draw on."""
+def _indexable(pages, also=""):
+    """A page marked noindex, or whose canonical names another page, is left out of the indexes AI answers draw on.
+    `also` is a second address the home page may name as its own: the "/" that forwards to it."""
     hidden, moved = [], []
     for url, (page, headers) in pages.items():
         if research._noindex(page, headers):
             hidden.append(_name(url, pages))
         else:
             canonical = research._canonical_href(url, page)
-            if canonical and not research._same_page(canonical, headers.get(":url") or url):
+            mine = [headers.get(":url") or url] + ([also] if also and url == next(iter(pages)) else [])
+            if canonical and not any(research._same_page(canonical, a) for a in mine):
                 moved.append(_name(url, pages))
     if hidden or moved:
         parts = ([f"noindex on {', '.join(hidden[:3])}"] if hidden else []) + ([f"a canonical that names another page on {', '.join(moved[:3])}"] if moved else [])
@@ -188,16 +190,18 @@ def _lastmod(sitemap):
     return False, (f"{len(dates)} of {entries} entries carry a date" if dates else f"none of the {entries} entries carries a date")
 
 
-def more(domain, base, root, home, robots, sitemap, urls, get):
+def more(domain, base, root, home, robots, sitemap, urls, get, home_at):
     """The checks beyond the original audit -> {key: (ok, detail)}. `robots` and `sitemap` are the texts the audit read
-    ("" when there is none)."""
+    ("" when there is none), `home` the page judged as the home page and `home_at` its address."""
     from . import identity, twins
     out = {}
-    pages = _pages(base, urls, home, get)
+    pages = _pages(base, urls, home, get, home_at)
+    front = base + "/"
     out["signals"] = _signals(robots)
     out["snippets"] = _snippets(pages)
-    out["indexable"] = _indexable(pages)
-    who = identity.read(domain, get=get, lookups=False)
+    out["indexable"] = _indexable(pages, front if home_at != front else "")
+    ask = lambda url, **kw: get(home_at if url == front else url, **kw)     # identity reads the home page too
+    who = identity.read(domain, get=get if home_at == front else ask, lookups=False)
     if who["reached"]:
         by = {c["key"]: c for c in who["checks"]}
         out["identity"] = (by["structured_data"]["ok"], by["structured_data"]["detail"])
@@ -210,7 +214,7 @@ def more(domain, base, root, home, robots, sitemap, urls, get):
         status, full = get(root + "/llms-full.txt")
     has_full = bool(is_text(status, full)) and len(full.strip()) > 300
     out["llms_full"] = (has_full, "found" if has_full else "not found")
-    sample = [base + "/"] + [u for u in pages if u != base + "/"][:1]
+    sample = [home_at] + [u for u in pages if u != home_at][:1]
     ok, detail = twins.check([twins.twin_url(u, domain) for u in sample], get=get)
     if ok is not None:
         out["twins"] = (ok, detail if ok else "no Markdown twin answers for " + " or ".join(research._short(u) for u in sample))

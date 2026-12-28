@@ -266,6 +266,49 @@ def _turned_away(status, body):
     return status in _REFUSED or (status == 200 and any(t in _title(body) for t in _CHALLENGE))
 
 
+FORWARD_WORDS, FORWARD_SECONDS = 50, 5      # a page with fewer words that sends the visitor on within this long is only a forward
+
+
+def _visible_words(page):
+    """The words in a page as it arrives, before any script runs."""
+    return len(_TAG.sub(" ", _strip(page, ("script", "style", "noscript"))).split())
+
+
+def _inside(url, base):
+    """An address on the site, and under its folder when it has one."""
+    folder = _path(base).rstrip("/") + "/"
+    return _parses(url) and _same_site(url, base) and (_path(url) + "/").startswith(folder)
+
+
+def _forwards_to(page, at, base):
+    """Where the page at `at` sends a visitor on by itself -> an address on the same site, or "". Only a page with almost
+    no text and a <meta http-equiv="refresh"> of a few seconds at most counts, as on a docs site whose "/" forwards to
+    "/en/"."""
+    if _visible_words(page) >= FORWARD_WORDS:
+        return ""
+    for tag in _head_tags(page, "meta"):
+        if tag.get("http-equiv", "").strip().lower() != "refresh":
+            continue
+        m = re.match(r"(?is)\s*(\d+(?:\.\d*)?|\.\d+)\s*[;,]\s*(?:url\s*=\s*)?(.+)", tag.get("content", ""))
+        if not m:                               # a refresh of the same page
+            continue
+        to = _join(at, m[2].strip().strip("\"'").strip()).partition("#")[0]
+        return to if float(m[1]) <= FORWARD_SECONDS and to and _inside(to, base) and not _same_page(to, at) else ""
+    return ""
+
+
+def _read_forward(page, at, base, get):
+    """A home page that is only a forward -> (the address it forwards to, the page there), read once and followed no
+    further. ("", "") when the home page is no forward, or what it names cannot be read on this site."""
+    to = _forwards_to(page, at, base)
+    if not to:
+        return "", ""
+    status, text, headers = _get_page(to, limit=HOME_LIMIT) if get is _get else (*get(to), {})[:3]
+    if status != 200 or not text or _turned_away(status, text) or not _inside(headers.get(":url") or to, base):
+        return "", ""
+    return to, text
+
+
 class Audit(dict):
     """The site check's results, {key: (ok, detail)}, with what it found on the way in `.found`: the addresses
     the sitemap lists and the pages it read for the thin-page check."""
@@ -282,24 +325,28 @@ def audit_site(domain, get=_get, as_bot=None):
     base = root + (f"/{section}" if section else "")
     out = Audit()
     keys = [k for k in TECH if k != "pricing"]  # the price check is a project's, run after this one (see check_pricing)
-    s4, home = (lambda u: _get(u, limit=HOME_LIMIT))(base + "/") if get is _get else get(base + "/")
+    s4, home, seen = _get_page(base + "/", limit=HOME_LIMIT) if get is _get else (*get(base + "/"), {})[:3]
     if s4 != 200:                               # down, or it turns this check away: say so and judge nothing
         hint = (" If the site lives in a subfolder (a GitHub Pages project, one product on a bigger site), set `path` under [brand] "
                 "in marmalade.toml, or run `marmalade audit SITE/FOLDER/`.") if s4 in (404, 410) and not section else ""
         return Audit({k: (None, f"could not check: {base}/ answered {s4 or 'nothing'}{hint}") for k in keys})
     if _turned_away(s4, home):                  # a challenge page instead of the site: there is nothing to judge
         return Audit({k: (None, f"could not check: {base}/ answered with a challenge page") for k in keys})
+    stub, home_at = home, base + "/"            # `home` and `home_at`: the page that is judged as the home page, and its address
+    forward, text = _read_forward(home, seen.get(":url") or home_at, base, get)
+    if forward:
+        home_at, home = forward, text
     as_bot = as_bot or ((lambda url, ua: _get(url, ua=ua)) if get is _get else None)
     if as_bot:                                  # robots.txt can say yes while the CDN or firewall says no
         refused = []
         for name, ua in BOT_UAS.items():
-            sb, body = as_bot(base + "/", ua)
+            sb, body = as_bot(home_at, ua)
             if sb == 0:                         # no answer: ask once more, so one dropped connection is not a verdict
-                sb, body = as_bot(base + "/", ua)
+                sb, body = as_bot(home_at, ua)
             if _turned_away(sb, body):
                 refused.append(f"{name} ({sb or 'no answer'})")
         plain = "" if refused else (lambda s_, b_: "" if not _turned_away(s_, b_) else
-                                     f"; a plain request with no bot name (Python's own) got {s_ or 'no answer'}. That can stop tools that fetch pages without a bot name")(*as_bot(base + "/", PLAIN_UA))
+                                     f"; a plain request with no bot name (Python's own) got {s_ or 'no answer'}. That can stop tools that fetch pages without a bot name")(*as_bot(home_at, PLAIN_UA))
         answering = [r for r in refused if r.split(" ")[0] not in TRAINING_BOTS]      # turning away a training bot is the owner's choice, as in robots.txt
         out["bots"] = (not answering,
                        "turned away a request that said it was " + ", ".join(refused) + ", while an ordinary request got the page" if answering else
@@ -316,7 +363,7 @@ def audit_site(domain, get=_get, as_bot=None):
         out["robots"] = (True, "no robots.txt, nothing blocked")
     else:
         rules = robotstxt.parse(robots)
-        blocked = [b for b in AI_BOTS if not rules.allowed(b, base + "/")]
+        blocked = [b for b in AI_BOTS if not (rules.allowed(b, base + "/") and rules.allowed(b, home_at))]
         answering = [b for b in blocked if b not in TRAINING_BOTS]
         if answering:
             out["robots"] = (False, "blocks " + ", ".join(blocked))
@@ -337,25 +384,26 @@ def audit_site(domain, get=_get, as_bot=None):
     if _path(sitemap_at).rsplit("/", 1)[-1] in SITEMAPS[1:]:       # found under a name a crawler does not guess: say where
         listed_ += f", at {_path(sitemap_at)}"
     out["sitemap"] = ((True, listed_) if s3 == 200 and n else (False, "not found") if absent(s3) else refused("the sitemap", s3))
-    words = len(_TAG.sub(" ", _strip(home, ("script", "style", "noscript"))).split())
+    words = _visible_words(home)
     if words < 120 and len(home) >= HOME_LIMIT and "<body" not in home.lower():      # too big to reach the text: say so, judge nothing
         out["renders"] = (None, f"could not check: the home page is over {HOME_LIMIT // 1_000_000} MB before its text starts")
     else:
-        out["renders"] = (words >= 120, f"{words} word{'s' if words != 1 else ''} readable without JavaScript")
+        where = f", on {_path(home_at)}, where the home page forwards" if forward else ""
+        out["renders"] = (words >= 120, f"{words} word{'s' if words != 1 else ''} readable without JavaScript{where}")
     out["schema"] = ("application/ld+json" in home, "structured data found on the home page" if "application/ld+json" in home else "no structured data on the home page")
     groups = sitemap_urls(base, sm, get) if s3 == 200 and n else []
-    out["thin"], rows = _thin(base, groups, get, home)
-    docs = _agent_docs(base, [u for g in groups for u in g], sm if s3 == 200 else "", get, home)
+    out["thin"], rows = _thin(base, groups, get, home, home_at)
+    docs = _agent_docs(base, [u for g in groups for u in g], sm if s3 == 200 else "", get, home, stub)
     if docs:                                    # a site with no docs gets no docs check
         out["agent_docs"] = docs
     out.found = {"urls": [u for g in groups for u in g], "pages": rows, "sitemap": sitemap_at if s3 == 200 and n else ""}
     from . import ready  # the checks beyond these, and the score: see ready.py
     out.update(ready.more(domain, base, root, home, robots if is_text(status, robots) else "", sm if s3 == 200 and n else "",
-                          out.found["urls"], get))
+                          out.found["urls"], get, home_at))
     return out
 
 
-def _agent_docs(base, urls, sitemap, get, home):
+def _agent_docs(base, urls, sitemap, get, home, stub=""):
     """The docs check: can coding agents read your docs as Markdown? -> (ok, detail), or None when the site has no docs.
     The docs are the sitemap's pages under /docs or on a docs. host, or else the site's /docs when it answers with a page
     of its own. At most three requests: /docs when the sitemap lists no docs, /llms-full.txt, and one docs page with .md
@@ -371,7 +419,7 @@ def _agent_docs(base, urls, sitemap, get, home):
     else:
         status, front, seen = (_get_page if get is _get else lambda u: (*get(u), {}))(base + "/docs")[:3]
         title = _title(front)
-        if status != 200 or _turned_away(status, front) or title == _title(home) or re.search(r"\b404\b|not found", title):
+        if status != 200 or _turned_away(status, front) or title in (_title(home), _title(stub) or None) or re.search(r"\b404\b|not found", title):
             return None                         # no docs, a "not found" page, or an app that answers every address with its home page
         start = seen.get(":url") or base + "/docs"          # where a redirect landed, such as a docs. host
         root = _path(start).rstrip("/")
@@ -631,9 +679,10 @@ def sitemap_urls(base, first, get, cap=500, children=10):
     return out
 
 
-def _sample(groups, n, home):
+def _sample(groups, n, *homes):
     """`n` addresses spread over every sitemap and along each one, so one long blog does not fill the sample."""
-    queues = [[u for u in g if u.rstrip("/") != home.rstrip("/")][::max(1, len(g) // n)] for g in groups]
+    homes = {h.rstrip("/") for h in homes}
+    queues = [[u for u in g if u.rstrip("/") not in homes][::max(1, len(g) // n)] for g in groups]
     picks = []
     while len(picks) < n and any(queues):
         for q in queues:
@@ -784,12 +833,12 @@ def _read_all(get, urls):
     return {u: body for u, (status, body) in zip(urls, got) if status == 200 and body and not _turned_away(status, body)}
 
 
-def _thin(base, groups, get, home):
+def _thin(base, groups, get, home, home_at=""):
     """The thin-page check: read a spread of the pages the sitemap lists and count the words each has of its own.
     -> ((ok, detail), rows)"""
     if not groups:
         return (None, "could not check: no sitemap to pick pages from"), []
-    picks = _sample(groups, SAMPLE, base + "/")
+    picks = _sample(groups, SAMPLE, base + "/", home_at)
     got = _read_all(get, picks) if len(picks) >= 3 else {}
     if len(got) < 3:
         return (None, f"could not check: {'only ' + str(len(got)) + ' of the ' + str(len(picks)) + ' pages picked could be read' if len(picks) >= 3 else 'the sitemap lists fewer than 3 pages'}"), []

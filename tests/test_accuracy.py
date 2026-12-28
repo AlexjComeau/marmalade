@@ -67,5 +67,78 @@ class RobotsVerdicts(unittest.TestCase):
         self.assertIn("/*.pdf$", fix.robots_problem(before, after))           # was not seen: "*" was read as text
 
 
+def stub(to, delay=0):
+    return (f'<!doctype html><title>Redirecting to: {to}</title><meta http-equiv="refresh" content="{delay};url={to}">'
+            f'<meta name="robots" content="noindex"><link rel="canonical" href="{to}"><body><a href="{to}">Go</a></body>')
+
+
+EN = HOME.replace("<title>Shop</title>", '<title>Shop</title><meta name="description" content="A shop.">'
+                  '<script type="application/ld+json">{"@type": "Organization", "name": "Shop"}</script>')
+
+
+class Forward(unittest.TestCase):
+    def test_a_home_page_that_only_forwards_is_judged_where_it_lands(self):
+        found = audit({"https://shop.example/": stub("/en/"), "https://shop.example/en/": EN})
+        self.assertEqual(found["renders"], (True, "201 words readable without JavaScript, on /en/, where the home page forwards"))
+        for key in ("indexable", "snippets", "schema", "identity", "description"):       # was: the stub's noindex and no text
+            with self.subTest(key):
+                self.assertTrue(found[key][0], found[key])
+
+    def test_the_landing_page_may_name_the_front_address_as_its_own(self):
+        canonical = EN.replace("<title>", '<link rel="canonical" href="https://shop.example/"><title>')
+        found = audit({"https://shop.example/": stub("/en/"), "https://shop.example/en/": canonical})
+        self.assertTrue(found["indexable"][0], found["indexable"])
+
+    def test_noindex_where_it_lands_still_counts(self):
+        hidden = EN.replace("<title>", '<meta name="robots" content="noindex"><title>')
+        found = audit({"https://shop.example/": stub("/en/"), "https://shop.example/en/": hidden})
+        self.assertEqual(found["indexable"], (False, "noindex on the home page"))
+
+    def test_robots_txt_over_the_landing_page_counts(self):
+        found = audit({"https://shop.example/": stub("/en/"), "https://shop.example/en/": EN,
+                       "https://shop.example/robots.txt": "User-agent: *\nDisallow: /en/\n"})
+        self.assertFalse(found["robots"][0])
+
+    def test_a_folder_site_forwards_inside_its_folder(self):
+        at = "https://pages.example/tracker/"
+        found = audit({at: stub("en/"), at + "en/": EN}, "pages.example/tracker")
+        self.assertIn("on /tracker/en/", found["renders"][1])
+
+    def test_what_is_not_followed(self):
+        other = {"another site": stub("https://other.example/"), "a slow refresh": stub("/en/", 30),
+                 "a reload": '<meta http-equiv="refresh" content="0">', "itself": stub("/"),
+                 "a page with its own text": HOME.replace("<title>", '<meta http-equiv="refresh" content="0;url=/en/"><title>')}
+        for name, home in other.items():
+            with self.subTest(name):
+                found = audit({"https://shop.example/": home, "https://shop.example/en/": EN, "https://other.example/": EN})
+                self.assertNotIn("https://other.example/", found.asked)
+                self.assertNotIn("forwards", found["renders"][1])
+        found = audit({"https://pages.example/tracker/": stub("/elsewhere/"), "https://pages.example/elsewhere/": EN},
+                      "pages.example/tracker")
+        self.assertNotIn("forwards", found["renders"][1])
+
+    def test_one_hop_only(self):
+        found = audit({"https://shop.example/": stub("/a/"), "https://shop.example/a/": stub("/b/"), "https://shop.example/b/": EN})
+        self.assertNotIn("https://shop.example/b/", found.asked)
+        self.assertFalse(found["renders"][0])
+
+    def test_a_forward_to_nothing_leaves_the_home_page_as_it_is(self):
+        found = audit({"https://shop.example/": stub("/gone/")})
+        self.assertEqual(found["renders"][0], False)
+        self.assertNotIn("forwards", found["renders"][1])
+
+    def test_every_page_lists_the_front_address_as_a_redirect(self):
+        for listed in (["https://shop.example/", "https://shop.example/en/"], []):
+            pages = {"https://shop.example/": stub("/en/"), "https://shop.example/en/": EN}
+            if listed:
+                pages["https://shop.example/sitemap.xml"] = "<urlset>" + "".join(f"<loc>{u}</loc>" for u in listed) + "</urlset>"
+            with self.subTest(listed=bool(listed)):
+                found = sweep.sweep("shop.example", get=lambda u: (200, pages[u]) if u in pages else (404, ""))
+                front, en = found["pages"][:2]
+                self.assertEqual(front["findings"], {"redirect": "goes to https://shop.example/en/"})
+                self.assertEqual((en["url"], en["findings"]), ("https://shop.example/en/", {}))
+                self.assertGreater(en["own"], 100)
+
+
 if __name__ == "__main__":
     unittest.main()
