@@ -5,8 +5,6 @@ The file is read as robotstxt.py reads it, which is how the large crawlers do.""
 
 from __future__ import annotations
 
-import re
-
 from marmalade import robotstxt
 from marmalade.research import AI_BOTS, TRAINING_BOTS
 

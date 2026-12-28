@@ -136,7 +136,7 @@ class Forward(unittest.TestCase):
             if listed:
                 pages["https://shop.example/sitemap.xml"] = "<urlset>" + "".join(f"<loc>{u}</loc>" for u in listed) + "</urlset>"
             with self.subTest(listed=bool(listed)):
-                found = sweep.sweep("shop.example", get=lambda u: (200, pages[u]) if u in pages else (404, ""))
+                found = sweep.sweep("shop.example", get=lambda u, site=pages: (200, site[u]) if u in site else (404, ""))
                 front, en = found["pages"][:2]
                 self.assertEqual(front["findings"], {"redirect": "goes to https://shop.example/en/"})
                 self.assertEqual((en["url"], en["findings"]), ("https://shop.example/en/", {}))
