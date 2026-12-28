@@ -17,12 +17,11 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-import urllib.robotparser
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
-from . import config, metrics, score
+from . import config, metrics, robotstxt, score
 
 _CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")       # terminal control characters
 
@@ -316,9 +315,8 @@ def audit_site(domain, get=_get, as_bot=None):
     elif not is_text(status, robots):
         out["robots"] = (True, "no robots.txt, nothing blocked")
     else:
-        rp = urllib.robotparser.RobotFileParser()
-        rp.parse(robots.splitlines())
-        blocked = [b for b in AI_BOTS if not rp.can_fetch(b, base + "/")]
+        rules = robotstxt.parse(robots)
+        blocked = [b for b in AI_BOTS if not rules.allowed(b, base + "/")]
         answering = [b for b in blocked if b not in TRAINING_BOTS]
         if answering:
             out["robots"] = (False, "blocks " + ", ".join(blocked))
