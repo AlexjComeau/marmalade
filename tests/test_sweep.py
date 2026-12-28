@@ -530,6 +530,14 @@ class Text(unittest.TestCase):
         self.assertTrue(r["partial"])
 
 
+class ManySitemaps(unittest.TestCase):
+    def test_sitemaps_past_the_two_hundredth_are_said_to_be_left_out(self):
+        get = Site({"/sitemap.xml": index(*[f"/s{i}.xml" for i in range(205)]), **{f"/s{i}.xml": sitemap(f"/p{i}") for i in range(205)}})
+        r = swept(SITE, get=get, limit=1)
+        self.assertIn("Only 200 of the sitemaps were read; 5 more were not.", said(r))
+        self.assertTrue(r["partial"])
+
+
 class ThinAcrossManyPages(unittest.TestCase):
     def pages(self, n, sharing):
         """`n` full pages and `sharing` stubs that are one template."""
