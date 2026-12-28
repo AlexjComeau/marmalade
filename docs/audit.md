@@ -138,7 +138,9 @@ ordered by how much each one blocks, and they are the same for every site. The s
 It says nothing about whether AI recommends you: that is what a scan measures.
 
 `--json` gives the same result for a script or an agent: `score` (the number, how many checks passed, failed and were
-skipped, and `capped_by` when a cap applies) and `checks`, each with `ok` and `detail`.
+skipped, `capped_by` when a cap applies, and `held`, every fault that holds the score down with its limit, lowest
+first) and `checks`, each with `ok` and `detail`. Two faults with the same limit are named together in the closing
+line, because fixing one of them alone does not free the score.
 
 ## Your score beside others
 
