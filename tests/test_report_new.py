@@ -673,11 +673,12 @@ class Watch(unittest.TestCase):
     def test_a_first_run_that_could_not_read_the_site_says_only_that(self):
         self.site.down = True
         self.watch()
-        today = datetime.date.today().isoformat()
+        day = []
+        self.stored("watch", lambda state: day.append(state["day"]) or state)       # the day the run itself wrote down
         for lang in ("en", *ALL):
             L = i18n.Lang(lang)
             notes = re.findall(r'<p class="note">([^<]*)</p>', self.text(lang=lang))
-            self.assertEqual(notes, [L("The site watch last looked on {day} and could not read the site.", day=L.date(today))], lang)
+            self.assertEqual(notes, [L("The site watch last looked on {day} and could not read the site.", day=L.date(day[0]))], lang)
             self.assertEqual("could not read the site" in notes[0], lang == "en", lang)
 
     def test_a_check_that_got_worse_is_kept(self):
