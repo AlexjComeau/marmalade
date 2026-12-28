@@ -15,7 +15,6 @@ import shlex
 import shutil
 import subprocess
 import tempfile
-import tomllib
 from pathlib import Path
 
 from . import fixkit, identity, indexnow, kit, ready, research, robots, robotstxt
@@ -74,13 +73,24 @@ def _walk(repo, framework, keep=()):
     """Every file of the site's own code, as paths relative to the repository with "/" between folders."""
     skip = (SKIP | ({"public"} if framework in ("hugo", "gatsby") else set())) - set(keep)
     out = []
-    for folder, dirs, files in os.walk(repo, followlinks=False):
+    def unreadable(err):
+        raise err
+
+    for folder, dirs, files in os.walk(repo, followlinks=False, onerror=unreadable):   # a folder passed over could hide a generator
         dirs[:] = sorted(d for d in dirs if d not in skip)
         rel = Path(folder).relative_to(repo)
         out += [(rel / f).as_posix() for f in sorted(files)]
         if len(out) > MOST_FILES:
             raise FixError(f"{repo} holds more than {MOST_FILES:,} files. Point --repo at the folder of the site itself.")
     return out
+
+
+def _tracked(top, repo, framework):
+    """The files git tracks under `repo`, as _walk names them: one that is missing from the work tree still says how the site is built."""
+    if top is None:
+        return []
+    skip = SKIP | ({"public"} if framework in ("hugo", "gatsby") else set())
+    return [f for f in _out(_git(repo, "ls-files", "-z", "--", ".")).split("\0") if f and not skip & set(f.split("/")[:-1])]
 
 
 def unsafe(base, path):
@@ -182,9 +192,10 @@ def _busy(top):
     return out
 
 
-def _filters(top):
+def _filters(top, any_file=False):
     """The programs git would start to read this repository's files -> (names set in the repository's own config, names set
-    in the person's config). Only a filter some tracked file uses counts; hook settings of the repository count too."""
+    in the person's config). Only a filter some tracked file uses counts, unless `any_file` (a checkout brings other files);
+    hook settings of the repository count too."""
     listed = _out(_git(top, "config", "--list", "--show-scope", "-z")).split("\0")
     configured, hooks = {}, []
     for scope, entry in zip(listed[::2], listed[1::2], strict=False):
@@ -195,24 +206,32 @@ def _filters(top):
             configured[match[1]] = configured.get(match[1], False) or mine
         if mine and value and re.fullmatch(r"hook\..+\.command", key):
             hooks.append(key)
-    if not configured:
-        return hooks, []
+    if not configured or any_file:
+        return hooks + sorted(f"filter.{n}" for n, mine in configured.items() if mine), []
     tracked = _git(top, "ls-files", "-z")
     attrs = _out(_git(top, "check-attr", "-z", "--stdin", "filter", data=tracked.stdout if _ok(tracked) else b"")).split("\0")
     used = set(attrs[2::3]) & set(configured)
     return hooks + sorted(f"filter.{n}" for n in used if configured[n]), sorted(f"filter.{n}" for n in used if not configured[n])
 
 
-def _check_name(folder, branch):
+def _check_name(folder, branch, state="Nothing was written."):
     """Stop when git would not take `branch` as it is written."""
     plain = bool(branch) and not branch.startswith(("-", "refs/"))
     done = _git(folder, "check-ref-format", "--branch", branch) if plain else None
     if not plain or (done is not None and (done.returncode or _out(done) != branch)):
-        raise FixError(f"{branch!r} is not a branch name git accepts. Pass another with --branch.")
+        raise FixError(f"{state} {branch!r} is not a branch name git accepts. Pass another with --branch.")
 
 
 def _sha(top, ref):
     return _out(_git(top, "rev-parse", "--verify", "-q", "--end-of-options", f"{ref}^{{commit}}"))
+
+
+def _refused(top):
+    """A state in which what fix can see is not what git holds, as a sentence, or None."""
+    if _out(_git(top, "config", "--bool", "core.sparseCheckout")) == "true":
+        return (f"This is a sparse checkout ({_say_git(top, 'config core.sparseCheckout')} says true), so files that are not here may "
+                "serve these addresses. Run `git sparse-checkout disable`, or use a full clone, then run this again.")
+    return None
 
 
 def _blocker(top, outer, repo, branch, dry_run):
@@ -238,56 +257,76 @@ def _blocker(top, outer, repo, branch, dry_run):
                       "starts no program.")
     status = _git(top, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=all")
     if not _ok(status):
-        return "git status failed here, so it cannot be told whether anything is uncommitted.", None
+        return f"git status failed here ({_say_git(top, 'status')}), so it cannot be told whether anything is uncommitted.", None
     if status.stdout.strip():
-        return "There are uncommitted changes. Commit or stash them first, or pass --no-branch to write beside them.", None
+        return (f"There are uncommitted changes ({_say_git(top, 'status')} shows them). Commit or stash them first, or pass "
+                "--no-branch to write beside them."), None
     return None, None
 
 
 # --- how the site is built -------------------------------------------------------------------------------------------
 
-def _no_line_comments(text):
-    """A settings file without the lines that are only a comment. Block comments stay: cutting them by pattern can cut a
-    setting that sits between two globs, and keeping them only ever leaves more to the person."""
-    return re.sub(r"(?m)^\s*(?://|#).*$", "", text or "")
-
-
-def _no_comments(text):
-    """Code without its comments, for the one setting that must be there for a file to be written."""
-    return re.sub(r""""(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|//[^\n]*|/\*[\s\S]*?(?:\*/|\Z)""",
-                  lambda m: " " if m[0].startswith("/") else m[0], text)
-
-
-def _configs(repo, files, framework):
-    """The settings files, with the files they import by a relative path -> ([(path, text)], why one could not be read)."""
-    pattern = kit.SITE_CODE.get(framework, {}).get("configs")
-    queue = [f for f in files if pattern and re.fullmatch(pattern, f)]
-    out, seen, problem = [], set(), None
+def _read_configs(repo, files, framework):
+    """The settings files, with the files they import by a relative path -> ([(path, text)], why they are not all known or None).
+    Comments are kept: a name anywhere counts."""
+    facts = kit.SITE_CODE.get(framework, {})
+    known, family = facts.get("configs"), facts.get("family")
+    queue = [f for f in files if known and re.fullmatch(known, f)]
+    problem = next((f"{f} looks like a settings file of this framework under a name fix does not know" for f in files
+                    if family and re.fullmatch(family, f) and not re.fullmatch(known, f)), None)
+    if framework == "nuxt" and (repo / "layers").is_dir():
+        problem = "layers/ holds Nuxt layers, which bring settings of their own"
+    if framework == "hugo" and (repo / "config").is_symlink():
+        problem = "config/ is a symlink, so its settings are not read"
+    out, seen = [], set()
     while queue:
         rel = queue.pop(0)
-        if rel in seen or len(seen) >= 50:
+        if rel in seen:
             continue
+        if len(seen) >= 50:
+            problem = "the settings import more than 50 files, which is more than fix follows"
+            break
         seen.add(rel)
         path = repo.joinpath(*rel.split("/"))
         text = _read(path)
         if text is None:
             problem = f"{rel} could not be read, so its settings are not known"
             continue
-        out.append((rel, _no_line_comments(text)))
-        for spec in re.findall(r"""(?:\bfrom\s*|\brequire\(\s*|\bimport\(\s*|\bimport\s+)["'](\.{1,2}/[^"'\n]*)["']""", out[-1][1]):
+        out.append((rel, text))
+        if re.search(r"""\b(?:require|import)\(\s*(?!["'])[^\s)]""", text):
+            problem = f"{rel} loads a file by a name worked out when it runs, so its settings are not all known"
+        for spec in re.findall(r"""(?:\bfrom\s*|\brequire\(\s*|\bimport\(\s*|\bimport\s+)["'](\.{1,2}/[^"'\n]*)["']""", text):
             target = os.path.normpath(os.path.join(os.path.dirname(path), spec))
             stems = [target, re.sub(r"\.[mc]?js$", "", target)]
-            tries = [s + e for s in stems for e in ("", ".js", ".ts", ".mjs", ".cjs", ".json", ".tsx", ".jsx", "/index.js", "/index.ts")]
-            found = next((Path(t) for t in tries if os.path.isfile(t) and Path(t).is_relative_to(repo)), None)
+            ends = ("", ".js", ".ts", ".mjs", ".cjs", ".mts", ".cts", ".json", ".tsx", ".jsx", "/index.js", "/index.ts")
+            found = next((Path(t) for t in (s + e for s in stems for e in ends) if os.path.isfile(t) and Path(t).is_relative_to(repo)), None)
             if found is None:
                 problem = f"{rel} imports {spec}, which could not be read, so its settings are not known"
             else:
                 queue.append(found.relative_to(repo).as_posix())
+    # the framework's own key in package.json is a setting too
+    try:
+        data = json.loads(_read(repo / "package.json") or "{}")
+        out += [("package.json", json.dumps(data[k])) for k in (framework, f"{framework}Config") if k in data]
+    except (ValueError, TypeError, RecursionError):
+        pass
     return out, problem
 
 
-def _first(configs, pattern):
-    return next((rel for rel, text in configs if re.search(pattern, text)), None) if pattern else None
+def _named(configs, names):
+    """The first of `names` that is a word anywhere in the settings -> (the file, the word as written), or None."""
+    if not names:
+        return None
+    pattern = re.compile(rf"(?i)(?<![\w-])(?:{'|'.join(names)})(?![\w-])")
+    return next(((rel, found[0]) for rel, text in configs if (found := pattern.search(text))), None)
+
+
+def _moved(configs, problem, names, what):
+    """Why a step these names govern is left to the person, or None."""
+    if problem:
+        return problem
+    found = _named(configs, names)
+    return f"{found[0]} names `{found[1]}`, which can change {what}" if found else None
 
 
 def _scripts(repo, files):
@@ -302,6 +341,26 @@ def _scripts(repo, files):
         if rel in ("Makefile", "netlify.toml", "vercel.json") or re.fullmatch(r"\.github/workflows/[^/]+\.ya?ml", rel):
             out += [(rel, line) for line in (_read(repo.joinpath(*rel.split("/"))) or "").splitlines()]
     return out
+
+
+# tools built on Vite that serve another folder than public/
+_ON_VITE = ("vitepress", "vuepress", "vuepress-vite", "laravel-vite-plugin", "@remix-run/dev", "@react-router/dev", "@analogjs/platform",
+            "@solidjs/start", "@tanstack/react-start", "vike", "@builder.io/qwik-city")
+
+
+def _many_sites(repo, framework):
+    """What says the folder holds more than the one site, or another tool than the one recognised, or None."""
+    try:
+        if "workspaces" in json.loads(_read(repo / "package.json") or "{}"):
+            return "package.json lists workspaces, so which folder is the site cannot be told"
+    except (ValueError, TypeError, RecursionError):
+        pass
+    if re.search(r"(?m)^\s*packages\s*:", _read(repo / "pnpm-workspace.yaml") or ""):
+        return "pnpm-workspace.yaml lists packages, so which folder is the site cannot be told"
+    other = next((p for p in _ON_VITE if p in kit._dependencies(repo)), None)
+    if other and framework in ("vite", "static"):
+        return f"package.json lists {other}, which serves a folder of its own"
+    return None
 
 
 def _server_app(repo, framework):
@@ -323,66 +382,24 @@ def _server_app(repo, framework):
     return None
 
 
-def _publish(repo, top, files):
-    """The folder of a plain HTML repository that the host publishes -> (".", None), ("site", None) or (None, why)."""
+def _plain_doubt(repo, top, files):
+    """Why the top folder of a plain HTML repository may not be what is published, beyond what its host settings name, or None."""
     above = [p for p in repo.parents if top is not None and p.is_relative_to(top)]
-    for folder in above:
-        for name in ("netlify.toml", "firebase.json", "vercel.json", "wrangler.toml"):
+    for folder, names in [(f, ("netlify.toml", "firebase.json", "vercel.json", "wrangler.toml")) for f in above] + [
+            (repo, ("wrangler.toml", "wrangler.json", "wrangler.jsonc"))]:
+        for name in names:
             if (folder / name).exists():
-                return None, f"{os.path.relpath(folder / name, repo)} may say which folder is published"
-    for name in ("wrangler.toml", "wrangler.json", "wrangler.jsonc"):
-        if (repo / name).exists():
-            return None, f"{name} may say which folder is published"
-    named = {}
-    for name in ("netlify.toml", "firebase.json", "vercel.json"):
-        if not (repo / name).exists():
-            continue
-        try:
-            text = _read(repo / name)
-            data = tomllib.loads(text) if name.endswith(".toml") else json.loads(text)
-            if name == "netlify.toml":
-                build = data.get("build", {})
-                if build.get("base") or build.get("command") or any(isinstance(c, dict) and ("publish" in c or "base" in c)
-                                                                     for c in data.get("context", {}).values()):
-                    return None, f"{name} builds the site or changes the folder by context"
-                value = build.get("publish")
-            elif name == "firebase.json":
-                hosting = data.get("hosting")
-                if hosting is not None and not (isinstance(hosting, dict) and "public" in hosting):
-                    return None, f"{name} has a hosting setting without one public folder"
-                value = hosting["public"] if hosting else None
-            else:
-                if data.get("buildCommand") or data.get("routes"):
-                    return None, f"{name} builds the site or routes its addresses"
-                value = data.get("outputDirectory")
-                if value is None and (repo / "public").is_dir():
-                    return None, "vercel.json is there with a public/ folder, which Vercel publishes instead of the top folder"
-        except (ValueError, TypeError, AttributeError, RecursionError):
-            return None, f"{name} could not be read"
-        if value is not None:
-            if not isinstance(value, str) or value.startswith(("/", "\\")) or ".." in value.replace("\\", "/").split("/"):
-                return None, f"{name} names a folder this cannot follow"
-            named[name] = "/".join(p for p in value.replace("\\", "/").split("/") if p not in ("", ".")) or "."
-    if len(set(named.values())) > 1:
-        return None, f"{' and '.join(named)} name different folders"
+                return f"{os.path.relpath(folder / name, repo)} may say which folder is published"
+    if (repo / "vercel.json").exists() and (repo / "public").is_dir():
+        return "vercel.json is there with a public/ folder, which Vercel publishes instead of the top folder"
     for rel, line in _scripts(repo, files):
-        if re.search(r"\bgh-pages\s+(?:-d|--dist)\s+(?!\.(?:\s|$))", line):
-            return None, f"{rel} publishes another folder with gh-pages"
-        if rel.startswith(".github/"):
-            text = _read(repo.joinpath(*rel.split("/"))) or ""
-            if re.search(r"upload-pages-artifact|actions-gh-pages|github-pages-deploy-action", text) and re.match(
-                    r"""\s*(?:path|publish_dir|folder)\s*:(?!\s*["']?\.?/?["']?\s*(?:#|$))""", line):
-                return None, f"{rel} publishes a folder other than the top one"
-    if not named:
-        for other in ("public", "docs", "site", "www", "dist", "build", "out", "_site", "src"):
-            if (repo / other / "index.html").is_file():
-                return None, f"{other}/ also holds an index.html, so it is not clear which folder is published"
-        return ".", None
-    source, folder = next(iter(named.items()))
-    if folder != "." and (unsafe(repo, repo.joinpath(*folder.split("/"), "index.html")) or
-                          not repo.joinpath(*folder.split("/"), "index.html").is_file()):
-        return None, f"{source} publishes {folder}/, which holds no index.html here"
-    return folder, None
+        found = re.search(r"\bgh-pages\s|upload-pages-artifact|actions-gh-pages|github-pages-deploy-action", line)
+        if found:
+            return f"{rel} names `{found[0].strip()}`, which can publish another folder"
+    for other in ("public", "docs", "site", "www", "dist", "build", "out", "_site", "src"):
+        if (repo / other / "index.html").is_file():
+            return f"{other}/ also holds an index.html, so it is not clear which folder is published"
+    return None
 
 
 def recognise(repo, publish=".", named=False):
@@ -403,7 +420,8 @@ def recognise(repo, publish=".", named=False):
     if (repo / "package.json").exists():
         try:
             data = json.loads(package or "")
-            built = bool(data.get("dependencies") or data.get("devDependencies") or (data.get("scripts") or {}).get("build"))
+            built = bool(data.get("dependencies") or data.get("devDependencies") or data.get("workspaces")
+                         or (data.get("scripts") or {}).get("build"))
         except (ValueError, AttributeError, RecursionError):
             built = True
     page = any(repo.joinpath(*f.split("/"), "index.html").is_file() for f in (".", publish or "."))
@@ -411,7 +429,7 @@ def recognise(repo, publish=".", named=False):
         return {"framework": "static", "evidence": "the folder has index.html and no build setup"}
     if named:
         return {"framework": None, "evidence": "you named the folder with --root; the framework could not be told"}
-    raise FixError(f"Could not tell how this site is built from {repo}. Point --repo at the folder of the site's own code, or run "
+    raise FixError(f"Nothing was written. Could not tell how this site is built from {repo}. Point --repo at the folder of the site's own code, or run "
                    "`marmalade audit SITE --kit DIR`, which writes the same fixes into a folder.")
 
 
@@ -430,67 +448,70 @@ def _nuxt_major(repo):
     return int(match[1]) if match else None
 
 
-def _root_folder(repo, files, framework, configs, problem, site):
-    """-> (the folder root files are served from, None) or (None, why it cannot be named)."""
+def _root_folder(repo, files, framework, configs, problem):
+    """-> (the folder root files are served from, why it is that one) or (None, why it cannot be named)."""
     facts, static = kit.SITE_CODE.get(framework, {}), kit.FRAMEWORKS[framework]["static_dir"]
+    major = None
     if framework == "nuxt":
         major = _nuxt_major(repo)
         if major not in (2, 3, 4):
             return None, "the Nuxt version cannot be told from the repository, and version 2 serves static/ while 3 and 4 serve public/"
         static = "static" if major == 2 else "public"
-    if problem:
-        return None, problem
-    rel = _first(configs, facts.get("moved"))
-    if rel:
-        return None, f"{rel} changes which folder is served at the site root"
-    rel = None if "/" in site.strip("/") else _first(configs, facts.get("base"))
-    if rel:
-        return None, f"{rel} serves the site under a path, so these files would not be at the root of the host"
+    why = _many_sites(repo, framework) or _moved(configs, problem, facts.get("root"), "which folder is served at the site root")
+    if why:
+        return None, why
     for name, line in _scripts(repo, files) if "flags" in facts else ():
         if re.search(facts["flags"], line):
             return None, f"{name} passes an option to the build that can change which folder is served"
     server = next((p for p in _NODE_SERVERS if p in kit._dependencies(repo)), None)
     if server:
         return None, f"package.json lists {server}, so a server of your own may answer these addresses"
-    if "copies" in facts:
-        own = [r for r, _ in configs if re.fullmatch(facts["configs"], r)]
-        if len(own) > 1:
-            return None, f"there is more than one Eleventy config ({', '.join(own)}), so which one the build reads cannot be told"
-        if not any(re.search(facts["copies"], _no_comments(text)) for _, text in configs):
-            return None, f"no Eleventy config was found that copies {static}/ to the site root"
-    return repo.joinpath(*[p for p in static.split("/") if p != "."]), None
+    if facts["served"] is None:
+        return None, "Eleventy serves only what its config tells it to copy, and fix does not read that"
+    return repo.joinpath(*[p for p in static.split("/") if p != "."]), facts["served"].format(major=major, folder=f"{static}/")
+
+
+def _head_doubt(repo, files, framework, configs, problem):
+    """Why the file that holds the home page's head cannot be named from the settings, or None."""
+    facts = kit.SITE_CODE.get(framework, {})
+    why = _many_sites(repo, framework) or _moved(configs, problem, facts.get("head_names"), "which file holds the head")
+    if why:
+        return why
+    for name, line in _scripts(repo, files) if "flags" in facts else ():
+        if re.search(facts["flags"], line):
+            return f"{name} passes an option to the build that can change which file holds the head"
+    return None
 
 
 def _named_root(repo, root):
     """The folder --root names, which must be a plain folder inside the repository."""
     path = Path(os.path.normpath(repo / root))
     if not root or (path != repo and (unsafe(repo, path / "x") or not path.is_dir())):
-        raise FixError(f"--root {root!r} is not a plain folder inside {repo}. Name the folder your site serves at its root.")
+        raise FixError(f"Nothing was written. --root {root!r} is not a plain folder inside {repo}. Name the folder your site serves at its root.")
     return path
 
 
-def _generator(repo, files, framework, name, configs):
-    """Why the site's code writes `name`.txt itself ("robots", "llms"), as a phrase, or None."""
+def _generator(repo, files, framework, name, configs, problem):
+    """Why the site's code may write `name`.txt itself ("robots", "llms"), as a phrase, or None."""
     facts = kit.SITE_CODE.get(framework, {})
     stem = "llms(?:-full)?" if name == "llms" else name
     for pattern in facts.get("routes", ()):
         for rel in files:
             if re.fullmatch(pattern.replace("{name}", stem), rel):
                 return f"{rel} writes it"
-    if name == "robots" and "robots_setting" in facts:
-        rel = _first(configs, facts["robots_setting"])
-        if rel:
-            return f"{rel} sets enableRobotsTXT, so the build writes it from a template"
+    # a robots or sitemap plugin, or a setting of either: any word with the name in it, in the settings or the packages
+    words = "robots|sitemap" if name == "robots" else name
+    if framework not in (None, "static"):       # a host file that names robots is read below, for the address itself
+        if problem:
+            return problem
+        found = _named(configs, (rf"[\w-]*(?:{words})[\w-]*(?!\.txt)",))
+        if found:
+            return f"{found[0]} names `{found[1]}`, so the build may write {name}.txt"
     listed = kit._dependencies(repo)
     for package in sorted(listed):
-        if name in package.lower() or package == "@nuxtjs/seo":      # @nuxtjs/seo installs the robots module and nuxt-ai-ready
+        if re.search(words, package.lower()) or package == "@nuxtjs/seo":      # @nuxtjs/seo installs the robots module and nuxt-ai-ready
             return f"package.json lists {package}, which may write it"
-    if name == "robots" and "next-sitemap" in listed:
-        for rel in files:
-            if rel.startswith("next-sitemap.config.") and re.search(r"generateRobotsTxt\b(?!\s*:\s*false)",
-                                                                     _no_line_comments(_read(repo / rel))):
-                return f"{rel} has next-sitemap write it"
-    if re.search(rf"(?im)^\s*gem\s+['\"][^'\"]*{name}", _read(repo / "Gemfile") or ""):
+    if re.search(rf"(?im)^\s*gem\s+['\"][^'\"]*(?:{words})", _read(repo / "Gemfile") or ""):
         return "the Gemfile lists a plugin that may write it"
     try:
         scripts = json.loads(_read(repo / "package.json") or "{}").get("scripts", {})
@@ -502,8 +523,7 @@ def _generator(repo, files, framework, name, configs):
         if re.search(rf"\b{stem}\.txt\b", text):
             return f"{rel} mentions {name}.txt"
     for rel in files:
-        if (rel in _HOSTING or _ANSWERS.fullmatch(rel)) and re.search(rf"\b{stem}\.txt\b",
-                                                                       _no_line_comments(_read(repo.joinpath(*rel.split("/"))))):
+        if (rel in _HOSTING or _ANSWERS.fullmatch(rel)) and re.search(rf"\b{stem}\.txt\b", _read(repo.joinpath(*rel.split("/"))) or ""):
             return f"{rel} mentions {name}.txt, so it may answer for that address"
         if framework in ("jekyll", "eleventy") and _TEMPLATE.search(rel):
             text = _read(repo / rel) or ""
@@ -623,12 +643,10 @@ def _identity_passes(site, home, snippet):
 class _Plan:
     """What will be written, what is already there and what is left for the person. Nothing is written while planning."""
 
-    def __init__(self, repo, top, outer, runs, base):
-        self.repo, self.top, self.outer = repo, top, outer
+    def __init__(self, repo, top, outer, failing):
+        self.repo, self.top, self.outer, self.failing = repo, top, outer, failing
         self.base = top or repo
-        self.writes, self.already, self.left, self.notes, self.passes = [], [], [], [], set()
-        # what earlier runs wrote, so a second run can count a file that still holds it
-        self.earlier = {os.path.normpath(base / f["path"]): (f["after"], f.get("passes", [])) for run_ in runs for f in run_["files"]}
+        self.writes, self.already, self.left, self.notes, self.flagged = [], [], [], [], []
 
     def rel(self, path):
         return Path(os.path.relpath(path, self.repo)).as_posix()
@@ -636,15 +654,12 @@ class _Plan:
     def leave(self, what, why, how):
         self.left.append({"what": what, "why": why, "how": how})
 
-    def done(self, path, why, passes=()):
+    def done(self, path, why, checks=()):
+        """A file that is already there. It counts for nothing: `checks` are only asked whether the live site still fails them."""
+        if self.failing & set(checks):
+            why += (". The live site still fails this check: either the change is not deployed yet or the file is not served from "
+                    "there")
         self.already.append({"path": self.rel(path), "why": why})
-        self.passes |= set(passes)
-
-    def recorded(self, path):
-        """The checks an earlier run counted for this file, when it still holds what that run wrote."""
-        after, passes = self.earlier.get(os.path.normpath(path), (None, []))
-        data = _bytes(path)
-        return passes if data is not None and _digest(data) == after else []
 
     def refuse(self, path, base):
         """Why this path cannot take a file, or None."""
@@ -664,35 +679,42 @@ class _Plan:
         flags = _out(_git(self.top, "--literal-pathspecs", "ls-files", "-v", "-z", "--", str(path))).split("\0")
         return any(f[:1] == "S" or f[:1].islower() for f in flags)
 
+    def tracked(self, path):
+        return self.top is not None and bool(_out(_git(self.top, "--literal-pathspecs", "ls-files", "-z", "--", str(path))))
+
     def write(self, path, text, fixes, check, passes=(), how="", base=None, before=None):
         """Plan one file. `check` reads the text that will be on disk and says whether it does its job. `before` is the
         text an existing file is being changed from; without it an existing file is never changed."""
         base = base or self.repo
         name = self.rel(path)
         why = self.refuse(path, base)
-        if why is None and os.path.lexists(path):
+        there = os.path.lexists(path)
+        if why is None and there:
             now = _bytes(path)
             if now is None:
                 why = "it could not be read"
             elif _norm(now) == _norm(text.encode("utf-8")):
-                self.done(path, "already holds this change", passes if check(text) else ())
+                self.done(path, "already holds this change", passes)
                 return
             elif before is None:
                 why = "it is there and differs from the draft, so it was left as you have it"
             elif now != before.encode("utf-8"):
                 why = "it changed while this ran"
-            elif self.hidden(path):
-                why = "git is told not to look at it (assume-unchanged or skip-worktree), so it may hold edits of yours"
+        if why is None and (before is not None or not there) and self.hidden(path):
+            self.flagged.append(name)           # the whole run is refused: see run()
+            why = "git is told not to look at it (assume-unchanged or skip-worktree)"
+        if why is None and not there and self.tracked(path):
+            why = "git tracks it, but it is not in the work tree, so it is not written"
         if why is None and not check(text):
             why = "the draft did not pass its own check"
         if why is not None:
             self.leave(name, why, how or fixes)
             return
-        self.writes.append({"path": path, "base": base, "name": name, "old": before if os.path.lexists(path) else None,
+        self.writes.append({"path": path, "base": base, "name": name, "old": before if there else None,
                             "text": text, "fixes": fixes, "passes": set(passes)})
 
 
-def _plan_robots(plan, files, framework, root, unsure, configs, res, training, site, get, named):
+def _plan_robots(plan, files, framework, root, unsure, configs, problem, res, training, site, get, named):
     failed = fixkit._failed(res, "robots", "sitemap_named")
     if not (failed or training != "keep"):
         return
@@ -711,11 +733,11 @@ def _plan_robots(plan, files, framework, root, unsure, configs, res, training, s
     if section:
         return person(f"it only counts at https://{host}/robots.txt, the root of the host, which the code for /{section} may not publish",
                       current, f"what serves https://{host}/robots.txt")
-    generated = _generator(plan.repo, files, framework, "robots", configs)
+    generated = _generator(plan.repo, files, framework, "robots", configs, problem)
     if generated:
         return person(generated, current)
     if root is None:
-        return person(unsure, current, "the robots.txt your site serves")
+        return person(unsure, current, "the robots.txt your site serves, or pass --root DIR with the folder it is served from")
     facts = kit.SITE_CODE.get(framework, {})
     places = [root / "robots.txt", *(plan.repo.joinpath(*d.split("/"), "robots.txt") for d in facts.get("also_static", ()))]
     there = list(dict.fromkeys(p for p in places if os.path.lexists(p)))
@@ -734,6 +756,8 @@ def _plan_robots(plan, files, framework, root, unsure, configs, res, training, s
             return person(why or "it could not be read as UTF-8 text, or it is very large", current, plan.rel(path))
         if before.removeprefix("\ufeff").startswith("---"):
             return person(f"{plan.rel(path)} starts with front matter, so the build makes the file from it", current, plan.rel(path))
+        if re.search(r"\r(?!\n)", before):
+            return person(f"{plan.rel(path)} has line ends a change would mix (a carriage return alone)", current, plan.rel(path))
         source = before
     else:
         if status not in (200, 404, 410):
@@ -753,8 +777,7 @@ def _plan_robots(plan, files, framework, root, unsure, configs, res, training, s
 
     if not changes:
         if there and failed:
-            plan.done(path, "needs no change, though the live site still fails: deploy it, or look for something else that answers "
-                            "for robots.txt, such as your CDN", plan.recorded(path))
+            plan.done(path, "needs no change", ("robots", "sitemap_named"))
         return
     problem = robots_problem(source, new)
     if problem:
@@ -774,7 +797,7 @@ def _plan_robots(plan, files, framework, root, unsure, configs, res, training, s
         plan.notes.append(note)
 
 
-def _plan_root_files(plan, files, framework, root, unsure, configs, made, drafts, named):
+def _plan_root_files(plan, files, framework, root, unsure, configs, problem, made, drafts, named):
     for item in made["files"]:
         name = item["name"]
         if item["goes"] != "root" or name == "robots.txt":
@@ -787,14 +810,17 @@ def _plan_root_files(plan, files, framework, root, unsure, configs, made, drafts
         if not kind:                                    # the IndexNow key file holds its own name and nothing else
             stem = name.removesuffix(".txt")
             check = lambda t, stem=stem: t == stem
-        generated = kind and _generator(plan.repo, files, framework, kind, configs)
+        generated = kind and _generator(plan.repo, files, framework, kind, configs, problem)
         why = generated or (unsure if root is None else None)
         if not why and kind and not named:
             other = [f for f in files if f.rsplit("/", 1)[-1] == name and plan.repo.joinpath(*f.split("/")) != root / name
                      and not re.match(r"(?:themes|layouts|tests?|fixtures|examples?)/", f)]
             why = f"the repository already has {other[0]}" if other else None
         if why:
-            plan.leave(name, why, f"Serve this file at the site root yourself. `marmalade audit SITE --kit DIR` writes {name} into DIR.")
+            how = f"Serve this file at the site root yourself. `marmalade audit SITE --kit DIR` writes {name} into DIR."
+            if root is None and not generated:
+                how = f"If you know the folder your site serves at its root, pass it with --root DIR. Or: {how[0].lower()}{how[1:]}"
+            plan.leave(name, why, how)
             continue
         if name == "llms.txt" and "> One sentence on what this is" in text:
             what += ". Its summary line is a placeholder: write that sentence before you ship it"
@@ -821,7 +847,7 @@ def _plan_gate(plan, made, drafts, site):
     plan.write(path, text, what, lambda t: "marmalade-gate" in t, base=plan.base, how="Compare the two by hand.")
 
 
-def _plan_identity(plan, files, framework, made, drafts, res, site, home, published):
+def _plan_identity(plan, files, framework, made, drafts, site, home, published, doubt):
     if not any(f["name"] == "identity.html" for f in made["files"]):
         return
     facts = kit.SITE_CODE.get(framework, {})
@@ -841,10 +867,10 @@ def _plan_identity(plan, files, framework, made, drafts, res, site, home, publis
     if "heads" not in facts:
         return person("the framework could not be told" if not framework else
                       f"in {fw['label']} the head is written in code, which this version does not edit")
-    if published is None:
-        return person("it is not clear which page is served as the home page")
+    if doubt:
+        return person(doubt)
     prefix = "" if published == "." else published + "/"
-    heads = []
+    heads, unread = [], []
     for rel in files:
         short = rel.removeprefix(prefix)
         if not rel.startswith(prefix) or not re.fullmatch(facts["heads"], short) or rel.rsplit("/", 1)[-1] in ("404.html", "500.html"):
@@ -853,6 +879,10 @@ def _plan_identity(plan, files, framework, made, drafts, res, site, home, publis
         text = _read(path)
         if (text is not None and _head_ends(text)) or (path.is_symlink() and re.fullmatch(facts["head"], short)):
             heads.append(rel)
+        elif text is None and re.fullmatch(facts["head"], short):
+            unread.append(rel)
+    if unread:
+        return person(f"{unread[0]} could not be read: it is not UTF-8 text, it is over 1 MB, or it is not there")
     if len(heads) != 1 or not re.fullmatch(facts["head"], heads[0].removeprefix(prefix)):
         return person("no one file holds the home page's head" if not heads else
                       f"the head could be in more than one place, or not where it usually is ({', '.join(heads[:4])})")
@@ -861,6 +891,11 @@ def _plan_identity(plan, files, framework, made, drafts, res, site, home, publis
             re.search(r"\{%-?\s*include(?:_cached|_relative)?\s+head\.html", _read(plan.repo.joinpath(*f.split("/"))) or "")
             for f in files if f.endswith((".html", ".md"))):
         return person("no layout here includes _includes/head.html, so a theme may supply the head")
+    if framework == "hugo" and rel.endswith("partials/head.html") and not any(
+            re.search(r"""(?:partial|partialCached|partials\.Include\w*)\s+["'`]head(?:\.html)?["'`]""",
+                      _read(plan.repo.joinpath(*f.split("/"))) or "")
+            for f in files if f.startswith("layouts/") and f.endswith(".html")):
+        return person(f"no layout here includes {rel}, so a theme may supply the head")
     path = plan.repo.joinpath(*rel.split("/"))
     why = plan.refuse(path, plan.repo)
     old = None if why else _read(path)
@@ -873,8 +908,7 @@ def _plan_identity(plan, files, framework, made, drafts, res, site, home, publis
         lines = lambda t: [x.strip() for x in t.splitlines() if x.strip()]
         same = lines(old.partition(START)[2].partition(END)[0]) == lines(snippet)
         return plan.done(path, "already holds this block" if same else
-                         "the block is already there, left as you have it; delete it and run again to have it written fresh",
-                         passes if same else ())
+                         "the block is already there, left as you have it; delete it and run again to have it written fresh", passes)
     org = identity._org(identity._ld_items(home))
     if "application/ld+json" in old or (org and identity._types(org) - {"website"}):
         return person("the page already has structured data, and a second block could contradict it: merge the two by hand")
@@ -901,7 +935,8 @@ def _plan_twins(plan, framework, res, made, site):
 def _record_path(repo, top):
     if top is None:
         return repo / f".{RECORD}"
-    return (top / _out(_git(top, "rev-parse", "--git-path", RECORD))).resolve()
+    path = top / _out(_git(top, "rev-parse", "--git-path", RECORD))
+    return path.parent.resolve() / path.name        # the file itself is not resolved: a symlink there is not followed
 
 
 def _load(path):
@@ -911,19 +946,23 @@ def _load(path):
     try:
         if path.is_symlink():
             raise ValueError
-        data = json.loads(path.read_bytes().decode("utf-8"))
+        try:
+            raw = path.read_bytes()
+        except OSError as err:
+            raise FixError(f"Nothing was changed. The record at {path} could not be read ({err.strerror or err}).") from None
+        data = json.loads(raw.decode("utf-8"))
         runs = data["runs"]
         if data["tool"] != "marmalade fix" or not all(isinstance(r["files"], list) and all(isinstance(d, str) for d in r["dirs"]) and all(
                 isinstance(f["path"], str) and isinstance(f["after"], str) and (f["before"] is None or isinstance(f["before"], str))
                 for f in r["files"]) for r in runs):
             raise ValueError
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
-        raise FixError(f"{path} is not a record this version of `marmalade fix` can read. Move it away, then run this again.")
+        raise FixError(f"Nothing was changed. {path} is not a record this version of `marmalade fix` can read. Move it away, then run this again.")
     return runs
 
 
 def _swap(path, data):
-    """Put `data` in place of an existing file, whole, so it is never half written."""
+    """Put `data` at `path` whole, so it is never half written."""
     handle, temp = tempfile.mkstemp(dir=path.parent, prefix=".marmalade-")
     try:
         with os.fdopen(handle, "wb") as f:
@@ -940,12 +979,7 @@ def _save(path, runs):
     if not runs:
         path.unlink(missing_ok=True)
         return
-    data = json.dumps({"tool": "marmalade fix", "runs": runs}, indent=1).encode("utf-8")
-    if os.path.lexists(path):
-        _swap(path, data)
-    else:
-        with open(path, "xb") as f:
-            f.write(data)
+    _swap(path, json.dumps({"tool": "marmalade fix", "runs": runs}, indent=1).encode("utf-8"))
 
 
 def _on_disk(path):
@@ -971,16 +1005,23 @@ def _put(item):
 
 
 def _take_back(writes, dirs):
-    """Undo a run that failed part way -> the names that could not be put back."""
+    """Undo a run that failed part way -> the names that are left as they are."""
     stuck = []
     for item in reversed(writes):
-        path = item["path"]
+        path, new = item["path"], item["text"].encode("utf-8")
         try:
+            data = _bytes(path)
             if item["old"] is None:
-                if item.get("opened"):
-                    path.unlink(missing_ok=True)
-            elif _bytes(path) == item["text"].encode("utf-8"):
+                if not item.get("opened") or not os.path.lexists(path):
+                    continue
+                if data is None or not new.startswith(data):        # part of what was being written is still ours
+                    stuck.append(item["name"])
+                else:
+                    path.unlink()
+            elif data == new:
                 _swap(path, item["old"].encode("utf-8"))
+            elif data != item["old"].encode("utf-8"):
+                stuck.append(item["name"])
         except OSError:
             stuck.append(item["name"])
     for folder in reversed(dirs):
@@ -1000,7 +1041,7 @@ def _apply(plan, branch, record, runs):
     entry = {"branch": branch, "previous": head or None, "base": _sha(top, "HEAD") if top is not None else None,
              "dirs": [Path(os.path.relpath(d, base)).as_posix() for d in dirs],
              "files": [{"path": Path(os.path.relpath(w["path"], base)).as_posix(), "before": w["old"],
-                        "after": _digest(w["text"].encode("utf-8")), "passes": sorted(w["passes"])} for w in plan.writes]}
+                        "after": _digest(w["text"].encode("utf-8"))} for w in plan.writes]}
     try:
         _save(record, [*runs, entry])       # first, so that a run cut off at any point can still be undone
     except OSError as err:
@@ -1022,19 +1063,30 @@ def _apply(plan, branch, record, runs):
             _put(item)
     except BaseException as err:
         stuck = _take_back(started, dirs)
-        if made:
+        kept = bool(stuck) and made         # files left as written stay on the new branch, not on the person's own
+        if made and not stuck:
             if head:
                 _git(top, "symbolic-ref", "HEAD", f"refs/heads/{head}")
-            if not _ok(_git(top, "branch", "-D", "--", branch)):
-                stuck.append(f"the branch {branch}")
-        if not stuck:
-            _save(record, runs)
-        if not isinstance(err, Exception):
+            kept = not _ok(_git(top, "branch", "-D", "--", branch))
+        note = ""
+        if not stuck and not kept:
+            try:
+                _save(record, runs)
+            except OSError as failed:
+                note = (f" The record at {record} could not be updated ({failed.strerror or failed}), so it still lists this run: "
+                        "`marmalade fix --undo` clears it.")
+        if not isinstance(err, Exception) and not stuck and not kept:
             raise
-        reason = getattr(err, "strerror", None) or str(err)
-        end = (f"These could not be put back: {', '.join(stuck)}. Run `marmalade fix --undo`." if stuck else
-               "What this run had written was taken back, so the repository is as it was.")
-        raise FixError(f"Could not write{f' {name}' if name else ''}: {reason.rstrip('.')}. {end}")
+        reason = (getattr(err, "strerror", None) or str(err) or type(err).__name__).rstrip(".")
+        if not stuck and not kept:
+            end = "What this run had written was taken back, so the repository is as it was." + note
+        else:
+            left = f" Left as written: {', '.join(stuck)}." if stuck else " Every file was taken back."
+            on = _out(_git(top, "symbolic-ref", "-q", "HEAD")) == f"refs/heads/{branch}" if kept else False
+            still = f" The branch {branch} still exists{' and you are on it' if on else ''}." if made and kept else ""
+            end = (f"The rollback could not finish.{left}{still} See what is there with `git status`, then run `marmalade fix --undo` "
+                   "to take back the rest.")
+        raise FixError(f"Could not write{f' {name}' if name else ''}: {reason}. {end}") from None
 
 
 def _diff(item):
@@ -1046,52 +1098,81 @@ def _here(repo):
     return Path.cwd().resolve() == repo
 
 
+def _say_where(plan, where, why, key):
+    """The one sentence that says where the root files went and why, so the person can check the assumption."""
+    ours = ("robots.txt", "llms.txt", "llms-full.txt", f"{key}.txt")
+    written = [w["path"] for w in plan.writes if w["path"].name in ours]
+    if not written:
+        return
+    there = [p for p in written if p.parent == where]
+    if there:
+        folder = "the top folder" if plan.rel(where) == "." else f"{plan.rel(where)}/"
+        plan.notes.append(f"Root files go in {folder}: {why}. `--root DIR` names another folder.")
+    else:
+        plan.notes.append(f"Root files go in {plan.rel(written[0].parent)}/: {plan.rel(written[0])} is already served from there. "
+                          "`--root DIR` names another folder.")
+
+
+def _why_os(err):
+    where = f": {err.filename}" if getattr(err, "filename", None) else ""
+    return f"{getattr(err, 'strerror', None) or err}{where}"
+
+
 def run(site, repo=".", get=None, branch=BRANCH, no_branch=False, dry_run=False, training="keep", key=None, root=None):
     """Put the fixes for `site` into the code in `repo` -> what was done, as a dict for `text` or --json. Raises FixError
     when it cannot run. `key` is the IndexNow key a project already has; one found in the repository wins. `root` is the
     folder root files are served from, when the person names it."""
-    get = get or research._get
-    repo = Path(repo)
+    try:
+        return _run(site, Path(repo), get or research._get, branch, no_branch, dry_run, training, key, root)
+    except (OSError, UnicodeError) as err:          # writing has its own handling in _apply, so nothing was written here
+        raise FixError(f"Nothing was written. Something could not be read ({_why_os(err)}). Check that file or folder, then run "
+                       "this again.") from None
+
+
+def _run(site, repo, get, branch, no_branch, dry_run, training, key, root):
     if not repo.is_dir():
-        raise FixError(f"There is no folder {repo}.")
+        raise FixError(f"Nothing was written. There is no folder {repo}.")
     repo = repo.resolve()
     top, outer = _repository(repo)
     blockers = []
     if top is not None:
-        blockers = _busy(top)
+        refused = _refused(top)
+        blockers = _busy(top) + ([refused] if refused else [])
         if blockers and not dry_run:
-            raise FixError(blockers[0])
+            raise FixError(f"Nothing was written. {blockers[0]}")
     if not no_branch:
         _check_name(repo, branch)
     named = None if root is None else _named_root(repo, root)
-    detected = kit.detect(repo=repo)["framework"]
-    published, unsure = ".", None
-    if detected == "static" and named is None:
-        published, unsure = _publish(repo, top, _walk(repo, detected))
-    elif named is not None:
-        published = Path(os.path.relpath(named, repo)).as_posix()     # a plain site's home page is in the folder it serves
-    found = recognise(repo, published or ".", named is not None)
+    # a plain site's home page is in the folder it serves, which only --root can say is another than the top one
+    published = "." if named is None else Path(os.path.relpath(named, repo)).as_posix()
+    found = recognise(repo, published, named is not None)
     framework = found["framework"]
-    if framework != "static" and published is not None:
+    if framework != "static":
         published = "."
-    files = _walk(repo, framework, keep=(published or ".").split("/")[:1])
+    files = _walk(repo, framework, keep=published.split("/")[:1])
+    files = sorted({*files, *_tracked(top, repo, framework)})
     res = research.audit_site(site, get=get)
     now = ready.score(res)
     if now is None:
         why = next((d for _, d in res.values()), "the site could not be read")
         raise FixError(f"Nothing was written. {why.removeprefix('could not check: ')}.")
-    configs, problem = _configs(repo, files, framework)
-    if named is not None:
-        where = named
-    elif framework == "static":
-        where = None if published is None else repo.joinpath(*[p for p in published.split("/") if p != "."])
-    else:
-        where, unsure = _root_folder(repo, files, framework, configs, problem, site)
-    if framework == "vite" and where is None:
-        published = None                                    # a moved root also moves the index.html that is served
+    configs, problem = _read_configs(repo, files, framework)
+    where, reason, unsure, doubt = named, None, None, None
+    if named is None:
+        where, reason = _root_folder(repo, files, framework, configs, problem)
+        if where is not None and framework == "static":
+            other = _plain_doubt(repo, top, files)
+            if other:
+                where, reason = None, other
+        if where is None:
+            unsure = reason
+    if framework == "static":
+        doubt = unsure                      # the same settings say which index.html is the home page
+    elif framework:
+        doubt = _head_doubt(repo, files, framework, configs, problem)
     record = _record_path(repo, top)
     runs = _load(record)
-    plan = _Plan(repo, top, outer, runs, top or repo)
+    plan = _Plan(repo, top, outer, {k for k, (ok, _) in res.items() if ok is False})
     if top is not None and top != repo:
         plan.notes.append(f"git runs at the top of the repository, {top}. The site's files go under {repo}.")
     with tempfile.TemporaryDirectory() as tmp:
@@ -1101,9 +1182,9 @@ def run(site, repo=".", get=None, branch=BRANCH, no_branch=False, dry_run=False,
         made = fixkit.write(site, res, drafts, get=get, repo=repo, training=training, key=kept or key)
         status, home = get(f"https://{site}".rstrip("/") + "/")
         home = home if status == 200 else ""
-        _plan_robots(plan, files, framework, where, unsure, configs, res, training, site, get, named is not None)
-        _plan_root_files(plan, files, framework, where, unsure, configs, made, drafts, named is not None)
-        _plan_identity(plan, files, framework, made, drafts, res, site, home, published)
+        _plan_robots(plan, files, framework, where, unsure, configs, problem, res, training, site, get, named is not None)
+        _plan_root_files(plan, files, framework, where, unsure, configs, problem, made, drafts, named is not None)
+        _plan_identity(plan, files, framework, made, drafts, site, home, published, doubt)
         _plan_gate(plan, made, drafts, site)
         _plan_twins(plan, framework, res, made, site)
     planned = {f["name"] for f in made["files"]}
@@ -1114,21 +1195,32 @@ def run(site, repo=".", get=None, branch=BRANCH, no_branch=False, dry_run=False,
         if fixkit.DRAFTED.get(item["key"]) not in planned:
             plan.leave(item["label"], item["detail"], item["how"])
 
+    if plan.flagged:
+        flagged = (f"git is told not to look at {', '.join(plan.flagged)} (assume-unchanged or skip-worktree, which "
+                   f"{_say_git(top, 'ls-files -v')} shows), so it may hold edits of yours. Run `git update-index "
+                   "--no-assume-unchanged --no-skip-worktree` on it, commit or stash what it holds, then run this again.")
+        blockers.append(flagged)
+        if not dry_run:
+            raise FixError(f"Nothing was written. {flagged}")
     if plan.writes and not no_branch:
         blocker, unchecked = _blocker(top, outer, repo, branch, dry_run)
         if unchecked:
             plan.notes.append(unchecked)
         if blocker:
+            if runs:
+                blocker += " If an earlier run of fix is what is in the way, `marmalade fix --undo` takes it back."
             blockers.append(blocker)
             if not dry_run:
-                raise FixError(blocker)
+                raise FixError(f"Nothing was written. {blocker}")
+    if named is None:
+        _say_where(plan, where, reason, made["indexnow_key"])
     branch = branch if plan.writes and not no_branch else None
     if plan.writes and top is None:
         plan.notes.append(f"The record for --undo is {record}. It holds the earlier text of changed files: do not publish it.")
     if plan.writes and not dry_run:
         _apply(plan, branch, record, runs)
 
-    passes = plan.passes.union(*(w["passes"] for w in plan.writes))
+    passes = set().union(*(w["passes"] for w in plan.writes))       # only what this run wrote and checked
     after = {k: (True, "after this change") if k in passes and ok is False else (ok, detail) for k, (ok, detail) in res.items()}
     result = {"site": site, "repo": str(repo), "framework": framework, "evidence": found["evidence"], "dry_run": dry_run,
               "branch": branch,
@@ -1145,7 +1237,8 @@ def run(site, repo=".", get=None, branch=BRANCH, no_branch=False, dry_run=False,
             result["next"] = [f"{git} add -- {names}", f"{git} diff --staged", f'{git} commit -m "Let AI bots read the site"',
                               "open a pull request", f"after the deploy: {deploy}"]
         else:
-            result["next"] = ["read each file", "publish the site", f"then: {deploy}"]
+            result["next"] = ["read each file", f"keep {record.name} out of what you publish and what you commit", "publish the site",
+                              f"then: {deploy}"]
         result["undo"] = ["marmalade fix --undo" + ("" if _here(repo) else f" --repo {shlex.quote(str(repo))}")]
     return result
 
@@ -1203,37 +1296,48 @@ def _undo_file(item, base, top, on_branch):
 
 def undo(repo="."):
     """Take back the last run of fix here, leaving whatever the person changed since -> what was done."""
-    repo = Path(repo)
+    try:
+        return _undo(Path(repo))
+    except (OSError, UnicodeError) as err:
+        raise FixError(f"--undo stopped: {_why_os(err)}. The record is kept, so fix that and run `marmalade fix --undo` again.") from None
+
+
+def _undo(repo):
     if not repo.is_dir():
-        raise FixError(f"There is no folder {repo}.")
+        raise FixError(f"Nothing was changed. There is no folder {repo}.")
     repo = repo.resolve()
     top, _ = _repository(repo)
     record = _record_path(repo, top)
-    runs, base = _load(record), top or repo
+    runs, base, beside = _load(record), top or repo, top is None
     if not runs and top is not None:        # a run made before the folder was in git kept its record beside the files
-        record, base = repo / f".{RECORD}", repo
-        runs = [] if _ok(_git(top, "ls-files", "--error-unmatch", "--", str(record))) else _load(record)
+        record, base, beside = repo / f".{RECORD}", repo, True
+        if os.path.lexists(record) and _ok(_git(top, "ls-files", "--error-unmatch", "--", str(record))):
+            raise FixError(f"Nothing was changed. {record} is committed to git, so it is not trusted as a record of what fix did "
+                           "here. Take the changes back with git, and remove that file from the repository.")
+        runs = _load(record)
     if not runs:
         raise FixError(f"There is no record of a `marmalade fix` in {repo}, so there is nothing to undo.")
     if top is not None:
         for sentence in _busy(top):
-            raise FixError(sentence)
+            raise FixError(f"Nothing was changed. {sentence}")
     entry = runs[-1]
-    branch, previous = (entry.get("branch"), entry.get("previous")) if top is not None else (None, None)
+    # a record beside the files was made outside git, so it names no branch; one that does was not written by that run
+    branch, previous = (None, None) if beside else (entry.get("branch"), entry.get("previous"))
     for name in (branch, previous):
         if name is not None:
-            _check_name(top, str(name))
+            _check_name(top, str(name), "Nothing was changed.")
+    if not previous or branch in ("main", "master", previous):
+        branch = None               # fix only ever makes a new branch from another one
     current = _out(_git(top, "symbolic-ref", "-q", "HEAD")).removeprefix("refs/heads/") if top is not None else ""
-    exists = bool(branch) and bool(_sha(top, f"refs/heads/{branch}"))
-    own = exists and re.fullmatch(r"[0-9a-f]{40,64}", str(entry.get("base"))) is not None and _out(
-        _git(top, "rev-list", "--count", f"{entry['base']}..refs/heads/{branch}")) == "0"
-    own = exists and not own            # commits of its own, or it cannot be told: either way the branch is kept
-    undone, left, notes = [], [], []
+    tip = _sha(top, f"refs/heads/{branch}") if branch else ""
+    exists = bool(tip)
+    own = exists and tip != entry.get("base")           # commits of its own, or moved since: either way the branch is kept
+    undone, left, notes, failed = [], [], [], False
     for item in entry["files"]:
         try:
             did, why = _undo_file(item, base, top, bool(branch))
         except (OSError, ValueError) as err:
-            did, why = "left", getattr(err, "strerror", None) or str(err)
+            did, why, failed = "left", getattr(err, "strerror", None) or str(err), True
         if did:
             shown = Path(os.path.relpath(base / item["path"], repo)).as_posix()
             (undone if did == "undone" else left).append({"path": shown, "why": why})
@@ -1244,38 +1348,44 @@ def undo(repo="."):
                 path.rmdir()
             except OSError:
                 pass
-    switched, deleted, stuck = None, False, False
-    if branch and current == branch:
-        if not previous or not _sha(top, f"refs/heads/{previous}"):
+    switched, deleted, stuck = None, False, failed
+    if branch and current == branch and not failed:
+        if not _sha(top, f"refs/heads/{previous}"):
             stuck = True
             notes.append(f"You are still on {branch}: the branch you started from is gone. Switch to another and run this again.")
         else:
             if _sha(top, f"refs/heads/{previous}") == _sha(top, "HEAD"):
                 done = _git(top, "symbolic-ref", "-m", "marmalade fix --undo", "HEAD", f"refs/heads/{previous}")
             else:       # a checkout rewrites files, so it waits for the person when the repository names a filter
-                done = None if _filters(top)[0] else _git(top, "checkout", "-q", "--no-guess", previous, "--")
+                done = None if _filters(top, any_file=True)[0] else _git(top, "checkout", "-q", "--no-guess", previous, "--")
             if _ok(done):
                 switched, current = previous, previous
             else:
                 stuck = True
                 why = _said(done) if done is not None else "the repository's git config names a program a checkout would run"
                 notes.append(f"You are still on {branch}: {why.rstrip('.')}. Switch to {previous} yourself, then run this again.")
-    elif branch and current != branch:
+    elif exists and current != branch:
         notes.append(f"You are on {current or 'no branch'}, not on the branch fix made, so you were left there.")
     if switched and any(x["why"] != "it is committed" for x in left):
         notes.append(f"What was left and is not committed is still in the folder, now on {switched}.")
-    if exists and current != branch:
+    if exists and current != branch and not failed:
         if own:
-            notes.append(f"The branch {branch} is kept: it has commits of its own.")
+            notes.append(f"The branch {branch} is kept: it has commits of its own, or was moved since fix made it.")
         else:
             done = _git(top, "branch", "-D", "--", branch)
             deleted = _ok(done)
             if not deleted:
                 notes.append(f"The branch {branch} is kept: {_said(done)}")
-    if not stuck:
-        _save(record, runs[:-1])
+    if stuck:
+        notes.append("This run is still on record: deal with what is above, then run `marmalade fix --undo` again.")
+    else:
+        try:
+            _save(record, runs[:-1])
+        except OSError as err:
+            stuck = True
+            notes.append(f"The record at {record} could not be updated ({err.strerror or err}), so it still lists this run.")
     return {"repo": str(repo), "undone": undone, "left": left, "notes": notes, "switched_to": switched,
-            "deleted_branch": branch if deleted else None, "runs_left": len(runs) - (0 if stuck else 1)}
+            "deleted_branch": branch if deleted else None, "runs_left": len(runs) - (0 if stuck else 1), "kept": stuck}
 
 
 # --- what is shown -------------------------------------------------------------------------------------------------
@@ -1299,9 +1409,9 @@ def text(result):
     if dry:
         out.append("Dry run: nothing was changed.")
     out += [f"A real run would stop here: {b}" for b in result["blockers"]]
-    if result["branch"]:
+    if result["branch"] and not result["blockers"]:
         out.append(f"{'Would make' if dry else 'Made'} the branch {result['branch']}. Nothing is committed.")
-    elif wrote:
+    elif wrote and not result["branch"]:
         out.append("No branch: " + ("the files would be" if dry else "the files are") + " written into the folder as it is.")
     if dry and any(w["path"].endswith(f"{result['indexnow_key']}.txt") and w["new"] for w in wrote):
         out.append("A real run makes its own IndexNow key, unless the code or the project has one, so that file's name will differ.")
@@ -1323,8 +1433,11 @@ def text(result):
             out += [f"  {item['what']}: {item['why'].rstrip('.')}."]
             out += _indented(item["how"])
     s = result["score"]
-    out += ["", f"AI-readiness now: {s['now']} of 100. Expected once these changes are live: {s['expected']} of 100.",
-            "The second number is an estimate: the live site has not changed yet."]
+    if wrote:
+        out += ["", f"AI-readiness now: {s['now']} of 100. Expected once these changes are live: {s['expected']} of 100.",
+                "The second number is an estimate: the live site has not changed yet."]
+    else:
+        out += ["", f"AI-readiness now: {s['now']} of 100. This run wrote nothing, so no change is expected from it."]
     out += result["notes"]
     if result["next"] and not dry:
         out += ["", "Next:"] + [f"  {x}" for x in result["next"]]
@@ -1343,6 +1456,6 @@ def undo_text(result):
     if result["deleted_branch"]:
         out.append(f"Deleted the branch {result['deleted_branch']}, which had no commits of its own.")
     out += result["notes"]
-    if result["runs_left"]:
+    if result["runs_left"] and not result["kept"]:
         out.append(f"An earlier run is still on record: `marmalade fix --undo` takes it back too ({result['runs_left']} left).")
     return _plain("\n".join(out))
