@@ -7,7 +7,7 @@ try:
 except ImportError:
     from tests import tidy  # noqa: F401
 
-from marmalade import research
+from marmalade import research, sweep
 
 TEXT = "<p>" + "word " * 200 + "</p>"
 HOME = f"<html><head><title>Shop</title></head><body>{TEXT}</body></html>"
@@ -52,6 +52,15 @@ class RobotsVerdicts(unittest.TestCase):
 
     def test_a_folder_site_closed_by_a_wildcard(self):
         self.assertFalse(robots("User-agent: *\nDisallow: /*/tracker/\n", "pages.example/u/tracker")[0])
+
+    def test_every_page_is_held_to_the_same_reading(self):
+        robots_txt = "User-agent: *\nDisallow: /*?session=\nDisallow: /*.php$\n"
+        urls = ["https://shop.example/a?session=1", "https://shop.example/b.php", "https://shop.example/c"]
+        pages = {"https://shop.example/robots.txt": robots_txt, "https://shop.example/": HOME,
+                 "https://shop.example/sitemap.xml": "<urlset>" + "".join(f"<url><loc>{u}</loc></url>" for u in urls) + "</urlset>",
+                 **{u: HOME for u in urls}}
+        found = sweep.sweep("shop.example", get=lambda u: (200, pages[u]) if u in pages else (404, ""))
+        self.assertEqual([r["url"] for r in found["pages"] if "robots" in r["findings"]], urls[:2])
 
 
 if __name__ == "__main__":

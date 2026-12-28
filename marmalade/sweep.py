@@ -7,12 +7,11 @@ import csv
 import html
 import re
 import urllib.parse
-import urllib.robotparser
 from array import array
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
-from . import ready, report, research, score
+from . import ready, report, research, robotstxt, score
 
 DEFAULT_PAGES, MOST_PAGES = 500, 5000
 AT_ONCE = 4                     # requests to the site at any moment
@@ -106,10 +105,10 @@ def _judge(url, rules, fetch, inside, links):
     """One page -> (its row, what is left of its text). The text is kept as a number per block and its word count, so a
     large site does not hold every page in memory."""
     row = {"url": url, "status": None, "words": None, "own": None, "title": "", "findings": {}, "not_judged": ""}
-    kept = [b for b in ANSWERING if rules and not rules.can_fetch(b, url)]
+    kept = [b for b in ANSWERING if rules and not rules.allowed(b, url)]
     if kept:
         row["findings"]["robots"] = "robots.txt keeps out " + (", ".join(kept) if len(kept) < len(ANSWERING) else "every bot that answers questions")
-    if rules and not rules.can_fetch(research.UA, url):
+    if rules and not rules.allowed(research.UA, url):
         if not kept:
             row["not_judged"] = "not opened: robots.txt asks crawlers it does not name to stay out"
         return row, None
@@ -188,8 +187,7 @@ def sweep(site, limit=DEFAULT_PAGES, get=None, say=None):
     status, robots = read(root + "/robots.txt")
     robots = robots if status == 200 and not robots.lstrip().startswith("<") else ""
     if robots:
-        rules = urllib.robotparser.RobotFileParser()
-        rules.parse(robots.splitlines())
+        rules = robotstxt.parse(robots)
     elif status not in (200, 404, 410):
         notes.append(f"robots.txt answered {status or 'nothing'}, so its rules were not checked.")
     urls, said = _listed(base, root, section, robots, read, inside)
@@ -197,7 +195,7 @@ def sweep(site, limit=DEFAULT_PAGES, get=None, say=None):
     source = "sitemap" if urls else "links"
     home_url = base + "/"
     home = _key(home_url)
-    got = fetch(home_url) if not rules or rules.can_fetch(research.UA, home_url) else (0, "", {})
+    got = fetch(home_url) if not rules or rules.allowed(research.UA, home_url) else (0, "", {})
     home_blocks = set(map(hash, research._blocks(got[1]))) if got[0] == 200 else set()
     one = lambda u: got if _key(u) == home else fetch(u)
     queue = list(urls) if urls else [home_url]
