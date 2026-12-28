@@ -99,7 +99,8 @@ TOOLS = {
                        "the reason, and the score does not change. When the time runs out it returns what it read, with partial true and stopped saying how many of the pages "
                        "found were read. "
                        "A bigger site is a job for `marmalade audit --all` in a terminal. In a project it saves what it read: the result of each check and, with "
-                       "all_pages, the word count of each page and the list the report shows. Reads public pages; spends nothing.",
+                       "all_pages, the word count of each page and the list the report shows. A read that stopped short leaves a fuller saved list as it is. "
+                       "Reads public pages; spends nothing.",
                        {"all_pages": {"type": "boolean", "description": "also read every page and name the ones with a problem", "default": False},
                         "pages": {"type": "integer", "description": f"with all_pages: the most pages to read, 1 to {MOST_PAGES}", "default": PAGES}}, []),
     "read_picks": ("Which packages the stored answers of the last N days install or import: coding_agents first, then others, each with its packages (yours and your "

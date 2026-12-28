@@ -220,7 +220,7 @@ def _checked(conn, today):
     counts = {kind: n for kind in ("status", "robots", "noindex", "thin", "redirect") if (n := sum(kind in r["findings"] for r in pages))}
     config.set_meta(conn, "pages_read", {"site": "lumen.example", "day": (today - datetime.timedelta(days=3)).isoformat(), "source": "sitemap",
                                          "listed": LISTED, "read": len(pages), "fine": 0, "with_a_problem": len(pages), "unread": 0, "not_judged": 0,
-                                         "whole": False, "counts": counts, "pages": pages})
+                                         "whole": False, "covered": False, "counts": counts, "pages": pages})
     config.set_meta(conn, "watch", {"marmalade_watch": 1, "site": "lumen.example", "day": today.isoformat(), "checks": {k: ok for k, (ok, _) in SITE.items()}})
     config.set_meta(conn, "watch_change", {"site": "lumen.example", "day": (today - datetime.timedelta(days=9)).isoformat(), "broke": ["robots"], "worse": [],
                                            "fixed": [], "fell": None, "down": False, "back": False})

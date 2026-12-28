@@ -1425,7 +1425,7 @@ def _sec_unread(page):
         said.append(L("Not judged: {n}.", n=f"{d['not_judged']:,}"))
     if not d["with_a_problem"]:
         said.append(L("No page has a problem.") if d["whole"] else L("None of the pages read has a problem."))
-    if not d["whole"]:
+    if not d.get("covered", d["whole"]):        # a page that is not a web page was reached, so it leaves nothing uncovered
         said.append(L("That read did not cover the whole site, so there can be more pages with problems."))
     h.append(f'<p><b>{L.sp.join(said)}</b></p>')
 
