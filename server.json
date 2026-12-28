@@ -7,13 +7,13 @@
     "url": "https://github.com/AlexjComeau/marmalade",
     "source": "github"
   },
-  "version": "0.21.1",
+  "version": "0.22.0",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "marmalade-ai",
-      "version": "0.21.1",
+      "version": "0.22.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.22.0
 
 - `marmalade fix` puts the audit's drafted fixes into your site's own code, on a new git branch: robots.txt, llms.txt,
   llms-full.txt, the IndexNow key, the identity JSON-LD and the pull request check, each only where nothing in your
