@@ -6,7 +6,9 @@ import os
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -77,8 +79,8 @@ def tree(root):
     return out
 
 
-def run(root, get=None, **kw):
-    return fix.run(SITE, root, get=get or site(), **kw)
+def run(folder, get=None, **kw):
+    return fix.run(SITE, folder, get=get or site(), **kw)
 
 
 def paths(result):
@@ -105,7 +107,7 @@ PLAIN = {"index.html": INDEX}
 @unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
 class Frameworks(unittest.TestCase):
     def test_plain_html(self):
-        root = repo(PLAIN)
+        root = repo({**PLAIN, "robots.txt": BLOCKING})
         r = run(root)
         self.assertEqual(r["framework"], "static")
         self.assertEqual(paths(r) - key_files(r), {"robots.txt", "llms.txt", "llms-full.txt", "index.html", ".github/workflows/marmalade-gate.yml"})
@@ -166,7 +168,7 @@ class Frameworks(unittest.TestCase):
 
     def test_every_framework_has_a_plain_answer(self):
         for name, key in (("docusaurus", "@docusaurus/core"), ("nuxt", "nuxt"), ("sveltekit", "@sveltejs/kit"), ("gatsby", "gatsby")):
-            r = run(repo({"package.json": json.dumps({"dependencies": {key: "1"}})}))
+            r = run(repo({"package.json": json.dumps({"dependencies": {key: "4"}})}))
             self.assertEqual(r["framework"], name)
             self.assertIn("identity JSON-LD", left(r), name)
             self.assertTrue(any(p.endswith("llms.txt") for p in paths(r)), name)
@@ -256,14 +258,11 @@ class Head(unittest.TestCase):
             self.assertNotIn(bad, body)
         self.assertEqual(json.loads(body)["name"], "{{ 7*7 }} {% include x %} %KEY% </script><b>")
 
-    def test_replaced_not_repeated_and_crlf_kept(self):
+    def test_inserted_once_and_crlf_kept(self):
         one, why = fix.with_identity("<head>\r\n  <title>x</title>\r\n</head>\r\n", '{"a": 1}')
         self.assertIsNone(why)
-        two, _ = fix.with_identity(one, '{"a": 2}')
-        self.assertEqual(two.count(fix.START), 1)
-        self.assertIn('"a": 2', two)
-        self.assertNotIn("\n", two.replace("\r\n", ""))
-        self.assertEqual(fix.with_identity(two, '{"a": 2}')[0], two)
+        self.assertNotIn("\n", one.replace("\r\n", ""))
+        self.assertIsNone(fix.with_identity(one, '{"a": 2}')[0])         # the block belongs to the person once written
 
     def test_one_line_heads_comments_and_bad_markers(self):
         new, _ = fix.with_identity("<!-- </head> --><head><title>x</title></head><body></body>", "{}")
@@ -325,16 +324,17 @@ class Safety(unittest.TestCase):
             r = run(root, no_branch=True)
         self.assertIsNone(r["branch"])
         self.assertTrue((root / "llms.txt").is_file())
-        self.assertIn("Delete these files", "\n".join(r["undo"]))
+        self.assertIn("marmalade fix --undo", r["undo"][0])
 
     def test_no_branch_in_a_dirty_tree_never_suggests_losing_the_edits(self):
         root = repo(PLAIN)
         put(root, {"index.html": INDEX.replace("Hello", "my uncommitted words")})
-        r = run(root, no_branch=True)
+        run(root, no_branch=True)
         self.assertEqual(git(root, "branch", "--show-current").strip(), "main")
         self.assertIn("my uncommitted words", (root / "index.html").read_text(encoding="utf-8"))
-        self.assertFalse([x for x in r["undo"] if "restore -- index.html" in x])
-        self.assertIn("by hand", "\n".join(r["undo"]))
+        fix.undo(root)
+        self.assertIn("my uncommitted words", (root / "index.html").read_text(encoding="utf-8"))
+        self.assertNotIn(fix.START, (root / "index.html").read_text(encoding="utf-8"))
 
     def test_existing_branch_and_bad_names(self):
         root = repo(PLAIN)
@@ -346,15 +346,6 @@ class Safety(unittest.TestCase):
                 run(root, branch=name)
         self.assertEqual(run(root, branch="ai/$(touch${IFS}pwned)")["branch"], "ai/$(touch${IFS}pwned)")
         self.assertFalse((root / "pwned").exists())
-
-    def test_hooks_do_not_run(self):
-        root = repo(PLAIN)
-        hook = root / ".git" / "hooks" / "post-checkout"
-        hook.parent.mkdir(exist_ok=True)
-        hook.write_text("#!/bin/sh\ntouch hook-ran\n")
-        hook.chmod(0o755)
-        run(root)
-        self.assertFalse((root / "hook-ran").exists())
 
     def test_symlinked_targets_are_not_written_through(self):
         outside = Path(tempfile.mkdtemp()).resolve()
@@ -437,7 +428,7 @@ class Safety(unittest.TestCase):
     def test_a_folder_git_does_not_track_inside_another_repository(self):
         root = repo({"notes.md": "x"})
         put(root, {"web/index.html": INDEX})
-        with self.assertRaisesRegex(fix.FixError, "not a git work tree"):
+        with self.assertRaisesRegex(fix.FixError, "does not track"):
             run(root / "web")
         run(root / "web", no_branch=True)
         self.assertFalse((root / ".github").exists())
@@ -456,19 +447,6 @@ class Safety(unittest.TestCase):
             git(root, "commit", "-q", "-m", "fixes")
             self.assertEqual(run(root)["written"], [])
 
-    def test_the_undo_commands_put_the_tree_back(self):
-        root = repo({**PLAIN, "robots.txt": BLOCKING})
-        before = tree(root)
-        r = run(root)
-        for command in r["undo"]:
-            words = shlex.split(command)
-            self.assertEqual(words[:3], ["git", "-C", str(root)])
-            git(root, *words[3:])
-        self.assertEqual(git(root, "status", "--porcelain"), "")
-        self.assertEqual(git(root, "branch", "--list", fix.BRANCH), "")
-        self.assertEqual({k: v for k, v in tree(root).items() if not k.startswith(".git/")},
-                         {k: v for k, v in before.items() if not k.startswith(".git/")})
-
     def test_a_site_that_cannot_be_read_writes_nothing(self):
         root = repo(PLAIN)
         before = tree(root)
@@ -480,6 +458,668 @@ class Safety(unittest.TestCase):
         home = HOME.replace("Quillbase</h1>", "Quillbase</h1>").replace("Invoices for small studios.", "a \x1b[2J b")
         r = run(repo(NEXT), get=site(home=home), dry_run=True)
         self.assertNotIn("\x1b", fix.text(r))
+
+
+VIRTUAL = "User-agent: *\nAllow: /\nSitemap: https://quillbase.example/sitemap.xml\n"
+
+
+def sh(root, *args):
+    return subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@quillbase.example", "-c", "commit.gpgsign=false",
+                           "-c", "core.editor=true", *args], cwd=root, capture_output=True, text=True, env={**os.environ, "GIT_SEQUENCE_EDITOR": "true"})
+
+
+def state(root):
+    """What a person would see: the branch, the branches, the status and every file outside .git."""
+    return (git(root, "branch", "--list"), git(root, "status", "--porcelain", "--untracked-files=all"),
+            {k: v for k, v in tree(root).items() if not k.startswith(".git/")})
+
+
+def history(n=3):
+    root = repo(PLAIN)
+    for i in range(n):
+        put(root, {f"f{i}": str(i)})
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", f"c{i}")
+    return root
+
+
+def mid_merge():
+    root = repo(PLAIN)
+    git(root, "checkout", "-qb", "o")
+    put(root, {"g": "1"})
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "o")
+    git(root, "checkout", "-q", "main")
+    put(root, {"h": "1"})
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "h")
+    sh(root, "merge", "-s", "ours", "--no-commit", "o")
+    return root, "MERGE_HEAD", "merge"
+
+
+def mid_rebase():
+    root = history()
+    subprocess.run(["git", "rebase", "-i", "HEAD~2"], cwd=root, capture_output=True,
+                   env={**os.environ, "GIT_SEQUENCE_EDITOR": f"{sys.executable} -c \"import sys;p=sys.argv[1];t=open(p).read();open(p,'w').write(t.replace('pick','edit',1))\""})
+    return root, "rebase-merge", "rebase"
+
+
+def mid_bisect():
+    root = history()
+    git(root, "bisect", "start")
+    git(root, "bisect", "bad", "HEAD")
+    git(root, "bisect", "good", "HEAD~3")
+    git(root, "checkout", "-q", "main")
+    return root, "BISECT_LOG", "bisect"
+
+
+def mid_pick(command="cherry-pick", mark="CHERRY_PICK_HEAD"):
+    root = repo(PLAIN)
+    git(root, "checkout", "-qb", "o")
+    put(root, {"g": "other"})
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "o")
+    git(root, "checkout", "-q", "main")
+    put(root, {"g": "mine"})
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "mine")
+    sh(root, command, "o" if command == "cherry-pick" else "HEAD")
+    if command == "revert":
+        sh(root, "revert", "--no-commit", "HEAD")
+    return root, mark, command
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class States(unittest.TestCase):
+    def refused(self, root, words, **kw):
+        before = tree(root)
+        with self.assertRaisesRegex(fix.FixError, words):
+            run(root, **kw)
+        self.assertEqual(tree(root), before)
+
+    def test_work_in_progress_is_never_touched(self):
+        for make in (mid_merge, mid_rebase, mid_bisect, mid_pick):
+            root, mark, word = make()
+            self.assertTrue((root / ".git" / mark).exists(), mark)
+            for kw in ({}, {"no_branch": True}):
+                self.refused(root, f"(?i){word} is in progress.*git.*status", **kw)
+            self.assertIn("in progress", run(root, dry_run=True)["blockers"][0])
+        root = repo(PLAIN)
+        put(root, {".git/REVERT_HEAD": git(root, "rev-parse", "HEAD")})
+        self.refused(root, "(?i)revert is in progress")
+
+    def test_detached_bare_and_unborn(self):
+        root = history(1)
+        git(root, "checkout", "-q", "--detach")
+        self.refused(root, "HEAD is detached")
+        self.refused(root, "HEAD is detached", no_branch=True)
+        bare = Path(tempfile.mkdtemp()).resolve()
+        git(bare, "init", "-q", "--bare")
+        with self.assertRaisesRegex(fix.FixError, "bare repository"):
+            run(bare)
+        root = repo(PLAIN, commit=False)
+        git(root, "init", "-q", "-b", "main")
+        self.refused(root, "no commit yet")
+        self.assertTrue(run(root, no_branch=True)["written"])
+
+    def test_a_file_git_is_told_to_ignore_edits_of_is_left(self):
+        for flag in ("--assume-unchanged", "--skip-worktree"):
+            root = repo(PLAIN)
+            git(root, "update-index", flag, "index.html")
+            put(root, {"index.html": INDEX.replace("Hello", "MY LOCAL EDIT")})
+            r = run(root)
+            self.assertNotIn("index.html", paths(r))
+            self.assertIn("skip-worktree", left(r)["index.html"]["why"])
+            fix.undo(root)
+            self.assertIn("MY LOCAL EDIT", (root / "index.html").read_text(encoding="utf-8"))
+
+    def test_a_tag_or_remote_branch_of_the_same_name(self):
+        root = repo(PLAIN)
+        git(root, "tag", fix.BRANCH)
+        self.refused(root, "already")
+        root = repo(PLAIN)
+        git(root, "update-ref", f"refs/remotes/origin/{fix.BRANCH}", "HEAD")
+        self.refused(root, "already")
+        for name in ("", "refs/heads/x"):
+            self.refused(repo(PLAIN), "not a branch name", branch=name)
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Atomic(unittest.TestCase):
+    def fail_on(self, n, error=None):
+        real, seen = fix._put, []
+        error = error or OSError(28, "No space left on device")
+
+        def put_(item, *a):
+            seen.append(item)
+            if len(seen) == n:
+                raise error
+            return real(item, *a)
+        return mock.patch.object(fix, "_put", put_)
+
+    def test_the_third_write_failing_leaves_no_trace(self):
+        for kw in ({}, {"no_branch": True}):
+            root = repo({**PLAIN, "robots.txt": BLOCKING})
+            before = state(root)
+            with self.fail_on(3), self.assertRaisesRegex(fix.FixError, "No space left.*as it was"):
+                run(root, **kw)
+            self.assertEqual(state(root), before)
+            self.assertEqual(git(root, "branch", "--show-current").strip(), "main")
+            with self.assertRaisesRegex(fix.FixError, "nothing to undo"):
+                fix.undo(root)
+
+    def test_ctrl_c_and_other_errors_roll_back_too(self):
+        for error, raised in ((KeyboardInterrupt(), KeyboardInterrupt), (ValueError("odd"), fix.FixError)):
+            root = repo({**NEXT, "public/robots.txt": BLOCKING})
+            before = state(root)
+            with self.fail_on(4, error), self.assertRaises(raised):
+                run(root)
+            self.assertEqual(state(root), before)
+            self.assertFalse((root / ".github").exists())
+
+    def test_a_folder_that_cannot_be_written(self):
+        if os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0):
+            self.skipTest("this machine writes into a read-only folder")
+        root = repo({**PLAIN, ".github/workflows/x.yml": "name: x\n"})
+        os.chmod(root / ".github/workflows", 0o555)
+        self.addCleanup(os.chmod, root / ".github/workflows", 0o755)
+        before = state(root)
+        with self.assertRaisesRegex(fix.FixError, "marmalade-gate.yml"):
+            run(root)
+        self.assertEqual(state(root), before)
+
+    def test_a_changed_file_is_swapped_in_whole(self):
+        root = repo({**PLAIN, "robots.txt": BLOCKING})
+        before = state(root)
+        with mock.patch("os.replace", side_effect=OSError(5, "boom")), self.assertRaises(fix.FixError):
+            run(root)
+        self.assertEqual(state(root), before)
+        self.assertEqual(list(root.rglob(".marmalade-*")), [])
+
+    def test_a_file_that_changes_while_it_runs_is_not_written_over(self):
+        root = repo({**PLAIN, "robots.txt": BLOCKING})
+        real = fix._plan_twins
+
+        def late(*a):
+            put(root, {"robots.txt": "User-agent: *\nDisallow: /mine/\n"})
+            return real(*a)
+        with mock.patch.object(fix, "_plan_twins", late), self.assertRaisesRegex(fix.FixError, "changed while this ran|uncommitted"):
+            run(root)
+        self.assertIn("/mine/", (root / "robots.txt").read_text(encoding="utf-8"))
+
+    def test_bytes_that_did_not_reach_the_disk_are_noticed(self):
+        root = repo(PLAIN)
+        before = state(root)
+        with mock.patch.object(fix, "_on_disk", return_value=b"half"), self.assertRaisesRegex(fix.FixError, "not what was written|as it was"):
+            run(root)
+        self.assertEqual(state(root), before)
+
+    def test_large_drafts_are_written_whole(self):
+        big = " ".join(["Quillbase keeps invoices for small studios in one place today."] * 4000)
+        pages = {f"/p{i}": f"<html><head><title>P{i}</title></head><body><main><h1>P{i}</h1><p>{i} {big}</p></main></body></html>" for i in range(8)}
+        served = {"/": HOME, "/robots.txt": BLOCKING, "/sitemap.xml": "<urlset>" + "".join(f"<url><loc>{BASE}{p}</loc></url>" for p in pages) + "</urlset>", **pages}
+
+        def get(url, **_):
+            path = url.removeprefix(BASE) or "/"
+            return (200, served[path]) if url.startswith(BASE) and path in served else (404, "")
+        root = repo(PLAIN)
+        r = run(root, get=get)
+        self.assertGreater((root / "llms-full.txt").stat().st_size, 1_000_000)
+        self.assertIn("index.html", paths(r))
+        again = run(root, get=get)
+        self.assertEqual(again["written"], [])
+        self.assertEqual(again["score"]["expected"], r["score"]["expected"])
+        big_index = INDEX.replace("Hello", "x" * (999_900 - len(INDEX)))
+        self.assertIn("index.html", paths(run(repo({"index.html": big_index}))))
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Undo(unittest.TestCase):
+    FILES = {**PLAIN, "robots.txt": BLOCKING}
+
+    def test_puts_everything_back(self):
+        for kw in ({}, {"no_branch": True}):
+            root = repo(self.FILES)
+            before = state(root)
+            r = run(root, **kw)
+            self.assertEqual(r["undo"], [f"marmalade fix --undo --repo {shlex.quote(str(root))}"])
+            fix.undo(root)
+            self.assertEqual(state(root), before)
+            self.assertFalse((root / ".github").exists())
+            self.assertFalse((root / ".git/marmalade-fix.json").exists())
+            with self.assertRaisesRegex(fix.FixError, "nothing to undo"):
+                fix.undo(root)
+
+    def test_edits_made_since_are_left_and_named(self):
+        root = repo(self.FILES)
+        run(root)
+        put(root, {"llms.txt": "# mine\n", "index.html": (root / "index.html").read_text(encoding="utf-8") + "<!-- mine -->\n"})
+        said = fix.undo(root)
+        self.assertEqual({x["path"] for x in said["left"]}, {"llms.txt", "index.html"})
+        self.assertEqual((root / "llms.txt").read_text(encoding="utf-8"), "# mine\n")
+        self.assertIn("<!-- mine -->", (root / "index.html").read_text(encoding="utf-8"))
+        self.assertEqual((root / "robots.txt").read_text(encoding="utf-8"), BLOCKING)
+        self.assertEqual(git(root, "branch", "--show-current").strip(), "main")
+        self.assertEqual(git(root, "branch", "--list", fix.BRANCH), "")
+
+    def test_commits_on_the_branch_are_kept(self):
+        root = repo(self.FILES)
+        run(root)
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "reviewed")
+        tip = git(root, "rev-parse", "HEAD")
+        said = fix.undo(root)
+        self.assertEqual(git(root, "branch", "--show-current").strip(), "main")
+        self.assertEqual(git(root, "rev-parse", fix.BRANCH), tip)
+        self.assertEqual(git(root, "status", "--porcelain"), "")
+        self.assertEqual((root / "robots.txt").read_text(encoding="utf-8"), BLOCKING)
+        self.assertIn("commits of its own", " ".join(said["notes"]))
+
+    def test_after_a_merge_nothing_is_taken_out(self):
+        root = repo(self.FILES)
+        run(root)
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "reviewed")
+        git(root, "checkout", "-q", "main")
+        git(root, "merge", "-q", fix.BRANCH)
+        git(root, "branch", "-d", fix.BRANCH)
+        before = state(root)
+        said = fix.undo(root)
+        self.assertEqual(state(root), before)
+        self.assertEqual(said["undone"], [])
+
+    def test_part_committed_and_staged(self):
+        root = repo(self.FILES)
+        run(root)
+        git(root, "add", "llms.txt")
+        git(root, "commit", "-qm", "one of them")
+        git(root, "add", "robots.txt", "llms-full.txt")
+        fix.undo(root)
+        self.assertEqual(git(root, "branch", "--show-current").strip(), "main")
+        self.assertEqual(git(root, "status", "--porcelain", "--untracked-files=all"), "")
+        self.assertIn(fix.BRANCH, git(root, "branch", "--list"))
+
+    def test_a_staged_edit_of_the_persons_is_left(self):
+        root = repo(self.FILES)
+        run(root)
+        draft = (root / "llms.txt").read_bytes()
+        put(root, {"llms.txt": "# mine\n"})
+        git(root, "add", "llms.txt")
+        (root / "llms.txt").write_bytes(draft)
+        said = fix.undo(root)
+        self.assertIn("llms.txt", {x["path"] for x in said["left"]})
+        self.assertIn("# mine", git(root, "show", ":llms.txt"))
+
+    def test_outside_git_the_record_sits_beside_the_files_and_goes(self):
+        root = repo(PLAIN, commit=False)
+        with mock.patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": str(root.parent)}):
+            run(root, no_branch=True)
+            self.assertTrue((root / ".marmalade-fix.json").is_file())
+            fix.undo(root)
+        self.assertEqual(tree(root), {"index.html": INDEX.encode()})
+
+    def test_two_runs_are_undone_one_at_a_time(self):
+        root = repo(self.FILES)
+        before = state(root)
+        run(root, no_branch=True)
+        first = state(root)
+        (root / "llms.txt").unlink()
+        run(root, no_branch=True)
+        fix.undo(root)
+        self.assertFalse((root / "llms.txt").exists())
+        put(root, {"llms.txt": first[2]["llms.txt"].decode()})
+        fix.undo(root)
+        self.assertEqual(state(root), before)
+
+    def test_a_record_cannot_reach_outside(self):
+        root = repo(PLAIN)
+        outside = Path(tempfile.mkdtemp()).resolve()
+        put(outside, {"keep": "kept"})
+        rel = os.path.relpath(outside / "keep", root)
+        entry = {"branch": None, "previous": None, "base": None, "dirs": [], "files": [
+            {"path": rel, "before": None, "after": fix._digest(b"kept"), "passes": []},
+            {"path": ".git/HEAD", "before": None, "after": fix._digest((root / ".git/HEAD").read_bytes()), "passes": []}]}
+        put(root, {".git/marmalade-fix.json": json.dumps({"tool": "marmalade fix", "runs": [entry]})})
+        said = fix.undo(root)
+        self.assertEqual(said["undone"], [])
+        self.assertTrue((outside / "keep").exists())
+        self.assertTrue((root / ".git/HEAD").exists())
+        put(root, {".git/marmalade-fix.json": "{}"})
+        with self.assertRaisesRegex(fix.FixError, "not a record"):
+            fix.undo(root)
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class YoursToKeep(unittest.TestCase):
+    def test_an_edited_identity_block_is_left(self):
+        root = repo({**PLAIN, "robots.txt": BLOCKING})
+        first = run(root)
+        text = (root / "index.html").read_text(encoding="utf-8")
+        mine = text.replace('"name": "Quillbase"', '"name": "Quillbase",\n      "legalName": "Quillbase Ltd"', 1)
+        self.assertNotEqual(text, mine)
+        put(root, {"index.html": mine})
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "reviewed")
+        r = run(root)
+        self.assertEqual((root / "index.html").read_text(encoding="utf-8"), mine)
+        self.assertEqual(r["written"], [])
+        self.assertIn("left as you have it", " ".join(a["why"] for a in r["already"]))
+        self.assertLess(r["score"]["expected"], first["score"]["expected"])
+
+    def test_crlf_checkouts_still_count_as_the_same(self):
+        root = repo(PLAIN)
+        first = run(root)
+        for w in first["written"]:
+            p = root / w["path"]
+            p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+        r = run(root)
+        self.assertEqual(r["written"], [])
+        self.assertEqual(r["score"]["expected"], first["score"]["expected"])
+        self.assertNotIn("differs", " ".join(x["why"] for x in r["left"]))
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Score(unittest.TestCase):
+    def test_a_robots_file_that_was_already_right_counts_for_nothing(self):
+        r = run(repo({**PLAIN, "robots.txt": VIRTUAL}))
+        self.assertNotIn("robots.txt", paths(r))
+        without = run(repo(PLAIN), get=site(robots=VIRTUAL))
+        self.assertLess(r["score"]["expected"], without["score"]["expected"])
+        self.assertIn("CDN", " ".join(a["why"] for a in r["already"]))
+
+    def test_the_estimate_says_what_it_assumes(self):
+        r = run(repo({**PLAIN, "robots.txt": "User-agent: PerplexityBot\nDisallow: /\n"}))
+        self.assertIn("robots.txt", paths(r))
+        self.assertIn("assumes", " ".join(r["notes"]))
+        r = run(repo(PLAIN))                        # the live site serves a robots.txt the repository does not hold
+        robots_passes = [w for w in r["written"] if w["path"] == "robots.txt"]
+        self.assertTrue(robots_passes)
+        self.assertIn("not counted", " ".join(r["notes"]))
+        self.assertLess(r["score"]["expected"], run(repo({**PLAIN, "robots.txt": BLOCKING}))["score"]["expected"])
+
+    def test_the_sitemap_line_is_only_the_address_the_audit_found(self):
+        served = {"/": HOME, "/pricing": PAGE, "/about": PAGE, "/robots.txt": BLOCKING, "/sitemap_index.xml": SITEMAP}
+
+        def get(url, **_):
+            path = url.removeprefix(BASE) or "/"
+            return (200, served[path]) if url.startswith(BASE) and path in served else (404, "")
+        root = repo({**PLAIN, "robots.txt": BLOCKING})
+        run(root, get=get)
+        new = (root / "robots.txt").read_text(encoding="utf-8")
+        self.assertNotIn("/sitemap.xml", new)
+        self.assertIn(f"Sitemap: {BASE}/sitemap_index.xml", new)
+        root = repo({**PLAIN, "robots.txt": BLOCKING})
+        del served["/sitemap_index.xml"]
+        run(root, get=get)
+        self.assertNotIn("Sitemap:", (root / "robots.txt").read_text(encoding="utf-8"))
+
+
+ELEVENTY = {"package.json": '{"devDependencies": {"@11ty/eleventy": "3"}}'}
+VITE = {"package.json": '{"devDependencies": {"vite": "7"}}', "index.html": INDEX}
+
+
+def roots(result):
+    """The root files a run wrote."""
+    return sorted(p for p in paths(result) if p.endswith(("robots.txt", "llms.txt", "llms-full.txt")) or p in key_files(result))
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Places(unittest.TestCase):
+    def none(self, files, words="", **kw):
+        r = run(repo(files), **kw)
+        self.assertEqual(roots(r), [], files)
+        self.assertIn(words, left(r)["llms.txt"]["why"], files)
+        return r
+
+    def under(self, files, folder, **kw):
+        r = run(repo(files), **kw)
+        self.assertIn(folder + "llms.txt", roots(r), files)
+        self.assertEqual({p.removesuffix(p.rsplit("/", 1)[-1]) for p in roots(r)}, {folder}, files)
+        return r
+
+    def test_a_glob_does_not_hide_a_setting(self):
+        config_ = ("export default { vite:{server:{watch:{ignored:['**/data/**']}}},\n  publicDir: './static-files',\n"
+                   "  markdown:{include:['**/*.md']} }\n")
+        self.none({**ASTRO, "astro.config.mjs": config_}, "astro.config.mjs")
+        self.none({**VITE, "vite.config.js": config_}, "vite.config.js")
+        self.under({**ASTRO, "astro.config.mjs": "// publicDir: './x',\nexport default {}\n"}, "public/")
+
+    def test_a_setting_in_an_imported_file(self):
+        self.none({**VITE, "vite.config.js": "import base from './build/shared.js'\nexport default base\n",
+                   "build/shared.js": "export default { publicDir: 'assets' }\n"}, "build/shared.js")
+        self.none({**VITE, "vite.config.js": "import base from './nowhere'\nexport default base\n"}, "nowhere")
+
+    def test_flags_and_base_paths(self):
+        self.none({**VITE, "package.json": '{"devDependencies": {"vite": "7"}, "scripts": {"build": "vite build web"}}'}, "package.json")
+        self.none({**ASTRO, "package.json": '{"dependencies": {"astro": "5"}, "scripts": {"build": "astro build --config x.mjs"}}'}, "package.json")
+        for files, named in (({**ASTRO, "astro.config.mjs": "export default {base: '/docs'}"}, "astro.config.mjs"),
+                             ({**NEXT, "next.config.js": "module.exports = {basePath: '/docs'}"}, "next.config.js"),
+                             ({**HUGO, "hugo.toml": 'baseURL = "https://quillbase.example/docs/"\n'}, "hugo.toml"),
+                             ({**JEKYLL, "_config.yml": "baseurl: /docs\n"}, "_config.yml")):
+            self.none(files, named)
+        self.under({**ASTRO, "astro.config.mjs": "export default {base: '/'}"}, "public/")
+
+    def test_hugo_config_in_every_format(self):
+        for name, body in (("config/_default/config.yml", "enableRobotsTXT: true\n"), ("hugo.yml", "enableRobotsTXT: true\n"),
+                           ("config.json", '{"enableRobotsTXT": true}'), ("config/_default/hugo.json", '{"enableRobotsTXT": true}'),
+                           ("config/production/hugo.yaml", "enableRobotsTXT: true\n")):
+            r = run(repo({**HUGO, name: body}))
+            self.assertNotIn("static/robots.txt", paths(r), name)
+            self.assertIn("enableRobotsTXT", left(r)["robots.txt"]["why"], name)
+        for name, body in (("hugo.yml", "staticDir: assets\n"), ("config/_default/module.yml", "mounts:\n- source: a\n  target: static\n"),
+                           ("config/_default/languages.toml", '[de]\nstaticDir2 = "x"\n')):
+            self.none({**HUGO, name: body}, name)
+        files = {"config.yml": "title: x\n", "content/a.md": "x", "layouts/baseof.html": "<head></head>"}
+        self.assertEqual(run(repo(files))["framework"], "hugo")
+
+    def test_eleventy_passthrough(self):
+        for copy in ('{"src/public/": "/"}', '{"src/public": "/"}', '{"public/": "static"}'):
+            self.none({**ELEVENTY, "eleventy.config.js": f"export default c => c.addPassthroughCopy({copy});", "src/public/x": "x"}, "Eleventy")
+        self.none({**ELEVENTY, "eleventy.config.js": 'export default c => { /* c.addPassthroughCopy({"public/": "/"}) */ };'}, "Eleventy")
+        both = 'export default c => c.addPassthroughCopy({"public/": "/"});'
+        self.none({**ELEVENTY, "eleventy.config.js": both, ".eleventy.js": "module.exports = c => {}"}, "more than one")
+        for copy in ('{"public": "/"}', '{public: "/"}', "{'./public/': './'}"):
+            self.under({**ELEVENTY, "eleventy.config.js": f"export default c => c.addPassthroughCopy({copy});"}, "public/")
+
+    def test_nuxt_by_version(self):
+        def nuxt(version, **more):
+            return {"package.json": json.dumps({"dependencies": {"nuxt": version}}), "nuxt.config.js": "export default {}", **more}
+        self.under(nuxt("^2.17.0", **{"static/favicon.ico": "x"}), "static/")
+        self.under(nuxt("^3.12.0"), "public/")
+        self.under(nuxt("~4.0.1"), "public/")
+        self.under(nuxt("^2 || ^3", **{"node_modules/nuxt/package.json": '{"version": "3.14.0"}', ".gitignore": "node_modules\n"}), "public/")
+        for version in ("latest", "^2 || ^3", ">=2"):
+            self.none(nuxt(version), "version")
+        self.none({**nuxt("3"), "nuxt.config.ts": "export default {srcDir: 'src'}"}, "nuxt.config.ts")
+        self.none({**nuxt("2"), "nuxt.config.ts": "export default {dir: {static: 'assets'}}"}, "nuxt.config.ts")
+
+    def test_plain_html_with_a_publish_folder(self):
+        for extra, folder in (({"netlify.toml": '[build]\n publish = "site"\n', "site/index.html": INDEX}, "site/"),
+                              ({"firebase.json": '{"hosting":{"public":"public"}}', "public/index.html": INDEX}, "public/"),
+                              ({"vercel.json": '{"outputDirectory":"public"}', "public/index.html": INDEX}, "public/"),
+                              ({"netlify.toml": '[build]\n publish = "dist"\n', "dist/index.html": INDEX}, "dist/")):
+            r = self.under({**PLAIN, **extra}, folder)
+            self.assertIn(folder + "index.html", paths(r))
+            self.assertNotIn("index.html", paths(r))
+            self.under(extra, folder)               # and with no index.html at the top
+        for extra, named in (({"netlify.toml": '[build]\n publish = "site"\n command = "make"\n', "site/index.html": INDEX}, "netlify.toml"),
+                             ({"netlify.toml": '[build]\n base = "web"\n'}, "netlify.toml"),
+                             ({"netlify.toml": '[build]\n publish = "site"\n'}, "site"),
+                             ({"netlify.toml": '[build]\n publish = "../x"\n'}, "netlify.toml"),
+                             ({"netlify.toml": "not toml ["}, "netlify.toml"),
+                             ({"firebase.json": '{"hosting":[{"public":"a"},{"public":"b"}]}'}, "firebase.json"),
+                             ({"vercel.json": "{}", "public/a.txt": "x"}, "vercel.json"),
+                             ({"wrangler.toml": 'name = "x"\n'}, "wrangler.toml"),
+                             ({"docs/index.html": INDEX}, "docs"),
+                             ({".github/workflows/pages.yml": "- uses: actions/upload-pages-artifact@v3\n  with:\n    path: web\n"}, "pages.yml")):
+            self.none({**PLAIN, **extra}, named)
+
+    def test_a_server_app_gets_nothing(self):
+        for extra in ({"manage.py": "", "requirements.txt": "django"}, {"config.ru": "run App"}, {"artisan": "", "composer.json": "{}"},
+                      {"app.py": "app = Flask(__name__)"}, {"requirements.txt": "Flask==3\n"}):
+            with self.assertRaisesRegex(fix.FixError, "server-side app.*Nothing was written.*--root"):
+                run(repo({**PLAIN, **extra}))
+        for package in ("express", "fastify"):
+            with self.assertRaisesRegex(fix.FixError, "server-side app"):
+                run(repo({"package.json": '{"dependencies": {"%s": "5"}, "devDependencies": {"vite": "7"}}' % package, **PLAIN}))
+        self.none({**NEXT, "package.json": '{"dependencies": {"next": "15", "express": "5"}}'}, "express")
+
+    def test_root_names_the_folder(self):
+        for files, folder, framework in (({**PLAIN, "manage.py": "", "static/a": "x"}, "static/", None),
+                                         ({**ASTRO, "astro.config.mjs": "export default {publicDir: 'files'}", "files/a": "x"}, "files/", "astro"),
+                                         ({"server.rb": "x", "www/a": "x"}, "www/", None)):
+            r = self.under(files, folder, root=folder)
+            self.assertEqual(r["framework"], framework)
+            self.assertIn("marmalade", fix.text(r))
+        for bad in ("../x", "nowhere", "/etc", ".git"):
+            with self.assertRaisesRegex(fix.FixError, "--root"):
+                run(repo({**PLAIN, "a/b": "x"}), root=bad)
+
+    def test_code_that_answers_for_a_root_file(self):
+        for files, named in (({**NEXT, "middleware.ts": "if (p === '/robots.txt') return new Response('x')"}, "middleware.ts"),
+                             ({**NEXT, "src/proxy.ts": "if (p === '/robots.txt') return r"}, "src/proxy.ts"),
+                             ({**ASTRO, "astro.config.mjs": "export default {srcDir: 'web'}", "web/pages/robots.txt.ts": "x"}, "web/pages/robots.txt.ts"),
+                             ({**PLAIN, "_redirects": "/robots.txt /api/robots 200\n"}, "_redirects"),
+                             ({**NEXT, "vercel.json": '{"rewrites":[{"source":"/robots.txt","destination":"/api/r"}]}'}, "vercel.json"),
+                             ({**NEXT, "package.json": '{"dependencies": {"next": "15"}, "scripts": {"postbuild": "node robots.js"}}'}, "package.json")):
+            r = run(repo(files))
+            self.assertNotIn("robots.txt", [p.rsplit("/", 1)[-1] for p in paths(r)], files)
+            self.assertIn(named, left(r)["robots.txt"]["why"], files)
+
+    def test_folders_of_other_peoples_code_are_not_read(self):
+        r = run(repo({**NEXT, "node_modules/x/app/robots.ts": "x", "dist/app/robots.ts": "x"}))
+        self.assertIn("public/robots.txt", paths(r))
+
+    def test_the_head_in_comments_and_attributes(self):
+        for body in ('<body>{{/* </head> */}}</body>', '<body data-x="</head>"></body>', '<body><style>a{content:"</head>"}</style></body>',
+                     '<body>{{ "</head>" }}</body>', '<!-- </head>'):
+            self.assertIsNone(fix.with_identity(body, "{}")[0], body)
+        started = time.monotonic()
+        for nasty in ("<!--" * 240_000, "<script " * 120_000, '<a "' * 200_000, "{{" * 400_000, "{% comment %}" * 70_000):
+            fix.with_identity(nasty, "{}")
+        self.assertLess(time.monotonic() - started, 5)
+
+    def test_messages(self):
+        r = run(repo({"package.json": '{"dependencies":{"@sveltejs/kit":"2"}}'}))
+        self.assertIn("src/app.html, which this version does not edit", left(r)["identity JSON-LD"]["why"])
+        root = repo(PLAIN)
+        r = run(root)
+        for command in r["next"][:3]:
+            self.assertIn(f"git -C {shlex.quote(str(root))}", command)
+        outer = repo({".gitignore": "web\n"})
+        put(outer, {"web/index.html": INDEX})
+        with self.assertRaisesRegex(fix.FixError, "does not track") as caught:
+            run(outer / "web")
+        self.assertNotIn("git init", str(caught.exception))
+        r = run(outer / "web", no_branch=True)
+        self.assertFalse((outer / "web/.github").exists())
+        self.assertIn("top of", left(r)[".github/workflows/marmalade-gate.yml"]["why"])
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Git(unittest.TestCase):
+    def marker(self):
+        path = Path(tempfile.mkdtemp()).resolve() / "ran"
+        return path, f"echo ran >> {shlex.quote(path.as_posix())}"
+
+    def filtered(self):
+        root = repo({**PLAIN, ".gitattributes": "*.html filter=x\n"})
+        mark, command = self.marker()
+        git(root, "config", "filter.x.clean", f"sh -c {shlex.quote(command + '; cat')}")
+        git(root, "config", "filter.x.smudge", "cat")
+        os.utime(root / "index.html", (1, 1))
+        return root, mark
+
+    def test_a_filter_of_the_repository_never_runs(self):
+        root, mark = self.filtered()
+        r = run(root, dry_run=True)
+        self.assertIn("filter.x", r["blockers"][0])
+        with self.assertRaisesRegex(fix.FixError, "filter.x"):
+            run(root)
+        self.assertTrue(run(root, no_branch=True)["written"])
+        fix.undo(root)
+        self.assertFalse(mark.exists())
+
+    def test_a_filter_of_the_persons_own_does_not_run_on_a_dry_run(self):
+        root = repo({**PLAIN, ".gitattributes": "*.html filter=x\n"})
+        mark, command = self.marker()
+        mine = Path(tempfile.mkdtemp()).resolve() / "gitconfig"
+        mine.write_text(f'[filter "x"]\n\tclean = "{command}; cat"\n', encoding="utf-8")
+        os.utime(root / "index.html", (1, 1))
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(mine)}):
+            r = run(root, dry_run=True)
+        self.assertFalse(mark.exists())
+        self.assertEqual(r["blockers"], [])
+        self.assertIn("real run will check", " ".join(r["notes"]))
+
+    def test_a_submodules_filter_does_not_run(self):
+        root = repo(PLAIN)
+        sub = repo({"a.txt": "x", ".gitattributes": "*.txt filter=y\n"})
+        git(root, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(sub), "sub")
+        git(root, "commit", "-qm", "sub")
+        mark, command = self.marker()
+        git(root / "sub", "config", "filter.y.clean", f"sh -c {shlex.quote(command + '; cat')}")
+        os.utime(root / "sub/a.txt", (1, 1))
+        run(root)
+        self.assertFalse(mark.exists())
+
+    def test_hooks_fsmonitor_and_hook_settings_do_not_run(self):
+        root = repo(PLAIN)
+        mark, command = self.marker()
+        script = root / ".git" / "watch.sh"
+        put(root, {".git/watch.sh": f"#!/bin/sh\n{command}\n", ".git/hooks/reference-transaction": f"#!/bin/sh\n{command}\n",
+                   ".git/hooks/post-index-change": f"#!/bin/sh\n{command}\n"})
+        for p in (script, root / ".git/hooks/reference-transaction", root / ".git/hooks/post-index-change"):
+            p.chmod(0o755)
+        git(root, "config", "core.fsmonitor", script.as_posix())
+        mark.unlink(missing_ok=True)
+        run(root)
+        fix.undo(root)
+        self.assertFalse(mark.exists())
+
+    def test_git_dir_in_the_environment_is_not_followed(self):
+        root, other = repo(PLAIN), repo(PLAIN)
+        before = tree(other)
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(other / ".git"), "GIT_WORK_TREE": str(other)}):
+            run(root)
+        self.assertEqual(tree(other), before)
+        self.assertTrue((root / ".git/marmalade-fix.json").is_file())
+
+    def test_only_git_runs_and_nothing_is_committed_or_pushed(self):
+        root = repo(PLAIN)
+        remote = Path(tempfile.mkdtemp()).resolve()
+        git(remote, "init", "-q", "--bare")
+        git(root, "remote", "add", "origin", str(remote))
+        git(root, "config", "push.default", "current")
+        real, seen = subprocess.run, []
+
+        def watched(args, *a, **k):
+            seen.append(list(args))
+            return real(args, *a, **k)
+        config_before = (root / ".git/config").read_bytes()
+        with mock.patch.object(fix.subprocess, "run", watched):
+            run(root)
+            fix.undo(root)
+        verbs = set()
+        for args in seen:
+            self.assertEqual(args[0], "git")
+            rest = args[1:]
+            while rest[0].startswith("-"):
+                rest = rest[2:] if rest[0] == "-c" else rest[1:]
+            verbs.add(rest[0])
+        self.assertFalse(verbs & {"push", "commit", "fetch", "pull", "add", "reset", "stash", "clean", "restore", "merge", "rebase", "remote"}, verbs)
+        self.assertEqual(git(remote, "for-each-ref"), "")
+        self.assertEqual((root / ".git/config").read_bytes(), config_before)
+
+    def test_a_worktree_keeps_its_own_record(self):
+        root = repo(PLAIN)
+        other = Path(tempfile.mkdtemp()).resolve() / "w"
+        git(root, "worktree", "add", "-q", "-b", "side", str(other))
+        before = state(other)
+        run(other)
+        self.assertFalse((root / ".git/marmalade-fix.json").exists())
+        fix.undo(other)
+        self.assertEqual(state(other), before)
 
 
 @unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
@@ -511,6 +1151,35 @@ class Command(unittest.TestCase):
         with contextlib.closing(config.db(project)) as conn:
             stored = config.get_meta(conn, "indexnow")
         self.assertTrue((root / f"{stored['key']}.txt").is_file())
+
+    def test_undo_and_root_from_the_command_line(self):
+        root = repo({**PLAIN, "www/a": "x"})
+        before = state(root)
+        code, said = self.call("fix", SITE, "--repo", str(root), "--root", "www")
+        self.assertEqual(code, 0)
+        self.assertTrue((root / "www/llms.txt").is_file())
+        code, said = self.call("fix", "--repo", str(root), "--undo")
+        self.assertEqual(code, 0)
+        self.assertIn("Removed", said)
+        self.assertEqual(state(root), before)
+        for extra in ([SITE], ["--dry-run"], ["--root", "www"], ["--no-branch"], ["--branch", "x"]):
+            with self.assertRaises(SystemExit) as caught:
+                self.call("fix", *extra, "--repo", str(root), "--undo")
+            self.assertIn("--undo", str(caught.exception.code))
+
+    def test_a_project_key_is_not_replaced_and_only_kept_when_placed(self):
+        project = repo({"marmalade.toml": f'[brand]\nname = "Quillbase"\ndomain = "{SITE}"\n'}, commit=False)
+
+        def stored():
+            with contextlib.closing(config.db(project)) as conn:
+                return config.get_meta(conn, "indexnow")
+        self.call("--dir", str(project), "fix", "--repo", str(repo({"package.json": '{"devDependencies": {"@11ty/eleventy": "3"}}'})))
+        self.assertIsNone(stored())
+        self.call("--dir", str(project), "fix", "--repo", str(repo(PLAIN)))
+        first = stored()["key"]
+        _, said = self.call("--dir", str(project), "fix", "--repo", str(repo({**PLAIN, "b" * 32 + ".txt": "b" * 32})))
+        self.assertEqual(stored()["key"], first)
+        self.assertIn("not replaced", said)
 
     def test_errors_end_with_a_sentence(self):
         with self.assertRaises(SystemExit) as caught:
