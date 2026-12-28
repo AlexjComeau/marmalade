@@ -223,7 +223,7 @@ Check that your site tells AI which company you are: structured data that names 
 | `--out` `FILE` | write the JSON-LD draft to this file |
 | `--json` | print the result as JSON, for scripts and agents |
 
-### `marmalade fix [--repo DIR] [--branch NAME] [--no-branch] [--dry-run] [--training {keep,block,allow}] [--json] [SITE]`
+### `marmalade fix [--repo DIR] [--branch NAME] [--no-branch] [--root DIR] [--undo] [--dry-run] [--training {keep,block,allow}] [--json] [SITE]`
 
 Put the audit's drafted fixes into your site's own code, on a new git branch: robots.txt, llms.txt, the IndexNow key, the identity JSON-LD and the pull request check, each only where its place is certain. The rest is listed for you. It never commits or pushes. Free, no key and, with a site name, no project.
 
@@ -233,6 +233,8 @@ Put the audit's drafted fixes into your site's own code, on a new git branch: ro
 | `--repo` `DIR` | the folder of the site's own code (default: this one) |
 | `--branch` `NAME` | the new branch to write on (default marmalade/ai-readiness) |
 | `--no-branch` | write into the folder as it is, with no new branch; the only way outside git |
+| `--root` `DIR` | the folder your site serves at its root, inside --repo, when fix cannot tell or you know better |
+| `--undo` | take back the last run here; a file you have changed since is left as it is |
 | `--dry-run` | show what would be written and where, and change nothing |
 | `--training` | what the new robots.txt does with bots that only collect training data (default keep: leave them as they are) |
 | `--json` | print the result as JSON, for scripts and agents |

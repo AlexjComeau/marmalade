@@ -107,6 +107,9 @@ def _dependencies(root):
     return {name for key in ("dependencies", "devDependencies") if isinstance(data.get(key), dict) for name in data[key]}
 
 
+_HUGO_FORMATS = ("toml", "yaml", "yml", "json")       # gohugoio/hugo config/configLoader.go, ValidConfigFileExtensions
+
+
 def _from_repo(root):
     names = _dependencies(root)
     listed = sorted(n for n in _PACKAGES if n in names)
@@ -114,13 +117,14 @@ def _from_repo(root):
         return _found(_PACKAGES[listed[0]], f"package.json lists {listed[0]}")
     if listed:
         return None          # two site frameworks in one package.json: neither is certain
-    for name in ("hugo.toml", "hugo.yaml", "hugo.json", "config/_default/hugo.toml", "config/_default/hugo.yaml"):
+    for name in (f"{folder}hugo.{ext}" for folder in ("", "config/_default/") for ext in _HUGO_FORMATS):
         if (root / name).is_file():
             return _found("hugo", f"the repository has {name}")
     # config.toml is also Zola's, which keeps its templates in templates/
-    if ((root / "config.toml").is_file() and (root / "content").is_dir() and not (root / "templates").is_dir()
+    config = next((f"config.{ext}" for ext in _HUGO_FORMATS if (root / f"config.{ext}").is_file()), None)
+    if (config and (root / "content").is_dir() and not (root / "templates").is_dir()
             and ((root / "layouts").is_dir() or (root / "themes").is_dir())):
-        return _found("hugo", "config.toml sits beside Hugo's content and layout folders")
+        return _found("hugo", f"{config} sits beside Hugo's content and layout folders")
     if (root / "_config.yml").is_file() and "hexo" not in names:          # Hexo has a _config.yml too
         return _found("jekyll", "the repository has _config.yml")
     if "vite" in names and (root / "index.html").is_file():          # without index.html, Vite only builds a part
@@ -170,37 +174,78 @@ def _from_page(html, headers):
 
 
 _CODE = r"\.(?:ts|js|mjs|cjs|tsx|jsx)"
+_HUGO_CONFIG = r"(?:hugo|config)\.(?:toml|yaml|yml|json)|config/.*\.(?:toml|yaml|yml|json)"
+
+
+def _not(*values):
+    """A lookahead: the setting's value is not one of these plain strings."""
+    return r"""(?!\s*["'`](?:""" + "|".join(values) + r""")["'`])"""
+
 
 # What `marmalade fix` needs on top, to put a file into the site's own code. It says nothing in the checklist.
-# "head": the files that may hold the home page's <head>, as patterns over paths in the repository. `fix` writes only when
-#         exactly one file it finds under "heads" holds </head> and that file also matches "head".
-# "moved": (config files, pattern): a setting that moves the folder root files are served from, so `fix` cannot name it.
+# Each fact was read in December 2026 in the page named above it. Whatever is not certain leaves the step to the person.
+# "heads": the files that may hold the home page's <head>, as patterns over paths in the repository. `fix` writes only
+#          when exactly one file it finds under "heads" holds </head> and that file also matches "head".
+# "configs": the settings files at the top of the repository; the files they import by a relative path are read with them.
+# "moved": a setting that moves the folder root files are served from, or the folder that holds it.
+# "base": a setting that serves the whole site under a path, so the served folder is not the root of the host.
+# "flags": a command-line option in a script that does either.
 # "routes": the paths whose code writes a root file at build or run time; {name} is the file's name, "robots" or "llms".
 SITE_CODE = {
-    "nextjs": {"also_static": ("app", "src/app"),
+    # public/: https://nextjs.org/docs/app/api-reference/file-conventions/public-folder
+    # app/robots.ts: https://nextjs.org/docs/app/api-reference/file-conventions/metadata/robots
+    # basePath: https://nextjs.org/docs/app/api-reference/config/next-config-js/basePath
+    # middleware and proxy answer before public/: https://nextjs.org/docs/app/api-reference/file-conventions/proxy
+    "nextjs": {"also_static": ("app", "src/app"), "configs": r"next\.config" + _CODE, "base": r"\bbasePath\b",
                "routes": (r"(?:src/)?app/(?:.*/)?{name}" + _CODE, r"(?:src/)?(?:app|pages)/(?:.*/)?{name}\.txt(?:" + _CODE + "|/.*)",
                           r"(?:src/)?pages/api/{name}(?:\.txt)?" + _CODE)},
-    "astro": {"moved": (r"astro\.config" + _CODE, r"\bpublicDir\b"), "routes": (r"src/pages/{name}\.txt" + _CODE,)},
-    "nuxt": {"moved": (r"nuxt\.config" + _CODE, r"""\bpublic\s*:\s*["'`]"""),
+    # publicDir ("./public"), srcDir, root, base: https://docs.astro.build/en/reference/configuration-reference/
+    # endpoints in src/pages: https://docs.astro.build/en/guides/endpoints/
+    "astro": {"configs": r"astro\.config" + _CODE, "moved": r"\bpublicDir\b|\broot\s*:", "base": r"\bbase\s*:" + _not("/", ""),
+              "flags": r"\bastro\b[^&|;\n]*\s--(?:root|config)\b", "routes": (r"(?:.*/)?pages/{name}\.txt" + _CODE,)},
+    # public/ since 3: https://nuxt.com/docs/3.x/directory-structure/public ; static/ in 2:
+    # https://nuxt.com/docs/2.x/directory-structure/static ; dir.public, srcDir: nuxt/nuxt packages/schema/src/config/common.ts
+    "nuxt": {"configs": r"nuxt\.config" + _CODE, "moved": r"""\b(?:public|static)\s*:\s*["'`]|\bsrcDir\b|\brootDir\b""",
+             "base": r"\bbaseURL\s*:" + _not("/", "", "https?:[^\"'`]*") + r"""|\bbase\s*:\s*["'`]/[^"'`]""",
+             "flags": r"\bnux[ti]\b[^&|;\n]*\s(?:--config-file|--cwd|--rootDir|-c)\b",
              "routes": (r"(?:.*/)?server/(?:routes|middleware)/{name}(?:\.txt)?(?:\.get)?" + _CODE,)},
-    "sveltekit": {"moved": (r"svelte\.config" + _CODE, r"\bassets\s*:"),
+    # static/: https://svelte.dev/docs/kit/project-structure ; files.assets and paths, in svelte.config.js up to 2 and in
+    # vite.config.js since 2.62: https://svelte.dev/docs/kit/configuration
+    "sveltekit": {"configs": r"(?:svelte|vite)\.config" + _CODE, "moved": r"\bassets\b", "base": r"\bbase\s*:" + _not(""),
                   "routes": (r"src/routes/(?:.*/)?{name}\.txt/\+server" + _CODE,)},
-    "gatsby": {"routes": (r"src/pages/{name}\.txt" + _CODE,)},
-    "docusaurus": {"moved": (r"docusaurus\.config" + _CODE, r"\bstaticDirectories\b"), "routes": (r"src/pages/{name}\.txt" + _CODE,)},
+    # static/: https://www.gatsbyjs.com/docs/how-to/images-and-media/static-folder/
+    # pathPrefix: https://www.gatsbyjs.com/docs/how-to/previews-deploys-hosting/path-prefix/
+    "gatsby": {"configs": r"gatsby-config" + _CODE, "base": r"\bpathPrefix\b", "routes": (r"src/pages/{name}\.txt" + _CODE,)},
+    # static/, staticDirectories, baseUrl: https://docusaurus.io/docs/static-assets
+    "docusaurus": {"configs": r"docusaurus\.config" + _CODE, "moved": r"\bstaticDirectories\b", "base": r"\bbaseUrl\s*:" + _not("/"),
+                   "flags": r"\bdocusaurus\b[^&|;\n]*\s--config\b", "routes": (r"src/pages/{name}\.txt" + _CODE,)},
+    # static/: https://gohugo.io/getting-started/directory-structure/ ; staticDir and mounts:
+    # https://gohugo.io/configuration/module/ ; file names and formats: https://gohugo.io/configuration/introduction/ and
+    # gohugoio/hugo config/configLoader.go ; enableRobotsTXT: https://gohugo.io/templates/robots/
     "hugo": {"heads": r"layouts/.*\.html", "head": r"layouts/(?:_default/)?baseof\.html|layouts/_?partials/head\.html",
-             "moved": (r"(?:hugo|config)\.(?:toml|yaml|json)|config/.*\.(?:toml|yaml|json)", r"(?i)\bstaticDir\b|\bmounts\b"),
-             # https://gohugo.io/templates/robots/: with enableRobotsTXT, Hugo writes robots.txt from a template
-             "robots_setting": (r"(?:hugo|config)\.(?:toml|yaml|json)|config/.*\.(?:toml|yaml|json)",
-                                r"""(?i)\benableRobotsTXT\b["']?\s*[:=]\s*true""")},
+             "configs": _HUGO_CONFIG, "moved": r"(?i)\bstaticDir\w*|\bmounts\b",
+             "base": r"""(?i)\bbaseURL\b["']?\s*[:=]\s*["']?(?:(?:https?:)?//[^/\s"',]+)?/[^\s"',}]""",
+             "flags": r"\bhugo\b[^&|;\n]*\s(?:--config|--configDir|--source|-s|--baseURL|-b)\b|HUGO_(?:STATICDIR|MODULE|BASEURL|ENABLEROBOTSTXT)",
+             "robots_setting": r"""(?i)\benableRobotsTXT\b(?!["']?\s*[:=]\s*["']?false)"""},
+    # files without front matter are copied as they are: https://jekyllrb.com/docs/static-files/
+    # source, and _config.yml or _config.toml: https://jekyllrb.com/docs/configuration/
     "jekyll": {"heads": r"(?:_layouts|_includes)/.*\.html|index\.html", "head": r"_includes/head\.html|_layouts/default\.html",
-               "moved": (r"_config\.yml", r"(?m)^(?:source|destination_root)\s*:"), "routes": ()},
+               "configs": r"_config\.(?:yml|yaml|toml)", "moved": r"""(?m)^\s*["']?(?:source|destination_root)["']?\s*[:=]""",
+               "base": r"""(?m)^\s*["']?baseurl["']?\s*[:=]\s*["']?/[^\s"']""",
+               "flags": r"\bjekyll\b[^&|;\n]*\s(?:--config|--source|-s|--baseurl|-b)\b", "routes": ()},
+    # passthrough paths are relative to the project root, not the input folder: https://www.11ty.dev/docs/copy/ ; "/" as the
+    # target is joined to the output folder: 11ty/eleventy src/TemplatePassthrough.js ; which config file is read:
+    # https://www.11ty.dev/docs/config/
     "eleventy": {"heads": r"(?:src/)?(?:_includes|_layouts)/.*\.(?:html|njk|liquid)|(?:src/)?index\.(?:html|njk|liquid)",
                  "head": r"(?:src/)?(?:_includes|_layouts)/(?:.*/)?(?:base|default|layout|main|head)[^/]*\.(?:html|njk|liquid)",
+                 "configs": r"\.eleventy\.js|eleventy\.config\.(?:js|mjs|cjs|ts)", "base": r"\bpathPrefix\b\s*:" + _not("/", ""),
+                 "flags": r"\beleventy\b[^&|;\n]*\s(?:--config|--pathprefix)\b",
                  "routes": (r"(?!public/)(?:.*/)?{name}(?:\.txt)?\.(?:njk|liquid|md|html|hbs|ejs|pug|webc|11ty\.(?:js|cjs|mjs))",),
-                 # https://www.11ty.dev/docs/copy/: public/ reaches the site root only when the config maps it there
-                 "copies": (r"\.?eleventy(?:\.config)?\.(?:js|cjs|mjs|ts)",
-                            r"""addPassthroughCopy\(\s*\{[^}]*["']?(?:\./)?public/?["']?\s*:\s*(?:"(?:/|\./?)?"|'(?:/|\./?)?')""")},
-    "vite": {"heads": r"index\.html", "head": r"index\.html", "moved": (r"vite\.config" + _CODE, r"\bpublicDir\b|\broot\s*:")},
+                 "copies": r"""addPassthroughCopy\(\s*\{[^}]*?(?:["'](?:\./)?public/?["']|(?<=[{,\s])public)\s*:\s*(?:"(?:/|\./?)?"|'(?:/|\./?)?')"""},
+    # publicDir ("public"), root, base: https://vite.dev/config/shared-options.html
+    "vite": {"heads": r"index\.html", "head": r"index\.html", "configs": r"vite\.config" + _CODE, "moved": r"\bpublicDir\b|\broot\s*:",
+             "base": r"\bbase\s*:" + _not("/", "./", ""),
+             "flags": r"\bvite\b[^&|;\n]*\s(?:--config|-c|--base|--publicDir)\b|\bvite(?:\s+(?:build|dev|serve))?\s+(?!(?:build|dev|serve|preview|optimize)\b)[\w./]"},
     "static": {"heads": r"index\.html", "head": r"index\.html"},
 }
 

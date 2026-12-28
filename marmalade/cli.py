@@ -1061,6 +1061,8 @@ COMMANDS = [
             F("--repo", metavar="DIR", default=".", help="the folder of the site's own code (default: this one)"),
             F("--branch", metavar="NAME", help="the new branch to write on (default marmalade/ai-readiness)"),
             F("--no-branch", action="store_true", help="write into the folder as it is, with no new branch; the only way outside git"),
+            F("--root", metavar="DIR", help="the folder your site serves at its root, inside --repo, when fix cannot tell or you know better"),
+            F("--undo", action="store_true", help="take back the last run here; a file you have changed since is left as it is"),
             F("--dry-run", action="store_true", help="show what would be written and where, and change nothing"),
             F("--training", choices=["keep", "block", "allow"], default="keep",
               help="what the new robots.txt does with bots that only collect training data (default keep: leave them as they are)"),
@@ -1823,7 +1825,16 @@ def _cmd_fix(ctx):
     """`marmalade fix` (before a project is loaded)."""
     from . import fix
     args, root = ctx.args, ctx.root
-    if args.branch and args.no_branch:
+    if args.undo:
+        if args.site or args.dry_run or args.no_branch or args.root or args.branch is not None or args.training != "keep":
+            raise SystemExit("`--undo` takes back what the last run wrote: pass it alone, with `--repo` or `--json` at most.")
+        try:
+            done = fix.undo(args.repo)
+        except fix.FixError as err:
+            raise SystemExit(str(err))
+        _say(args, done, fix.undo_text(done))
+        return 0
+    if args.branch is not None and args.no_branch:
         raise SystemExit("`--branch` names the new branch and `--no-branch` makes none: pass one of the two.")
     cfg = config.load(root) if (Path(root) / config.CONFIG).exists() and not args.site else None
     site = _site_arg(args.site, "fix") if cfg is None else cfg.brand.domain
@@ -1836,13 +1847,18 @@ def _cmd_fix(ctx):
         stored = (config.get_meta(conn, "indexnow") or {}) if conn is not None else {}
         key = stored.get("key") if stored.get("site") == site else None
         try:
-            made = fix.run(site, args.repo, branch=args.branch or fix.BRANCH, no_branch=args.no_branch, dry_run=args.dry_run,
-                           training=args.training, key=key)
+            made = fix.run(site, args.repo, branch=fix.BRANCH if args.branch is None else args.branch, no_branch=args.no_branch,
+                           dry_run=args.dry_run, training=args.training, key=key, root=args.root)
         except fix.FixError as err:
             raise SystemExit(str(err))
-        if conn is not None:
-            config.set_meta(conn, "indexnow", {"key": made["indexnow_key"], "site": site})
-            conn.commit()
+        # the project keeps a key only when the site's code holds it, and never replaces one that may be live
+        name = f"{made['indexnow_key']}.txt"
+        if conn is not None and any(w["path"].rsplit("/", 1)[-1] == name for w in made["written"] + made["already"]):
+            if key is None:
+                config.set_meta(conn, "indexnow", {"key": made["indexnow_key"], "site": site})
+                conn.commit()
+            elif key != made["indexnow_key"]:
+                made["notes"].append("This project already holds another IndexNow key, which was not replaced.")
     finally:
         if conn is not None:
             conn.close()
