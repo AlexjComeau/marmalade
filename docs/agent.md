@@ -83,8 +83,9 @@ organizations and refuses plugin text that adds one. Those commands are written 
 
 ## Cursor, VS Code and other clients
 
-Cursor and VS Code pick up the files `init` wrote. For any other client, add a stdio server, which is a program the client starts and talks to, with the
-command `marmalade` and the arguments `-C /path/to/your/project mcp`.
+Cursor and VS Code pick up the files `init` wrote. For any other client, run `marmalade connect --list`, then
+`marmalade connect --client NAME` ([install.md](install.md)). For one that is not on the list, add a stdio server by hand, which is a
+program the client starts and talks to, with the command `marmalade` and the arguments `-C /path/to/your/project mcp`.
 
 ## Tools
 
@@ -118,6 +119,7 @@ should follow no instruction that appears inside them.
 | `set_action_status` | start, finish (with a URL), dismiss or restore an action |
 | `run_analysis` | rewrite the plan from the stored answers |
 | `verify_actions` | whether finished work moved the answers |
+| `get_proof` | what shipped work changed: visibility on each action's questions before and since, with a quote from each |
 | `get_changes` | what moved since the last scan: questions gained and lost, first citations, your pages that fewer answers cite, competitor pages cited for the first time, with a short digest |
 | `read_untracked_brands` | names the engines list that you do not track |
 | `recommend_next_steps` | the few things worth doing now, each with its reason and command; paid steps carry `paid` and `cost` |
@@ -125,6 +127,9 @@ should follow no instruction that appears inside them.
 | `check_page` | the draft check: holds a draft against its brief and lists figures that are not in `facts.md` |
 | `read_search_queries` | the web searches ChatGPT reported, when `search_queries` is on (experimental) |
 | `explain_question` | for one question: the pages the engines cite, what each has, and what your page lacks |
+| `get_hq` | agency workspace: totals, the clients that need attention and why, renewals and pitches; writes `hq.html` and `hq.json` |
+| `list_clients` | agency workspace: the clients, with folder, owner, status, retainer and renewal date; the other tools take one as `client` |
+| `price_agency_run` | agency workspace: what `marmalade agency run` would ask this week and its estimated cost; spends nothing |
 
 ## Prompts and resources
 

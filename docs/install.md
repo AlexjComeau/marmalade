@@ -16,8 +16,12 @@ marmalade connect --client all
 An agent that reads a settings file inside the project gets that file written: Claude Code, Cursor, VS Code,
 Copilot CLI, Codex CLI, Gemini CLI, opencode, Zed, Kiro, Devin CLI, Antigravity CLI and Amp. An existing file
 keeps its other servers. A file with comments, an existing Codex `config.toml`, or a link that leads out of the
-project is not changed: the lines to add are printed. With `--client`, nothing is written when the project folder
-is your home folder. Plain `marmalade connect` still writes the files for Claude Code, Cursor and VS Code there.
+project is not changed. With `--client`, the lines to add are printed. Plain `marmalade connect` leaves a file
+with comments alone and says so.
+
+With `--client`, no agent settings file is written when the project folder is your home folder, because there those
+files are your own settings for every project. `AGENTS.md` and `.gitignore` are still written, as plain `connect`
+does. Plain `marmalade connect` still writes the files for Claude Code, Cursor and VS Code there.
 Several of these agents load a project's servers only after you trust the folder.
 
 Goose, LM Studio, Cline and the Claude desktop app keep their settings in your home folder. Marmalade writes
@@ -71,8 +75,9 @@ goose://extension?cmd=uvx&arg=marmalade-ai&arg=mcp&id=marmalade&name=marmalade&d
 ### Point it at your project
 
 A link cannot know where your project is, so the server starts in whatever folder your agent picks, and the
-project tools answer that there is no `marmalade.toml`. After installing, edit the server's arguments to name
-the project folder with `-C` in front of `mcp`:
+project tools answer "There is no project in this folder." `start_project` makes one there. To use a project you
+already have, after installing, edit the server's arguments to name the
+project folder with `-C` in front of `mcp`:
 
 ```json
 "args": ["marmalade-ai", "-C", "/full/path/to/your/project", "mcp"]
