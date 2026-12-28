@@ -390,10 +390,16 @@ def _plan_robots(plan, files, framework, root, unsure, made, res, training, site
         before = None if why else _read(path)
         if before is None:
             return person(why or "it could not be read as UTF-8 text", current, plan.rel(path))
-        if before.startswith("---"):
+        if before.removeprefix("\ufeff").startswith("---"):
             return person(f"{plan.rel(path)} starts with front matter, so the build makes the file from it", current, plan.rel(path))
     else:
+        if status not in (200, 404, 410):
+            plan.leave("robots.txt", f"https://{host}/robots.txt answered {status or 'nothing'}, so there is nothing safe to draft from",
+                       "Run this again when it answers.")
+            return
         before = current
+        if before.removeprefix("\ufeff").startswith("---"):    # Jekyll and others would run such a file as a template
+            return person("the robots.txt the live site serves starts with what a build would read as front matter", current)
         if current.strip():
             notes = ["It starts from the robots.txt the live site serves, which is not in this repository: check what writes that one."]
     new, changes = robots.draft(before, training=training, sitemap=sitemap)
@@ -438,6 +444,8 @@ def _plan_root_files(plan, files, framework, root, unsure, made, drafts):
         if why:
             plan.leave(name, why, f"Serve this file at the site root yourself. `marmalade audit SITE --kit DIR` writes {name} into DIR.")
             continue
+        if name == "llms.txt" and "> One sentence on what this is" in text:
+            what += ". Its summary line is a placeholder: write that sentence before you ship it"
         path = root / name
         if os.path.lexists(path) and plan.refuse(path, plan.repo) is None and _read(path) not in (None, text):
             plan.leave(plan.rel(path), "it exists and differs from the draft, so it was left as it is",

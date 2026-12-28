@@ -1241,7 +1241,7 @@ SHORT = {
     "indexnow": "tell Bing a page changed, free",
     "llms-txt": "draft an llms.txt for your site, free",
     "identity": "does your site tell AI which company you are? Free",
-    "fix": "put the drafted fixes into your site's code, on a new branch, free",
+    "fix": "put the drafted fixes into your code, on a branch, free",
     "twins": "a Markdown copy of each page, for AI bots, free",
     "rescore": "re-read stored answers after a config change",
     "status": "where the project stands and what to run next",

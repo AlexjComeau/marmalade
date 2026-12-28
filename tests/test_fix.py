@@ -221,6 +221,15 @@ class Robots(unittest.TestCase):
         self.assertNotIn("robots.txt", paths(r))
         self.assertIn("closes the site to every crawler", left(r)["robots.txt"]["why"])
 
+    def test_no_new_robots_file_from_a_live_one_that_is_unsafe_to_copy(self):
+        r = run(repo(JEKYLL), get=site(robots="---\n---\nUser-agent: OAI-SearchBot\nDisallow: /\n"))
+        self.assertNotIn("robots.txt", paths(r))
+        self.assertIn("front matter", left(r)["robots.txt"]["why"])
+        served = site()
+        r = run(repo(PLAIN), get=lambda url, **kw: (503, "") if url.endswith("/robots.txt") else served(url, **kw), training="block")
+        self.assertNotIn("robots.txt", paths(r))
+        self.assertIn("answered 503", left(r)["robots.txt"]["why"])
+
     def test_two_robots_files_are_not_guessed_between(self):
         r = run(repo({**NEXT, "public/robots.txt": BLOCKING, "app/robots.txt": BLOCKING}))
         self.assertIn("not clear which one", left(r)["robots.txt"]["why"])
