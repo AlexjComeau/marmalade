@@ -9,6 +9,7 @@ import io
 import json
 import os
 import shlex
+import shutil
 import sys
 import tempfile
 import threading
@@ -374,6 +375,32 @@ class Settings(Case):
         for name, (key, _) in connect.SETTINGS.items():
             self.settings(name, key, command="marmalade-not-installed")
         self.assertEqual([f["file"] for f in self.check()], list(connect.SETTINGS))
+
+    def test_every_file_connect_can_write_is_noted_with_the_command_that_writes_it_again(self):
+        done = connect.connect(self.root, clients=["all"])
+        written = [f["file"] for f in done["files"]]
+        self.assertEqual(sorted(written), sorted({f[1] for f in connect.FILES.values()}))
+        self.assertEqual(agentcheck.check(self.root, home=self.home, env=dict(os.environ), running=False), [])
+        copy = self.root.parent / "copy"
+        shutil.copytree(self.root, copy)
+        found = agentcheck.check(copy, home=self.home, env=dict(os.environ), running=False)
+        self.assertEqual(sorted(f["file"] for f in found), sorted(written))       # one note each, also for the file two agents read
+        run = f"marmalade -C {shlex.quote(str(copy))} connect"
+        others = {".codex/config.toml": "codex", ".gemini/settings.json": "gemini", "opencode.json": "opencode", ".zed/settings.json": "zed",
+                  ".kiro/settings/mcp.json": "kiro", ".devin/mcp_config.local.json": "devin", ".agents/mcp_config.json": "antigravity",
+                  ".amp/settings.json": "amp"}
+        for f in found:
+            client = others.get(f["file"])
+            self.assertEqual(f["update"], run + (f" --client {client}" if client else ""), f["file"])
+            does = "prints the lines to put there" if client == "codex" else "writes the entry again"
+            self.assertIn(f"not this one. `{f['update']}` {does}.", f["message"])
+
+    def test_the_other_name_of_a_settings_file_is_read_too(self):
+        for name, key in (("opencode.jsonc", "mcp"), (".amp/settings.jsonc", "amp.mcpServers")):
+            self.settings(name, key, command="marmalade-not-installed")
+        write(self.root / "opencode.json", json.dumps({"mcp": {"servers": {"marmalade": {"command": ["marmalade-not-installed", "mcp"]}}}}))
+        self.assertEqual(sorted(f["file"] for f in self.check()), [".amp/settings.jsonc", "opencode.json", "opencode.jsonc"])
+
 
 
 class LongPaths(Case):

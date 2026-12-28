@@ -334,7 +334,9 @@ def _plugin_check(root, home, env, version):
 
 def _entry(path, key):
     """The `marmalade` server entry of one agent settings file -> (command, args), or None."""
-    entry = _json_file(path)[key]["marmalade"]
+    entry = connect.entry(path, key)
+    if not entry:
+        return None
     command, args = entry.get("command"), entry.get("args") or []
     if isinstance(command, list):
         command, args = command[0], command[1:] + args
@@ -362,10 +364,10 @@ def _folder_named(args):
 
 def _settings_check(root, env):
     out = []
-    for name, value in connect.SETTINGS.items():
+    for name, (key, client) in connect.files().items():       # by file, so one that two agents read is noted once
         try:
-            found = _entry(Path(root) / name, value[0])
-        except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError):
+            found = _entry(Path(root) / name, key)
+        except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, RecursionError):
             continue                                    # no file, no entry, or one that is not plain JSON
         if not found:
             continue
@@ -377,9 +379,11 @@ def _settings_check(root, env):
         if folder and "${" not in folder and not _same(os.path.join(root, folder), root):
             wrong.append(f"it opens the project in {at(folder)}, not this one")
         if wrong:
-            fix = "marmalade connect" if str(root) == "." else f"marmalade -C {shlex.quote(_flat(root))} connect"      # not cut: it has to run
+            run = "marmalade" if str(root) == "." else f"marmalade -C {shlex.quote(_flat(root))}"         # not cut: it has to run
+            fix = f"{run} connect" + ("" if client in connect.DEFAULT else f" --client {client}")
+            does = "prints the lines to put there" if name.endswith(".toml") else "writes the entry again"    # `connect` does not rewrite TOML
             out.append({"kind": "settings", "file": name, "command": clean(command), "folder": place(folder) if folder else None, "update": fix,
-                        "message": f"{name}: {' and '.join(wrong)}. `{fix}` writes the entry again."})
+                        "message": f"{name}: {' and '.join(wrong)}. `{fix}` {does}."})
     return out
 
 
