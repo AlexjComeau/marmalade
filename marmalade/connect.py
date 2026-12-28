@@ -32,11 +32,11 @@ DEFAULT = ("claude-code", "cursor", "vscode")                       # what `conn
 # Every format below was read from the client's own docs or source on the date beside it.
 # name -> (label, settings file in the project, key path to the servers, extra fields, what to know after writing)
 FILES = {
-    # https://code.claude.com/docs/en/mcp (the file this command already wrote)
+    # https://code.claude.com/docs/en/mcp 2026-12-27
     "claude-code": ("Claude Code", ".mcp.json", ("mcpServers",), {"type": "stdio"}, ""),
-    # https://cursor.com/docs/context/mcp (the file this command already wrote)
+    # https://cursor.com/docs/context/mcp 2026-12-27
     "cursor": ("Cursor", ".cursor/mcp.json", ("mcpServers",), {}, ""),
-    # https://code.visualstudio.com/docs/agents/reference/mcp-configuration (the file this command already wrote)
+    # https://code.visualstudio.com/docs/agents/reference/mcp-configuration 2026-12-27 (calls this file the older harness's)
     "vscode": ("VS Code", ".vscode/mcp.json", ("servers",), {"type": "stdio"}, ""),
     # https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers 2026-12-27
     "copilot": ("Copilot CLI", ".mcp.json", ("mcpServers",), {"type": "stdio"}, "It loads this file once you trust the folder."),
@@ -62,7 +62,7 @@ TWINS = {"opencode": "opencode.jsonc", "amp": ".amp/settings.jsonc"}          # 
 
 # name -> label. These keep their settings outside the project, so `connect` prints and writes nothing.
 PRINTED = {
-    # https://goose-docs.ai/docs/guides/config-files and documentation/docs/getting-started/using-extensions.md in block/goose 2026-12-27
+    # documentation/docs/guides/config-files.md and getting-started/using-extensions.md in github.com/block/goose 2026-12-27
     "goose": "Goose",
     # https://lmstudio.ai/docs/app/mcp 2026-12-27
     "lmstudio": "LM Studio",
