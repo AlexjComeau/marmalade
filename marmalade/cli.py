@@ -960,6 +960,9 @@ COMMANDS = [
             F("--no-agents", action="store_true", help="do not write the agent settings and AGENTS.md (`marmalade connect` writes them later)")]),
         ("connect", "set up Claude Code, Cursor and VS Code for this project (MCP settings) and write an AGENTS.md for any agent", []),
         ("doctor", "the setup check: it reads the config and the key, prices a full scan and a first look, and points out what is thin", [JSON]),
+        ("completion", "print the tab completion script for your shell: every command, flag and choice, written from the same table the commands are built from. "
+                       "For bash, `eval \"$(marmalade completion bash)\"`; docs/completion.md has the line for each shell. Free", [
+            F("shell", choices=["bash", "zsh", "fish"], metavar="SHELL", help="bash, zsh or fish")]),
         ("cost", "price any setup without a project", [
             F("--questions", type=_whole(1, 100000), default=50, metavar="N", help="how many questions (default 50)"),
             F("--engines", default="chatgpt,gemini,perplexity,aimode,overview,copilot", metavar="LIST", help=ENGINE_LIST + " (default: all except claude)"),
@@ -1247,6 +1250,7 @@ SHORT = {
     "init": "write marmalade.toml and facts.md here",
     "connect": "set up Claude Code, Cursor and VS Code for this project",
     "doctor": "check the setup and price a scan",
+    "completion": "tab completion for bash, zsh or fish, free",
     "cost": "price any setup, no project needed",
     "scan": "ask every question on every engine and keep the answers",
     "paste": "ask the apps yourself and paste the answers back, free",
@@ -2026,6 +2030,15 @@ def _cmd_identity(ctx):
         Path(args.out).write_text(res["draft"] + "\n", encoding="utf-8", newline="\n")
     _say(args, {**res, "out": args.out}, identity.text(res) + (f"\n\nWrote the draft to {args.out}." if args.out and res["draft"] else ""))
     return 0 if res["reached"] else 1
+
+
+def _cmd_completion(ctx):
+    """`marmalade completion` (before a project is loaded)."""
+    from . import completion
+    if reconfigure := getattr(sys.stdout, "reconfigure", None):
+        reconfigure(newline="\n")             # a shell on Windows does not read a script with CRLF line ends
+    sys.stdout.write(completion.script(ctx.args.shell, build_parser(), SHORT))
+    return 0
 
 
 def _cmd_doctor(ctx):
@@ -3050,6 +3063,7 @@ _COMMANDS = {
     "indexnow": _cmd_indexnow,
     "twins": _cmd_twins,
     "doctor": _cmd_doctor,
+    "completion": _cmd_completion,
     "connect": _cmd_connect,
     "status": _cmd_status,
     "next": _cmd_next,
@@ -3091,7 +3105,7 @@ _COMMANDS = {
     "schema": _cmd_schema,
 }
 # These commands run before the project loads. `audit` joins them when `_audit_without_project` says so.
-_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "fix", "twins", "robots", "indexnow", "agency", "schema", "gate", "watch"}
+_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "fix", "twins", "robots", "indexnow", "agency", "schema", "gate", "watch", "completion"}
 
 
 

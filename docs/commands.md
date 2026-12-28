@@ -62,6 +62,14 @@ The setup check: it reads the config and the key, prices a full scan and a first
 | - | - |
 | `--json` | print the result as JSON, for scripts and agents |
 
+### `marmalade completion SHELL`
+
+Print the tab completion script for your shell: every command, flag and choice, written from the same table the commands are built from. For bash, `eval "$(marmalade completion bash)"`; docs/completion.md has the line for each shell. Free.
+
+| Argument | Meaning |
+| - | - |
+| `shell` | bash, zsh or fish |
+
 ### `marmalade cost [--questions N] [--engines LIST] [--per-month SCANS] [--json]`
 
 Price any setup without a project.
