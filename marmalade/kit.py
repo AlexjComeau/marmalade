@@ -183,7 +183,8 @@ _HUGO_FILE = r"\.(?:toml|yaml|yml|json)"
 
 
 # The stock site-path line a scaffold writes, which does not leave the root files to the person (see fix._stock). Each entry:
-# the config files it can sit in, the whole line, and how the next line could still change the value.
+# the config files it can sit in, the whole line, and how the next line could still change the value. A third entry is the
+# one comment line a generator writes that names the setting: matched whole, it does not count as a mention.
 _REST = r"[^\r\n\u2028\u2029]*"                       # the rest of a comment: nothing that JavaScript or YAML reads as a new line
 _ADDRESS = r"(?:/|https?://[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?/?)"      # "/", or a host with no path
 
@@ -242,7 +243,8 @@ SITE_CODE = {
     "docusaurus": _js(r"docusaurus\.config", root=("staticDirectories", "baseUrl"), served="Docusaurus serves static/ at the site root",
                       flags=r"\bdocusaurus\b[^&|;\n]*\s--config\b",
                       stock=("baseUrl", ((r"\.(?:js|cjs|mjs|ts|cts|mts|jsx|tsx)$",
-                                          rf"""[ \t]*baseUrl:[ \t]*(?:'/'|"/")[ \t]*(?P<comma>,)?[ \t]*(?://{_REST})?""", "js"),)),
+                                          rf"""[ \t]*baseUrl:[ \t]*(?:'/'|"/")[ \t]*(?P<comma>,)?[ \t]*(?://{_REST})?""", "js"),),
+                             "// Set the /<baseUrl>/ pathname under which your site is served"),
                       routes=(r"src/pages/{name}\.txt" + _CODE,)),
     # config names and formats: https://github.com/gohugoio/hugo/blob/master/config/configLoader.go ; the config/ folder:
     # https://gohugo.io/configuration/introduction/ ; staticDir, publishDir, mounts, module, baseURL, layoutDir, themesDir,
@@ -253,7 +255,7 @@ SITE_CODE = {
              "served": "Hugo copies static/ to the site root",
              "stock": ("baseURL", ((r"\.toml$", rf"""baseURL[ \t]*=[ \t]*(?:"{_ADDRESS}"|'{_ADDRESS}')[ \t]*(?:#{_REST})?""", None),
                                    (r"\.ya?ml$", rf"""baseURL:[ \t]+(?:"{_ADDRESS}"|'{_ADDRESS}'|{_ADDRESS})(?:[ \t]+#{_REST})?[ \t]*""", "yaml"),
-                                   (r"\.json$", rf"""[ \t]*"baseURL"[ \t]*:[ \t]*"{_ADDRESS}"[ \t]*(?P<comma>,)?[ \t]*""", "js"))),
+                                   (r"\.json$", rf"""[ \t]*"baseURL"[ \t]*:[ \t]*"{_ADDRESS}"[ \t]*(?P<comma>,)?[ \t]*""", "js")), None),
              "flags": r"\bhugo\b[^&|;\n]*\s(?:--config|--configDir|--source|-s|--baseURL|-b|--layoutDir|--themesDir|--theme|-t)\b"
                       r"|HUGO_(?:STATICDIR|MODULE|BASEURL|ENABLEROBOTSTXT|LAYOUTDIR|THEME|PUBLISHDIR)"},
     # _config.yml, .yaml or .toml: https://github.com/jekyll/jekyll/blob/master/lib/jekyll/configuration.rb
@@ -263,7 +265,8 @@ SITE_CODE = {
     "jekyll": {"heads": r"(?:_layouts|_includes)/.*\.html|index\.html", "head": r"_includes/head\.html|_layouts/default\.html",
                "configs": r"_config\.(?:yml|yaml|toml)", "family": r"_config[^/]*\.(?:yml|yaml|toml|json)", "root": ("source", "baseurl"),
                "head_names": ("source", "layouts_dir", "includes_dir", "theme", "remote_theme"),
-               "stock": ("baseurl", ((r"\.ya?ml$", rf"""baseurl:(?:[ \t]+(?:""|''))?(?:[ \t]+#{_REST})?[ \t]*""", "yaml"),)),
+               "stock": ("baseurl", ((r"\.ya?ml$", rf"""baseurl:(?:[ \t]+(?:""|''))?(?:[ \t]+#{_REST})?[ \t]*""", "yaml"),),
+                         'description: >- # this means to ignore newlines until "baseurl:"'),
                "served": "Jekyll copies a file with no front matter from the top folder to the site root",
                "flags": r"\bjekyll\b[^&|;\n]*\s(?:--config|--source|-s|--baseurl|-b|--layouts)\b", "routes": ()},
     # config names: https://www.11ty.dev/docs/config/ ; dir.input, dir.includes, dir.layouts and their set methods: the same page.

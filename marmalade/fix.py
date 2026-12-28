@@ -346,7 +346,7 @@ def _moved(configs, problem, names, what):
 
 def _stock(configs, stock):
     """Whether every mention of the site-path setting is a whole line in the stock form, which leaves the site at its root."""
-    name, shapes = stock
+    name, shapes, theirs = stock
     word = re.compile(rf"(?i)\b{name}\b")
     for rel, text in configs:
         lines = text.split("\n")
@@ -355,6 +355,8 @@ def _stock(configs, stock):
             if not mentions:
                 continue
             shape, after = next(((s, a) for files, s, a in shapes if re.search(files, rel)), (None, None))
+            if shape and line.strip() == theirs:        # the generator's own comment about the setting
+                continue
             found = shape and re.fullmatch("(?i)" + shape, line.removesuffix("\r"))
             if not found or mentions != 1:
                 return False

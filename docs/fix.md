@@ -56,9 +56,9 @@ and Jekyll `baseurl` do not hold them back when every mention of the name is a w
   indentation.
 - Jekyll: `baseurl:` with no indentation, empty or `""`.
 
-A new Hugo site passes. The configs `create-docusaurus` and `jekyll new` write also name the setting in a comment, so
-they are still held: delete the words from the comment, or pass `--root`. `jekyll new` also sets `theme`, which holds
-the head.
+The configs `hugo new site`, `create-docusaurus` and `jekyll new` write pass. The last two name the setting in a comment
+of their own, and those two lines, word for word, do not count. Any other comment that names it does. `jekyll new` also
+sets `theme`, which holds the head.
 
 | Framework | Root files go in | The JSON-LD goes in | Names that hold the root files | Names that hold the head | Config files read | Read in |
 |---|---|---|---|---|---|---|
