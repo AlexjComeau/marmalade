@@ -1098,6 +1098,7 @@ COMMANDS = [
             F("--json", action="store_true", help="also print the report's card as JSON, for agents: the headline, the numbers, the next steps and the file's path")]),
         ("rivals", "the rival board: each competitor's share against yours, the questions where it is named most, and its pages the "
                    "answers cite, new ones marked. Free", [JSON]),
+        ("picks", "which packages AI answers install or import, yours and your competitors', with coding agents shown first. Free", [DAYS, JSON]),
         ("outreach", "the sites AI answers cite and where to be named first: each third-party site, how often its answers name you and the "
                      "rival named most, and the move that fits it. Free", [
             F("--csv", metavar="FILE", help="also write the list as a CSV file"), JSON]),
@@ -1270,6 +1271,7 @@ SHORT = {
     "proof": "what your shipped work changed, with quotes",
     "outreach": "cited sites to be named on, as a list",
     "rivals": "what each competitor wins, and how",
+    "picks": "which packages AI answers install",
     "discover": "brands the answers name that you do not track yet",
     "export": "everything as CSV files",
     "analyse": "read the stored answers and write the plan",
@@ -2619,6 +2621,13 @@ def _cmd_rescore(ctx):
     return 0
 
 
+def _cmd_picks(ctx):
+    """`marmalade picks`."""
+    from . import picks
+    d = picks.board(ctx.cfg, metrics.window(ctx.conn, ctx.args.days), ctx.args.days)
+    _say(ctx.args, d, picks.text(d))
+
+
 def _cmd_rivals(ctx):
     """`marmalade rivals`."""
     from . import rivals
@@ -3002,6 +3011,7 @@ _COMMANDS = {
     "changes": _cmd_changes,
     "proof": _cmd_proof,
     "outreach": _cmd_outreach,
+    "picks": _cmd_picks,
     "rivals": _cmd_rivals,
     "why": _cmd_why,
     "discover": _cmd_discover,

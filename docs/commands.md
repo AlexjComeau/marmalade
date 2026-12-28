@@ -323,6 +323,15 @@ The rival board: each competitor's share against yours, the questions where it i
 | - | - |
 | `--json` | print the result as JSON, for scripts and agents |
 
+### `marmalade picks [--days N] [--json]`
+
+Which packages AI answers install or import, yours and your competitors', with coding agents shown first. Free.
+
+| Argument | Meaning |
+| - | - |
+| `--days` `N` | how many days of answers to read (default 30) |
+| `--json` | print the result as JSON, for scripts and agents |
+
 ### `marmalade outreach [--csv FILE] [--json]`
 
 The sites AI answers cite and where to be named first: each third-party site, how often its answers name you and the rival named most, and the move that fits it. Free.
