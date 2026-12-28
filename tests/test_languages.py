@@ -56,7 +56,7 @@ class Pages(unittest.TestCase):
         self.dir = tempfile.mkdtemp()
         self.cfg, self.conn = demo.build(self.dir)
         self.addCleanup(self.conn.close)
-        self.m = metrics.compute(self.conn, self.cfg, 30)
+        self.m = metrics.compute(self.conn, self.cfg, 30, with_picks=True)       # as the report asks, so every section is on the page
         self.plan = research.plan(self.conn)
         self.site = config.rows(self.conn, "select * from site order by ok, key")
 

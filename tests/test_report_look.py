@@ -33,7 +33,7 @@ class Look(unittest.TestCase):
         self.addCleanup(self.conn.close)
 
     def page(self):
-        m = metrics.compute(self.conn, self.cfg, 30)
+        m = metrics.compute(self.conn, self.cfg, 30, with_picks=True)        # as the report asks, so every section is on the page
         return m, report.render(m, research.plan(self.conn), [])
 
     def first_look(self):

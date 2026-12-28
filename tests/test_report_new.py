@@ -125,11 +125,6 @@ class Demo(Project):
         self.assertEqual(shown.count("<tr><td"), 10)
         self.assertIn("<summary>and 30 more</summary>", folded)
 
-    def test_the_demo_holds_what_a_real_read_of_those_pages_leaves(self):
-        made = config.get_meta(self.conn, "pages_read")
-        cli._keep_swept(self.conn, "lumen.example", swept(demo.pages_read(), listed=demo.LISTED, cut=True))
-        self.assertEqual({**config.get_meta(self.conn, "pages_read"), "day": made["day"]}, made)
-
     def test_the_new_sections_nest_their_tags_and_carry_their_headings(self):
         page = self.render()
         for id_, heads in (("unread-pages", [sweep.PARTS[0], sweep.PARTS[2]]), ("installs", ["Coding agents", "Other engines"])):
@@ -235,6 +230,11 @@ class Unread(Project):
 
     def texts(self, **kw):
         return {lang: section(page, "unread-pages") for lang, page in self.pages(**kw).items()}
+
+    def test_the_demo_holds_what_a_real_read_of_those_pages_leaves(self):
+        made = config.get_meta(self.conn, "pages_read")
+        self.keep(demo.pages_read(), listed=demo.LISTED, cut=True)
+        self.assertEqual({**config.get_meta(self.conn, "pages_read"), "day": made["day"]}, made)
 
     def test_nothing_when_every_page_was_never_read(self):
         self.conn.execute("delete from meta where key = 'pages_read'")
@@ -372,7 +372,7 @@ class Unread(Project):
                     "robots.txt keeps out Claude-SearchBot", "robots.txt keeps out every bot that answers questions", "noindex in a meta tag",
                     "noindex in the X-Robots-Tag header"):
             self.assertIn(why, {why for _, why in reasons})
-        cli._keep_swept(self.conn, "lumen.example", result)
+        self.keep(result["pages"], **{k: v for k, v in result.items() if k != "pages"})
         texts = self.texts()
         for _, why in reasons:
             self.assertIn(f'<td class="note">{html.escape(why)}</td>', texts["en"], why)
