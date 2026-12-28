@@ -186,9 +186,10 @@ def _blocks_git(top):
     return None
 
 
-def _repository(repo):
+def _repository(repo, pipes=True):
     """-> (the top of the work tree git tracks `repo` in, or None; the top of a repository it sits in untracked, or None;
-    `repo` as git spells it, which can differ in letter case or accents from what was typed)."""
+    `repo` as git spells it, which can differ in letter case or accents from what was typed). `pipes=False` leaves out
+    the walk for a file git would wait on: the agent tool asks only where the folder is, and `run` looks before it writes."""
     if shutil.which("git") is None:
         return None, None, repo
     if _out(_git(repo, "rev-parse", "--is-bare-repository")) == "true":
@@ -210,7 +211,7 @@ def _repository(repo):
     if not same:
         raise FixError(f"Nothing was written. git says {repo} belongs to the work tree {top}, but the folder cannot be found "
                        "there. Pass --repo with the folder as git names it.")
-    blocked = _blocks_git(top)
+    blocked = _blocks_git(top) if pipes else None
     if blocked:
         raise FixError(f"Nothing was written. {blocked} is not a regular file, and git would wait on it for ever. Remove it.")
     if top != spelled and not _out(_git(spelled, "ls-files", "-z", "--", ".")):
@@ -554,6 +555,19 @@ _BARE_FLAGS = frozenset("--turbo --turbopack --webpack --debug --profile --empty
 _RUNNERS = frozenset("npx pnpm yarn bun bunx npm exec dlx cross-env env time run: command: buildCommand: = -".split())
 
 
+def _without_port(words):
+    """A command's words without its port (`-p 3001`, `--port 3001`, `--port=3001`): a number after one of those is never a folder."""
+    out, skip = [], False
+    for i, w in enumerate(words):
+        if skip:
+            skip = False
+        elif w in ("-p", "--port") and words[i + 1:i + 2] and words[i + 1].isdigit():
+            skip = True
+        elif not re.fullmatch(r"--port=\d+", w):
+            out.append(w)
+    return out
+
+
 def _extra_word(repo, files, framework):
     """Why a build or dev command in the repository may be building another folder, or None."""
     facts = kit.SITE_CODE.get(framework, {})
@@ -578,7 +592,7 @@ def _extra_word(repo, files, framework):
             elif rest and not rest[0].startswith("-") and (others is None or rest[0] in others):
                 continue                                # another subcommand: it does not build the site
             found = True
-            extra = next((w for w in rest if w not in _BARE_FLAGS), None)
+            extra = next((w for w in _without_port(rest) if w not in _BARE_FLAGS), None)
             if extra:
                 return f"{name} passes `{extra}` to the build command, which may name another folder than this one"
         if found and moved:
@@ -616,7 +630,8 @@ def _elsewhere(repo, top, files, framework, where):
         inside = f"{where.relative_to(repo).as_posix()}/"
         tracked = (_out(_git(repo, "--literal-pathspecs", "ls-files", "-z", "--", str(where))) if top is not None else
                    where.is_dir() and any(p.is_file() for p in where.rglob("*")))
-        if not where.is_dir() or not tracked:
+        # with the framework's own settings file at this level the folder it serves is known, so fix may start it
+        if (not where.is_dir() or not tracked) and (not own or os.path.lexists(where) and not where.is_dir()):
             return (f"there is no {inside} folder here with a file {'git tracks ' if top is not None else ''}in it, and fix does not "
                     "make the folder a site is served from")
     return None

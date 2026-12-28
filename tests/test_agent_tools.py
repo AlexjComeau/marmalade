@@ -627,7 +627,7 @@ class Fixes(Repository):
     def test_the_home_folder_the_root_and_dot_folders_are_refused_before_anything_is_read(self):
         runs, walked = self.spy()
         asked, real = [], fix._repository
-        self.patch(fix, "_repository", lambda repo: asked.append(repo) or real(repo))
+        self.patch(fix, "_repository", lambda repo, **kw: asked.append(repo) or real(repo, **kw))
         for name in (".ssh", ".config"):
             repository(self.home / name / "site", {"index.html": page("keys")})
         repository(self.home / "site", {"index.html": page("fine")})

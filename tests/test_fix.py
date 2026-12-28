@@ -1489,6 +1489,25 @@ class Level(unittest.TestCase):
             r = run(repo(files))
             self.assertIn(folder + "llms.txt", paths(r), (files, r["left"]))
 
+    def test_a_port_is_not_a_folder(self):
+        for script in ("next dev -p 3001", "next dev --port 3001 --turbopack", "next build --port=3001"):
+            r = run(repo(builds("next", script, **{"app/a": "x", "public/a": "x"})))
+            self.assertIn("public/llms.txt", paths(r), (script, r["left"]))
+        for script in ("next dev -p web", "next dev -p 3001 web", "next dev --port", "next dev -H 3001", "next dev --port=web"):
+            self.held(builds("next", script, **{"app/a": "x", "public/a": "x"}), "passes `")
+
+    def test_the_settings_file_here_lets_fix_start_the_served_folder(self):
+        hugo = {"hugo.toml": "baseURL = 'https://example.org/'\nlanguageCode = 'en-us'\ntitle = 'My New Hugo Site'\n", "content/_index.md": "x"}
+        for files, at in ((hugo, "static/llms.txt"), ({"package.json": NEXT_15, "next.config.js": "module.exports = {}", "app/layout.tsx": "x"}, "public/llms.txt")):
+            root = repo(files)
+            r = run(root)
+            self.assertIn(at, paths(r), (files, r["left"]))
+            self.assertTrue((root / at).is_file())
+        self.held({"package.json": NEXT_15, "app/layout.tsx": "x"}, "there is no public/ folder")             # no settings file: as before
+        self.held({"package.json": NEXT_15, "next.config.js": "x", "app/layout.tsx": "x", "public": "a file, not a folder"}, "there is no public/ folder")
+        self.held({"package.json": NEXT_15, "next.config.js": "x", "app/layout.tsx": "x", "nx.json": "{}"}, "nx.json")   # and no other rule is loosened
+        self.held(builds("next", "next build web", **{"next.config.js": "x", "app/layout.tsx": "x"}), "`web`")
+
     def test_a_build_folder_holds_the_head_too(self):
         r = run(repo(builds("vite", "vite build --emptyOutDir app", **{"index.html": INDEX, "public/a": "x"})))
         self.assertNotIn("index.html", paths(r))

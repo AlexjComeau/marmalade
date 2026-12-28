@@ -483,7 +483,8 @@ def _site_code(raw, root):
     if shutil.which("git") is None:
         raise ValueError("git is not installed here, so this tool cannot tell whether repo is a repository. `marmalade fix --dry-run` in a terminal shows the plan")
     try:
-        top, _ = fix._repository(repo)          # the check `fix` makes: it asks git where the work tree is, and starts no program the repository names
+        # the check `fix` makes: it asks git where the work tree is, starts no program the repository names, and gives the folder in git's spelling
+        top, _, repo = fix._repository(repo, pipes=False)
     except fix.FixError as e:
         raise ValueError(str(e)) from None
     if top is None:

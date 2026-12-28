@@ -44,16 +44,19 @@ reads puts that in doubt. It says which folder and why, in one sentence, in the 
 sentence: it is an assumption about your build and your host. A setting made only in a host's dashboard, or in a
 package your config loads by name, is out of its sight.
 
-`fix` never makes the folder a site is served from. It writes root files into one that is already there and holds a
-file git tracks (outside git, any file). Your site also has to be the one at this level, so they are left to you when:
+`fix` writes root files into a served folder that is already there and holds a file git tracks (outside git, any
+file). It starts that folder itself only when the framework's own settings file is here, such as `next.config.js` or
+`hugo.toml`, because then the folder it serves is known. Your site also has to be the one at this level, so the root
+files are left to you when:
 
 - neither the framework's settings file nor one of its source folders is here (`app/`, `pages/`, `src/`, `content/`,
   `layouts/`, `docs/`, `blog/`, `_posts/`, `_layouts/`, as the framework uses them): a package in `package.json` alone is no sign;
 - the folder, or the top of the repository, holds `nx.json`, `lerna.json`, `rush.json`, `angular.json`,
   `pnpm-workspace.yaml`, `turbo.json` or a `workspaces` key;
 - a framework's settings file sits in a folder below and none sits here;
-- a build or dev command is given any word but a flag `fix` knows takes no value (`next build web`,
-  `vite build --emptyOutDir app`, `next dev -p 3001`), or a script changes folder before it builds. This holds the head too.
+- a build or dev command is given any word but a flag `fix` knows takes no value, or a port number (`next build web`
+  and `vite build --emptyOutDir app` hold it back, `next dev -p 3001` does not), or a script changes folder before it
+  builds. This holds the head too.
 
 `fix` does not load or run a config file. It looks for names. When one of the names below is anywhere in a config,
 as a key, a shorthand, a variable or a word in a comment, the step it governs is left to you, with the name and the
