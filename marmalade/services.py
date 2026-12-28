@@ -210,7 +210,7 @@ def audit_closing(site, res, kit=False):
     note = f" {skipped} could not be checked." if skipped else ""
     out = [f"{fixes} to fix.{note}" if fixes else f"Nothing to fix in what was checked.{note}" if skipped else "Nothing to fix: AI bots can read the site."]
     if s and s["capped_by"]:
-        out.append(f"The score is held at {s['score']} until \"{AUDIT_LABELS[s['capped_by']]}\" is fixed: nothing else helps before that.")
+        out.append(ready.held_line(s) + ": nothing else helps before that.")
     if fixes and not kit:                   # `kit`: this run is writing it
         out.append(f"`marmalade audit {ready.typed(site)} --kit DIR` writes every fix it can draft into one folder.")
     return out

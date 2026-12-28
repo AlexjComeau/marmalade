@@ -4,7 +4,8 @@
 flag that has them. A folder or a file is completed by your shell as usual. The script is written from the
 command table itself, so it matches the version you have. It is free and reads nothing.
 
-Add the line for your shell, then open a new terminal.
+Add the line for your shell, then open a new terminal. The script completes the `marmalade` command. The package
+also installs the same program as `marmalade-ai`, which gets no completion.
 
 | Shell | Line | Where it goes |
 | - | - | - |

@@ -452,7 +452,7 @@ TABLE = {
     # Where the audit's score sits among startup sites (0.22.0)
     "Lower than all {n} startup sites scored in {month}.": "Score inférieur à celui de chacun des {n} sites de startups notés en {month}.",
     "Level with the lowest score among the {n} startup sites scored in {month}.": "Score égal au plus bas des {n} sites de startups notés en {month}.",
-    "Higher than fewer than 1% of the {n} startup sites scored in {month}.": "Score supérieur à celui de moins de 1 % des {n} sites de startups notés en {month}.",
+    "Fewer than 1% of the {n} startup sites scored in {month} have a lower score.": "Moins de 1 % des {n} sites de startups notés en {month} ont un score inférieur.",
     "Higher than {share}% of the {n} startup sites scored in {month}.": "Score supérieur à celui de {share} % des {n} sites de startups notés en {month}.",
     "Without the price check, which none of those sites had, this site scores {score}: {sentence}": "Sans la vérification des prix, qu'aucun de ces sites n'a eue, ce site obtient {score} : {sentence}",
     "Most sites pass this where it could be checked, and this site does not: {list}": "La plupart des sites réussissent cette vérification quand elle est possible, mais pas celui-ci : {list}",

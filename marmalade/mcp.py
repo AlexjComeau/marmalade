@@ -158,8 +158,8 @@ TOOLS = {
                        f"sitemap or home page lists ({PAGES} unless told, {MOST_PAGES} at most) and asks for no more of them once {PAGE_SECONDS} "
                        "seconds have passed: pages_read names the pages with a problem, with partial true and stopped saying how many of the pages "
                        "found were read. A bigger site is a job for `marmalade audit --all` in a terminal. In a project it saves what it read: the "
-                       "result of each check and, with all_pages, the word count of each page and the list the report shows. Reads public pages; "
-                       "spends nothing.",
+                       "result of each check and, with all_pages, the word count of each page and the list the report shows. A read that stopped "
+                       "short leaves a fuller saved list as it is. Reads public pages; spends nothing.",
                        {"site": _SITE,
                         "all_pages": {"type": "boolean", "description": "also read every page and name the ones with a problem", "default": False},
                         "pages": {"type": "integer", "description": f"with all_pages: the most pages to read, 1 to {MOST_PAGES}", "default": PAGES}}, []),
@@ -866,7 +866,8 @@ def _site_code(raw, root):
     if shutil.which("git") is None:
         raise ValueError("git is not installed here, so this tool cannot tell whether repo is a repository. `marmalade fix --dry-run` in a terminal shows the plan")
     try:
-        top, _ = fix._repository(repo)          # the check `fix` makes: it asks git where the work tree is, and starts no program the repository names
+        # the check `fix` makes: it asks git where the work tree is, starts no program the repository names, and gives the folder in git's spelling
+        top, _, repo = fix._repository(repo, pipes=False)
     except fix.FixError as e:
         raise ValueError(str(e)) from None
     if top is None:
@@ -1441,7 +1442,8 @@ def _error(error, sent):
     an argument of a hundred thousand characters must not come back in the reply."""
     text = str(error)
     for words in sorted({t for t in _texts(sent) if len(t) > ECHO}, key=len, reverse=True)[:20]:
-        for form in dict.fromkeys((words, repr(words)[1:-1], words.strip(), words.lower())):
+        # a folder comes back in the system's own spelling (other slashes, a drive in front), so each part of it is held too
+        for form in dict.fromkeys((words, repr(words)[1:-1], words.strip(), words.lower(), *re.split(r"[\\/]+", words))):
             if len(form) > ECHO:
                 text = text.replace(form, f"{form[:ECHO]}... ({len(form) - ECHO:,} more characters)")
     return text if len(text) <= ERROR_CHARS else f"{text[:ERROR_CHARS]}... ({len(text) - ERROR_CHARS:,} more characters)"

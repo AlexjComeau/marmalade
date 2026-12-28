@@ -5,9 +5,9 @@ import json
 import os
 import shlex
 import shutil
+import signal
 import sqlite3
 import subprocess
-import sys
 import tempfile
 import time
 import unittest
@@ -55,7 +55,9 @@ def put(root, files):
 
 
 def git(root, *args):
-    return subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@quillbase.example", "-c", "commit.gpgsign=false", *args],
+    # no tidying in the background after a commit: its lock file comes and goes while a test copies or reads the folder
+    return subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@quillbase.example", "-c", "commit.gpgsign=false",
+                           "-c", "maintenance.auto=false", "-c", "gc.auto=0", *args],
                           cwd=root, check=True, capture_output=True, text=True).stdout
 
 
@@ -73,10 +75,13 @@ def repo(files, commit=True):
         put(made, files)
         git(made, "init", "-q", "-b", "main")
         git(made, "config", "core.autocrlf", "false")
+        for off in ("maintenance.auto", "gc.autoDetach"):       # git tidies up in the background after a commit, and its
+            git(made, "config", off, "false")                   # lock file comes and goes while the folder is being copied
+        git(made, "config", "gc.auto", "0")
         git(made, "add", "-A")
         git(made, "commit", "-q", "-m", "first", "--allow-empty")
         _MADE[key] = made
-    shutil.copytree(_MADE[key], root, dirs_exist_ok=True, symlinks=True)
+    shutil.copytree(_MADE[key], root, dirs_exist_ok=True, symlinks=True, ignore=shutil.ignore_patterns("*.lock"))
     return root
 
 
@@ -172,11 +177,12 @@ class Frameworks(unittest.TestCase):
 
     def test_every_framework_has_a_plain_answer(self):
         for name, key in (("docusaurus", "@docusaurus/core"), ("nuxt", "nuxt"), ("sveltekit", "@sveltejs/kit"), ("gatsby", "gatsby")):
-            r = run(repo({"package.json": json.dumps({"dependencies": {key: "4"}})}))
+            r = run(repo({"package.json": json.dumps({"dependencies": {key: "4"}}), "src/a": "x", "public/a": "x", "static/a": "x",
+                          "pages/a": "x"}))
             self.assertEqual(r["framework"], name)
             self.assertIn("identity JSON-LD", left(r), name)
             self.assertTrue(any(p.endswith("llms.txt") for p in paths(r)), name)
-        r = run(repo({"package.json": '{"devDependencies": {"vite": "7"}}', **PLAIN}))
+        r = run(repo({"package.json": '{"devDependencies": {"vite": "7"}}', "public/a": "x", **PLAIN}))
         self.assertEqual(r["framework"], "vite")
         self.assertLessEqual({"public/llms.txt", "index.html"}, paths(r))
 
@@ -354,7 +360,7 @@ class Safety(unittest.TestCase):
     def test_symlinked_targets_are_not_written_through(self):
         outside = Path(tempfile.mkdtemp()).resolve()
         put(outside, {"robots.txt": BLOCKING, "page.html": INDEX})
-        root = repo({"package.json": NEXT["package.json"]})
+        root = repo({"package.json": NEXT["package.json"], "app/layout.tsx": "x"})
         (root / "public").mkdir()
         try:
             (root / "public" / "robots.txt").symlink_to(outside / "robots.txt")
@@ -503,8 +509,8 @@ def mid_merge():
 
 def mid_rebase():
     root = history()
-    subprocess.run(["git", "rebase", "-i", "HEAD~2"], cwd=root, capture_output=True,
-                   env={**os.environ, "GIT_SEQUENCE_EDITOR": f"{sys.executable} -c \"import sys;p=sys.argv[1];t=open(p).read();open(p,'w').write(t.replace('pick','edit',1))\""})
+    # a rebase that stops after its first commit, with no editor to start: the same on every system
+    subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@quillbase.example", "rebase", "-x", "exit 1", "HEAD~2"], cwd=root, capture_output=True)
     return root, "rebase-merge", "rebase"
 
 
@@ -919,7 +925,8 @@ class Places(unittest.TestCase):
 
     def test_nuxt_by_version(self):
         def nuxt(version, **more):
-            return {"package.json": json.dumps({"dependencies": {"nuxt": version}}), "nuxt.config.js": "export default {}", **more}
+            return {"package.json": json.dumps({"dependencies": {"nuxt": version}}), "nuxt.config.js": "export default {}",
+                    "public/favicon.ico": "x", **more}
         self.under(nuxt("^2.17.0", **{"static/favicon.ico": "x"}), "static/")
         self.under(nuxt("^3.12.0"), "public/")
         self.under(nuxt("~4.0.1"), "public/")
@@ -1196,7 +1203,8 @@ class Command(unittest.TestCase):
 
 
 def dependency(name, **more):
-    return {"package.json": json.dumps({"dependencies": {name: "4"}}), "public/favicon.ico": "x", **more}
+    return {"package.json": json.dumps({"dependencies": {name: "4"}}), "public/favicon.ico": "x", "static/favicon.ico": "x",
+            "src/main.js": "", **more}
 
 
 # (the framework's package, a config file it loads, the folder a site that names nothing gets its root files in)
@@ -1207,6 +1215,703 @@ FAMILIES = (("next", "next.config", "public/"), ("astro", "astro.config", "publi
 
 def why(result, what="llms.txt"):
     return left(result)[what]["why"]
+
+
+# the site-path settings as their generators write them: Hugo's new-site skeleton, and the config files of the
+# create-docusaurus classic template and of jekyll/lib/site_template, copied whole
+STOCK_HUGO = "baseURL = 'https://example.org/'\nlanguageCode = 'en-us'\ntitle = 'My New Hugo Site'\n"
+STOCK_DOCUSAURUS = r'''// @ts-check
+// `@type` JSDoc annotations allow editor autocompletion and type checking
+// (when paired with `@ts-check`).
+// There are various equivalent ways to declare your Docusaurus config.
+// See: https://docusaurus.io/docs/api/docusaurus-config
+
+import {themes as prismThemes} from 'prism-react-renderer';
+
+// This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
+
+/** @type {import('@docusaurus/types').Config} */
+const config = {
+  title: 'My Site',
+  tagline: 'Dinosaurs are cool',
+  favicon: 'img/favicon.ico',
+
+  // Set the production url of your site here
+  url: 'https://your-docusaurus-site.example.com',
+  // Set the /<baseUrl>/ pathname under which your site is served
+  // For GitHub pages deployment, it is often '/<projectName>/'
+  baseUrl: '/',
+
+  // GitHub pages deployment config.
+  // If you aren't using GitHub pages, you don't need these.
+  organizationName: 'meta', // Usually your GitHub org/user name.
+  projectName: 'docusaurus', // Usually your repo name.
+
+  onBrokenLinks: 'throw',
+
+  // Even if you don't use internationalization, you can use this field to set
+  // useful metadata like html lang. For example, if your site is Chinese, you
+  // may want to replace "en" with "zh-Hans".
+  i18n: {
+    defaultLocale: 'en',
+    locales: ['en'],
+  },
+
+  presets: [
+    [
+      'classic',
+      /** @type {import('@docusaurus/preset-classic').Options} */
+      ({
+        docs: {
+          sidebarPath: './sidebars.js',
+          // Please change this to your repo.
+          // Remove this to remove the "edit this page" links.
+          editUrl:
+            'https://github.com/meta/docusaurus/tree/main/packages/create-docusaurus/templates/shared/',
+        },
+        blog: {
+          showReadingTime: true,
+          feedOptions: {
+            type: ['rss', 'atom'],
+            xslt: true,
+          },
+          // Please change this to your repo.
+          // Remove this to remove the "edit this page" links.
+          editUrl:
+            'https://github.com/meta/docusaurus/tree/main/packages/create-docusaurus/templates/shared/',
+          // Useful options to enforce blogging best practices
+          onInlineTags: 'warn',
+          onInlineAuthors: 'warn',
+          onUntruncatedBlogPosts: 'warn',
+        },
+        theme: {
+          customCss: './src/css/custom.css',
+        },
+      }),
+    ],
+  ],
+
+  themeConfig:
+    /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
+    ({
+      // Replace with your project's social card
+      image: 'img/docusaurus-social-card.jpg',
+      navbar: {
+        title: 'My Site',
+        logo: {
+          alt: 'My Site Logo',
+          src: 'img/logo.svg',
+        },
+        items: [
+          {
+            type: 'docSidebar',
+            sidebarId: 'tutorialSidebar',
+            position: 'left',
+            label: 'Tutorial',
+          },
+          {to: '/blog', label: 'Blog', position: 'left'},
+          {
+            href: 'https://github.com/meta/docusaurus',
+            label: 'GitHub',
+            position: 'right',
+          },
+        ],
+      },
+      footer: {
+        style: 'dark',
+        links: [
+          {
+            title: 'Docs',
+            items: [
+              {
+                label: 'Tutorial',
+                to: '/docs/intro',
+              },
+            ],
+          },
+          {
+            title: 'Community',
+            items: [
+              {
+                label: 'Stack Overflow',
+                href: 'https://stackoverflow.com/questions/tagged/docusaurus',
+              },
+              {
+                label: 'Discord',
+                href: 'https://discordapp.com/invite/docusaurus',
+              },
+              {
+                label: 'X',
+                href: 'https://x.com/docusaurus',
+              },
+            ],
+          },
+          {
+            title: 'More',
+            items: [
+              {
+                label: 'Blog',
+                to: '/blog',
+              },
+              {
+                label: 'GitHub',
+                href: 'https://github.com/meta/docusaurus',
+              },
+            ],
+          },
+        ],
+        copyright: `Copyright © ${new Date().getFullYear()} My Project, Inc. Built with Docusaurus.`,
+      },
+      prism: {
+        theme: prismThemes.github,
+        darkTheme: prismThemes.dracula,
+      },
+    }),
+};
+
+export default config;
+'''
+STOCK_JEKYLL = r'''# Welcome to Jekyll!
+#
+# This config file is meant for settings that affect your whole blog, values
+# which you are expected to set up once and rarely edit after that. If you find
+# yourself editing this file very often, consider using Jekyll's data files
+# feature for the data you need to update frequently.
+#
+# For technical reasons, this file is *NOT* reloaded automatically when you use
+# 'bundle exec jekyll serve'. If you change this file, please restart the server process.
+#
+# If you need help with YAML syntax, here are some quick references for you:
+# https://learn-the-web.algonquindesign.ca/topics/markdown-yaml-cheat-sheet/#yaml
+# https://learnxinyminutes.com/docs/yaml/
+#
+# Site settings
+# These are used to personalize your new site. If you look in the HTML files,
+# you will see them accessed via {{ site.title }}, {{ site.email }}, and so on.
+# You can create any custom variable you would like, and they will be accessible
+# in the templates via {{ site.myvariable }}.
+
+title: Your awesome title
+email: your-email@example.com
+description: >- # this means to ignore newlines until "baseurl:"
+  Write an awesome description for your new site here. You can edit this
+  line in _config.yml. It will appear in your document head meta (for
+  Google search results) and in your feed.xml site description.
+baseurl: "" # the subpath of your site, e.g. /blog
+url: "" # the base hostname & protocol for your site, e.g. http://example.com
+twitter_username: jekyllrb
+github_username:  jekyll
+
+# Build settings
+theme: minima
+plugins:
+  - jekyll-feed
+
+# Exclude from processing.
+# The following items will not be processed, by default.
+# Any item listed under the `exclude:` key here will be automatically added to
+# the internal "default list".
+#
+# Excluded items can be processed by explicitly listing the directories or
+# their entries' file path in the `include:` list.
+#
+# exclude:
+#   - .sass-cache/
+#   - .jekyll-cache/
+#   - gemfiles/
+#   - Gemfile
+#   - Gemfile.lock
+#   - node_modules/
+#   - vendor/bundle/
+#   - vendor/cache/
+#   - vendor/gems/
+#   - vendor/ruby/
+'''
+
+
+def docusaurus(body, **more):
+    return dependency("@docusaurus/core", **{"docusaurus.config.js": body, **more})
+
+
+def hugo(body, name="hugo.toml"):
+    return {**{k: v for k, v in HUGO.items() if k != "hugo.toml"}, name: body}
+
+
+def jekyll(body):
+    return {**JEKYLL, "_config.yml": body}
+
+
+NEXT_15 = '{"dependencies": {"next": "15"}}'
+
+
+def builds(package, script, **files):
+    return {"package.json": json.dumps({"dependencies": {package: "4"}, "scripts": {"build": script}}), **files}
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Level(unittest.TestCase):
+    """Root files are written only when the site is the one at this level and the served folder is already there."""
+
+    def held(self, files, words):
+        root = repo(files)
+        had = {d for d in ("public", "static") if (root / d).exists()}
+        r = run(root)
+        self.assertEqual(roots(r), [], (files, r["notes"]))
+        self.assertIn(words, why(r), files)
+        self.assertIn("--root", left(r)[f"{r['indexnow_key']}.txt"]["how"])
+        self.assertEqual({d for d in ("public", "static") if (root / d).exists()}, had)
+
+    def test_a_site_somewhere_else(self):
+        public = {"public/favicon.ico": "x"}
+        self.held({"package.json": NEXT_15, "nx.json": "{}", "apps/web/next.config.js": "module.exports={basePath:'/app'}",
+                   "apps/web/app/layout.tsx": "x"}, "nx.json")
+        self.held({"package.json": '{"dependencies":{"astro":"5"}}', "lerna.json": "{}", "sites/a/astro.config.mjs": "export default {}"}, "lerna.json")
+        self.held(builds("next", "next build web", **{"web/app/layout.tsx": "x"}), "no settings file")
+        self.held(builds("@docusaurus/core", "docusaurus build website", **{"website/docusaurus.config.js": "module.exports={baseUrl:'/docs/'}"}),
+                  "website/docusaurus.config.js")
+        self.held(builds("nuxt", "nuxi build app", **{"app/app.vue": "x", **public}), "`app`")
+        self.held(builds("vite", "vite build --emptyOutDir app", **{"index.html": INDEX, "app/index.html": INDEX, **public}), "`app`")
+
+    def test_each_sign_on_its_own(self):
+        for name in ("nx.json", "lerna.json", "rush.json", "angular.json", "turbo.json"):
+            self.held({**NEXT, name: "{}"}, name)
+        self.held({**NEXT, "pnpm-workspace.yaml": "packages:\n  - apps/*\n"}, "pnpm-workspace.yaml")
+        alone = run(repo({**NEXT, "pnpm-workspace.yaml": "ignoredBuiltDependencies:\n  - sharp\n"}))     # pnpm's own settings, one package
+        self.assertIn("public/llms.txt", paths(alone), alone["left"])
+        self.held({"package.json": NEXT_15, "public/favicon.ico": "x"}, "no source folder")
+        self.held({"package.json": NEXT_15, "public/favicon.ico": "x", "app/a": "x", "apps/x/vite.config.js": "x"}, "apps/x/vite.config.js")
+        self.held({"package.json": NEXT_15, "app/layout.tsx": "x"}, "there is no public/ folder")
+        self.held({**NEXT, "package.json": '{"dependencies":{"next":"15"},"scripts":{"build":"cd web && next build"}}'}, "changes folder")
+        self.held({**NEXT, "netlify.toml": '[build]\ncommand = "npx next build web"\n'}, "netlify.toml")
+        root = repo({"package.json": NEXT_15, "app/layout.tsx": "x", ".gitignore": "x\n"})
+        put(root, {"public/untracked.txt": "x"})
+        self.assertEqual(roots(run(root, no_branch=True)), [])
+        root = repo({"package.json": '{"workspaces":["a"]}', "web/package.json": NEXT_15, "web/app/a": "x", "web/public/a": "x"})
+        self.assertIn("lists workspaces", why(run(root / "web")))
+
+    def test_the_plain_cases_still_work(self):
+        for files, folder in ((NEXT, "public/"), (ASTRO, "public/"), (VITE | {"public/a": "x"}, "public/"), (PLAIN, ""),
+                              (builds("next", "next build --turbopack", **{"app/a": "x", "public/a": "x"}), "public/"),
+                              ({**NEXT, "netlify.toml": '[build]\ncommand = "next build"\n'}, "public/")):
+            r = run(repo(files))
+            self.assertIn(folder + "llms.txt", paths(r), (files, r["left"]))
+
+    def test_fix_never_starts_the_served_folder(self):
+        library = {"package.json": '{"name":"my-lib","files":["dist"],"scripts":{"dev":"vite","build":"vite build"},"devDependencies":{"vite":"^7"}}',
+                   "vite.config.js": "export default {build: {lib: {entry: 'lib/main.js'}}}\n", "index.html": INDEX, "lib/main.js": "export const x = 1\n"}
+        docusaurus = {"website/package.json": '{"dependencies":{"@docusaurus/core":"3"}}', "website/docusaurus.config.js": STOCK_DOCUSAURUS,
+                      "website/static/img/logo.svg": "<svg/>", "website/docs/intro.md": "# x"}
+        old_hugo = {"docs/config.toml": "baseURL = 'https://quillbase.example/'\ntitle = 'Docs'\n", "docs/content/_index.md": "x", "docs/static/favicon.ico": "x"}
+        for below in (docusaurus, old_hugo, {"docs/mkdocs.yml": "site_name: x\n"}, {}):       # whatever sits below, or nothing at all
+            self.held({**library, **below}, "there is no public/ folder")
+        placed = run(repo({**library, **docusaurus}) / "website")      # pointed at the site itself, fix places the files there
+        self.assertIn("static/llms.txt", paths(placed), placed["left"])
+        hugo = {"hugo.toml": STOCK_HUGO, "content/_index.md": "x"}      # `hugo new site`, as git keeps it: an empty static/ is not there
+        self.held(hugo, "there is no static/ folder")
+        self.held({"package.json": NEXT_15, "next.config.js": "module.exports = {}", "app/layout.tsx": "x"}, "there is no public/ folder")
+        self.held({"package.json": NEXT_15, "next.config.js": "x", "app/layout.tsx": "x", "public": "a file, not a folder"}, "there is no public/ folder")
+        self.held({"package.json": '{"dependencies":{"nuxt":"4"}}', ".nuxtrc": "telemetry.enabled=false\n", "web/nuxt.config.ts": "export default {}\n",
+                   "web/app.vue": "x"}, "there is no public/ folder")
+        self.assertIn("make it yourself", why(run(repo(hugo))))
+        made = repo({**hugo, "static/favicon.ico": "x"})                # the folder made and committed: now fix writes there
+        self.assertIn("static/llms.txt", paths(run(made)))
+
+    def test_a_workspace_is_left_to_the_person_wherever_repo_points(self):
+        app = {**{f"apps/web/{k}": v for k, v in NEXT.items()}, "apps/web/next.config.js": "module.exports = {}\n"}
+        for marker, word in (({"package.json": '{"private":true,"workspaces":["apps/*"]}'}, "lists workspaces"),
+                             ({"pnpm-workspace.yaml": "ignoredBuiltDependencies:\n  - sharp\npackages:\n  - apps/*\n", "package.json": "{}"}, "pnpm-workspace.yaml"),
+                             ({"turbo.json": "{}", "package.json": "{}"}, "turbo.json")):
+            root = repo({**marker, **app})
+            r = run(root / "apps/web")
+            self.assertEqual(roots(r), [], marker)
+            self.assertIn(word, why(r), marker)
+            self.assertIn("--root", left(r)["llms.txt"]["how"])
+            named = run(repo({**marker, **app}) / "apps/web", root="public")       # the person names the folder: then it is written
+            self.assertIn("public/llms.txt", paths(named), (marker, named["left"]))
+            whole = repo({**marker, **app})
+            try:
+                self.assertEqual(roots(run(whole)), [], marker)
+            except fix.FixError as stopped:
+                self.assertIn("Nothing was written", str(stopped))
+            self.assertFalse((whole / "public").exists() or (whole / "llms.txt").exists())
+
+    def test_the_scripts_each_generator_writes_do_not_hold_its_own_project(self):
+        stock = (("next", {"dev": "next dev --turbopack", "build": "next build --turbopack", "start": "next start", "lint": "eslint"},
+                  {"next.config.ts": "export default {}\n", "app/layout.tsx": "x", "public/next.svg": "<svg/>"}, "public/"),
+                 ("next", {"dev": "next dev", "build": "next build", "start": "next start", "lint": "next lint"},
+                  {"next.config.mjs": "export default {}\n", "src/app/layout.tsx": "x", "public/next.svg": "<svg/>"}, "public/"),
+                 ("astro", {"dev": "astro dev", "build": "astro build", "preview": "astro preview", "astro": "astro"},
+                  {"astro.config.mjs": "export default {}\n", "src/pages/index.astro": "x", "public/favicon.svg": "<svg/>"}, "public/"),
+                 ("vite", {"dev": "vite", "build": "tsc -b && vite build", "lint": "eslint .", "preview": "vite preview"},
+                  {"vite.config.ts": "export default {}\n", "index.html": INDEX, "src/main.tsx": "x", "public/vite.svg": "<svg/>"}, "public/"),
+                 ("@docusaurus/core", {"docusaurus": "docusaurus", "start": "docusaurus start", "build": "docusaurus build", "swizzle": "docusaurus swizzle",
+                                       "deploy": "docusaurus deploy", "clear": "docusaurus clear", "serve": "docusaurus serve",
+                                       "write-translations": "docusaurus write-translations", "write-heading-ids": "docusaurus write-heading-ids",
+                                       "typecheck": "tsc"},
+                  {"docusaurus.config.js": STOCK_DOCUSAURUS, "docs/intro.md": "# x", "static/img/logo.svg": "<svg/>"}, "static/"),
+                 ("nuxt", {"build": "nuxt build", "dev": "nuxt dev", "generate": "nuxt generate", "preview": "nuxt preview", "postinstall": "nuxt prepare"},
+                  {"nuxt.config.ts": "export default {}\n", "app/app.vue": "x", "public/favicon.ico": "x"}, "public/"))
+        versions = {"next": "15.5.0", "astro": "^5.13.0", "vite": "^7.1.0", "@docusaurus/core": "3.9.2", "nuxt": "^4.1.0"}
+        for package, scripts, files, folder in stock:
+            r = run(repo({"package.json": json.dumps({"dependencies": {package: versions[package]}, "scripts": scripts}), **files}))
+            self.assertIn(folder + "llms.txt", paths(r), (package, r["left"]))
+
+    def test_a_port_is_not_a_folder(self):
+        for script in ("next dev -p 3001", "next dev --port 3001 --turbopack", "next build --port=3001"):
+            r = run(repo(builds("next", script, **{"app/a": "x", "public/a": "x"})))
+            self.assertIn("public/llms.txt", paths(r), (script, r["left"]))
+        for script in ("next dev -p web", "next dev -p 3001 web", "next dev --port", "next dev -H 3001", "next dev --port=web"):
+            self.held(builds("next", script, **{"app/a": "x", "public/a": "x"}), "passes `")
+
+    def test_a_build_folder_holds_the_head_too(self):
+        r = run(repo(builds("vite", "vite build --emptyOutDir app", **{"index.html": INDEX, "public/a": "x"})))
+        self.assertNotIn("index.html", paths(r))
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Spelling(unittest.TestCase):
+    """The folder is found in git however its name is typed."""
+
+    def another(self, name, typed):
+        base = Path(tempfile.mkdtemp()).resolve()
+        made = base / name
+        shutil.copytree(repo({**NEXT, "public/robots.txt": BLOCKING}), made, ignore=shutil.ignore_patterns("*.lock"))
+        if not (base / typed).exists():
+            self.skipTest("this disk tells the two spellings apart")
+        r = run(base / typed)
+        self.assertEqual(git(made, "branch", "--show-current").strip(), fix.BRANCH)
+        self.assertFalse((made / ".marmalade-fix.json").exists())
+        self.assertIn("public/robots.txt", paths(r))
+        self.assertTrue(fix.undo(base / typed)["undone"])
+        self.assertEqual(git(made, "status", "--porcelain"), "")
+
+    def test_another_letter_case(self):
+        self.another("MySite", "mysite")
+
+    def test_another_form_of_an_accent(self):
+        self.another("caf\u00e9", "cafe\u0301")
+
+    def test_through_a_symlink(self):
+        base = Path(tempfile.mkdtemp()).resolve()
+        made = repo(NEXT)
+        os.symlink(made, base / "link")
+        run(base / "link")
+        self.assertEqual(git(made, "branch", "--show-current").strip(), fix.BRANCH)
+
+    def test_a_work_tree_the_folder_is_not_in(self):
+        root = repo(NEXT)
+        git(root, "config", "core.worktree", str(repo(PLAIN)))
+        with self.assertRaisesRegex(fix.FixError, "cannot be found there"):
+            run(root, dry_run=True)
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Gate(unittest.TestCase):
+    def of(self, body):
+        return run(repo({**PLAIN, ".github/workflows/x.yml": body}))
+
+    def test_running_it_or_only_naming_it(self):
+        for body in ("jobs:\n  a:\n    steps:\n      - uses: AlexjComeau/marmalade-gate@v1\n", "  - uses: 'alexjcomeau/marmalade-gate@v1' # c\n",
+                     "  - run: marmalade gate quillbase.example\n", "  - run: |\n      pip install marmalade-ai\n      marmalade gate x\n",
+                     "jobs:\n  a:\n    steps: [{uses: AlexjComeau/marmalade-gate@v1}]\n", "  - run: pip install marmalade-ai && marmalade gate x\n",
+                     "  - run: uvx --from marmalade-ai marmalade gate x\n", '  - run: "marmalade gate quillbase.example"\n',
+                     "  - run: 'pip install marmalade-ai && marmalade gate x'\n", "  - run: echo \"don't stop\"; marmalade gate x\n"):
+            r = self.of(body)
+            self.assertNotIn(fix.GATE, paths(r), body)
+            self.assertIn(".github/workflows/x.yml", [a["path"] for a in r["already"]], body)
+        for body in ("# TODO: add AlexjComeau/marmalade-gate some day\n", "  - run: ls # then marmalade gate\n", "name: marmalade-gate\n",
+                     "  # - uses: AlexjComeau/marmalade-gate@v1\n", "  - run: |\n      ls\n    name: marmalade gate\n",
+                     '  - run: echo "marmalade gate is not set up yet"\n', "  - run: ls && echo marmalade gate soon\n",
+                     "  - run: |\n      echo 'todo: marmalade gate'\n", '  - run: CMD="marmalade gate x"\n',
+                     "  - uses: AlexjComeau/marmalade-gate-fork@v1\n", "  - run: sudo echo marmalade gate\n"):
+            r = self.of(body)
+            self.assertNotIn(fix.GATE, paths(r), body)
+            self.assertIn("could not tell that it runs it", left(r)[fix.GATE]["why"], body)
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class LetterCase(unittest.TestCase):
+    def test_a_file_under_another_case(self):
+        for name, what in (("public/Robots.txt", "robots.txt"), ("public/LLMS.txt", "public/llms.txt")):
+            r = run(repo({**NEXT, name: BLOCKING}))
+            self.assertNotIn(f"public/{what.rsplit('/')[-1]}", paths(r))
+            self.assertIn(name, left(r)[what]["why"])
+
+    def test_a_name_git_has_that_the_disk_does_not(self):
+        root = repo({**NEXT, "public/Robots.txt": BLOCKING})
+        (root / "public/Robots.txt").rename(root / "public/robots.txt")
+        r = run(root, no_branch=True)
+        self.assertNotIn("public/robots.txt", paths(r))
+
+    def test_the_served_folder_under_another_case(self):
+        r = run(repo({"package.json": NEXT_15, "app/layout.tsx": "x", "Public/a": "x"}))
+        self.assertEqual(roots(r), [])
+        self.assertIn("Public/", why(r))
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Undoing(unittest.TestCase):
+    def ran(self, files=NEXT, **kw):
+        root = repo(files)
+        run(root, **kw)
+        return root
+
+    def test_a_branch_checked_out_elsewhere(self):
+        root = self.ran()
+        git(root, "worktree", "add", "-q", str(Path(tempfile.mkdtemp()) / "x"), "main")
+        before = tree(root)
+        with self.assertRaisesRegex(fix.FixError, "another work tree"):
+            fix.undo(root)
+        self.assertEqual(tree(root), before)
+
+    def test_an_ignored_file_is_not_replaced(self):
+        root = repo({**NEXT, ".gitignore": ".env\n"})
+        git(root, "checkout", "-q", "-b", "work")
+        run(root)
+        other = Path(tempfile.mkdtemp()) / "w"
+        git(root, "worktree", "add", "-q", str(other), "work")
+        put(other, {".env": "THEIRS"})
+        git(other, "add", "-f", ".env")
+        git(other, "commit", "-qm", "e")
+        git(root, "worktree", "remove", "--force", str(other))
+        put(root, {".env": "MINE"})
+        u = fix.undo(root)
+        self.assertEqual((root / ".env").read_text(encoding="utf-8"), "MINE")
+        self.assertTrue(u["kept"])
+        self.assertIn(".env is in the way", " ".join(u["notes"]))
+
+    def test_a_change_staged_before_a_run_with_no_branch(self):
+        root = repo({**NEXT, "public/robots.txt": BLOCKING})
+        put(root, {"public/robots.txt": BLOCKING + "# staged\n"})
+        git(root, "add", "public/robots.txt")
+        run(root, no_branch=True)
+        u = fix.undo(root)
+        self.assertEqual((root / "public/robots.txt").read_text(encoding="utf-8"), BLOCKING + "# staged\n")
+        self.assertEqual(git(root, "status", "--porcelain"), "M  public/robots.txt\n")
+        self.assertEqual(u["runs_left"], 0)
+
+    def test_a_file_that_cannot_be_put_back_stays_on_record(self):
+        root = self.ran(no_branch=True)
+        (root / "public/llms.txt").write_text("other\n", encoding="utf-8")
+        git(root, "add", "public/llms.txt")
+        made = json.loads((root / ".git" / fix.RECORD).read_text(encoding="utf-8"))
+        (root / "public/llms.txt").write_bytes(next(w for w in self.first(root, made) if w))
+        u = fix.undo(root)
+        self.assertTrue(u["kept"])
+        self.assertEqual(u["runs_left"], 1)
+
+    def first(self, root, made):
+        """What fix wrote to llms.txt, made again from the same site."""
+        r = run(repo(NEXT), dry_run=True)
+        yield next(w["content"] for w in r["written"] if w["path"] == "public/llms.txt").encode("utf-8")
+
+    def test_a_hook_in_the_config(self):
+        root = self.ran()
+        git(root, "config", "hook.mine.command", "touch ran")
+        git(root, "config", "hook.mine.event", "reference-transaction")
+        before = tree(root)
+        with self.assertRaisesRegex(fix.FixError, "hook.mine.command"):
+            fix.undo(root)
+        self.assertEqual(tree(root), before)
+        root = self.ran(no_branch=True)
+        git(root, "add", "public/llms.txt")
+        git(root, "config", "hook.mine.command", "touch ran")
+        u = fix.undo(root)
+        self.assertTrue(u["kept"])
+        self.assertTrue((root / "public/llms.txt").exists())
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Kept(unittest.TestCase):
+    def test_another_llms_txt_is_said(self):
+        r = run(repo({**NEXT, "docs/llms.txt": "x"}))
+        self.assertIn("the repository already has docs/llms.txt", why(r))
+
+    @unittest.skipIf(os.name == "nt", "file modes")
+    def test_a_replaced_file_keeps_its_mode(self):
+        root = repo({**NEXT, "public/robots.txt": BLOCKING})
+        (root / "public/robots.txt").chmod(0o640)
+        run(root, no_branch=True)
+        self.assertEqual((root / "public/robots.txt").stat().st_mode & 0o777, 0o640)
+
+    def test_an_import_from_outside_is_not_followed(self):
+        outside = Path(tempfile.mkdtemp()) / "shared.js"
+        outside.write_text("export default {}\n", encoding="utf-8")
+        root = repo(VITE | {"public/a": "x"})
+        put(root, {"vite.config.js": f"import s from '{Path(os.path.relpath(outside, root)).as_posix()}'\n"})     # an import is written with "/"
+        r = run(root, dry_run=True)
+        self.assertEqual(roots(r), [])
+        self.assertIn("could not be read", why(r))
+
+    def test_a_record_beside_the_files_names_no_branch(self):
+        root = repo(PLAIN, commit=False)
+        git(root, "init", "-q", "-b", "other")
+        git(root, "commit", "-q", "--allow-empty", "-m", "a")
+        git(root, "branch", "extra")
+        (root / f".{fix.RECORD}").write_text(json.dumps({"tool": "marmalade fix", "runs": [
+            {"files": [], "dirs": [], "branch": "extra", "previous": "other", "base": git(root, "rev-parse", "HEAD").strip()}]}), encoding="utf-8")
+        self.assertIsNone(fix.undo(root)["deleted_branch"])
+        self.assertIn("extra", git(root, "branch"))
+
+
+@unittest.skipIf(GIT is None or not hasattr(os, "mkfifo") or not hasattr(signal, "SIGALRM"), "needs git, named pipes and an alarm")
+class Pipes(unittest.TestCase):
+    """A named pipe blocks whoever opens it, so fix must not. The alarm turns a regression into a failure."""
+
+    def setUp(self):
+        def hung(*_):
+            raise AssertionError("fix opened a named pipe and hung")
+        old = signal.signal(signal.SIGALRM, hung)
+        self.addCleanup(signal.signal, signal.SIGALRM, old)
+        self.addCleanup(signal.alarm, 0)
+        signal.alarm(60)
+
+    def piped(self, files, *names):
+        root = repo(files)
+        for name in names:
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).unlink(missing_ok=True)
+            os.mkfifo(root / name)
+        return root
+
+    def test_a_pipe_for_package_json(self):
+        for files in (hugo(STOCK_HUGO), {**PLAIN, "public/a": "x"}):
+            root = self.piped(files, "package.json")
+            if "index.html" in files:
+                with self.assertRaisesRegex(fix.FixError, "package.json is not a regular file"):
+                    run(root, dry_run=True)
+                r = run(root, dry_run=True, root="public")
+            else:
+                r = run(root, dry_run=True)
+                self.assertEqual(roots(r), [])
+                self.assertNotIn("layouts/_default/baseof.html", paths(r))
+            self.assertIn("package.json is not a regular file", why(r))
+        outside = Path(tempfile.mkdtemp()) / "pipe"
+        os.mkfifo(outside)
+        root = repo(hugo(STOCK_HUGO))
+        os.symlink(outside, root / "package.json")
+        self.assertIn("package.json is not a regular file", why(run(root, dry_run=True)))
+
+    def test_a_package_json_linked_from_outside_is_not_read(self):
+        outside = Path(tempfile.mkdtemp()) / "package.json"
+        outside.write_text('{"dependencies": {"next": "15"}}', encoding="utf-8")
+        root = repo(hugo(STOCK_HUGO))
+        os.symlink(outside, root / "package.json")
+        r = run(root, dry_run=True)
+        self.assertEqual(r["framework"], "hugo")
+        self.assertIn("package.json is not a regular file inside", why(r))
+
+    def test_the_files_git_and_the_project_read(self):
+        for name in (".gitignore", ".gitattributes", "public/.gitignore"):
+            root = self.piped(NEXT, name)
+            with self.assertRaisesRegex(fix.FixError, "not a regular file"):
+                run(root, dry_run=True)
+        root = self.piped(PLAIN, "marmalade.toml")
+        with contextlib.chdir(root), self.assertRaisesRegex(SystemExit, "not a regular file"):
+            cli.main(["fix", "--dry-run"])
+
+    def test_pipes_elsewhere(self):
+        key = "a" * 32
+        r = run(self.piped(hugo(STOCK_HUGO), f"static/{key}.txt"), dry_run=True)
+        self.assertNotEqual(r["indexnow_key"], key)
+        self.assertEqual(roots(r), [])
+        r = run(self.piped(hugo(STOCK_HUGO), f"static/{key}.txt"), dry_run=True, root="static")
+        self.assertNotEqual(r["indexnow_key"], key)
+        r = run(self.piped(NEXT, "netlify.toml"), dry_run=True)
+        self.assertIn("netlify.toml is not a regular file", why(r))
+        root = self.piped(NEXT)
+        os.mkfifo(root / ".git" / fix.RECORD)
+        with self.assertRaisesRegex(fix.FixError, "is not a record"):
+            run(root, dry_run=True)
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Commented(unittest.TestCase):
+    def test_json_ld_inside_a_comment_is_not_on_the_page(self):
+        block = '<script type="application/ld+json">{"@type": "Organization"}</script>'
+        index = INDEX.replace("  </head>", f"    <!-- {block} -->\n  </head>")
+        self.assertIn("index.html", paths(run(repo({"index.html": index}), dry_run=True)))
+        live = INDEX.replace("  </head>", f"    {block}\n  </head>")
+        self.assertIn("identity JSON-LD", left(run(repo({"index.html": live}), dry_run=True)))
+
+
+@unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
+class Stock(unittest.TestCase):
+    """The site-path setting in its stock form does not hold the root files. Any other mention of it does."""
+
+    def written(self, files, folder):
+        r = run(repo(files), dry_run=True)
+        for name in ("robots.txt", "llms.txt", "llms-full.txt", f"{r['indexnow_key']}.txt"):
+            self.assertIn(folder + name, paths(r), (files, r["left"]))
+            self.assertIn(folder + name, fix.text(r))
+
+    def held(self, files, address=SITE):
+        folder = lambda url, **_: site()(url.replace("/docs", "", 1).replace(".example//", ".example/"))      # the same pages in /docs
+        r = fix.run(address, repo(files), get=folder if "/" in address else site(), dry_run=True)
+        self.assertEqual(roots(r), [], (files, paths(r)))
+        self.assertIn("--root", left(r)[f"{r['indexnow_key']}.txt"]["how"])
+
+    def test_stock_configs_get_their_root_files(self):
+        self.written(hugo(STOCK_HUGO), "static/")
+        self.written(docusaurus(STOCK_DOCUSAURUS), "static/")
+        self.written(jekyll(STOCK_JEKYLL), "")
+
+    def test_every_stock_shape(self):
+        for body, name in (('baseURL="http://example.org"\n', "hugo.toml"), ('baseURL = "/" # root\r\n', "hugo.toml"),
+                           ("baseURL: https://example.org/\n", "hugo.yaml"), ("baseURL: '/'  # c\ntitle: x\n", "hugo.yml"),
+                           ('{\n  "baseURL": "https://example.org/",\n  "title": "x"\n}\n', "hugo.json"),
+                           ('{\n  "title": "x",\n  "baseURL": "/"\n}\n', "hugo.json")):
+            self.written(hugo(body, name), "static/")
+        for line in ("baseUrl: '/'", 'baseUrl:"/", // root', "  baseUrl: '/' // root"):
+            self.written(docusaurus(f"module.exports = {{\n{line}\n}};\n"), "static/")
+        for line in ("baseurl:", "baseurl: ''", 'baseurl: ""  # c'):
+            self.written(jekyll(f"{line}\ntitle: x\n"), "")
+
+    def test_hugo_other_forms_are_left(self):
+        stock = "baseURL = 'https://example.org/'\n"
+        for body in ("baseURL = '/docs/'\n", "baseURL = 'https://example.org/blog/'\n", "baseURL = 'https://example.org:8080/'\n",
+                     "baseURL = 'https://example.org/?a'\n", "baseURL = '{{ .Env.U }}'\n", "baseURL = '$URL'\n",
+                     "baseURL = 'https://exa mple.org/'\n", "baseURL =\n'/'\n", "  baseURL = '/'\n", "[params]\n  baseURL = '/'\n",
+                     stock + "baseURL = '/docs/'\n", stock + "# set baseURL\n", "baseURL = '/' # baseURL\n",
+                     "# x\rbaseURL = '/docs/'\n", "baseURL = '/' # c\rbaseURL = '/docs/'\n", 'BASEURL = "/docs/"\n'):
+            self.held(hugo(body))
+        for body in ("params:\n  baseURL: /\n", "baseURL: https://example.org\n  /docs\n", "baseURL:\n  /docs\n",
+                     "baseURL: &a /\n", "baseURL: /docs\n"):
+            self.held(hugo(body, "hugo.yaml"))
+        self.held(hugo('{"baseURL": "/"}\n', "hugo.json"))
+        self.held({**hugo(stock), "config/production/hugo.toml": "baseURL = 'https://example.org/blog/'\n"})
+        for name in ("staticDir = 'assets'\n", "publishDir = 'x'\n", "[module]\n[[module.mounts]]\n"):
+            self.held(hugo(stock + name))
+
+    def test_docusaurus_other_forms_are_left(self):
+        def config_(lines):
+            return f"const config = {{\n{lines}\n}};\nmodule.exports = config;\n"
+        for lines in ("  baseUrl: '/docs/',", "  baseUrl: `/`,", "  baseUrl: base,", "  baseUrl,", "  baseUrl: p ? '/a/' : '/',",
+                      "  baseUrl: '/' + 'docs/',", "  baseUrl: '/'\n    + 'docs/',", "  baseUrl: '/' // c\n  ? '/a/' : '/b/',",
+                      "  baseUrl: process.env.BASE,", "  baseUrl:\n    '/docs/',", "  baseUrl: '/',\n  baseUrl: '/docs/',",
+                      "  baseUrl: '/',\n  // baseUrl", "  baseUrl: '/', // baseUrl", "  baseUrl: '/', /* c */",
+                      "  baseUrl: '/', // c\u2028baseUrl: '/docs/',", "  baseUrl: '/', // c\u2028...other,", "  /*\n  baseUrl: '/',\n  */"):
+            self.held(docusaurus(config_(lines)))
+        self.held(docusaurus(STOCK_DOCUSAURUS, **{"docusaurus.config.ts": "export default { baseUrl: '/docs/' }\n"}))
+        self.held(docusaurus(STOCK_DOCUSAURUS.replace("  onBroken", "  staticDirectories: ['a'],\n  onBroken")))
+        self.held(docusaurus(STOCK_DOCUSAURUS.replace("  title", "  // Set the /<baseUrl>/ pathname\n  title")))   # create-docusaurus
+
+    def test_jekyll_other_forms_are_left(self):
+        for body in ("baseurl: /docs\n", 'baseurl: "/"\n', "baseurl: {{ x }}\n", "baseurl: $X\n", "baseurl:\n  /blog\n",
+                     "baseurl:\n# c\n  /blog\n", "baseurl:\n- a\n", 'baseurl:""\n', "  baseurl: ''\n", "a:\n  baseurl:\n",
+                     'baseurl: ""\nbaseurl: /docs\n', 'baseurl: ""\n# baseurl\n'):
+            self.held(jekyll(body))
+        self.held(jekyll('baseurl: ""\nsource: docs\n'))
+        self.held(jekyll('description: >- # until "baseurl:"\n  x\nbaseurl: ""\n'))                                # jekyll new
+
+    def test_only_the_generators_own_comment_lines_do_not_count(self):
+        self.held(docusaurus(STOCK_DOCUSAURUS.replace("site is served\n", "site is served, see baseUrl\n")))
+        self.held(jekyll(STOCK_JEKYLL.replace('until "baseurl:"', 'until "baseurl:" ok')))
+        self.held(jekyll('# Set the /<baseUrl>/ pathname under which your site is served\nbaseurl: ""\n'))
+
+    def test_a_site_in_a_folder_keeps_the_plain_rule(self):
+        for files in (hugo(STOCK_HUGO), docusaurus(STOCK_DOCUSAURUS), jekyll(STOCK_JEKYLL)):
+            self.held(files, address=SITE + "/docs")
 
 
 @unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
@@ -1275,7 +1980,7 @@ class Named(unittest.TestCase):
 
     def test_robots_and_sitemap_by_name(self):
         for package in ("@astrojs/sitemap", "vite-plugin-robots", "gatsby-plugin-sitemap", "svelte-sitemap"):
-            r = run(repo({"package.json": json.dumps({"dependencies": {"next": "15", package: "1"}})}), dry_run=True)
+            r = run(repo({**NEXT, "package.json": json.dumps({"dependencies": {"next": "15", package: "1"}})}), dry_run=True)
             self.assertIn(package, why(r, "robots.txt"))
             self.assertIn("public/llms.txt", paths(r))
         for name, body in (("astro.config.mjs", "import s from '@astrojs/sitemap'\n"), ("astro.config.mjs", "// robotsTxt()\n")):
@@ -1320,8 +2025,8 @@ class Named(unittest.TestCase):
 
     def test_a_vanilla_site_says_where_the_root_files_go(self):
         for files, folder, words in ((PLAIN, "the top folder", "no build setup"), (NEXT, "public/", "Next.js serves"), (ASTRO, "public/", "Astro serves"),
-                                     ({"hugo.toml": "title='x'\n"}, "static/", "Hugo"), (JEKYLL, "the top folder", "Jekyll"),
-                                     (VITE, "public/", "Vite"), (dependency("nuxt"), "public/", "Nuxt"), (dependency("gatsby"), "static/", "Gatsby"),
+                                     ({"hugo.toml": "title='x'\n", "static/a": "x"}, "static/", "Hugo"), (JEKYLL, "the top folder", "Jekyll"),
+                                     (VITE | {"public/a": "x"}, "public/", "Vite"), (dependency("nuxt"), "public/", "Nuxt"), (dependency("gatsby"), "static/", "Gatsby"),
                                      (dependency("@sveltejs/kit"), "static/", "SvelteKit"), (dependency("@docusaurus/core"), "static/", "Docusaurus")):
             for dry in (True, False):
                 said = [n for n in run(repo(files), dry_run=dry)["notes"] if n.startswith("Root files go in")]
@@ -1529,7 +2234,8 @@ class Failures(unittest.TestCase):
                     except SystemExit as err:
                         out.write(str(err.code))
                 self.assertIn(words, out.getvalue())
-        with mock.patch.object(fix, "run", side_effect=KeyboardInterrupt), self.assertRaisesRegex(SystemExit, "Stopped.*--undo"):
+        with mock.patch.object(fix, "run", side_effect=KeyboardInterrupt), mock.patch("marmalade.research._public", lambda url: True), \
+                self.assertRaisesRegex(SystemExit, "Stopped.*--undo"):
             cli.main(["fix", SITE, "--repo", str(root)])
 
     def test_refusals_say_nothing_was_written(self):
@@ -1621,7 +2327,7 @@ def stuck_run(case, root, **patches):
 
 @unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
 class Unnoticed(unittest.TestCase):
-    """The second review's deliberate breakages that no test noticed."""
+    """Deliberate breakages that no test used to notice: each now fails one of these."""
 
     def test_rollback_takes_the_new_folders_away(self):
         root = repo(PLAIN)

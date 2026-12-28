@@ -21,12 +21,16 @@ says what those sites are and how far the number goes.
 ## The figures
 
 <!-- figures: printed by scripts/benchmark.py --describe, pasted as they are -->
-Scored with Marmalade 0.21.1 on 27 December 2026.
+Scored with Marmalade 0.22.0 on 27 December 2026.
 
 | Sites | Listed | Scored | Not scored | Share not scored | Lowest | 1 in 4 | Middle | 3 in 4 | Highest |
 |---|---|---|---|---|---|---|---|---|---|
-| All | 4,375 | 645 | 3,730 | 85.3% | 30 | 80 | 89 | 94 | 100 |
-| B2B | - | 322 | - | - | 30 | 83 | 92 | 95 | 100 |
+| All | 4,375 | 4,143 | 232 | 5.3% | 15 | 80 | 88 | 94 | 100 |
+| B2B | 2,266 | 2,184 | 82 | 3.6% | 15 | 83 | 91 | 95 | 100 |
+| Healthcare | 548 | 514 | 34 | 6.2% | 30 | 80 | 84 | 91 | 99 |
+| Fintech | 489 | 451 | 38 | 7.8% | 30 | 80 | 88 | 94 | 100 |
+| Industrials | 425 | 408 | 17 | 4.0% | 30 | 78 | 83 | 91 | 100 |
+| Consumer | 411 | 366 | 45 | 10.9% | 30 | 77 | 85 | 92 | 100 |
 <!-- /figures -->
 
 "1 in 4", "Middle" and "3 in 4" are scores: at least that share of the scored sites got that score or a lower one. An

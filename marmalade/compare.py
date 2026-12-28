@@ -68,7 +68,7 @@ def build(sites, results, unusable=None):
         res = results.get(site, {})
         s = ready.score(res)
         cols.append({"site": site, "you": site == sites[0], "score": s["score"] if s else None,
-                     "capped_by": s["capped_by"] if s else None, "why": None if s else unusable.get(site) or why_unread(res),
+                     "capped_by": s["capped_by"] if s else None, "held": s["held"] if s else [], "why": None if s else unusable.get(site) or why_unread(res),
                      "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
                      "benchmark": benchmark.as_json(res)})
     mine, others = cols[0], cols[1:]
@@ -137,7 +137,7 @@ def notes(made):
         data = benchmark.load()
         out.append(f"Higher than: the share of {data['scored']:,} startup sites scored in {benchmark.when()} with a lower score.")
     out += [f"Could not check {c['site']}: {c['why']}." for c in cols if c["why"]]
-    out += [f"{c['site']} is held at {c['score']} until \"{ready.LABELS[c['capped_by']]}\" is fixed." for c in cols if c["capped_by"]]
+    out += [ready.held_line(c, who=c["site"]) + "." for c in cols if c["capped_by"]]
     return out
 
 

@@ -518,12 +518,12 @@ def text(result, site, csv_path=None):
         if len(later) > 10:
             cut = True
             out.append(f"  and {len(later) - 10:,} more")
+    if result["with_a_problem"]:
+        out += ["", UNCHANGED]
     if csv_path:
         out += ["", *_wrap(f"Wrote {csv_path}: one row for each page looked at.", "")]
     elif cut:
         out += ["", "`--csv FILE` writes one row for each page looked at, with what is wrong with it."]
-    if result["with_a_problem"]:
-        out += ["", UNCHANGED]
     return "\n".join(out)
 
 
@@ -531,10 +531,11 @@ def check_csv(path):
     """Before any page is read: why `path` cannot take the list, or "". An existing file is replaced only when this
     command wrote it."""
     at = Path(path)
-    if at.is_dir() or not at.parent.is_dir():
-        return f"Cannot write {path}: there is no folder to put it in, or it is a folder itself."
-    there = os.path.lexists(path)
+    name = path if len(str(path)) <= 120 else str(path)[:117] + "..."      # a name too long for the disk is not printed whole
     try:
+        if at.is_dir() or not at.parent.is_dir():
+            return f"Cannot write {name}: there is no folder to put it in, or it is a folder itself."
+        there = os.path.lexists(path)
         if at.is_file() and at.stat().st_size:
             with open(path, encoding="utf-8-sig", errors="replace") as f:
                 if f.readline().strip() != ",".join(COLUMNS):
@@ -543,8 +544,8 @@ def check_csv(path):
             pass
         if not there:
             at.unlink()
-    except OSError as err:
-        return f"Could not write {path}: {err.strerror or err}."
+    except (OSError, ValueError) as err:        # ValueError: a name with a NUL in it
+        return f"Could not write {name}: {getattr(err, 'strerror', None) or err}."
     return ""
 
 
@@ -567,8 +568,14 @@ def page_rows(result):
 def keep(conn, site, result):
     """What reading every page found in a project, for the report: the counts and the pages with a problem. At most 500
     pages, taken from each kind of problem in turn, so a long list of one kind does not crowd out the others. A run
-    that read nothing keeps the last list. `audit --all` and the agent tool both call this."""
+    that read nothing keeps the last list, and so does a run that was cut short (by --pages, the time an agent gives it, or
+    a site that said stop) when a fuller read of the same site is kept. `audit --all` and the agent tool both call this."""
     if not result["read"] and not result["with_a_problem"]:
+        return
+    covered = not (result["partial"] or result["cut"] or result["stopped"] or result["unread"])    # every page found was read
+    last = config.get_meta(conn, "pages_read") or {}
+    short = result["partial"] or result["cut"] or result["stopped"]
+    if short and last.get("site") == site and last.get("read", 0) > result["read"]:
         return
     worst = {"thin": lambda r: r["own"], "empty": lambda r: r["words"], "status": lambda r: r["findings"]["status"]}
     hits = {k: sorted((r for r in result["pages"] if k in r["findings"]), key=worst.get(k, lambda r: 0)) for k in KINDS}
@@ -579,6 +586,6 @@ def keep(conn, site, result):
                 kept.setdefault(rows[turn]["url"], rows[turn])
     config.set_meta(conn, "pages_read", {
         "site": site, "day": datetime.date.today().isoformat(), **{k: result[k] for k in ("source", "listed", "read", "fine", "with_a_problem", "unread", "not_judged")},
-        "whole": not (result["partial"] or result["cut"] or result["stopped"] or result["unread"] or result["not_judged"]),
+        "whole": covered and not result["not_judged"], "covered": covered,
         "counts": {k: len(v) for k, v in hits.items() if v},
         "pages": [{"url": r["url"], "findings": r["findings"], "words": r["words"], "own": r["own"]} for r in kept.values()]})

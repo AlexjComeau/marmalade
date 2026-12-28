@@ -566,6 +566,9 @@ class Command(unittest.TestCase):
         old = os.getcwd()
         os.chdir(self.tmp.name)
         self.addCleanup(os.chdir, old)
+        public = mock.patch.object(research, "_public", lambda url: True)      # the made-up site has no address to look up
+        public.start()
+        self.addCleanup(public.stop)
         self.get = Site({"/sitemap.xml": sitemap("/a", "/b", "/c"), "/": page("home"), "/a": page("a"),
                          "/b": page("b", title="=HYPERLINK(1)", head='<meta name="robots" content="noindex">'), "/robots.txt": "User-agent: *\nAllow: /\n"})
 
@@ -620,6 +623,12 @@ class Command(unittest.TestCase):
         self.assertEqual(asked, [])
         self.run_cli("audit", SITE, "--all", "--csv", "new.csv")
         self.run_cli("audit", SITE, "--all", "--csv", "new.csv")          # its own file may be written again
+
+    def test_a_csv_name_the_disk_cannot_hold_gets_a_sentence(self):
+        for bad in ("a" * 300 + ".csv", "a\0b.csv"):
+            why = sweep.check_csv(bad)
+            self.assertTrue(why.startswith("Could not write a"), why)
+            self.assertLess(len(why), 220)
 
     def test_a_csv_that_fails_at_the_end_still_prints_everything(self):
         out = io.StringIO()

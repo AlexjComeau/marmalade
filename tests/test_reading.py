@@ -7,6 +7,7 @@ except ImportError:
 import gzip
 import http.client
 import socket
+import sys
 import threading
 import time
 import unittest
@@ -124,7 +125,8 @@ class Drip(unittest.TestCase):
         for head, body in ((b"Content-Length: 100000\r\n", b"<html>ab"), (b"Transfer-Encoding: chunked\r\n", b"ffff\r\n<html>ab"), (b"", b"<html>ab")):
             r, _ = self.reply(head, body)
             near = r.fp.raw._sock
-            near.settimeout(20)
+            # Windows does not wake a waiting read when another thread hangs up, so there the read ends at the socket's own wait
+            near.settimeout(2 if sys.platform == "win32" else 20)
             seen, start = {}, time.monotonic()
             self.assertEqual(research._read_until(r, 600_000, 0.2, seen), "<html>ab", head)
             self.assertLess(time.monotonic() - start, 5, head)

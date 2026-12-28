@@ -76,8 +76,9 @@ def fix(key, site):
 
 
 def score(results):
-    """{key: (ok, detail)} -> {"score", "passed", "failed", "skipped", "checks", "capped_by"}, or None when no check
-    could be judged."""
+    """{key: (ok, detail)} -> {"score", "passed", "failed", "skipped", "checks", "capped_by", "held"}, or None when no
+    check could be judged. `held` is every fault that holds the score under what the checks earned, [limit, key], lowest
+    limit first: `capped_by` is one of those with the lowest limit, and the rest would hold it next."""
     judged = {k: bool(ok) for k, (ok, _) in results.items() if ok is not None and k in CHECKS}     # a stored result is 0 or 1
     if not judged:
         return None
@@ -90,7 +91,22 @@ def score(results):
     capped = cap is not None and value > cap[0]
     return {"score": cap[0] if capped else value, "passed": len(passed), "failed": len(judged) - len(passed),
             "skipped": sum(1 for k, (ok, _) in results.items() if ok is None and k in CHECKS), "checks": len(judged),
-            "capped_by": cap[1] if capped else None}
+            "capped_by": cap[1] if capped else None, "held": [[limit, k] for limit, k in sorted(caps, key=lambda c: c[0]) if value > limit]}
+
+
+def held_line(s, who="The score"):
+    """Why a score is held down, as a sentence with no full stop, or "" when no fault holds it. Faults with the same
+    limit are named together, because fixing one of them alone frees nothing."""
+    held = (s or {}).get("held")
+    if not held:
+        return ""
+    low = held[0][0]
+    first = [f'"{LABELS[k]}"' for limit, k in held if limit == low]
+    said = f"{who} is held at {low} until {' and '.join(first)} {'is' if len(first) == 1 else 'are'} fixed"
+    for limit in sorted({limit for limit, _ in held if limit > low}):
+        names = [f'"{LABELS[k]}"' for at, k in held if at == limit]
+        said += f", then at {limit} until {' and '.join(names)} {'is' if len(names) == 1 else 'are'}"
+    return said
 
 
 def groups(results):

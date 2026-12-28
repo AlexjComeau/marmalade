@@ -204,16 +204,21 @@ def _snapshot(site, res, today):
     return snap
 
 
-def run(site, old=None, get=None, as_bot=None, wait=None, sleep=None, today=None):
+def run(site, old=None, get=None, as_bot=None, wait=None, sleep=None, today=None, say=None):
     """One look at `site` against the state `old` (None the first time) -> what changed, with the new state under
-    "state". `get`, `as_bot` and `sleep` are stand-ins for tests."""
-    get, sleep, wait = get or research._get, sleep or time.sleep, WAIT if wait is None else wait
+    "state". `get`, `as_bot` and `sleep` are stand-ins for tests. `say(seconds)` is told before each wait for a second look."""
+    get, pause, wait = get or research._get, sleep or time.sleep, WAIT if wait is None else wait
+
+    def rest(seconds):
+        if say:
+            say(seconds)
+        pause(seconds)
     day = (today or datetime.date.today()).isoformat()
     look = lambda: _without_robots(research.audit_site(site, get=get, as_bot=as_bot))
     old = _clean(old)
     res = look()
     if _unreadable(res):                        # one dropped connection is not an outage
-        sleep(wait)
+        rest(wait)
         res = look()
     if _unreadable(res):
         return _down(site, old, res, day)
@@ -224,7 +229,7 @@ def run(site, old=None, get=None, as_bot=None, wait=None, sleep=None, today=None
     unconfirmed, flapped = [], []
     suspects = _suspects(old, prior, now, first)
     if suspects:                                # only what reads the same both times counts
-        sleep(wait)
+        rest(wait)
         again = _snapshot(site, look(), today)
         for k in suspects:
             ok = again["checks"].get(k)

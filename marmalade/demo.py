@@ -74,10 +74,10 @@ PAGES = [("/old-pricing", {"status": "answers 404"}), ("/blog/launch-week", {"no
          *((path, {}) for path in (
              "/", "/pricing", "/agencies", "/docs/api", "/blog/crm-for-small-agencies", "/compare/harborline", "/docs", "/docs/quickstart", "/docs/install",
              "/docs/api/authentication", "/docs/api/contacts", "/docs/api/deals", "/docs/api/pipelines", "/docs/api/webhooks", "/docs/api/rate-limits",
-             "/docs/api/errors", "/docs/sdk/python", "/docs/sdk/javascript", "/docs/guides/import-from-a-spreadsheet", "/docs/guides/gmail-sync",
-             "/docs/guides/client-follow-ups", "/docs/guides/team-permissions", "/docs/guides/reports", "/docs/integrations/gmail", "/docs/integrations/slack",
-             "/docs/integrations/zapier", "/features", "/features/pipeline", "/features/client-portal", "/integrations", "/customers", "/compare/pipewell",
-             "/blog", "/blog/gmail-sync-is-here", "/about", "/contact"))]
+             "/docs/api/errors", "/docs/sdk/python", "/docs/sdk/javascript", "/docs/guides/import-from-a-spreadsheet", "/docs/guides/inbox-sync",
+             "/docs/guides/client-follow-ups", "/docs/guides/team-permissions", "/docs/guides/reports", "/docs/integrations/email", "/docs/integrations/chat",
+             "/docs/integrations/webhooks", "/features", "/features/pipeline", "/features/client-portal", "/integrations", "/customers", "/compare/pipewell",
+             "/blog", "/blog/inbox-sync-is-here", "/about", "/contact"))]
 THIRD = ["https://www.g2.com/demo/best-small-business-crm", "https://www.capterra.com/demo/crm-for-agencies",
          "https://www.reddit.com/r/crm/comments/demo1/crm_that_actually_syncs_with_gmail", "https://www.reddit.com/r/smallbusiness/comments/demo2/what_do_small_agencies_use",
          "https://crmroundup.example/best-crm-2026", "https://agencytools.example/crm-comparison", "https://harborline.example/blog/gmail-crm-guide",
@@ -220,7 +220,7 @@ def _checked(conn, today):
     counts = {kind: n for kind in ("status", "robots", "noindex", "thin", "redirect") if (n := sum(kind in r["findings"] for r in pages))}
     config.set_meta(conn, "pages_read", {"site": "lumen.example", "day": (today - datetime.timedelta(days=3)).isoformat(), "source": "sitemap",
                                          "listed": LISTED, "read": len(pages), "fine": 0, "with_a_problem": len(pages), "unread": 0, "not_judged": 0,
-                                         "whole": False, "counts": counts, "pages": pages})
+                                         "whole": False, "covered": False, "counts": counts, "pages": pages})
     config.set_meta(conn, "watch", {"marmalade_watch": 1, "site": "lumen.example", "day": today.isoformat(), "checks": {k: ok for k, (ok, _) in SITE.items()}})
     config.set_meta(conn, "watch_change", {"site": "lumen.example", "day": (today - datetime.timedelta(days=9)).isoformat(), "broke": ["robots"], "worse": [],
                                            "fixed": [], "fell": None, "down": False, "back": False})

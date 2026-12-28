@@ -13,7 +13,7 @@ It counts three things.
 
 | What | Who | What it means |
 | - | - | - |
-| Live fetches | ChatGPT-User, Claude-User, Claude-Agent, Perplexity-User, MistralAI-User, DuckAssistBot, Amzn-User, Google-Agent, Google-GeminiNotebook, meta-externalfetcher | An assistant read your page because a person asked it something, just now. The strongest signal there is |
+| Live fetches | ChatGPT-User, Claude-User, Claude-Agent, Perplexity-User, MistralAI-User, DuckAssistBot, Amzn-User, Google-Agent, Google-GeminiNotebook, meta-externalfetcher | An assistant read your page because a person asked it something at that moment. The strongest signal there is |
 | Search bots | OAI-SearchBot, Claude-SearchBot, PerplexityBot, Amzn-SearchBot, MistralAI-Index, meta-webindexer | Building the index an assistant searches before it answers |
 | Training bots | GPTBot, ClaudeBot, CCBot, Bytespider, Amazonbot, MistralAI-Training, meta-externalagent and others | Collecting pages to train models |
 

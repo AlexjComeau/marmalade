@@ -45,13 +45,14 @@ def run(cmd, cwd=ROOT, input=None, timeout=900):
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
-def from_command(cmd):
-    code, out = run(cmd)
+def from_command(cmd, timeout=900):
+    code, out = run(cmd, timeout=timeout)
     return code == 0, out
 
 
 def unit_tests():
-    return from_command([PY, "-m", "unittest", "discover", "-s", "tests"])
+    # the tests of `fix` start git a few thousand times, and Windows is slow to start a program: about 15 minutes there
+    return from_command([PY, "-m", "unittest", "discover", "-s", "tests"], timeout=2400)
 
 
 def plugin_directory():

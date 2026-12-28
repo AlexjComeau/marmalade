@@ -206,6 +206,16 @@ class Sampled(unittest.TestCase):
                 again = judged({**ALL_GOOD, key: not start}, back["state"], days=3)
                 self.assertEqual((again["broke"], again["fixed"]), ([], []))
 
+    def test_a_second_look_is_announced_before_the_wait(self):
+        order = []
+        looks = iter([research.Audit({k: (k != "robots", "") for k in ALL_GOOD}), research.Audit({k: (k != "robots", "") for k in ALL_GOOD})])
+        with mock.patch.object(research, "audit_site", lambda *a, **k: next(looks)):
+            watch.run(SITE, judged(ALL_GOOD)["state"], sleep=lambda s: order.append(("slept", s)), say=lambda s: order.append(("said", s)), today=DAY)
+        self.assertEqual(order, [("said", watch.WAIT), ("slept", watch.WAIT)])
+        with mock.patch.object(research, "audit_site", lambda *a, **k: research.Audit({k: (True, "") for k in ALL_GOOD})):
+            watch.run(SITE, judged(ALL_GOOD)["state"], sleep=order.append, say=order.append, today=DAY)
+        self.assertEqual(len(order), 2)                                 # nothing changed: one look, no wait, nothing said
+
     def test_two_looks_that_disagree_start_the_wait_again(self):
         state = judged(ALL_GOOD)["state"]
         one = judged({**ALL_GOOD, "thin": False}, state, days=1)

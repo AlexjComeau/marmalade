@@ -68,6 +68,21 @@ class Score(unittest.TestCase):
         self.assertEqual((s["checks"], s["skipped"]), (2, 1))
         self.assertEqual(s["score"], round(100 * 95 / (95 + 22)))
 
+    def test_every_fault_that_holds_the_score_down_is_named(self):
+        res = lambda *failed: {k: (k not in failed, "") for k in ready.CHECKS}
+        self.assertEqual(ready.held_line(ready.score(res("llms_txt"))), "")
+        self.assertEqual(ready.held_line(ready.score(res("robots"))), 'The score is held at 30 until "robots.txt" is fixed')
+        two = ready.score(res("robots", "bots"))                       # fixing one of two faults with the same limit frees nothing
+        self.assertEqual((two["score"], two["held"]), (30, [[30, "robots"], [30, "bots"]]))
+        self.assertEqual(ready.held_line(two), 'The score is held at 30 until "robots.txt" and "CDN or firewall" are fixed')
+        self.assertEqual(ready.held_line(ready.score(res("robots", "bots", "renders")), who="a.example"),
+                         'a.example is held at 30 until "robots.txt" and "CDN or firewall" are fixed, then at 50 until "text without JavaScript" is')
+        low = ready.score({"robots": (False, ""), "llms_txt": (False, ""), "sitemap": (True, "")})     # the checks earn less than the limit
+        self.assertEqual((low["capped_by"], low["held"], ready.held_line(low)), (None, [], ""))
+        from marmalade import services
+        self.assertIn('The score is held at 30 until "robots.txt" and "CDN or firewall" are fixed: nothing else helps before that.',
+                      services.audit_closing("a.example", res("robots", "bots")))
+
     def test_quoting_limits_noindex_and_signals_are_found(self):
         quiet = HOME.replace("<title>", '<meta name="robots" content="max-snippet:0"><title>')
         hidden = PAGE.replace("<title>", '<meta name="robots" content="noindex"><title>')

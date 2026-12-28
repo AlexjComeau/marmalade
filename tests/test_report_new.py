@@ -222,7 +222,9 @@ def swept(rows, **extra):
 
 
 class Unread(Project):
-    def keep(self, rows, **extra):
+    def keep(self, rows, fresh=True, **extra):
+        if fresh:                                                       # as if no read was kept before: the demo's is in the project
+            self.conn.execute("delete from meta where key = 'pages_read'")
         sweep.keep(self.conn, "lumen.example", swept(rows, **extra))
 
     def text(self, **kw):
@@ -268,6 +270,31 @@ class Unread(Project):
         text = self.text()
         self.assertNotIn("Could not be read", text)
         self.assertNotIn("Not judged", text)
+
+    def test_a_page_that_is_not_a_web_page_does_not_make_the_read_partial(self):
+        self.keep([page_row("/a")], not_judged=1)                       # every page was reached, and one of them is a PDF
+        text = self.text()
+        self.assertIn("Not judged: 1.", text)
+        self.assertIn("None of the pages read has a problem.", text)
+        self.assertNotIn("did not cover the whole site", text)
+        for short in ({"cut": True}, {"stopped": True}, {"partial": True}, {"unread": 1}):
+            self.keep([page_row("/a")], **short)
+            self.assertIn("did not cover the whole site", self.text(), short)
+
+    def test_a_read_that_stopped_short_does_not_replace_a_fuller_one(self):
+        full = [page_row(f"/p{i:02}", noindex="noindex") for i in range(30)]
+        self.keep(full)
+        for short in ({"cut": True}, {"stopped": True}, {"partial": True}):
+            self.keep(full[:5], fresh=False, listed=30, **short)        # an agent's short look, or `--pages 5`
+            self.assertEqual(config.get_meta(self.conn, "pages_read")["read"], 30, short)
+        self.keep(full[:5], fresh=False)                                # the site itself is now five pages: that is news
+        self.assertEqual(config.get_meta(self.conn, "pages_read")["read"], 5)
+        self.keep(full[:4], fresh=False, unread=1)                      # so is a page that stopped answering
+        self.assertEqual(config.get_meta(self.conn, "pages_read")["read"], 4)
+        self.keep(full[:9], fresh=False, cut=True, listed=30)           # and a short read that got further than the kept one
+        self.assertEqual(config.get_meta(self.conn, "pages_read")["read"], 9)
+        sweep.keep(self.conn, "other.example", swept(full[:2], cut=True, listed=9))     # another site's read is its own
+        self.assertEqual(config.get_meta(self.conn, "pages_read")["site"], "other.example")
 
     def test_pages_found_by_following_links_are_not_called_listed(self):
         self.keep([page_row("/a")], source="links")
@@ -317,7 +344,7 @@ class Unread(Project):
 
     def test_a_run_that_read_nothing_keeps_the_last_list(self):
         self.keep([page_row("/a", noindex="noindex")])
-        self.keep([], read=0, listed=9, with_a_problem=0)
+        self.keep([], fresh=False, read=0, listed=9, with_a_problem=0)
         self.assertIn("lumen.example/a", self.text())
 
     def test_part_of_the_site_is_never_called_the_whole_of_it(self):

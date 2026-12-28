@@ -138,7 +138,9 @@ ordered by how much each one blocks, and they are the same for every site. The s
 It says nothing about whether AI recommends you: that is what a scan measures.
 
 `--json` gives the same result for a script or an agent: `score` (the number, how many checks passed, failed and were
-skipped, and `capped_by` when a cap applies) and `checks`, each with `ok` and `detail`.
+skipped, `capped_by` when a cap applies, and `held`, every fault that holds the score down with its limit, lowest
+first) and `checks`, each with `ok` and `detail`. Two faults with the same limit are named together in the closing
+line, because fixing one of them alone does not free the score.
 
 ## Your score beside others
 
@@ -277,7 +279,8 @@ What to know before acting on the list:
 - A sitemap that robots.txt names, or one that is there, and cannot be read or is cut short is named, and the run then
   does not say that no page has a problem.
 - Words are what lies between spaces. In Chinese, Japanese, Thai, Lao, Khmer and Burmese, which are written without
-  them, two letters count as one word.
+  them, two letters count as one word. The list counts the words in a page's blocks of text, so its figure for the home
+  page can be a few words under the one in the "text without JavaScript" check, which counts every word shown.
 - `/docs/` and `/docs/index.html` are one page, and so are two addresses that differ only in tracking tags such as
   `utm_source` or `ref`.
 - "Words of its own": on up to 12 pages, text that another page or the home page also shows does not count, as in the
