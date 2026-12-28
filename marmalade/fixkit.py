@@ -109,7 +109,7 @@ def write(site, res, out, get=None, repo=None, training="keep", key=None):
             how = "" if thin or k not in research.TECH else research.TECH[k][2].format(
                 domain=site, thin=research.THIN, detail=detail.removeprefix("blocks ") if k == "robots" else detail)
             manual.append({"key": k, "label": ready.LABELS[k], "todo": ready.title(k), "detail": detail, "how": how or ready.title(k)})
-    key = key or _old_key(out) or indexnow.new_key()
+    key = next((k for k in (key, _old_key(out)) if indexnow.valid_key(k)), None) or indexnow.new_key()      # a key names a file: one that is not a key is never used
     name, body = indexnow.key_file(key)
     add(name, body, "the IndexNow key. Once it is live, `marmalade indexnow` tells Bing and the other engines that read "
                     "IndexNow the moment a page changes", "root", fix=False)
