@@ -47,7 +47,7 @@ Cerca de 15 minutos depois, por $0, seu agente volta com:
 
 | | |
 | - | - |
-| **Uma nota de prontidão para IA, com as correções** | Até 19 verificações para saber se os bots de IA conseguem acessar e ler o seu site, uma nota de 0 a 100 e um rascunho de cada correção que ele consegue escrever, com um checklist que termina em um só pull request |
+| **Uma nota de prontidão para IA, com as correções** | Até 19 verificações para saber se os bots de IA conseguem acessar e ler o seu site, uma nota de 0 a 100 com a posição dela entre sites de startups, e um rascunho de cada correção que ele consegue escrever, com um checklist que termina em um só pull request |
 | **Uma verificação de identidade** | Se a sua página inicial diz a um mecanismo qual empresa você é, os sites que usam o mesmo nome que você e o JSON-LD para colar |
 | **Um rascunho de llms.txt** | O índice simples das suas páginas principais, que os agentes leem primeiro, redigido a partir do seu sitemap |
 | **Gêmeos em Markdown** | Uma cópia em Markdown de cada página, o texto que os bots de IA leem com mais facilidade |
@@ -99,11 +99,17 @@ remova com `pipx uninstall marmalade-ai`. As notas sobre Windows estão no [FAQ]
 [O template](https://github.com/AlexjComeau/marmalade-template) roda o Marmalade toda semana nas máquinas do GitHub, configurado
 pelo navegador, e [o template para agências](https://github.com/AlexjComeau/marmalade-agency-template) faz o mesmo para cada cliente.
 
-1. **Dê uma nota ao seu site, de graça.** `marmalade audit yoursite.com` faz até 19 verificações para saber se os bots de
-   IA conseguem ler o seu site e dá uma nota de 0 a 100. Acrescente `--kit fixes` e ele grava em uma pasta um
-   rascunho de cada correção que consegue fazer, com um checklist que termina em um só pull request
-   ([a auditoria](docs/audit.md)). Não precisa de chave nem de projeto. `marmalade gate` roda a mesma verificação em
-   cada pull request e reprova os que pioram o resultado ([o gate](docs/gate.md)).
+Autocompletar com Tab para bash, zsh e fish: [docs/completion.md](docs/completion.md).
+
+1. **Dê uma nota ao seu site, de graça.** `marmalade audit yoursite.com` faz até 19 verificações para saber se os
+   bots de IA conseguem ler o seu site, dá uma nota de 0 a 100 e diz que parcela de um conjunto de sites de startups
+   tirou menos ([quais sites](docs/benchmark.md)). Acrescente `--kit fixes` e ele grava em uma pasta um rascunho de
+   cada correção que consegue fazer, com um checklist que termina em um só pull request. Acrescente `--all` para ler
+   até 500 páginas do seu sitemap (`--pages` aumenta esse limite para até 5.000) e apontar as que os bots de IA não
+   conseguem ler ou usar, `--vs rival.com` para colocar o seu site ao lado de até quatro outros, verificação por
+   verificação, ou `--html` para gravar a auditoria como uma página para repassar ([a auditoria](docs/audit.md)).
+   Não precisa de chave nem de projeto. `marmalade gate` roda a mesma verificação em cada pull request e reprova os
+   que pioram o resultado ([o gate](docs/gate.md)).
 2. **Escolha como o Marmalade pergunta.** Não há conta do Marmalade, e você pode misturar as três formas em um mesmo projeto.
 
    | | O que responde | Quanto custa |
@@ -233,6 +239,9 @@ vêm de perguntas em que qualquer marca poderia ganhar. Cada número é calculad
   ou a descrição de outro produto é sinalizado.
 - **Seu nicho e o resto.** Defina `niche` (ou deixe o Marmalade identificá-lo nas suas perguntas) e o relatório
   divide os seus números entre as perguntas que o citam e o resto.
+- **O que as respostas de IA instalam.** Se você publica um pacote, `marmalade picks` lista os pacotes que as
+  respostas guardadas instalam ou importam, com os agentes de código primeiro. Declare os seus em `packages` no
+  marmalade.toml e ele mostra também o que foi escolhido quando não foi o seu ([como](docs/picks.md)). Grátis.
 - **As respostas em si.** Abra qualquer pergunta no relatório para ler o que cada mecanismo disse, com todas as marcas
   acompanhadas destacadas, e as páginas que ele citou, agrupadas por tipo: seu site, sites de concorrentes, sites de avaliação,
   comunidade e docs.
@@ -296,6 +305,14 @@ se as respostas mudaram ou se a nova página foi citada. O ciclo completo, passo
   a menor mudança que permite aos bots que respondem perguntas ler o site. Todas as regras que você escreveu para
   outros crawlers continuam, e bloquear os bots que só coletam dados de treinamento é decisão sua. Grátis, sem
   precisar de projeto.
+- **As correções, no código do seu site.** `marmalade fix yoursite.com --dry-run` mostra o que ele gravaria no
+  repositório do seu site: robots.txt, llms.txt, llms-full.txt, a chave do IndexNow, o JSON-LD de identidade e a
+  verificação de pull request, cada um só onde o lugar é certo. Sem `--dry-run`, ele os grava em um branch novo do
+  git. Nunca faz commit nem push, e `marmalade fix --undo` desfaz a última execução ([como](docs/fix.md)). Grátis.
+- **Uma vigia no seu site.** `marmalade watch yoursite.com` roda a auditoria gratuita e diz o que mudou desde a
+  última execução: uma verificação que agora falha ou piorou, ou uma que voltou a passar. `--cron`, `--launchd`,
+  `--windows` ou `--github` mostram ou gravam um agendamento diário, e os alertas vão para o webhook do Slack, do
+  Discord ou do Teams que você configurar ([como](docs/watch.md)).
 - **Vários sites de uma vez.** `marmalade audit --batch sites.txt --csv scores.csv` dá nota a todos os sites de um
   arquivo e escreve uma linha para cada um. `marmalade indexnow` avisa o Bing, e os mecanismos que leem o IndexNow,
   que uma página é nova ou mudou ([os dois no guia da auditoria](docs/audit.md)).
@@ -308,7 +325,7 @@ se as respostas mudaram ou se a nova página foi citada. O ciclo completo, passo
 - **Bots de IA no seu site.** `marmalade traffic access.log` lê os logs do seu próprio servidor: quais bots de IA leem
   quais páginas, onde eles encontram erros e quantas pessoas chegaram a partir de respostas de IA. Se não tiver logs à
   mão, entregue a ele o CSV de fontes ou de referenciadores do Google Analytics 4, do Plausible, do Fathom, do Matomo
-  ou do Simple Analytics. É grátis e não envia nada a lugar nenhum ([como obter os logs](docs/traffic.md)).
+  ou do Simple Analytics. É grátis, e nada dos seus logs é enviado a lugar nenhum ([como obter os logs](docs/traffic.md)).
 - **Prova de que o trabalho funcionou.** `marmalade proof` lista cada página que você publicou com a visibilidade
   nas perguntas dela antes e desde então, e um trecho das respostas de antes e de agora. O relatório mostra isso
   perto do topo e mostra onde a IA cita você, pergunta por mecanismo, em um mapa de calor.
@@ -421,12 +438,14 @@ agências, `/marmalade:monday` e `/marmalade:pitch`. Cada um exige que o Marmala
 Sem Node.js 22? Copie as pastas de [plugin/skills](plugin/skills/) para a pasta de skills do seu agente, por
 exemplo `.claude/skills/` no seu projeto para o Claude Code.
 
-As ferramentas configuram um projeto, leem as respostas guardadas, trabalham em cima do plano, escrevem briefings e conferem rascunhos.
+As ferramentas configuram um projeto, leem as respostas guardadas, trabalham em cima do plano, escrevem briefings e
+conferem rascunhos. Elas também podem rodar a auditoria do site, comparar o seu site com os dos concorrentes, dizer
+o que mudou desde o último `marmalade watch` e mostrar o que o `marmalade fix` gravaria, sem gravar.
 `/marmalade:build-page` escreve a página e a publica como pull request só quando você mandar. Nenhuma ferramenta MCP
-gasta dinheiro. Um comando pago chega ao seu agente marcado como pago, e o agente só o roda depois de dizer a
-você o preço e de você dizer sim. `get_report` entrega ao seu agente a página do relatório e seus números, então um
-agente com artifacts, canvas ou painel de pré-visualização mostra o relatório ali. Configuração para outros clientes
-e a lista completa de ferramentas: [docs/agent.md](docs/agent.md).
+gasta dinheiro. Um comando pago chega ao seu agente marcado como pago, e o agente só o roda depois de dizer a você o
+preço e de você dizer sim. `get_report` entrega ao seu agente a página do relatório e seus números, então um agente
+com artifacts, canvas ou painel de pré-visualização mostra o relatório ali. Configuração para outros clientes e a
+lista completa de ferramentas: [docs/agent.md](docs/agent.md).
 
 ## Quanto custa
 
@@ -544,7 +563,7 @@ O Marmalade não tem servidor próprio, nem conta, nem telemetria. Para onde vã
 - Um mecanismo que você nomeia como `api:MODEL` é consultado por um roteador seu, com a sua chave: as perguntas dele
   vão para esse roteador, e não para o Treg ([como](docs/own-key.md)).
 
-Todo o resto fica na pasta do projeto. A lista completa está em [SECURITY.md](SECURITY.md), e [PRIVACY.md](PRIVACY.md) é a declaração de privacidade: o que sai da sua máquina, o que fica guardado e onde.
+Todo o resto fica na sua máquina. A lista completa está em [SECURITY.md](SECURITY.md), e [PRIVACY.md](PRIVACY.md) é a declaração de privacidade: o que sai da sua máquina, o que fica guardado e onde.
 
 <p align="center">
   <picture>
@@ -589,19 +608,20 @@ Mais perguntas, inclusive sobre Windows: [docs/faq.md](docs/faq.md). Quando algo
 
 | Comece aqui | Use de verdade | Referência |
 | - | - | - |
-| [Seus primeiros dez minutos](docs/quickstart.md) | [Um relatório no Slack, no Discord ou no Teams todo dia](docs/slack.md), [Agency Mode](docs/agencies.md) | [Todos os comandos](docs/commands.md) |
-| [De uma resposta a uma página](docs/next-steps.md) | [Rode em um agendamento](docs/schedule.md), [um gate de pull request](docs/gate.md) | [Todas as chaves de configuração](docs/configuration.md) |
-| [FAQ](docs/faq.md) e o [glossário](docs/glossary.md) | [Use pelo seu agente](docs/agent.md), [pelo Muse](docs/muse.md) | [Como os números são calculados](docs/scoring.md) |
-| [Solução de problemas](docs/troubleshooting.md) | [Quanto custam os rastreadores pagos](docs/compare.md), [outras ferramentas open source](docs/alternatives.md) | [Mecanismos e custos](docs/engines.md), [como é construído](docs/architecture.md) |
-| [Um exemplo de relatório real](examples/live-report/), [quem a IA cita](examples/who-gets-named/) | [IA no seu site](docs/traffic.md), [funcionou?](docs/impact.md), [um relatório clicável](docs/ui.md) | [O roteiro para agentes de IA](AGENTS.md) |
+| [Seus primeiros dez minutos](docs/quickstart.md) | [Um relatório no Slack, no Discord ou no Teams todo dia](docs/slack.md), [Agency Mode](docs/agencies.md) | [Todos os comandos](docs/commands.md), [autocompletar com Tab](docs/completion.md) |
+| [De uma resposta a uma página](docs/next-steps.md) | [Rode em um agendamento](docs/schedule.md), [um gate de pull request](docs/gate.md), [uma vigia diária](docs/watch.md) | [Todas as chaves de configuração](docs/configuration.md) |
+| [FAQ](docs/faq.md) e o [glossário](docs/glossary.md) | [Use pelo seu agente](docs/agent.md), [pelo Muse](docs/muse.md) | [Como os números são calculados](docs/scoring.md), [o benchmark](docs/benchmark.md) |
+| [Solução de problemas](docs/troubleshooting.md) | [Quanto custam os rastreadores pagos](docs/compare.md), [outras ferramentas open source](docs/alternatives.md) | [Mecanismos e custos](docs/engines.md), [como é construído](docs/architecture.md), [quais pacotes a IA escolhe](docs/picks.md) |
+| [Um exemplo de relatório real](examples/live-report/), [quem a IA cita](examples/who-gets-named/) | [IA no seu site](docs/traffic.md), [funcionou?](docs/impact.md), [um relatório clicável](docs/ui.md), [as correções no seu código](docs/fix.md) | [O roteiro para agentes de IA](AGENTS.md) |
 | [Adicione um pacote de perguntas ou outra extensão](CONTRIBUTING.md) | [A auditoria do site e a nota de prontidão para IA](docs/audit.md), [quem você é, para um mecanismo](docs/identity.md), [gêmeos em Markdown](docs/twins.md) | [Os números de IA do Bing e do Google](docs/webmaster.md) |
 
 ## Até onde o Marmalade vai
 
-O Marmalade entrega o plano, o briefing, as instruções para o seu agente, um primeiro rascunho quando você pede
-e a conferência do rascunho. Você, um redator ou o seu agente termina a página, e o seu agente só abre um pull
-request quando você mandar. O relatório é um arquivo que você abre, e o agendamento é o cron, o launchd, o
-Agendador de Tarefas do Windows ou uma GitHub Action.
+O Marmalade entrega o plano, o briefing, as instruções para o seu agente, um primeiro rascunho quando você pede e a
+conferência do rascunho. Você, um redator ou o seu agente termina a página, e o seu agente só abre um pull request
+quando você mandar. O relatório é um arquivo que você abre, e o agendamento é o cron, o launchd, o Agendador de
+Tarefas do Windows ou uma GitHub Action. O `marmalade fix` grava arquivos no repositório do seu site e para aí: não
+faz commit, push nem deploy.
 
 ## Os arquivos de um projeto
 

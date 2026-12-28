@@ -19,8 +19,11 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 - [Using it from your agent](agent.md): let your AI coding agent call Marmalade, with the Claude Code plugin and JSON output.
 - [From Muse](muse.md): Meta's agent sets Marmalade up on its own computer from one message, with your key in its credential store; Muse Code runs the MCP server.
 - [Your own key](own-key.md): start with the coding agent you already have (Claude Code, Codex, Gemini CLI), or ask models through OpenRouter or another router of your own, with no Treg key, and what each kind of answer does and does not measure.
-- [The site audit and the AI-readiness score](audit.md): up to 20 checks, how the score is computed, the fix kit, robots.txt, many sites at once and IndexNow.
+- [The site audit and the AI-readiness score](audit.md): up to 20 checks, how the score is computed, the fix kit, every page, your rivals, a page to hand on, robots.txt, many sites at once and IndexNow.
+- [The fixes, in your site's code](fix.md): `marmalade fix` writes the audit's drafts on a new git branch, only where their place is certain. It never commits or pushes.
+- [The watch](watch.md): the site audit compared with the last run: what broke, got worse or was fixed.
 - [AI on your site](traffic.md): AI bots and visits from AI answers, read from your server logs.
+- [Which packages AI picks](picks.md): what your stored answers install or import, coding agents first.
 - [What Bing and Google report](webmaster.md): Bing's AI citations and grounding queries, and Search Console's AI impressions, from your own exports.
 - [Does your site tell AI who you are?](identity.md): structured data, profile links, one name, and sites that share your name.
 - [Markdown twins](twins.md): a plain Markdown copy of each page, from your build or your live site, with the setup for your host.
@@ -33,6 +36,8 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 - [Command reference](commands.md): every command and argument.
 - [Configuration reference](configuration.md): every key in `marmalade.toml`, every file, every variable.
 - [How the numbers are computed](scoring.md)
+- [The benchmark](benchmark.md): the startup sites a score is compared with, and what the number does not mean.
+- [Tab completion](completion.md): bash, zsh and fish.
 - [How answers are graded, and how well](judging.md), with [the grader's report card](../evals/README.md): the labelled cases and the script that scores them.
 - [Engines and what each costs](engines.md)
 - [What the paid trackers cost](compare.md)

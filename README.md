@@ -46,7 +46,7 @@ About 15 minutes later, for $0, your agent comes back with:
 
 | | |
 | - | - |
-| **An AI-readiness score, with its fixes** | Up to 19 checks of whether AI bots can reach and read your site, one score out of 100, and a draft of every fix it can write, with a checklist that ends in one pull request |
+| **An AI-readiness score, with its fixes** | Up to 19 checks of whether AI bots can reach and read your site, one score out of 100 and where it sits among startup sites, and a draft of every fix it can write, with a checklist that ends in one pull request |
 | **An identity check** | Whether your home page tells an engine which company you are, the sites that share your name, and the JSON-LD to paste |
 | **A draft llms.txt** | The plain index of your key pages that agents read first, drafted from your sitemap |
 | **Markdown twins** | A Markdown copy of each page, the text AI bots read most easily |
@@ -97,11 +97,17 @@ remove it with `pipx uninstall marmalade-ai`. Windows notes are in the [FAQ](doc
 [The template](https://github.com/AlexjComeau/marmalade-template) runs Marmalade every week on GitHub's machines, set up
 from your browser, and [the agency template](https://github.com/AlexjComeau/marmalade-agency-template) does the same for every client.
 
-1. **Score your site for free.** `marmalade audit yoursite.com` runs up to 19 checks of whether AI bots can read your
-   site and gives one score out of 100. Add `--kit fixes` and it writes a draft of every fix it can make into one
-   folder, with a checklist that ends in one pull request ([the audit](docs/audit.md)). It needs no key and no
-   project. `marmalade gate` runs the same check on every pull request and fails the ones that make it worse
-   ([the gate](docs/gate.md)).
+Tab completion for bash, zsh and fish: [docs/completion.md](docs/completion.md).
+
+1. **Score your site for free.** `marmalade audit yoursite.com` runs up to 19 checks of whether AI bots
+   can read your site, gives one score out of 100 and says what share of a set of startup sites got a
+   lower one ([which sites](docs/benchmark.md)). Add `--kit fixes` and it writes a draft of every fix it
+   can make into one folder, with a checklist that ends in one pull request. Add `--all` to read up to 500
+   pages from your sitemap (`--pages` raises that to 5,000) and name the ones AI bots cannot read or use,
+   `--vs rival.com` to set your site beside up to four others, check by check, or `--html` to write the
+   audit as one page to hand on ([the audit](docs/audit.md)). It needs no key and no project.
+   `marmalade gate` runs the same check on every pull request and fails the ones that make it worse ([the
+   gate](docs/gate.md)).
 2. **Pick how Marmalade asks.** There is no Marmalade account, and you can mix all three in one project.
 
    | | What answers | What it costs |
@@ -230,6 +236,9 @@ from questions any brand could win. Each number is worked out from answers like 
   plan or a description of a different product is flagged.
 - **Your niche and the rest.** Set `niche`, or let Marmalade spot it in your questions, and the report
   splits your numbers between the questions that name it and the rest.
+- **What AI answers install.** If you ship a package, `marmalade picks` lists the packages your stored
+  answers install or import, coding agents first. List yours as `packages` in marmalade.toml and it also
+  shows what was picked when yours was not ([how](docs/picks.md)). Free.
 - **The answers themselves.** Open any question in the report to read what each engine said, with every
   tracked brand marked, and the pages it cited, grouped by kind: your site, competitors' sites, review
   sites, community and docs.
@@ -290,6 +299,15 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
 - **A robots.txt that lets the answer bots in.** `marmalade robots yoursite.com` drafts your robots.txt with the
   smallest change that lets the bots that answer questions read the site. Every rule you wrote for other crawlers
   stays, and blocking the bots that only collect training data is your call. Free, no project needed.
+- **The fixes, in your site's code.** `marmalade fix yoursite.com --dry-run` shows what it would write
+  into your site's repository: robots.txt, llms.txt, llms-full.txt, the IndexNow key, the identity JSON-LD
+  and the pull request check, each only where its place is certain. Without `--dry-run` it writes them on
+  a new git branch. It never commits or pushes, and `marmalade fix --undo` takes the last run back
+  ([how](docs/fix.md)). Free.
+- **A watch on your site.** `marmalade watch yoursite.com` runs the free audit and says what changed since
+  its last run: a check that now fails or got worse, or one that passes again. `--cron`, `--launchd`,
+  `--windows` or `--github` print or write a daily schedule, and alerts go to the Slack, Discord or Teams
+  webhook you set ([how](docs/watch.md)).
 - **Many sites at once.** `marmalade audit --batch sites.txt --csv scores.csv` scores every site in a file and
   writes one row for each. `marmalade indexnow` tells Bing, and the engines that read IndexNow, that a page is new
   or changed ([both in the audit guide](docs/audit.md)).
@@ -301,8 +319,8 @@ whether the answers moved or the new page got cited. The whole loop, step by ste
   track, for about a cent. Busier topics move their actions up the plan.
 - **AI bots on your site.** `marmalade traffic access.log` reads your own server logs: which AI bots read
   which pages, where they hit errors, and how many people arrived from AI answers. With no logs to hand, give it
-  the sources or referrers CSV from Google Analytics 4, Plausible, Fathom, Matomo or Simple Analytics. It is free
-  and sends nothing anywhere ([how to get the logs](docs/traffic.md)).
+  the sources or referrers CSV from Google Analytics 4, Plausible, Fathom, Matomo or Simple Analytics. It is free,
+  and nothing from your logs is sent anywhere ([how to get the logs](docs/traffic.md)).
 - **Proof that the work worked.** `marmalade proof` lists each page you shipped with visibility on its questions
   before and since, and a quote from the answers then and now. The report shows it near the top, and shows where AI names
   you, question by engine, as a heatmap.
@@ -411,11 +429,13 @@ of your site), `/marmalade:report`, `/marmalade:next-action`, `/marmalade:build-
 No Node.js 22? Copy the folders in [plugin/skills](plugin/skills/) into your agent's skills folder, for
 example `.claude/skills/` in your project for Claude Code.
 
-The tools set up a project, read the stored answers, work the plan, write briefs and check drafts.
-`/marmalade:build-page` writes the page, and puts it up as a pull request only when you say so. No MCP tool
-spends money. A paid command reaches your agent marked as paid, and the agent runs it only after it tells
-you the price and you say yes. `get_report` hands your agent the report page and its numbers, so an agent with
-an artifact, canvas or preview pane shows the report there. Setup for other clients and the full list of tools:
+The tools set up a project, read the stored answers, work the plan, write briefs and check drafts. They
+can also run the site audit, compare your site with your competitors', say what changed since the last
+`marmalade watch` and show what `marmalade fix` would write, without writing it. `/marmalade:build-page`
+writes the page, and puts it up as a pull request only when you say so. No MCP tool spends money. A paid
+command reaches your agent marked as paid, and the agent runs it only after it tells you the price and you
+say yes. `get_report` hands your agent the report page and its numbers, so an agent with an artifact,
+canvas or preview pane shows the report there. Setup for other clients and the full list of tools:
 [docs/agent.md](docs/agent.md).
 
 ## What it costs
@@ -534,7 +554,7 @@ you ask:
 - An engine you name as `api:MODEL` is asked through a router of your own, on your key: its questions go to
   that router and not to Treg ([how](docs/own-key.md)).
 
-Everything else stays in the project folder. The full list is in [SECURITY.md](SECURITY.md), and [PRIVACY.md](PRIVACY.md) is the privacy statement: what leaves your machine, what is stored, and where.
+Everything else stays on your machine. The full list is in [SECURITY.md](SECURITY.md), and [PRIVACY.md](PRIVACY.md) is the privacy statement: what leaves your machine, what is stored, and where.
 
 <p align="center">
   <picture>
@@ -579,19 +599,20 @@ More questions, including Windows: [docs/faq.md](docs/faq.md). When something go
 
 | Start here | Run it for real | Reference |
 | - | - | - |
-| [Your first ten minutes](docs/quickstart.md) | [A report in Slack, Discord or Teams every day](docs/slack.md), [Agency Mode](docs/agencies.md) | [Every command](docs/commands.md) |
-| [From an answer to a page](docs/next-steps.md) | [Run it on a schedule](docs/schedule.md), [a pull request gate](docs/gate.md) | [Every config key](docs/configuration.md) |
-| [FAQ](docs/faq.md) and the [glossary](docs/glossary.md) | [Use it from your agent](docs/agent.md), [from Muse](docs/muse.md) | [How the numbers are computed](docs/scoring.md) |
-| [Troubleshooting](docs/troubleshooting.md) | [What the paid trackers cost](docs/compare.md), [other open source tools](docs/alternatives.md) | [Engines and costs](docs/engines.md), [how it is built](docs/architecture.md) |
-| [A real example report](examples/live-report/), [who AI names](examples/who-gets-named/) | [AI on your site](docs/traffic.md), [did it work?](docs/impact.md), [the report you can click](docs/ui.md) | [The runbook for AI agents](AGENTS.md) |
+| [Your first ten minutes](docs/quickstart.md) | [A report in Slack, Discord or Teams every day](docs/slack.md), [Agency Mode](docs/agencies.md) | [Every command](docs/commands.md), [tab completion](docs/completion.md) |
+| [From an answer to a page](docs/next-steps.md) | [Run it on a schedule](docs/schedule.md), [a pull request gate](docs/gate.md), [a daily watch](docs/watch.md) | [Every config key](docs/configuration.md) |
+| [FAQ](docs/faq.md) and the [glossary](docs/glossary.md) | [Use it from your agent](docs/agent.md), [from Muse](docs/muse.md) | [How the numbers are computed](docs/scoring.md), [the benchmark](docs/benchmark.md) |
+| [Troubleshooting](docs/troubleshooting.md) | [What the paid trackers cost](docs/compare.md), [other open source tools](docs/alternatives.md) | [Engines and costs](docs/engines.md), [how it is built](docs/architecture.md), [which packages AI picks](docs/picks.md) |
+| [A real example report](examples/live-report/), [who AI names](examples/who-gets-named/) | [AI on your site](docs/traffic.md), [did it work?](docs/impact.md), [the report you can click](docs/ui.md), [the fixes in your code](docs/fix.md) | [The runbook for AI agents](AGENTS.md) |
 | [Add a question pack, or another extension](CONTRIBUTING.md) | [The site audit and the AI-readiness score](docs/audit.md), [who you are, to an engine](docs/identity.md), [Markdown twins](docs/twins.md) | [Bing's and Google's AI numbers](docs/webmaster.md) |
 
 ## Where Marmalade stops
 
 Marmalade gives you the plan, the brief, the instructions for your agent, a first draft when you ask for
-one, and the draft check. You, a writer or your agent finishes the page, and your agent opens a pull request
-only when you say so. The report is a file you open, and the schedule is cron, launchd, Windows Task
-Scheduler or a GitHub Action.
+one, and the draft check. You, a writer or your agent finishes the page, and your agent opens a pull
+request only when you say so. The report is a file you open, and the schedule is cron, launchd, Windows
+Task Scheduler or a GitHub Action. `marmalade fix` writes files into your site's repository and stops
+there: it does not commit, push or deploy.
 
 ## The files in a project
 
