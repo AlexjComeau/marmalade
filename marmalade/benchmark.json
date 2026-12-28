@@ -1,0 +1,34 @@
+{
+ "checks":{
+  "agent_docs":{"fail":36,"pass":63},
+  "bots":{"fail":7,"pass":638},
+  "description":{"fail":51,"pass":593},
+  "identity":{"fail":235,"pass":409},
+  "indexable":{"fail":45,"pass":600},
+  "lastmod":{"fail":196,"pass":319},
+  "llms_full":{"fail":543,"pass":102},
+  "llms_txt":{"fail":321,"pass":320},
+  "one_name":{"fail":138,"pass":506},
+  "profiles":{"fail":407,"pass":237},
+  "renders":{"fail":70,"pass":575},
+  "robots":{"fail":7,"pass":636},
+  "schema":{"fail":224,"pass":421},
+  "signals":{"fail":1,"pass":644},
+  "sitemap":{"fail":126,"pass":515},
+  "sitemap_named":{"fail":29,"pass":486},
+  "snippets":{"fail":0,"pass":645},
+  "thin":{"fail":61,"pass":382},
+  "twins":{"fail":601,"pass":44}
+ },
+ "industries":{
+  "B2B":{"scores":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,9,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,28,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,3,5,4,2,18,1,6,5,10,12,4,11,2,4,12,10,16,23,35,24,35,9,25,4,3],"sites":322}
+ },
+ "listed":4375,
+ "made":"2026-12-27",
+ "scored":645,
+ "scored_with":"0.21.1",
+ "scores":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,20,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,64,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,1,3,0,2,6,11,13,7,55,5,9,11,34,25,12,20,13,19,24,22,33,40,55,30,50,13,36,6,3],
+ "source":"Sites named by the Active and Public companies in Y Combinator's public company directory.",
+ "version":1,
+ "weights":"f2d0fc4533587ba9"
+}
