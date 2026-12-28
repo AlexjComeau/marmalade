@@ -13,9 +13,9 @@ It counts three things.
 
 | What | Who | What it means |
 | - | - | - |
-| Live fetches | ChatGPT-User, Claude-User, Perplexity-User, MistralAI-User, DuckAssistBot, Amzn-User | An assistant read your page because a person asked it something, just now. The strongest signal there is |
-| Search bots | OAI-SearchBot, Claude-SearchBot, PerplexityBot, Amzn-SearchBot | Building the index an assistant searches before it answers |
-| Training bots | GPTBot, ClaudeBot, CCBot, Bytespider, Amazonbot, Meta and others | Collecting pages to train models |
+| Live fetches | ChatGPT-User, Claude-User, Claude-Agent, Perplexity-User, MistralAI-User, DuckAssistBot, Amzn-User, Google-Agent, Google-GeminiNotebook, meta-externalfetcher | An assistant read your page because a person asked it something, just now. The strongest signal there is |
+| Search bots | OAI-SearchBot, Claude-SearchBot, PerplexityBot, Amzn-SearchBot, MistralAI-Index, meta-webindexer | Building the index an assistant searches before it answers |
+| Training bots | GPTBot, ClaudeBot, CCBot, Bytespider, Amazonbot, MistralAI-Training, meta-externalagent and others | Collecting pages to train models |
 
 And one more: **visits from AI answers**, people who clicked a link in ChatGPT, Perplexity, Gemini,
 Copilot, Claude and other assistants. They are found by the referrer, and by `utm_source=chatgpt.com`,
@@ -35,14 +35,16 @@ every bot whose company publishes its addresses against that company's own list:
 | OpenAI | GPTBot, OAI-SearchBot, ChatGPT-User | [gptbot.json](https://openai.com/gptbot.json), [searchbot.json](https://openai.com/searchbot.json), [chatgpt-user.json](https://openai.com/chatgpt-user.json) |
 | Anthropic | ClaudeBot, Claude-SearchBot, Claude-User | [bots.json](https://claude.com/crawling/bots.json) |
 | Perplexity | PerplexityBot, Perplexity-User | [perplexitybot.json](https://www.perplexity.ai/perplexitybot.json), [perplexity-user.json](https://www.perplexity.ai/perplexity-user.json) |
-| Mistral | MistralAI-User | [mistralai-user-ips.json](https://mistral.ai/mistralai-user-ips.json) |
+| Mistral | MistralAI-User, MistralAI-Index | [mistralai-user-ips.json](https://mistral.ai/mistralai-user-ips.json), [mistralai-index-ips.json](https://mistral.ai/mistralai-index-ips.json) |
+| Amazon | Amazonbot, Amzn-SearchBot, Amzn-User | [amazonbot-ip-addresses.json](https://amzndevresources.com/amazonbot/amazonbot-ip-addresses.json), [searchbot-ip-addresses.json](https://amzndevresources.com/amazonbot/searchbot-ip-addresses.json), [amznuser-ip-addresses.json](https://amzndevresources.com/amazonbot/amznuser-ip-addresses.json) |
+| Google | Google-Agent | [user-triggered-agents.json](https://developers.google.com/static/crawling/ipranges/user-triggered-agents.json) |
 | DuckDuckGo | DuckAssistBot | [duckassistbot.json](https://duckduckgo.com/duckassistbot.json) |
 | Common Crawl | CCBot | [ccbot.json](https://index.commoncrawl.org/ccbot.json) |
 
 A request from a listed address is **verified**. One from any other public address is **fake**: it is left out of
 every count and shown on its own, so a scraper wearing GPTBot's name does not inflate your numbers or your error
-list. Amazon, Meta, ByteDance and Cohere publish no list a program can read, so their bots are counted from
-what the request says (`-` in the table). The lists are fetched when you import a log and kept for a week;
+list. A bot with no list Marmalade can read is counted from what the request says (`-` in the table): those of
+Meta, ByteDance and Cohere, and Claude-Agent, Google-GeminiNotebook and MistralAI-Training. The lists are fetched when you import a log and kept for a week;
 `--no-verify` skips them.
 
 If no request at all matches its company's list, the usual cause is a log that records your proxy's or CDN's

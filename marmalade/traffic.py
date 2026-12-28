@@ -37,14 +37,21 @@ from collections import Counter, defaultdict
 BOTS = [
     ("ChatGPT-User", "ChatGPT-User", "OpenAI", "answer"),
     ("Claude-User", "Claude-User", "Anthropic", "answer"),
+    ("Claude-Agent", "Claude-Agent", "Anthropic", "answer"),
     ("Perplexity-User", "Perplexity-User", "Perplexity", "answer"),
     ("MistralAI-User", "MistralAI-User", "Mistral", "answer"),
     ("DuckAssistBot", "DuckAssistBot", "DuckDuckGo", "answer"),
     ("Amzn-User", "Amzn-User", "Amazon", "answer"),
+    ("Google-Agent", "Google-Agent", "Google", "answer"),
+    ("Google-GeminiNotebook", "Google-GeminiNotebook", "Google", "answer"),
+    ("Google-NotebookLM", "Google-GeminiNotebook", "Google", "answer"),         # its name until August 2026
+    ("meta-externalfetcher", "meta-externalfetcher", "Meta", "answer"),
     ("OAI-SearchBot", "OAI-SearchBot", "OpenAI", "search"),
     ("Claude-SearchBot", "Claude-SearchBot", "Anthropic", "search"),
     ("PerplexityBot", "PerplexityBot", "Perplexity", "search"),
     ("Amzn-SearchBot", "Amzn-SearchBot", "Amazon", "search"),
+    ("MistralAI-Index", "MistralAI-Index", "Mistral", "search"),
+    ("meta-webindexer", "meta-webindexer", "Meta", "search"),
     ("GPTBot", "GPTBot", "OpenAI", "training"),
     ("ClaudeBot", "ClaudeBot", "Anthropic", "training"),
     ("anthropic-ai", "anthropic-ai", "Anthropic", "training"),
@@ -52,21 +59,26 @@ BOTS = [
     ("Bytespider", "Bytespider", "ByteDance", "training"),
     ("Amazonbot", "Amazonbot", "Amazon", "training"),
     ("meta-externalagent", "meta-externalagent", "Meta", "training"),
+    ("MistralAI-Training", "MistralAI-Training", "Mistral", "training"),
     ("cohere-ai", "cohere-ai", "Cohere", "training"),
 ]
 PURPOSES = {"answer": "fetched live to answer someone's question", "search": "crawled for an AI search index",
             "training": "crawled to train models"}
 
 # The address lists companies publish for their bots, in the {"prefixes": [{"ipv4Prefix": ...}]} form. Anthropic
-# publishes one list for all its bots. Amazon, Meta, ByteDance and Cohere publish no list a program can read, so
-# their bots are counted unchecked.
+# publishes one list for its three crawlers. A bot with no list in this form is counted unchecked: those of Meta,
+# ByteDance and Cohere, and Claude-Agent, Google-GeminiNotebook and MistralAI-Training.
 _OPENAI, _PPLX, _ANTHROPIC = "https://openai.com/", "https://www.perplexity.ai/", "https://claude.com/crawling/bots.json"
+_AMAZON = "https://amzndevresources.com/amazonbot/"
 RANGES = {
     "GPTBot": _OPENAI + "gptbot.json", "OAI-SearchBot": _OPENAI + "searchbot.json", "ChatGPT-User": _OPENAI + "chatgpt-user.json",
     "PerplexityBot": _PPLX + "perplexitybot.json", "Perplexity-User": _PPLX + "perplexity-user.json",
     "ClaudeBot": _ANTHROPIC, "Claude-User": _ANTHROPIC, "Claude-SearchBot": _ANTHROPIC, "anthropic-ai": _ANTHROPIC,
     "MistralAI-User": "https://mistral.ai/mistralai-user-ips.json", "DuckAssistBot": "https://duckduckgo.com/duckassistbot.json",
-    "CCBot": "https://index.commoncrawl.org/ccbot.json",
+    "MistralAI-Index": "https://mistral.ai/mistralai-index-ips.json", "CCBot": "https://index.commoncrawl.org/ccbot.json",
+    "Amazonbot": _AMAZON + "amazonbot-ip-addresses.json", "Amzn-SearchBot": _AMAZON + "searchbot-ip-addresses.json",
+    "Amzn-User": _AMAZON + "amznuser-ip-addresses.json",
+    "Google-Agent": "https://developers.google.com/static/crawling/ipranges/user-triggered-agents.json",
 }
 RANGES_DAYS = 7             # a stored list younger than this is used without fetching it again
 RANGES_SCHEMA = "create table if not exists bot_ranges (url text primary key, fetched text, body text)"
