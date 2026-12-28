@@ -984,9 +984,9 @@ def _sec_picks(page):
         group = d[key]
         if not group["answers"] and key == "others":
             continue
-        h.append(f"<h3>{title}</h3>")
+        h.append(f"{H3}{title}</h3>")
         if not group["answers"]:
-            run = "" if page.brand else " " + L("To ask yours, on your own plan, run <code>marmalade scan --engines claude_code</code>.")
+            run = "" if page.brand else L.sp + L("To ask yours, on your own plan, run <code>marmalade scan --engines claude_code</code>.")
             h.append(f'<p class="note">{L("No coding agent has been asked, so this does not show what one installs.")}{run}</p>')
             continue
         if not group["packages"]:
@@ -999,8 +999,8 @@ def _sec_picks(page):
             owner = ""
             if whose:
                 owner = f'<td><span class="chip me">{L("you")}</span></td>' if r["yours"] else f'<td>{e(r["owner"] or "-")}</td>'
-            h.append(f'<tr><td class="wrap"><span class="pkg">{e(r["package"])}</span></td>{owner}<td class="n">{r["answers"]:,}</td><td class="n">{r["questions"]:,}</td>'
-                     f'<td class="note">{e(", ".join(page.engine(x) for x in r["engines"]))}</td></tr>')
+            h.append(f'<tr><td class="nw"><span class="pkg">{e(r["package"])}</span></td>{owner}<td class="n">{r["answers"]:,}</td><td class="n">{r["questions"]:,}</td>'
+                     f'<td class="note" style="min-width:12em">{e(", ".join(page.engine(x) for x in r["engines"]))}</td></tr>')
         h.append("</table></div>")
         if len(group["packages"]) > 10:
             h.append(f'<p class="note">{L("and {n} more", n=len(group["packages"]) - 10)}</p>')
@@ -1311,7 +1311,7 @@ def _watched(w, L):
         what += [L("the score fell from {was} to {now}", was=c["fell"][0], now=c["fell"][1])] if c["fell"] else []
         what += [L("the site could not be read")] if c["down"] else []
         what += [L("the site could be read again")] if c["back"] else []
-        said.append(L("Last change, on {day}: {what}.", day=L.date(c["day"]), what="; ".join(what)))
+        said.append(L("Last change, on {day}: {what}.", day=L.date(c["day"]), what=("；" if not L.sp else "; ").join(what)))
     return f'<p class="note">{e(L.sp.join(said))}</p>'
 
 
@@ -1329,6 +1329,8 @@ def _sec_site(page):
             fixes = " " + L("<code>marmalade audit --kit DIR</code> writes a draft of each fix into one folder.") if scored["failed"] else ""
             h.append(f'<p class="note"><b>{L("AI-readiness: {n} of 100", n=scored["score"])}</b>.{fixes}</p>')
             h.append(_place(results, L))
+        if watched:
+            h.append(_watched(watched, L))
         h.append(f'<div class="card scroll"><table><tr><th>{L("Check")}</th><th>{L("Result")}</th><th></th></tr>')
         for r in site:
             mark = f'<span class="chip good">{L("Fine")}</span>' if r["ok"] else f'<span class="chip bad">{L("Fix")}</span>'
@@ -1336,10 +1338,14 @@ def _sec_site(page):
         h.append("</table></div>")
     elif page.live:
         h.append(f'<p class="note">{L("The site has not been checked yet.")}</p>')
-    if watched:
-        h.insert(1, _watched(watched, L))
+    if watched and not site:
+        h.append(_watched(watched, L))
     h.append(_form(page, "/audit", "", L("Check the site now"), L("Free. It fetches a few pages of your own site.")))
     return "".join(h)
+
+
+# A heading inside a section: a step down from the section's own, set on the tag so no other page's styles change.
+H3 = '<h3 style="font-size:15px;margin:22px 0 6px">'
 
 
 def _sec_unread(page):
@@ -1376,7 +1382,7 @@ def _sec_unread(page):
             continue
         if group != part:
             part = group
-            h.append(f'<h3>{e(L(sweep.PARTS[group]))}</h3>')
+            h.append(f'{H3}{e(L(sweep.PARTS[group]))}</h3>')
         rows = [r for r in d["pages"] if kind in r["findings"]]
         h.append(f'<p><b>{e(L(heading))}</b> ({total:,})</p>' + table(rows[:10], kind))
         if len(rows) > 10:
