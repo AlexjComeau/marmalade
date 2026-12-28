@@ -386,7 +386,7 @@ class Safety(unittest.TestCase):
 
     def test_paths_that_leave_the_repository(self):
         root = repo(PLAIN)
-        for bad in (root / ".." / "x", root.parent / "x", root / ".git" / "config", root / "a" / ".." / ".." / "x", root):
+        for bad in (root / "a" / ".." / "x", root / ".." / "x", root.parent / "x", root / ".git" / "config", root / "a" / ".." / ".." / "x", root):
             self.assertIsNotNone(fix.unsafe(root, bad), bad)
         self.assertIsNone(fix.unsafe(root, root / "public" / "llms.txt"))
         put(root, {"sub/.git": "gitdir: elsewhere"})
@@ -646,6 +646,19 @@ class Atomic(unittest.TestCase):
         with mock.patch.object(fix, "_plan_twins", late), self.assertRaisesRegex(fix.FixError, "changed while this ran|uncommitted"):
             run(root)
         self.assertIn("/mine/", (root / "robots.txt").read_text(encoding="utf-8"))
+
+    def test_the_last_look_before_a_write(self):
+        for name, body in (("robots.txt", "User-agent: *\nDisallow: /mine/\n"), ("llms.txt", "# mine, written meanwhile\n")):
+            root = repo({**PLAIN, "robots.txt": BLOCKING})
+            real = fix._plan_twins
+
+            def late(*a, root=root, name=name, body=body, real=real):
+                put(root, {name: body})
+                return real(*a)
+            with mock.patch.object(fix, "_plan_twins", late), self.assertRaisesRegex(fix.FixError, "changed while this ran"):
+                run(root, no_branch=True)
+            self.assertEqual((root / name).read_text(encoding="utf-8"), body)
+            self.assertEqual(git(root, "status", "--porcelain").split(), ["M" if name == "robots.txt" else "??", name])
 
     def test_bytes_that_did_not_reach_the_disk_are_noticed(self):
         root = repo(PLAIN)
@@ -1001,8 +1014,8 @@ class Places(unittest.TestCase):
             self.assertIn(named, left(r)["robots.txt"]["why"], files)
 
     def test_folders_of_other_peoples_code_are_not_read(self):
-        r = run(repo({**NEXT, "node_modules/x/app/robots.ts": "x", "dist/app/robots.ts": "x"}))
-        self.assertIn("public/robots.txt", paths(r))
+        r = run(repo({**NEXT, "node_modules/x/robots.txt": "x", "dist/robots.txt": "x", "vendor/y/llms.txt": "x"}))
+        self.assertLessEqual({"public/robots.txt", "public/llms.txt"}, paths(r))
 
     def test_the_head_in_comments_and_attributes(self):
         for body in ('<body>{{/* </head> */}}</body>', '<body data-x="</head>"></body>', '<body><style>a{content:"</head>"}</style></body>',
@@ -1116,6 +1129,12 @@ class Git(unittest.TestCase):
             fix.undo(root)
         verbs = set()
         for args in seen:
+            if "check-ref-format" in args:       # it takes no "--"; a name that begins with "-" is refused before it
+                continue
+            if "--" in args:                # every path or branch name git is given comes after it
+                self.assertFalse([a for a in args[:args.index("--")] if a.startswith(str(root)) or a == fix.BRANCH], args)
+            else:
+                self.assertFalse([a for a in args if a.startswith(str(root)) or a == fix.BRANCH], args)
             self.assertEqual(args[0], "git")
             rest = args[1:]
             while rest[0].startswith("-"):
