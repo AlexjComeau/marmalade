@@ -535,7 +535,7 @@ def _plan_twins(plan, framework, res, made, site):
 # --- running it ----------------------------------------------------------------------------------------------------
 
 def _put(item):
-    """Write one planned file, looked at again just before. An existing file is swapped in whole, so it is never half written."""
+    """Write one planned file, after looking at it once more. An existing file is swapped in whole, so it is never half written."""
     path = item["path"]
     why = unsafe(item["base"], path)
     if why or (item["old"] is None and os.path.lexists(path)) or (item["old"] is not None and _read(path) != item["old"]):
