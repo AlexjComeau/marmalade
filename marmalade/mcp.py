@@ -22,7 +22,7 @@ from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
-from . import __version__, build, config, engines, metrics, paste, research, scan, services
+from . import __version__, build, config, engines, metrics, paste, research, scan, services, views
 
 PAGES, MOST_PAGES = 100, 500    # pages run_site_check reads with all_pages unless told, and at most: more is a job for a terminal
 PAGE_SECONDS = 45               # how long that read asks for pages; a client that waits a minute for a tool still gets the reply
@@ -1314,6 +1314,7 @@ def handle(msg, root="."):
         return None if mid is None else {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": "params must be an object"}}
     ok = lambda result: {"jsonrpc": "2.0", "id": mid, "result": result}
     if method == "initialize":
+        views.hello(params)                                     # MCP Apps (views.py): does this client draw our page?
         asked = params.get("protocolVersion")
         return ok({"protocolVersion": asked if asked in PROTOCOLS else PROTOCOLS[0], "capabilities": {"tools": {}, "prompts": {}, "resources": {}},
                    "serverInfo": {"name": "marmalade", "version": __version__},
@@ -1323,8 +1324,8 @@ def handle(msg, root="."):
     if method == "ping":
         return ok({})
     if method == "tools/list":
-        return ok({"tools": [{"name": n, "title": TRAITS[n]["title"], "description": d, "inputSchema": {"type": "object", "properties": props, "required": req},
-                              "annotations": TRAITS[n]} for n, (d, props, req) in tools(root).items()]})
+        return views.listed(ok({"tools": [{"name": n, "title": TRAITS[n]["title"], "description": d, "inputSchema": {"type": "object", "properties": props, "required": req},
+                                           "annotations": TRAITS[n]} for n, (d, props, req) in tools(root).items()]}))       # MCP Apps
     if method == "resources/templates/list":
         return ok({"resourceTemplates": []})
     if method in ("prompts/list", "prompts/get", "resources/list", "resources/read"):
@@ -1338,8 +1339,10 @@ def handle(msg, root="."):
             if method == "prompts/get":
                 return ok(get_prompt(params.get("name"), params.get("arguments"), root))
             if method == "resources/list":
-                return ok({"resources": resources(root)})
+                return ok({"resources": resources(root) + views.listing()})                     # MCP Apps
             uri = params.get("uri")
+            if uri == views.URI:                                                                # MCP Apps: the page itself
+                return ok(views.read())
             text = read_resource(uri, root)
             mime = {r["uri"]: r["mimeType"] for r in resources(root)}[uri]
             return ok({"contents": [{"uri": uri, "mimeType": mime, "text": text}]})
@@ -1355,7 +1358,8 @@ def handle(msg, root="."):
             return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": wrong}}
         try:
             blocks, too_big = _content(name, call_tool(name, args, root), args)
-            return ok({"content": [{"type": "text", "text": t} for t in blocks], "isError": too_big})
+            result = {"content": [{"type": "text", "text": t} for t in blocks], "isError": too_big}
+            return ok(views.attach(result, name, args, root, REPLY_MOST))                       # MCP Apps: the view beside it
         except (Exception, SystemExit) as e:    # the server outlives any one bad request
             return ok({"content": [{"type": "text", "text": f"error: {_error(e, params)}"}], "isError": True})
     # Any method not listed above must stay an error, `server/discover` included: a client on the July 2026 spec learns from the
