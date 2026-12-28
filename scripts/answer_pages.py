@@ -380,7 +380,7 @@ About 15 minutes later, for $0, your agent comes back with:
 
 | What you get | What it tells you |
 | - | - |
-| **An AI-readiness score, with its fixes** | Up to 19 checks of whether AI bots can reach and read your site, one score out of 100, and a draft of every fix it can write, with a checklist that ends in one pull request |
+| **An AI-readiness score, with its fixes** | Up to 19 checks of whether AI bots can reach and read your site, one score out of 100 and where it sits among startup sites, and a draft of every fix it can write, with a checklist that ends in one pull request |
 | **An identity check** | Whether your home page tells an engine which company you are, the sites that share your name, and the JSON-LD to paste |
 | **A draft llms.txt** | The plain index of your key pages that agents read first, drafted from your sitemap |
 | **Markdown twins** | A Markdown copy of each page, the text AI bots read most easily |

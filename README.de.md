@@ -47,7 +47,7 @@ Nach etwa 15 Minuten liefert dir dein Agent für $0:
 
 | | |
 | - | - |
-| **Einen Score für die KI-Tauglichkeit samt Korrekturen** | Bis zu 19 Prüfungen, ob KI-Bots deine Website erreichen und lesen können, ein Score von 0 bis 100 und ein Entwurf für jede Korrektur, die sich automatisch schreiben lässt, mit einer Checkliste, die in einem einzigen Pull Request endet |
+| **Einen Score für die KI-Tauglichkeit samt Korrekturen** | Bis zu 19 Prüfungen, ob KI-Bots deine Website erreichen und lesen können, ein Score von 0 bis 100 samt Einordnung unter Start-up-Websites und ein Entwurf für jede Korrektur, die sich automatisch schreiben lässt, mit einer Checkliste, die in einem einzigen Pull Request endet |
 | **Einen Identitätscheck** | Ob deine Startseite einer Engine sagt, welche Firma du bist, welche Websites deinen Namen teilen, und das JSON-LD zum Einfügen |
 | **Einen Entwurf für llms.txt** | Den schlichten Index deiner wichtigsten Seiten, den Agenten zuerst lesen, entworfen aus deiner Sitemap |
 | **Markdown-Zwillinge** | Eine Markdown-Kopie jeder Seite, in der Form, die KI-Bots am leichtesten lesen |
@@ -102,12 +102,18 @@ Neu bei pipx? [Installiere es zuerst](https://pipx.pypa.io). Mit uv stattdessen:
 GitHub aus, eingerichtet im Browser, und [die Agentur-Vorlage](https://github.com/AlexjComeau/marmalade-agency-template)
 macht dasselbe für jeden Kunden.
 
-1. **Bewerte deine Website kostenlos.** `marmalade audit yoursite.com` prüft mit bis zu 19 Checks, ob KI-Bots deine Website
-   lesen können, und vergibt einen Score von 0 bis 100. Mit `--kit fixes` schreibt der Befehl zusätzlich für jede
-   Korrektur, die er selbst erstellen kann, einen Entwurf in einen Ordner, samt einer Checkliste, die in einem
-   einzigen Pull Request endet ([das Audit](docs/audit.md)). Es braucht keinen Key und kein Projekt. `marmalade gate`
-   führt dieselbe Prüfung bei jedem Pull Request aus und lässt die durchfallen, die es schlechter machen
-   ([das Gate](docs/gate.md)).
+Tab-Vervollständigung für bash, zsh und fish: [docs/completion.md](docs/completion.md).
+
+1. **Bewerte deine Website kostenlos.** `marmalade audit yoursite.com` prüft mit bis zu 19 Checks, ob KI-Bots deine
+   Website lesen können, vergibt einen Score von 0 bis 100 und sagt, welcher Anteil einer Reihe von
+   Start-up-Websites darunter liegt ([welche Websites](docs/benchmark.md)). Mit `--kit fixes` schreibt der Befehl
+   zusätzlich für jede Korrektur, die er selbst erstellen kann, einen Entwurf in einen Ordner, samt einer
+   Checkliste, die in einem einzigen Pull Request endet. Mit `--all` liest er bis zu 500 Seiten aus deiner Sitemap
+   (`--pages` hebt die Grenze auf 5.000 an) und nennt die, die KI-Bots nicht lesen oder nutzen können, mit
+   `--vs rival.com` stellt er deine Website neben bis zu vier andere, Check für Check, und mit `--html` schreibt er
+   das Audit als eine Seite zum Weitergeben ([das Audit](docs/audit.md)). Es braucht keinen Key und kein Projekt.
+   `marmalade gate` führt dieselbe Prüfung bei jedem Pull Request aus und lässt die durchfallen, die es schlechter
+   machen ([das Gate](docs/gate.md)).
 2. **Wähle, wie Marmalade fragt.** Es gibt kein Marmalade-Konto, und du kannst alle drei in einem Projekt
    mischen.
 
@@ -244,6 +250,10 @@ jede Marke gewinnen könnte. Jede Kennzahl wird aus Antworten wie dieser berechn
   markiert.
 - **Deine Nische und der Rest.** Setze `niche` (oder lass Marmalade sie in deinen Fragen erkennen), und der
   Report teilt deine Zahlen auf in die Fragen, die sie nennen, und den Rest.
+- **Was KI-Antworten installieren.** Wenn du ein Paket veröffentlichst, listet `marmalade picks` die Pakete, die
+  deine gespeicherten Antworten installieren oder importieren, Coding-Agents zuerst. Trag deine als `packages` in
+  marmalade.toml ein, dann zeigt der Befehl auch, was gewählt wurde, wenn deines nicht dabei war ([so
+  geht's](docs/picks.md)). Kostenlos.
 - **Die Antworten selbst.** Öffne eine beliebige Frage im Report, um zu lesen, was jede Engine gesagt hat,
   wobei jede verfolgte Marke markiert ist, dazu die zitierten Seiten, nach Art gruppiert: deine Website,
   Websites von Wettbewerbern, Bewertungsseiten, Community und Doku.
@@ -310,6 +320,16 @@ ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
   mit der kleinsten Änderung, mit der die Bots, die Fragen beantworten, die Website lesen dürfen. Jede Regel, die du
   für andere Crawler geschrieben hast, bleibt bestehen, und ob du die Bots blockierst, die nur Trainingsdaten sammeln,
   entscheidest du. Kostenlos, ohne Projekt.
+- **Die Korrekturen, im Code deiner Website.** `marmalade fix yoursite.com --dry-run` zeigt, was er in das
+  Repository deiner Website schreiben würde: robots.txt, llms.txt, llms-full.txt, den IndexNow-Key, das
+  Identitäts-JSON-LD und die Pull-Request-Prüfung, jeweils nur dort, wo der Ort sicher ist. Ohne `--dry-run`
+  schreibt er sie auf einen neuen Git-Branch. Er committet und pusht nie, und `marmalade fix --undo` nimmt den
+  letzten Lauf zurück ([so geht's](docs/fix.md)). Kostenlos.
+- **Eine Überwachung deiner Website.** `marmalade watch yoursite.com` führt das kostenlose Audit aus und sagt, was
+  sich seit dem letzten Lauf geändert hat: eine Prüfung, die jetzt durchfällt oder schlechter geworden ist, oder
+  eine, die wieder besteht. `--cron`, `--launchd`, `--windows` oder `--github` geben einen täglichen Zeitplan aus
+  oder schreiben ihn, und Warnungen gehen an den Slack-, Discord- oder Teams-Webhook, den du einrichtest ([so
+  geht's](docs/watch.md)).
 - **Viele Websites auf einmal.** `marmalade audit --batch sites.txt --csv scores.csv` bewertet jede Website aus einer
   Datei und schreibt für jede eine Zeile. `marmalade indexnow` meldet Bing und den Engines, die IndexNow lesen, dass
   eine Seite neu ist oder sich geändert hat ([beides in der Anleitung zum Audit](docs/audit.md)).
@@ -322,7 +342,7 @@ ganze Kreislauf, Schritt für Schritt: [docs/next-steps.md](docs/next-steps.md).
 - **KI-Bots auf deiner Website.** `marmalade traffic access.log` liest deine eigenen Server-Logs: welche KI-Bots
   welche Seiten lesen, wo sie auf Fehler treffen und wie viele Leute von KI-Antworten kamen. Wenn du keine Logs zur
   Hand hast, gib ihm die CSV-Datei mit den Quellen oder Referrern aus Google Analytics 4, Plausible, Fathom, Matomo
-  oder Simple Analytics. Es ist kostenlos und sendet nichts irgendwohin ([so kommst du an die
+  oder Simple Analytics. Es ist kostenlos, und nichts aus deinen Logs wird irgendwohin gesendet ([so kommst du an die
   Logs](docs/traffic.md)).
 - **Belege, dass die Arbeit gewirkt hat.** `marmalade proof` listet jede Seite, die du veröffentlicht hast, mit der
   Sichtbarkeit bei ihren Fragen vorher und seitdem, dazu ein Zitat aus den Antworten damals und heute. Der Report
@@ -439,13 +459,15 @@ für Agenturen `/marmalade:monday` und `/marmalade:pitch`. Für jeden muss Marma
 Kein Node.js 22? Kopiere die Ordner in [plugin/skills](plugin/skills/) in den Skills-Ordner deines Agenten,
 zum Beispiel `.claude/skills/` in deinem Projekt für Claude Code.
 
-Die Tools richten ein Projekt ein, lesen die gespeicherten Antworten, arbeiten den Plan ab, schreiben
-Briefings und prüfen Entwürfe. `/marmalade:build-page` schreibt die Seite und stellt sie nur dann als Pull
-Request bereit, wenn du es sagst. Kein MCP-Tool gibt Geld aus. Ein kostenpflichtiger Befehl ist für deinen
-Agenten als solcher gekennzeichnet, und der Agent führt ihn erst aus, nachdem er dir den Preis genannt hat
-und du zugestimmt hast. `get_report` übergibt deinem Agenten die Report-Seite samt Zahlen, sodass ein Agent mit
-Artefakten, Canvas oder Vorschaufenster den Report dort zeigt. Die Einrichtung für andere Clients und die
-vollständige Tool-Liste: [docs/agent.md](docs/agent.md).
+Die Tools richten ein Projekt ein, lesen die gespeicherten Antworten, arbeiten den Plan ab, schreiben Briefings und
+prüfen Entwürfe. Sie können auch das Website-Audit ausführen, deine Website mit denen deiner Wettbewerber
+vergleichen, sagen, was sich seit dem letzten `marmalade watch` geändert hat, und zeigen, was `marmalade fix`
+schreiben würde, ohne es zu schreiben. `/marmalade:build-page` schreibt die Seite und stellt sie nur dann als Pull
+Request bereit, wenn du es sagst. Kein MCP-Tool gibt Geld aus. Ein kostenpflichtiger Befehl ist für deinen Agenten
+als solcher gekennzeichnet, und der Agent führt ihn erst aus, nachdem er dir den Preis genannt hat und du zugestimmt
+hast. `get_report` übergibt deinem Agenten die Report-Seite samt Zahlen, sodass ein Agent mit Artefakten, Canvas
+oder Vorschaufenster den Report dort zeigt. Die Einrichtung für andere Clients und die vollständige Tool-Liste:
+[docs/agent.md](docs/agent.md).
 
 ## Was es kostet
 
@@ -567,7 +589,7 @@ ab, wie du fragst:
 - Eine Engine, die du als `api:MODEL` angibst, wird über einen eigenen Router mit deinem Key abgefragt: Ihre
   Fragen gehen an diesen Router und nicht an Treg ([so geht es](docs/own-key.md)).
 
-Alles andere bleibt im Projektordner. Die vollständige Liste steht in [SECURITY.md](SECURITY.md), und [PRIVACY.md](PRIVACY.md) ist die Datenschutzerklärung: was deinen Rechner verlässt, was gespeichert wird und wo (auf Englisch).
+Alles andere bleibt auf deinem Rechner. Die vollständige Liste steht in [SECURITY.md](SECURITY.md), und [PRIVACY.md](PRIVACY.md) ist die Datenschutzerklärung: was deinen Rechner verlässt, was gespeichert wird und wo (auf Englisch).
 
 <p align="center">
   <picture>
@@ -613,19 +635,20 @@ Mehr Fragen, auch zu Windows: [docs/faq.md](docs/faq.md). Wenn etwas schiefgeht:
 
 | Hier anfangen | Im Alltag einsetzen | Referenz |
 | - | - | - |
-| [Deine ersten zehn Minuten](docs/quickstart.md) | [Jeden Tag ein Report in Slack, Discord oder Teams](docs/slack.md), [Agency Mode](docs/agencies.md) | [Jeder Befehl](docs/commands.md) |
-| [Von der Antwort zur Seite](docs/next-steps.md) | [Nach Zeitplan ausführen](docs/schedule.md), [ein Gate für Pull Requests](docs/gate.md) | [Jeder Konfigurationsschlüssel](docs/configuration.md) |
-| [FAQ](docs/faq.md) und das [Glossar](docs/glossary.md) | [Aus deinem Agenten nutzen](docs/agent.md), [aus Muse](docs/muse.md) | [Wie die Zahlen berechnet werden](docs/scoring.md) |
-| [Fehlerbehebung](docs/troubleshooting.md) | [Was die bezahlten Tracker kosten](docs/compare.md), [andere Open-Source-Werkzeuge](docs/alternatives.md) | [Engines und Kosten](docs/engines.md), [wie es gebaut ist](docs/architecture.md) |
-| [Ein echter Beispiel-Report](examples/live-report/), [wen die KI nennt](examples/who-gets-named/) | [KI auf deiner Website](docs/traffic.md), [hat es gewirkt?](docs/impact.md), [ein Bericht zum Anklicken](docs/ui.md) | [Das Runbook für KI-Agenten](AGENTS.md) |
+| [Deine ersten zehn Minuten](docs/quickstart.md) | [Jeden Tag ein Report in Slack, Discord oder Teams](docs/slack.md), [Agency Mode](docs/agencies.md) | [Jeder Befehl](docs/commands.md), [Tab-Vervollständigung](docs/completion.md) |
+| [Von der Antwort zur Seite](docs/next-steps.md) | [Nach Zeitplan ausführen](docs/schedule.md), [ein Gate für Pull Requests](docs/gate.md), [eine tägliche Überwachung](docs/watch.md) | [Jeder Konfigurationsschlüssel](docs/configuration.md) |
+| [FAQ](docs/faq.md) und das [Glossar](docs/glossary.md) | [Aus deinem Agenten nutzen](docs/agent.md), [aus Muse](docs/muse.md) | [Wie die Zahlen berechnet werden](docs/scoring.md), [der Benchmark](docs/benchmark.md) |
+| [Fehlerbehebung](docs/troubleshooting.md) | [Was die bezahlten Tracker kosten](docs/compare.md), [andere Open-Source-Werkzeuge](docs/alternatives.md) | [Engines und Kosten](docs/engines.md), [wie es gebaut ist](docs/architecture.md), [welche Pakete die KI wählt](docs/picks.md) |
+| [Ein echter Beispiel-Report](examples/live-report/), [wen die KI nennt](examples/who-gets-named/) | [KI auf deiner Website](docs/traffic.md), [hat es gewirkt?](docs/impact.md), [ein Bericht zum Anklicken](docs/ui.md), [die Korrekturen in deinem Code](docs/fix.md) | [Das Runbook für KI-Agenten](AGENTS.md) |
 | [Ein Fragenpaket oder eine andere Erweiterung hinzufügen](CONTRIBUTING.md) | [Das Website-Audit und der Score für die KI-Tauglichkeit](docs/audit.md), [wer du für eine Engine bist](docs/identity.md), [Markdown-Zwillinge](docs/twins.md) | [Die KI-Zahlen von Bing und Google](docs/webmaster.md) |
 
 ## Wo Marmalade aufhört
 
 Marmalade liefert dir den Plan, das Briefing, die Anweisungen für deinen Agenten, auf Wunsch einen ersten Entwurf
-und die Entwurfsprüfung. Du, ein Autor oder dein Agent stellt die Seite fertig, und dein Agent öffnet nur dann
-einen Pull Request, wenn du es sagst. Der Report ist eine Datei, die du öffnest, und der Zeitplan ist Cron,
-launchd, die Windows-Aufgabenplanung oder eine GitHub Action.
+und die Entwurfsprüfung. Du, ein Autor oder dein Agent stellt die Seite fertig, und dein Agent öffnet nur dann einen
+Pull Request, wenn du es sagst. Der Report ist eine Datei, die du öffnest, und der Zeitplan ist Cron, launchd, die
+Windows-Aufgabenplanung oder eine GitHub Action. `marmalade fix` schreibt Dateien in das Repository deiner Website
+und hört dort auf: Er committet, pusht und deployt nicht.
 
 ## Die Dateien in einem Projekt
 

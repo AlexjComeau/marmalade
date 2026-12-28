@@ -45,7 +45,7 @@ Set up Marmalade for mysite.com from github.com/AlexjComeau/marmalade
 
 | | |
 | - | - |
-| **AI対応スコアと修正方法** | AIボットがサイトにアクセスして読めるかどうかの最大19項目のチェック、100点満点のスコア1つ、作成できる修正すべての下書き。最後に1つのプルリクエストにまとめるチェックリストも付きます |
+| **AI対応スコアと修正方法** | AIボットがサイトにアクセスして読めるかどうかの最大19項目のチェック、100点満点のスコア1つとスタートアップのサイトの中での位置、作成できる修正すべての下書き。最後に1つのプルリクエストにまとめるチェックリストも付きます |
 | **企業情報の確認** | トップページから、エンジンがあなたの会社を特定できるかどうか。同じ名前を使うサイトと、貼り付けるJSON-LDも示します |
 | **llms.txtの下書き** | エージェントが最初に読む、主要ページの簡潔な索引。サイトマップから下書きします |
 | **Markdown版ページ** | 各ページのMarkdownコピー。AIボットが最も読み取りやすい形式のテキストです |
@@ -82,7 +82,9 @@ pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 
 pipxが初めての場合は、[先にpipxをインストールしてください](https://pipx.pypa.io)。uvを使う場合は `uv tool install marmalade-ai` です。アップグレードは `pipx upgrade marmalade-ai`、削除は `pipx uninstall marmalade-ai` です。Windowsに関する注意点は[FAQ](docs/faq.md)にあります。ターミナルを使わない場合は、[テンプレート](https://github.com/AlexjComeau/marmalade-template)を使うと、GitHubのマシン上で毎週Marmaladeを実行できます。設定はブラウザだけで完了します。[代理店向けテンプレート](https://github.com/AlexjComeau/marmalade-agency-template)は、すべてのクライアントについて同じことをします。
 
-1. **サイトのスコアを無料で出します。** `marmalade audit yoursite.com` は、AIボットがサイトを読み取れるかどうかを最大19項目でチェックし、100点満点のスコアを1つ出します。`--kit fixes` を付けると、作成できる修正すべての下書きを1つのフォルダに書き出し、最後に1つのプルリクエストにまとめるチェックリストも付けます([監査について](docs/audit.md))。キーもプロジェクトも不要です。`marmalade gate` は同じチェックをすべてのプルリクエストで実行し、状態を悪化させるものを不合格にします([ゲートについて](docs/gate.md))。
+bash、zsh、fishのタブ補完: [docs/completion.md](docs/completion.md)。
+
+1. **サイトのスコアを無料で出します。** `marmalade audit yoursite.com` は、AIボットがサイトを読み取れるかどうかを最大19項目でチェックし、100点満点のスコアを1つ出して、スタートアップのサイト群のうちどれだけがそれより低いスコアかを示します([対象のサイト](docs/benchmark.md))。`--kit fixes` を付けると、作成できる修正すべての下書きを1つのフォルダに書き出し、最後に1つのプルリクエストにまとめるチェックリストも付けます。`--all` を付けるとsitemapのページを最大500件読み(`--pages` で5,000件まで増やせます)、AIボットが読めない、または使えないページを挙げます。`--vs rival.com` は最大4つの他サイトと項目ごとに並べて比較し、`--html` は監査結果を人に渡せる1ページにまとめます([監査について](docs/audit.md))。キーもプロジェクトも不要です。`marmalade gate` は同じチェックをすべてのプルリクエストで実行し、状態を悪化させるものを不合格にします([ゲートについて](docs/gate.md))。
 2. **Marmaladeの質問方法を選びます。** Marmaladeのアカウントはありません。3つの方法は、1つのプロジェクトで併用できます。
 
    | | 回答するもの | 費用 |
@@ -178,6 +180,7 @@ TregまたはOpenRouterのキーがあれば、すべての回答を、TypeSafe�
 - **最初のレポートから使える競合マップ。** 各トピックの回答がどの名前を挙げているかがわかります。まだ追跡していない名前も含まれます。`marmalade discover` でこれらの名前を一覧でき、`marmalade add-competitor` は保存済みの回答を読み直して競合を追加します。何も尋ね直す必要はありません。
 - **AIがあなたをどう説明しているか。** 各エンジンがあなたについて書いた最新の文を並べて表示し、各言及のトーンも示します。あなたの名前が挙がった回答は `facts.md` と照らし合わせて確認され、誤った価格、誤ったプラン、別の製品の説明には印が付きます。
 - **ニッチとそれ以外。** `niche` を設定する(またはMarmaladeに質問から見つけさせる)と、レポートは数値を、ニッチに触れる質問とそれ以外に分けます。
+- **AIの回答がインストールするもの。** パッケージを公開している場合、`marmalade picks` は保存済みの回答がインストールまたはインポートしているパッケージを、コーディングエージェントを先頭にして一覧にします。自分のパッケージを marmalade.toml の `packages` に書くと、自分のものが選ばれなかったときに何が選ばれたかも表示します([使い方](docs/picks.md))。無料です。
 - **回答そのもの。** レポートの任意の質問を開くと、各エンジンの回答を読めます。追跡対象のブランドには印が付き、引用されたページは種類別(自社サイト、競合サイト、レビューサイト、コミュニティ、ドキュメント)に分類されます。
 
 ### 何を直すか
@@ -210,10 +213,12 @@ TregまたはOpenRouterのキーがあれば、すべての回答を、TypeSafe�
 - **エンジンから見たあなた。** `marmalade identity yoursite.com` は、どの会社なのかがトップページから分かるかを確認します。構造化データ、ほかのプロフィールへのリンク、表記が統一された社名です。同じ名前を使っていて、エンジンが混同しかねないサイトを一覧にし、貼り付けるJSON-LDを下書きします。無料で、プロジェクトは不要です([詳細](docs/identity.md))。
 - **Markdown版ページ。** `marmalade twins --from dist` は、各ページのプレーンなMarkdownコピーをその隣に書き出します(`/pricing` なら `/pricing.md`)。AIボットやエージェントが最も読み取りやすい形式です。公開中のサイトからも作成でき、Netlify、Cloudflare、Vercel、Next.js、nginx、GitHub Pages向けの設定を表示し、GPTBotが取得できることを確認します([詳細](docs/twins.md))。
 - **回答するボットを通すrobots.txt。** `marmalade robots yoursite.com` は、質問に回答するボットがサイトを読めるようになる最小限の変更を加えて、robots.txtの下書きを作ります。ほかのクローラー向けに書いたルールはすべてそのまま残り、学習データを集めるだけのボットをブロックするかどうかはあなた次第です。無料で、プロジェクトは不要です。
+- **修正をサイトのコードに入れる。** `marmalade fix yoursite.com --dry-run` は、サイトのリポジトリに何を書き込むかを表示します。robots.txt、llms.txt、llms-full.txt、IndexNowのキー、身元を示すJSON-LD、プルリクエストのチェックで、それぞれ置き場所が確実な場合だけです。`--dry-run` を外すと、新しいgitブランチに書き込みます。コミットもプッシュもしません。`marmalade fix --undo` で直前の実行を取り消せます([使い方](docs/fix.md))。無料です。
+- **サイトの見張り。** `marmalade watch yoursite.com` は無料の監査を実行し、前回の実行から何が変わったかを伝えます。新たに不合格になった項目や悪化した項目、再び合格した項目です。`--cron`、`--launchd`、`--windows`、`--github` は毎日のスケジュールを表示するか書き出し、アラートは設定したSlack、Discord、Teamsのwebhookに届きます([使い方](docs/watch.md))。
 - **複数のサイトをまとめて。** `marmalade audit --batch sites.txt --csv scores.csv` は、ファイルにあるすべてのサイトを採点し、サイトごとに1行を書き出します。`marmalade indexnow` は、ページが新しくなった、または変更されたことを、BingとIndexNowを読むエンジンに知らせます([どちらも監査ガイドで説明しています](docs/audit.md))。
 - **BingとGoogle自身が示す数値。** `marmalade webmaster` は、Bing Webmaster ToolsのAI Performanceレポートと、Search Consoleの生成AIレポートからダウンロードしたエクスポートを読みます。引用、AIが実行した検索、AIでの表示回数です。各ページは追跡中の回答と並べて表示され、追跡していないBingの検索には、質問として追加するコマンドが付きます([使い方](docs/webmaster.md))。
 - **需要。** `marmalade volume` は、追跡中の各トピックとブランドについて、人々がAIツールにどのくらいの頻度で尋ねているかを約1セントで推定します。需要の大きいトピックほど、そのアクションがプランの上位に上がります。
-- **サイトに来るAIボット。** `marmalade traffic access.log` は、お使いのサーバーログを読みます。どのAIボットがどのページを読んだか、どのページでエラーが出たか、AIの回答から何人が訪れたかがわかります。ログが手元にない場合は、Google Analytics 4、Plausible、Fathom、Matomo、Simple Analyticsの参照元のCSVを渡してください。無料で、どこにも何も送りません([ログの取得方法](docs/traffic.md))。
+- **サイトに来るAIボット。** `marmalade traffic access.log` は、お使いのサーバーログを読みます。どのAIボットがどのページを読んだか、どのページでエラーが出たか、AIの回答から何人が訪れたかがわかります。ログが手元にない場合は、Google Analytics 4、Plausible、Fathom、Matomo、Simple Analyticsの参照元のCSVを渡してください。無料で、ログの内容はどこにも送りません([ログの取得方法](docs/traffic.md))。
 - **施策が効いた証拠。** `marmalade proof` は、公開した各ページについて、公開前と公開後のその質問の可視性と、当時と今の回答からの引用を一覧にします。レポートでは上部の近くに表示されます。AIがどこであなたの名前を挙げるかも、質問とエンジンのヒートマップで示します。
 - **競合と、競合が勝っているサイト。** `marmalade rivals` は、各競合が押さえている質問と、それを勝ち取っているページを示します。`marmalade outreach` は、回答が引用する第三者のサイトと、そこであなたの名前が挙がる頻度、サイトごとの打ち手を一覧にします。
 - **共有用カード。** `marmalade card` は、回答をもとに「AIが挙げる名前」の画像を描き、あなたのブランドをオレンジで示します。`--wins` は、前回は名前が挙がらず最新のスキャンで挙がった質問ごとに1枚作ります。`--animate` は、あなたのシェアがスキャンごとに動くグラフを作ります(ChromeとffmpegがあればMP4とGIF)。無料です。
@@ -275,7 +280,7 @@ claude mcp add marmalade -- marmalade -C /path/to/project mcp
 
 Node.js 22がない場合は、[plugin/skills](plugin/skills/)のフォルダを、エージェントのスキルフォルダにコピーしてください。たとえばClaude Codeなら、プロジェクトの `.claude/skills/` です。
 
-これらのツールは、プロジェクトの設定、保存済みの回答の読み取り、プランに沿った作業、ブリーフの作成、下書きのチェックを行います。`/marmalade:build-page` はページを書き、あなたが指示したときだけプルリクエストにします。お金を使うMCPツールはありません。費用がかかるコマンドは、有料と明示されてエージェントに届きます。エージェントは、費用をあなたに伝え、あなたが承諾したあとにだけ実行します。`get_report` はレポートのページと数値をエージェントに渡すので、アーティファクトやキャンバス、プレビュー画面を持つエージェントはそこにレポートを表示します。ほかのクライアントの設定方法と、ツールの全一覧: [docs/agent.md](docs/agent.md)。
+これらのツールは、プロジェクトの設定、保存済みの回答の読み取り、プランに沿った作業、ブリーフの作成、下書きのチェックを行います。サイト監査の実行、競合サイトとの比較、前回の `marmalade watch` からの変化の確認、`marmalade fix` が書き込む内容の表示(書き込みはしません)もできます。`/marmalade:build-page` はページを書き、あなたが指示したときだけプルリクエストにします。お金を使うMCPツールはありません。費用がかかるコマンドは、有料と明示されてエージェントに届きます。エージェントは、費用をあなたに伝え、あなたが承諾したあとにだけ実行します。`get_report` はレポートのページと数値をエージェントに渡すので、アーティファクトやキャンバス、プレビュー画面を持つエージェントはそこにレポートを表示します。ほかのクライアントの設定方法と、ツールの全一覧: [docs/agent.md](docs/agent.md)。
 
 ## 費用
 
@@ -364,7 +369,7 @@ Marmaladeには、独自のサーバーもアカウントもテレメトリー�
 - `draft` は、ページのブリーフと事実ファイルをTreg経由でClaudeに、またはお使いのマシンのコーディングエージェントに送ります。実行したときだけです。
 - `api:MODEL` として指定したエンジンには、ご自身のルーター経由で、ご自身のキーを使って尋ねます。その質問はルーターに送られ、Tregには送られません([詳細](docs/own-key.md))。
 
-それ以外はすべて、プロジェクトフォルダに残ります。完全な一覧は[SECURITY.md](SECURITY.md)にあります。[PRIVACY.md](PRIVACY.md)はプライバシーに関する説明です。何がお使いのマシンから出るか、何がどこに保存されるかを記しています。
+それ以外はすべて、お使いのマシンに残ります。完全な一覧は[SECURITY.md](SECURITY.md)にあります。[PRIVACY.md](PRIVACY.md)はプライバシーに関する説明です。何がお使いのマシンから出るか、何がどこに保存されるかを記しています。
 
 <p align="center">
   <picture>
@@ -398,16 +403,16 @@ Windowsを含む、そのほかの質問: [docs/faq.md](docs/faq.md)。問題が
 
 | はじめに | 本番で使う | リファレンス |
 | - | - | - |
-| [最初の10分](docs/quickstart.md) | [毎日のレポートをSlack、Discord、Teamsで](docs/slack.md)、[Agency Mode](docs/agencies.md) | [すべてのコマンド](docs/commands.md) |
-| [回答からページへ](docs/next-steps.md) | [スケジュール実行](docs/schedule.md)、[プルリクエストのゲート](docs/gate.md) | [すべての設定キー](docs/configuration.md) |
-| [FAQ](docs/faq.md)と[用語集](docs/glossary.md) | [エージェントから使う](docs/agent.md)、[Museから使う](docs/muse.md) | [数値の算出方法](docs/scoring.md) |
-| [トラブルシューティング](docs/troubleshooting.md) | [有料トラッカーの費用](docs/compare.md)、[ほかのオープンソースのツール](docs/alternatives.md) | [エンジンと費用](docs/engines.md)、[内部構成](docs/architecture.md) |
-| [実際のレポート例](examples/live-report/)、[AIが挙げる名前](examples/who-gets-named/) | [サイトに来るAI](docs/traffic.md)、[効果はあったか](docs/impact.md)、[クリックできるレポート](docs/ui.md) | [AIエージェント向けの手順書](AGENTS.md) |
+| [最初の10分](docs/quickstart.md) | [毎日のレポートをSlack、Discord、Teamsで](docs/slack.md)、[Agency Mode](docs/agencies.md) | [すべてのコマンド](docs/commands.md)、[タブ補完](docs/completion.md) |
+| [回答からページへ](docs/next-steps.md) | [スケジュール実行](docs/schedule.md)、[プルリクエストのゲート](docs/gate.md)、[毎日の見張り](docs/watch.md) | [すべての設定キー](docs/configuration.md) |
+| [FAQ](docs/faq.md)と[用語集](docs/glossary.md) | [エージェントから使う](docs/agent.md)、[Museから使う](docs/muse.md) | [数値の算出方法](docs/scoring.md)、[ベンチマーク](docs/benchmark.md) |
+| [トラブルシューティング](docs/troubleshooting.md) | [有料トラッカーの費用](docs/compare.md)、[ほかのオープンソースのツール](docs/alternatives.md) | [エンジンと費用](docs/engines.md)、[内部構成](docs/architecture.md)、[AIが選ぶパッケージ](docs/picks.md) |
+| [実際のレポート例](examples/live-report/)、[AIが挙げる名前](examples/who-gets-named/) | [サイトに来るAI](docs/traffic.md)、[効果はあったか](docs/impact.md)、[クリックできるレポート](docs/ui.md)、[コードに入れる修正](docs/fix.md) | [AIエージェント向けの手順書](AGENTS.md) |
 | [質問パックなどの拡張を追加する](CONTRIBUTING.md) | [サイト監査とAI対応スコア](docs/audit.md)、[エンジンから見たあなた](docs/identity.md)、[Markdown版ページ](docs/twins.md) | [BingとGoogleのAI関連の数値](docs/webmaster.md) |
 
 ## Marmaladeが担う範囲
 
-Marmaladeが提供するのは、プラン、ブリーフ、エージェント向けの指示、求めたときの最初の下書き、下書きチェックです。ページを仕上げるのは、あなた、ライター、またはお使いのエージェントです。エージェントがプルリクエストを開くのは、あなたが指示したときだけです。レポートは開いて読むファイルで、スケジュール実行はcron、launchd、Windowsのタスクスケジューラ、またはGitHub Actionで行います。
+Marmaladeが提供するのは、プラン、ブリーフ、エージェント向けの指示、求めたときの最初の下書き、下書きチェックです。ページを仕上げるのは、あなた、ライター、またはお使いのエージェントです。エージェントがプルリクエストを開くのは、あなたが指示したときだけです。レポートは開いて読むファイルで、スケジュール実行はcron、launchd、Windowsのタスクスケジューラ、またはGitHub Actionで行います。`marmalade fix` はサイトのリポジトリにファイルを書き込むところで止まります。コミットもプッシュもデプロイもしません。
 
 ## プロジェクト内のファイル
 

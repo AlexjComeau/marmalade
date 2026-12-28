@@ -45,7 +45,7 @@ Set up Marmalade for mysite.com from github.com/AlexjComeau/marmalade
 
 | | |
 | - | - |
-| **AI 就绪得分和修复办法** | 用最多 19 项检查看 AI 机器人能不能访问、读懂你的网站，给出一个满分 100 的得分，为它能写的每一处修复起草内容，并附一份最后合成一个拉取请求的清单 |
+| **AI 就绪得分和修复办法** | 用最多 19 项检查看 AI 机器人能不能访问、读懂你的网站，给出一个满分 100 的得分和它在初创公司网站中的位置，为它能写的每一处修复起草内容，并附一份最后合成一个拉取请求的清单 |
 | **公司识别检查** | AI 引擎能否从首页看出你是哪家公司、哪些网站和你重名，以及可以直接粘贴的 JSON-LD |
 | **llms.txt 草稿** | 智能体最先读取的关键页面索引，根据你的站点地图起草 |
 | **Markdown 副本** | 每个页面的 Markdown 版本，这是 AI 机器人最容易读的文本 |
@@ -82,7 +82,9 @@ pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 
 没用过 pipx？[先安装它](https://pipx.pypa.io)。如果用 uv：`uv tool install marmalade-ai`。之后用 `pipx upgrade marmalade-ai` 升级，用 `pipx uninstall marmalade-ai` 卸载。Windows 的说明见 [FAQ](docs/faq.md)。不用终端？[这个模板](https://github.com/AlexjComeau/marmalade-template)在 GitHub 的服务器上每周运行 Marmalade，全程在浏览器里设置；[代理机构模板](https://github.com/AlexjComeau/marmalade-agency-template)为每个客户做同样的事。
 
-1. **免费给你的网站打分。** `marmalade audit yoursite.com` 会用最多 19 项检查看 AI 机器人能否读取你的网站，并给出一个满分 100 的得分。加上 `--kit fixes`，它会把能做的每一处修复都起草好，写进一个文件夹，并附一份最后合成一个拉取请求的清单（[检查说明](docs/audit.md)）。无需密钥，无需项目。`marmalade gate` 在每个拉取请求上运行同样的检查，哪个请求让情况变差，就判它不通过（[门禁说明](docs/gate.md)）。
+bash、zsh 和 fish 的 Tab 补全：[docs/completion.md](docs/completion.md)。
+
+1. **免费给你的网站打分。** `marmalade audit yoursite.com` 会用最多 19 项检查看 AI 机器人能否读取你的网站，给出一个满分 100 的得分，并告诉你一组初创公司网站中有多大比例得分更低（[是哪些网站](docs/benchmark.md)）。加上 `--kit fixes`，它会把能做的每一处修复都起草好，写进一个文件夹，并附一份最后合成一个拉取请求的清单。加上 `--all` 可以读取 sitemap 中最多 500 个页面（用 `--pages` 可提高到 5,000），并指出 AI 机器人读不了或用不了的页面；`--vs rival.com` 把你的网站和最多另外四个网站逐项并排比较；`--html` 把检查结果写成一个可以转交给别人的页面（[检查说明](docs/audit.md)）。无需密钥，无需项目。`marmalade gate` 在每个拉取请求上运行同样的检查，哪个请求让情况变差，就判它不通过（[门禁说明](docs/gate.md)）。
 2. **选择 Marmalade 怎么提问。** 没有 Marmalade 账户，三种方式可以在同一个项目里混用。
 
    | | 回答来自 | 费用 |
@@ -178,6 +180,7 @@ Marmalade 按你选择的方式提出每个问题，并把完整回答存储在�
 - **从第一份报告起就有竞争对手地图。** 它显示每个主题下回答提到了谁，包括你还没追踪的名称。`marmalade discover` 会列出这些名称，`marmalade add-competitor` 可以把其中一个加入追踪，做法是重新读取已有的回答，不用再提任何问题。
 - **AI 如何描述你。** 各引擎最新写下的关于你的那句话并排显示，附有每次提及的语气。提到你的回答会对照你的 `facts.md` 检查，错误的价格、错误的套餐，或者对另一个产品的描述都会被标出。
 - **你的细分领域与其余部分。** 设置 `niche`，或者让 Marmalade 从你的问题中识别，报告就会把你的数字拆成提到该领域的问题和其余问题两部分。
+- **AI 回答安装了什么。** 如果你发布软件包，`marmalade picks` 会列出已存回答中安装或导入的软件包，编程智能体排在最前。把你自己的包写进 marmalade.toml 的 `packages`，它还会显示没选中你时选了什么（[用法](docs/picks.md)）。免费。
 - **回答本身。** 在报告中打开任一问题，就能读到每个引擎说了什么，所有被追踪的品牌都有标记，还有它引用的页面，按类型分组：你的网站、竞争对手的网站、评测网站、社区和文档。
 
 ### 要修什么
@@ -210,10 +213,12 @@ Marmalade 按你选择的方式提出每个问题，并把完整回答存储在�
 - **引擎眼中的你。** `marmalade identity yoursite.com` 检查首页有没有说清你是哪家公司：结构化数据、指向你其他主页的链接、处处一致的名称。它会列出和你重名、可能被引擎与你混淆的网站，并起草可直接粘贴的 JSON-LD。免费，无需项目（[详情](docs/identity.md)）。
 - **Markdown 副本。** `marmalade twins --from dist` 在每个页面旁边写一份纯 Markdown 副本（`/pricing` 对应 `/pricing.md`），这是 AI 机器人和智能体最容易读的文本。它也能直接处理线上网站，打印 Netlify、Cloudflare、Vercel、Next.js、nginx 或 GitHub Pages 的配置方法，并检查 GPTBot 能否拿到这些副本（[详情](docs/twins.md)）。
 - **放行回答类机器人的 robots.txt。** `marmalade robots yoursite.com` 会起草你的 robots.txt，用最小的改动让回答问题的机器人能读取网站。你为其他爬虫写的规则全部保留，是否屏蔽只收集训练数据的机器人由你决定。免费，无需项目。
+- **把修复写进网站代码。** `marmalade fix yoursite.com --dry-run` 显示它会往网站代码仓库里写什么：robots.txt、llms.txt、llms-full.txt、IndexNow 密钥、身份 JSON-LD 和拉取请求检查，每一项只在能确定位置时才写。去掉 `--dry-run`，它会写到一个新的 git 分支上。它从不提交，也从不推送；`marmalade fix --undo` 可撤销上一次运行（[用法](docs/fix.md)）。免费。
+- **盯着你的网站。** `marmalade watch yoursite.com` 运行免费的网站检查，并说明自上次运行以来发生了什么变化：哪一项现在不通过了或变得更糟，哪一项又通过了。`--cron`、`--launchd`、`--windows` 或 `--github` 会打印或写出每日定时任务，警报发到你设置的 Slack、Discord 或 Teams webhook（[用法](docs/watch.md)）。
 - **一次处理多个网站。** `marmalade audit --batch sites.txt --csv scores.csv` 给文件里的每个网站打分，每个网站写一行。`marmalade indexnow` 会告诉 Bing 以及读取 IndexNow 的引擎，某个页面是新增的或有改动（[两者都见检查说明](docs/audit.md)）。
 - **Bing 和 Google 怎么说。** `marmalade webmaster` 读取你从 Bing Webmaster Tools 的 AI Performance 报告和 Search Console 的生成式 AI 报告里下载的导出文件：引用次数、AI 执行过的搜索、AI 展示次数。每个页面都和你追踪到的回答并排列出，Bing 里你还没追踪的搜索会附上添加它们的命令（[怎么做](docs/webmaster.md)）。
 - **需求。** `marmalade volume` 估算人们就你追踪的每个主题和每个品牌询问 AI 工具的频率，约一美分。更热门的主题会把相应的行动在计划中排得更靠前。
-- **你网站上的 AI 机器人。** `marmalade traffic access.log` 读取你自己的服务器日志：哪些 AI 机器人读了哪些页面，它们在哪里遇到错误，以及有多少人从 AI 回答来到你的网站。手头没有日志的话，可以给它 Google Analytics 4、Plausible、Fathom、Matomo 或 Simple Analytics 的来源或引荐来源 CSV。免费，也不会向任何地方发送任何内容（[如何获取日志](docs/traffic.md)）。
+- **你网站上的 AI 机器人。** `marmalade traffic access.log` 读取你自己的服务器日志：哪些 AI 机器人读了哪些页面，它们在哪里遇到错误，以及有多少人从 AI 回答来到你的网站。手头没有日志的话，可以给它 Google Analytics 4、Plausible、Fathom、Matomo 或 Simple Analytics 的来源或引荐来源 CSV。免费，日志里的任何内容都不会发送到任何地方（[如何获取日志](docs/traffic.md)）。
 - **工作见效的证明。** `marmalade proof` 列出你发布过的每个页面、相关问题在发布前后的可见度，以及当时和现在回答里的原话。报告在靠前的位置展示这些内容，还用热力图按问题和引擎显示 AI 在哪里提到你。
 - **对手，以及他们靠哪些网站胜出。** `marmalade rivals` 显示每个竞争对手占住了哪些问题、哪些页面帮他们赢下这些问题。`marmalade outreach` 列出回答引用的第三方网站、它们提到你的频率，以及针对每个网站该采取的动作。
 - **可分享的卡片。** `marmalade card` 根据你的回答画出一张“AI 提到了谁”的图片，你的品牌用橙色标出。`--wins` 为最新一次扫描中某个引擎提到你、而上一次没有的每个问题各做一张，`--animate` 生成一张你的份额随扫描逐次变化的动态图表（装有 Chrome 和 ffmpeg 时可输出 MP4 和 GIF）。免费。
@@ -277,7 +282,7 @@ claude mcp add marmalade -- marmalade -C /path/to/project mcp
 
 没有 Node.js 22？把 [plugin/skills](plugin/skills/) 中的文件夹复制到你的智能体的技能文件夹，例如 Claude Code 在项目里的 `.claude/skills/`。
 
-这些工具可以设置项目、读取已存的回答、推进计划、写简报和检查草稿。`/marmalade:build-page` 会写出页面，只有在你同意时才会把它作为拉取请求提交。没有任何 MCP 工具会花钱。付费命令传到智能体手里时会标明是付费的，智能体只有在告诉你价格、并得到你的确认后，才会运行它。`get_report` 会把报告页面和数字交给智能体，因此带有 artifact、画布或预览面板的智能体会直接在那里展示报告。其他客户端的设置和完整工具列表：[docs/agent.md](docs/agent.md)。
+这些工具可以设置项目、读取已存的回答、推进计划、写简报和检查草稿。它们还可以运行网站检查、把你的网站和竞争对手的网站比较、说明自上次 `marmalade watch` 以来的变化，以及显示 `marmalade fix` 会写什么（不实际写入）。`/marmalade:build-page` 会写出页面，只有在你同意时才会把它作为拉取请求提交。没有任何 MCP 工具会花钱。付费命令传到智能体手里时会标明是付费的，智能体只有在告诉你价格、并得到你的确认后，才会运行它。`get_report` 会把报告页面和数字交给智能体，因此带有 artifact、画布或预览面板的智能体会直接在那里展示报告。其他客户端的设置和完整工具列表：[docs/agent.md](docs/agent.md)。
 
 ## 费用
 
@@ -366,7 +371,7 @@ Marmalade 没有自己的服务器，没有账户，也没有遥测。你的问�
 - `draft` 会把页面简报和你的事实文件通过 Treg 发给 Claude，或发给你机器上的编程智能体，而且只在你运行它时。
 - 你以 `api:MODEL` 指定的引擎，通过你自己的路由服务、用你的密钥提问：这些问题发给该路由服务，不经过 Treg（[怎么做](docs/own-key.md)）。
 
-其余一切都留在项目文件夹中。完整列表见 [SECURITY.md](SECURITY.md)；[PRIVACY.md](PRIVACY.md) 是隐私说明：哪些内容会离开你的机器、哪些会被保存以及保存在哪里（英文）。
+其余一切都留在你的机器上。完整列表见 [SECURITY.md](SECURITY.md)；[PRIVACY.md](PRIVACY.md) 是隐私说明：哪些内容会离开你的机器、哪些会被保存以及保存在哪里（英文）。
 
 <p align="center">
   <picture>
@@ -400,16 +405,16 @@ Marmalade 没有自己的服务器，没有账户，也没有遥测。你的问�
 
 | 从这里开始 | 真正用起来 | 参考 |
 | - | - | - |
-| [上手十分钟](docs/quickstart.md) | [每天在 Slack、Discord 或 Teams 收到报告](docs/slack.md)、[Agency Mode](docs/agencies.md) | [所有命令](docs/commands.md) |
-| [从回答到页面](docs/next-steps.md) | [按计划运行](docs/schedule.md)、[拉取请求门禁](docs/gate.md) | [所有配置项](docs/configuration.md) |
-| [FAQ](docs/faq.md) 和[术语表](docs/glossary.md) | [在你的智能体中使用](docs/agent.md)、[在 Muse 中使用](docs/muse.md) | [数字如何计算](docs/scoring.md) |
-| [故障排查](docs/troubleshooting.md) | [付费追踪工具的费用](docs/compare.md)、[其他开源工具](docs/alternatives.md) | [引擎和费用](docs/engines.md)、[它是如何构建的](docs/architecture.md) |
-| [一份真实的示例报告](examples/live-report/)、[AI 提到了谁](examples/who-gets-named/) | [你网站上的 AI](docs/traffic.md)、[有效果吗](docs/impact.md)、[可以点击的报告](docs/ui.md) | [AI 智能体操作手册](AGENTS.md) |
+| [上手十分钟](docs/quickstart.md) | [每天在 Slack、Discord 或 Teams 收到报告](docs/slack.md)、[Agency Mode](docs/agencies.md) | [所有命令](docs/commands.md)、[Tab 补全](docs/completion.md) |
+| [从回答到页面](docs/next-steps.md) | [按计划运行](docs/schedule.md)、[拉取请求门禁](docs/gate.md)、[每日监视](docs/watch.md) | [所有配置项](docs/configuration.md) |
+| [FAQ](docs/faq.md) 和[术语表](docs/glossary.md) | [在你的智能体中使用](docs/agent.md)、[在 Muse 中使用](docs/muse.md) | [数字如何计算](docs/scoring.md)、[基准对比](docs/benchmark.md) |
+| [故障排查](docs/troubleshooting.md) | [付费追踪工具的费用](docs/compare.md)、[其他开源工具](docs/alternatives.md) | [引擎和费用](docs/engines.md)、[它是如何构建的](docs/architecture.md)、[AI 选了哪些软件包](docs/picks.md) |
+| [一份真实的示例报告](examples/live-report/)、[AI 提到了谁](examples/who-gets-named/) | [你网站上的 AI](docs/traffic.md)、[有效果吗](docs/impact.md)、[可以点击的报告](docs/ui.md)、[写进代码的修复](docs/fix.md) | [AI 智能体操作手册](AGENTS.md) |
 | [添加问题包或其他扩展](CONTRIBUTING.md) | [网站检查和 AI 就绪得分](docs/audit.md)、[引擎眼中的你](docs/identity.md)、[Markdown 副本](docs/twins.md) | [Bing 和 Google 的 AI 数据](docs/webmaster.md) |
 
 ## Marmalade 止步于哪里
 
-Marmalade 提供计划、简报、给你的智能体的说明、你要求时的第一稿，以及草稿检查。页面由你、撰稿人或你的智能体来完成，只有在你同意时，你的智能体才会提交拉取请求。报告是一个你打开的文件，定时任务靠 cron、launchd、Windows 任务计划程序或 GitHub Action。
+Marmalade 提供计划、简报、给你的智能体的说明、你要求时的第一稿，以及草稿检查。页面由你、撰稿人或你的智能体来完成，只有在你同意时，你的智能体才会提交拉取请求。报告是一个你打开的文件，定时任务靠 cron、launchd、Windows 任务计划程序或 GitHub Action。`marmalade fix` 把文件写进网站代码仓库，到此为止：它不提交、不推送，也不部署。
 
 ## 项目中的文件
 

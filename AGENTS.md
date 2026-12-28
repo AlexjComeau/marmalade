@@ -65,7 +65,8 @@ Is the text there without JavaScript?
 The score is held at 50 until "text without JavaScript" is fixed: nothing else helps before that.
 ```
 
-(The sample leaves out three of the five groups.) The score says how ready the site is to be read by AI. It says nothing about whether AI recommends it: step 7
+(The sample leaves out three of the five groups, and the lines under the score that compare it with startup sites.)
+The score says how ready the site is to be read by AI. It says nothing about whether AI recommends it: step 7
 measures that. A `FIX` line is work for the site. A `SKIP` could not be checked: report it as not checked,
 never as a pass or a failure. Blocking the bots that only collect training data is the owner's choice and
 costs no points. `--json` gives the score and each check as data. The audit reads public sites only, so a fix
@@ -74,7 +75,9 @@ can be checked again once it is live, not on localhost.
 `--kit fixes` then writes a draft of every fix it can make into `fixes/`, and says which failures it could not
 draft a file for. `fixes/CHECKLIST.md` says where each file goes for the site's framework, as steps that end in
 one pull request. Nothing on the site changes. When you are in the site's own repository, add `--repo .` so the
-checklist names the right folders, and open that pull request only when they ask for it.
+checklist names the right folders, and open that pull request only when they ask for it. There,
+`marmalade fix yoursite.com --dry-run` shows what would be written into the repository. `marmalade fix yoursite.com`
+writes it on a new branch, with nothing committed: run that only when they ask.
 
 ### 3. Check the site says who the company is
 
@@ -255,6 +258,8 @@ give its path.
   `marmalade traffic export.csv` reads the sources export from their analytics. All free.
 - **To keep every later scan on their coding agent,** set `engines = ["claude_code"]` under `[scan]` in
   `marmalade.toml`. `marmalade run` then needs no flag and no key.
+- **To hear when the site breaks:** `marmalade watch yoursite.com` compares it with the last run and says what broke,
+  got worse or was fixed. Free. It posts alerts to a webhook when one is set in `.env` or the environment.
 - **To see a finished project first:** `marmalade demo` builds a made-up one with its report, no key, no network.
 - **Telling Bing a page changed:** `marmalade indexnow` sends the page's address to IndexNow. Run it only when
   they ask, and only once the key file from the kit is live.
