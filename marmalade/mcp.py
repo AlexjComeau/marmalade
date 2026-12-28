@@ -101,7 +101,8 @@ TOOLS = {
                              "marked paid spends the user's money: tell them the command and its cost and let them run it. Before the first scan, "
                              "use get_status.", {"limit": {"type": "integer", "default": 4}}, []),
     "get_brief": ("A page brief for one write or fix action: the question, who is named now, the cited pages, an outline, requirements and facts. It "
-                  "saves briefs/ID.md and briefs/ID.json, and leaves a changed ID.md alone. Other kinds of action return only their handoff, and check_page then errors. "
+                  "saves briefs/ID.md and briefs/ID.json, and leaves a changed ID.md alone. "
+                  "Other kinds of action return only their handoff, and check_page then errors. "
                   "Reads public "
                   "pages; spends nothing.", {"id": {"type": "string"}}, ["id"]),
     "check_page": ("Which requirements of an action's brief a draft meets, and any figures that are not in facts.md. Pass path (a .md, .html or .txt "
