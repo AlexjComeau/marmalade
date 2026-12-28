@@ -12,12 +12,17 @@ that AI engines or other websites wrote comes back between two marked lines. A t
 read-only. The site checks also run in a folder with no project, and `start_project` makes one.
 """
 import contextlib
+import datetime
 import json
 import math
+import os
 import re
 import secrets
 import shlex
+import sqlite3
 import sys
+import tempfile
+import unicodedata
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
@@ -205,20 +210,46 @@ AGENCY_TOOLS = {
     "price_agency_run": ("What `marmalade agency run` would ask this week, client by client, inside monthly_cap and per_client_cap: answers, estimated "
                          "dollars and why a client is skipped. The run itself is a paid command for the person to agree to. Spends nothing.", {}, []),
 }
-# Strings a reply keeps whole: the person's own question text and the arguments or commands a caller sends back. The answers'
-# text is held by max_chars.
-KEPT = frozenset(("prompt", "question", "prompts", "questions", "command", "apply", "kit", "fix", "id", "report", "saved_to", "more", "repo"))
-# Strings an agent needs more of than SHORT, by key: an action's handoff, a brief's parts, a fix plan's files.
-LONG = {"handoff": 20_000, "markdown": 24_000, "facts": 6000, "digest": 4000, "content": FILE_CHARS, "diff": FILE_CHARS}
-WHOLE = frozenset((("read_answers", "text"),))
-TOOL_LONG = {("draft_llms_txt", "text"): 30_000}
+# Every string in a reply sits under a key of one of three kinds. Only the first kind is ever cut: text that came from outside,
+# written by an AI engine, a website, a log or an export. A test walks every reply and fails on a key that is in none of them.
+OUTSIDE_TEXT = frozenset((
+    "added", "also", "assistants", "brands", "cited_pages", "description", "detail", "domain", "dropped", "example", "headings", "leader", "name",
+    "named", "package", "queries", "query", "quote", "quote_previous", "says", "sentence", "target", "title", "url", "urls", "winner"))
+# The same key is outside text in one tool and not in another.
+OUTSIDE_IN = frozenset((("get_overview", "lines"), ("get_ai_traffic", "path"), ("get_ai_traffic", "pages")))
+OURS_IN = frozenset((("list_clients", "name"), ("get_hq", "name")))
+# What a caller sends back as an argument, or runs. "fix" and "listed" hold a dict whose strings are of their kind too.
+ARGUMENTS = frozenset((
+    "apply", "client", "command", "fix", "folder", "id", "kit", "more", "prompt", "prompts", "question", "questions", "report", "repo", "saved_to",
+    "site", "sites"))
+# What Marmalade wrote, or the user: deliverables, sentences, names of things, dates. Sent whole or not at all.
+OURS = frozenset((
+    "absent_on", "action", "alerts", "apply_note", "as_of", "bots", "brand", "brief_file", "brief_file_note", "brief_note", "check", "checked", "code",
+    "contact", "content", "country", "covers", "created", "day", "diff", "digest", "draft", "engine", "engines", "evidence", "facts", "facts_md",
+    "fixes", "framework", "from", "gaps", "handoff", "headline", "home_page", "how", "how_to_show", "identity", "imported", "indexnow_key", "key",
+    "keys_missing", "kind", "kind_label", "label", "language", "last", "last_scan", "lines", "link", "listed", "llms_full", "llms_txt", "location",
+    "made", "market", "markdown", "metric", "next", "next_id", "not_a_question", "note", "notes", "on", "outline", "owner", "page_not_sent", "pages",
+    "path", "persona", "phrase", "previous", "profiles", "purpose", "reason", "reasons", "related", "renews", "report_link", "report_url", "result",
+    "saved_note", "schema", "sections", "series_days", "severity", "shipped", "since", "sitemap_named", "skipped", "source", "state", "status", "step",
+    "summary", "surface", "text", "then", "through", "to", "todo", "topic", "twins", "type", "unreadable", "updated", "volume_checked", "waits_on",
+    "what", "where", "why", "wrote", "you"))
+# A deliverable too long for a reply is left out whole, with where it can be read.
+WHERE = {
+    "handoff": "`marmalade action ID` prints it in a terminal.", "digest": "`marmalade changes` prints it in a terminal.",
+    "content": "`marmalade fix --dry-run` in a terminal shows it.", "diff": "`marmalade fix --dry-run` in a terminal shows it.",
+    "how": "`marmalade fix --dry-run` in a terminal shows it.", "draft": "`marmalade identity SITE` prints it in a terminal.",
+    "text": "`marmalade llms-txt SITE` writes it in a terminal, or pass a smaller pages.", "summary": "`marmalade check` prints it in a terminal.",
+    "facts": "It is facts.md.", "markdown": "`marmalade brief ID` prints it in a terminal."}
 # Tools that page their own lists, so nothing else drops rows from them.
 PAGED = frozenset(("read_actions", "read_questions", "read_answers", "read_sources", "read_search_queries", "get_proof", "verify_actions", "read_picks",
                    "get_search_volume", "get_webmaster", "get_ai_traffic", "get_hq", "list_clients"))
 # The site checks: given a `site` they need no project.
 SITE_TOOLS = ("run_site_check", "compare_sites", "check_identity", "draft_llms_txt", "plan_site_fixes")
-NO_PROJECT = (f"There is no project in this folder. {', '.join(SITE_TOOLS[:-1])} and {SITE_TOOLS[-1]} work on any site you name with `site`. "
-              "start_project makes a project here (free), or the person can run `marmalade start SITE` in a terminal, which also offers a first look.")
+# What each site check needs when there is no project.
+NEEDS = ("run_site_check, check_identity and draft_llms_txt work on any site you name with `site`; compare_sites takes `site` and `sites`, and "
+         "plan_site_fixes `site` and `repo`.")
+NO_PROJECT = (f"There is no project in this folder. {NEEDS} start_project makes a project here (free), or the person can run `marmalade start SITE` "
+              "in a terminal, which also offers a first look.")
 NOT_SAVED = "Nothing was saved: this is not the site of a project in this folder."
 
 CLIENT_ARG = {"client": {"type": "string", "description": "the client, by its name or folder from list_clients"}}
@@ -288,8 +319,8 @@ OUTSIDE = {
 INSTRUCTIONS = """Marmalade tracks whether AI answers name a brand and whether AI bots can read its site. No tool here spends money or uses \
 answers from anyone's plan. price_scan gives a scan's command and price, and recommend_next_steps marks a paid step with its cost. Scans, drafts \
 and search volume are paid commands for the person to run. In a project, start with get_status: what is set, what is missing, what to do next. \
-With no project in the folder, run_site_check, compare_sites, check_identity, draft_llms_txt and plan_site_fixes still work on any site you name \
-with `site`. start_project makes a project here for free, or the person can run `marmalade start SITE` in a terminal, which also offers a first look.
+With no project in the folder, run_site_check, check_identity and draft_llms_txt still work on any site you name with `site`; compare_sites takes \
+`site` and `sites`, plan_site_fixes `site` and `repo`. start_project makes a project here for free, or the person can run `marmalade start SITE` in a terminal, which also offers a first look.
 
 Numbers: get_overview, get_changes, get_report for the report file, then read_questions, read_answers, read_sources.
 Plan: read_actions lists the top actions, read_action gives one. When the work is live, set_action_status with shipped and its url.
@@ -351,12 +382,28 @@ def _agency_call(name, args, root):
                     "renews": c.renews.isoformat() if c.renews else None} for c in agency.clients]
         return _paged(name, args, {"clients": clients}, [("clients",)], 100)
     if name == "price_agency_run":
+        broken = [c for c in agency.clients if not _readable(c.path)]
+        agency.clients = [c for c in agency.clients if c not in broken]       # one broken file must not stop the price of the rest
         rows, total = commands._plan_run(agency.root, agency)
         return {"total": round(total, 4), "monthly_cap": agency.monthly_cap, "per_client_cap": agency.per_client_cap,
                 "clients": [{"client": r["client"].name, "answers": r["n"], "estimate": round(r["est"], 4),
                              "spent_this_month": round(r["spent"], 4), "skipped": r["skip"] or None} for r in rows],
-                "command": "marmalade agency run --yes"}
+                "command": "marmalade agency run --yes",
+                **({"left_out": [{"client": c.name, "why": "Its database cannot be read, so it is not priced and what it spent is not counted."}
+                                 for c in broken]} if broken else {})}
     raise ValueError(f"unknown tool: {name}")
+
+
+def _readable(folder):
+    """False when a client's database is there and SQLite cannot read it."""
+    if not (folder / config.DB).exists():
+        return True
+    try:
+        with config.reading():
+            config.db(folder).close()
+        return True
+    except (sqlite3.DatabaseError, SystemExit):
+        return False
 
 
 # Prompts: the plugin's slash commands, served by the server itself so any MCP client has them without the plugin.
@@ -416,7 +463,8 @@ AGENCY_RESOURCES = {
 
 
 def resources(root="."):
-    table = AGENCY_RESOURCES if agency_root(root) else PROJECT_RESOURCES
+    """The resources `root` has something to read in: none in a folder with no project."""
+    table = AGENCY_RESOURCES if agency_root(root) else PROJECT_RESOURCES if (Path(root) / config.CONFIG).is_file() else {}
     return [{"uri": u, "name": n, "mimeType": t, "description": d} for u, (n, t, d) in table.items()]
 
 
@@ -443,6 +491,8 @@ def read_resource(uri, root="."):
         return _noted("get_hq", _hq_page(data, {})) if uri.endswith("/hq") else path.read_text(encoding="utf-8")
     if uri not in PROJECT_RESOURCES:
         raise ValueError(f"no resource {uri!r} here: resources/list names them")
+    if not (Path(root) / config.CONFIG).is_file():
+        raise ValueError(NO_PROJECT)
     if uri == "marmalade://project/facts":
         f = Path(root) / "facts.md"
         return f.read_text(encoding="utf-8") if f.exists() else ""
@@ -469,44 +519,105 @@ def read_resource(uri, root="."):
             conn.close()
 
 
-def _start_project(args, root):
-    """`marmalade init --site SITE --no-draft --no-agents` for an agent, without the placeholder question, which a person with
-    no terminal could not take out."""
-    from . import draft
-    folder = Path(root).resolve()
-    if (folder / config.CONFIG).exists():
-        raise ValueError("There is already a project in this folder: call get_status.")
+def _clean(text):
+    """Text from a web page on one line, with no control characters: they break a settings file."""
+    return " ".join("".join(" " if unicodedata.category(c) in ("Cc", "Cs") else c for c in text or "").split())
+
+
+def _create(path, data, how="xb"):
+    """Write a new file, never through a link and never over one that is there ("ab" adds to one that is)."""
+    with open(path, how) as f:
+        f.write(data)
+
+
+def _refuse_folder(root, folder):
+    """A project belongs in a folder of its own, not in one that holds other things by nature."""
     try:
         home = Path.home().resolve()
     except (RuntimeError, OSError):
         home = None
-    if folder == Path(folder.anchor) or folder == home:
-        raise ValueError("This is the home folder or the root of the disk. Start the server in a folder of its own: `marmalade -C FOLDER mcp`.")
+    wide = any(f.parent == f or f.parent == Path(f.anchor) for f in (folder, Path(root).absolute()))          # "/", and what sits right under it
+    if not wide and home is not None and folder.is_dir():           # the home folder or one that holds it, however its name is typed
+        wide = any(h.exists() and os.path.samefile(folder, h) for h in (home, *home.parents))
+    if wide:
+        raise ValueError("A project needs a folder of its own, not the home folder, a folder that holds it, or one at the top of the disk. "
+                         "Start the server in one: `marmalade -C FOLDER mcp`.")
+
+
+def _start_project(args, root):
+    """`marmalade init --site SITE --no-draft --no-agents` for an agent, without the placeholder question, which a person with
+    no terminal could not take out. Everything is checked and the settings are proved to load before a file is written; a file
+    that is there is never written over; a failure takes back what this call made."""
+    from . import draft
+    folder = Path(root).resolve()
+    _refuse_folder(root, folder)
+    toml, facts, ignore = folder / config.CONFIG, folder / "facts.md", folder / ".gitignore"
+    for path in (toml, facts, ignore):
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise ValueError(f"{path.name} here is a link or not a plain file, so nothing was written.")
+    if toml.exists():
+        raise ValueError("There is already a project in this folder: call get_status.")
+    if not folder.is_dir() or not os.access(folder, os.W_OK | os.X_OK):
+        raise ValueError("This folder cannot be written, so nothing was made.")
     try:
-        site = services.site_arg(_named(args, "site", required=True), "start")
+        old = ignore.read_bytes() if ignore.exists() else None
+        listed = [x.strip() for x in old.decode("utf-8-sig").splitlines()] if old is not None else []
+    except (OSError, UnicodeDecodeError):
+        raise ValueError(".gitignore cannot be read as UTF-8 text, so nothing was written.") from None
+    add_env = ".env" not in listed
+    if old is not None and add_env and not os.access(ignore, os.W_OK):
+        raise ValueError(".gitignore cannot be written, and .env belongs in it, so nothing was written.")
+    typed = _named(args, "site", required=True) or ""
+    if any(unicodedata.category(c) in ("Cc", "Cs") for c in typed):
+        raise ValueError("site holds a control character. Name the site, such as example.com.")
+    try:
+        site = services.site_arg(typed, "start")
     except SystemExit as e:
         raise ValueError(str(e)) from None
-    info = draft.read_site(site)
-    facts = folder / "facts.md"
-    kept = facts.read_bytes() if facts.exists() else None
-    draft.write_project(folder, info, None)                  # no drafted text, so no paid call is reached
-    config.drop_placeholder(folder)
-    if kept is not None:
-        facts.write_bytes(kept)
-    ignore = folder / ".gitignore"
-    have = ignore.read_text(encoding="utf-8") if ignore.exists() else None
-    add = [w for w in (".env",) if have is None or w not in [x.strip() for x in have.splitlines()]]
-    if add:
-        ignore.write_text(".env\nmarmalade.log\n" if have is None else have.rstrip("\n") + "\n.env\n", encoding="utf-8")
-    cfg = config.load(folder)
-    out = {"wrote": [config.CONFIG, *(["facts.md"] if kept is None else []), *([".gitignore"] if add else [])], "folder": folder.as_posix(),
-           "site": cfg.brand.domain, "name": cfg.brand.name, "description": info.get("description") or None, "home_page_read": info["ok"],
+    read = draft.read_site(site)
+    info = {**read, **{k: _clean(read.get(k)) for k in ("name", "description", "path", "country")}}
+    info["name"] = info["name"] or draft.site_label(info["domain"])
+    cleaned = any(info[k] != (read.get(k) or "") for k in ("name", "description", "path", "country"))
+    with tempfile.TemporaryDirectory() as proof:              # the files as they will be, loaded before this folder is touched
+        try:
+            draft.write_project(proof, info, None)              # no drafted text, so no paid call is reached
+            config.drop_placeholder(proof)
+            cfg = config.load(proof)
+        except (SystemExit, OSError, ValueError) as e:
+            raise ValueError(f"The project made from this home page would not load, so nothing was written: {_line(str(e), 200)}") from None
+        new = {path: (Path(proof) / path.name).read_bytes() for path in (toml, facts)}
+    keep_facts = facts.exists()
+    made = []
+    try:
+        for path in (toml, facts):
+            if path == facts and keep_facts:
+                continue
+            made.append(path)
+            _create(path, new[path])
+        if add_env:
+            if old is None:
+                made.append(ignore)
+                _create(ignore, b".env\nmarmalade.log\n")
+            else:
+                newline = b"\r\n" if b"\r\n" in old else b"\n"
+                _create(ignore, (b"" if not old or old.endswith(b"\n") else newline) + b".env" + newline, "ab")
+    except OSError as e:
+        if isinstance(e, FileExistsError):              # someone else's file, made since it was looked for: not ours to remove
+            made.pop()
+        for path in made:
+            path.unlink(missing_ok=True)
+        if old is not None and ignore.read_bytes() != old:
+            ignore.write_bytes(old)
+        raise ValueError(f"Nothing was kept: a file could not be written ({e.strerror or type(e).__name__}).") from None
+    out = {"wrote": [config.CONFIG, *([] if keep_facts else ["facts.md"]), *([".gitignore"] if add_env else [])], "folder": folder.as_posix(),
+           "site": cfg.brand.domain, "name": cfg.brand.name, "description": info["description"] or None, "home_page_read": info["ok"],
            "check": ("Ask the person to check the name and facts.md, which holds what answers are checked against." if info["ok"] else
-                     "The home page could not be read, so the name is a guess from the address. Ask the person to check it and facts.md."),
+                     "The home page could not be read, so the name is a guess from the address. Ask the person to check it and facts.md.")
+                    + (" Control characters in what the home page said were taken out." if cleaned else ""),
            "next": ["add_competitor for each product a buyer would compare with", "add_question for each thing a buyer would ask an AI assistant",
                     "get_paste_pack and import_pasted_answers for a first look that costs nothing",
                     "price_scan for what a scan costs: the person runs it in a terminal"]}
-    if kept is not None:
+    if keep_facts:
         out["facts_md"] = "facts.md was already here, left as it is."
     if cfg.country.upper() != "US":
         out["market"] = f"The home page says it sells in {cfg.country}, so questions are asked as a buyer there. [scan] country changes that."
@@ -537,8 +648,13 @@ def call_tool(name, args, root="."):
             if name not in TOOLS or name == "start_project":
                 raise ValueError(f"unknown tool: {name}")
             args = dict(args)
-            root = _client_folder(root, _text(args, "client", required=True))
+            given = _text(args, "client", required=True)
+            agency, root = root, _client_folder(root, given)
             args.pop("client", None)
+            if not (root / config.CONFIG).exists() and (name not in SITE_TOOLS or not _text(args, "site")):
+                folder = shlex.quote(root.relative_to(Path(agency).resolve()).as_posix() if root.is_relative_to(Path(agency).resolve()) else str(root))
+                raise ValueError(f"This client has no project yet. The person adds it in a terminal: `marmalade -C {folder} init --site SITE --no-draft`. "
+                                 f"The site checks work before that, with `client` too: {NEEDS}")
         if name == "start_project":
             return _start_project(args, root)
         if not (Path(root) / config.CONFIG).exists():
@@ -810,18 +926,16 @@ def _line(text, most):
 
 
 def _cut(value, tool, short=SHORT, key=""):
-    """`value` with every long string in it cut, saying how much. KEPT and WHOLE strings stay as they are."""
+    """`value` with every long string from outside cut, saying how much. Nothing else is touched."""
     if isinstance(value, str):
-        if key in KEPT or (tool, key) in WHOLE:
+        outside = (tool, key) in OUTSIDE_IN or (key in OUTSIDE_TEXT and (tool, key) not in OURS_IN)
+        if not outside or len(value) <= short or (len(value) <= short + 40 and value.endswith(" characters)")):      # cut already
             return value
-        most = TOOL_LONG.get((tool, key)) or LONG.get(key) or short
-        if len(value) <= most or (len(value) <= most + 40 and value.endswith(" characters)")):          # cut already
-            return value
-        return f"{value[:most]}... (+{len(value) - most:,} characters)"
+        return f"{value[:short]}... (+{len(value) - short:,} characters)"
     if isinstance(value, list):
         return [_cut(v, tool, short, key) for v in value]
     if isinstance(value, dict):
-        return {k: _cut(v, tool, short, "command" if key == "fix" else k) for k, v in value.items()}
+        return {k: _cut(v, tool, short, key if key in ("fix", "listed") else k) for k, v in value.items()}
     return value
 
 
@@ -837,16 +951,32 @@ def _lists(value):
         yield from _lists(v)
 
 
+def _deliverables(value):
+    """Every long text in a reply that has somewhere else to be read, as (the dict it sits in, its key)."""
+    for k, v in value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ():
+        if isinstance(v, str) and isinstance(value, dict) and k in WHERE and len(v) > 600:
+            yield value, k
+        yield from _deliverables(v)
+
+
+def _not_sent(text, where):
+    return f"Not sent: {len(text):,} characters, more than a reply holds. {where}"
+
+
 def _fit(tool, out):
-    """A reply under ROW_BUDGET: long strings cut, harder when that is not enough, and then the biggest lists shortened, with
-    how many there were beside each. A tool that pages its own lists keeps its rows."""
-    if tool == "plan_site_fixes" and _size(out) <= ROW_BUDGET:          # it says itself what it cut
-        return out
+    """A reply under ROW_BUDGET: text from outside cut, harder when that is not enough; then the longest deliverables left out
+    whole; then, for a tool that does not page them, the biggest lists shortened, with how many there were beside each."""
     for short in (SHORT, SHORT // 2, SHORT // 4):
         cut = _cut(out, tool, short)
         if _size(cut) <= ROW_BUDGET:
             return cut
-    while tool not in PAGED and _size(cut) > ROW_BUDGET:
+    if tool in PAGED:
+        return cut
+    for holder, key in sorted(_deliverables(cut), key=lambda f: -len(f[0][f[1]])):
+        holder[key] = _not_sent(holder[key], WHERE[key])
+        if _size(cut) <= ROW_BUDGET:
+            return cut
+    while _size(cut) > ROW_BUDGET:
         found = list(_lists(cut))
         if not found:
             break
@@ -978,9 +1108,31 @@ def _hq_page(data, args):
     return _paged("get_hq", args, data, paths, 8)
 
 
-# The verdicts of the last `verify_actions` in each project, so a second page shows the same list: an action judged `worked`
-# is not judged again, so a fresh run would not hold it.
-_VERIFIED = {}
+def _last_brief(path):
+    """The Markdown the last `get_brief` wrote at `path`, made again from the .json beside it, or None."""
+    try:
+        return build.brief_markdown(json.loads(path.with_suffix(".json").read_text(encoding="utf-8")))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def _verdicts(conn, cfg):
+    """Every shipped action and how it stands, from what is stored: the same list on every call, in the order of the ids."""
+    today = datetime.date.today().isoformat()
+    out = []
+    for a in config.rows(conn, "select * from actions where status in ('worked', 'no_change', 'shipped') order by id"):
+        row = {"id": a["id"], "title": _line(a["title"], 140), "result": "waiting" if a["status"] == "shipped" else a["status"]}
+        base = a["baseline"]
+        if not isinstance(base, dict) or not base.get("day") or not a["prompts"]:
+            row["note"] = "No numbers are stored for it: it was not marked shipped here with a question to measure."
+        else:
+            since = (datetime.date.fromisoformat(base["day"]) + datetime.timedelta(days=1)).isoformat()
+            after, n = research._visibility(conn, cfg, a["prompts"], since, today)
+            row.update(shipped=base["day"], before=base.get("visibility"), after=after, answers_since=n)
+            if base.get("visibility") is None:
+                row["note"] = "No number was stored from before it shipped."
+        out.append(row)
+    return out
 
 
 def _unsaved(own):
@@ -1075,15 +1227,22 @@ def _call(name, args, cfg, conn):
     if name == "get_brief":
         b = build.brief(conn, cfg, args["id"])
         path = Path(cfg.root) / build.BRIEFS / f"{b['id']}.md"
-        changed = path.exists() and path.read_text(encoding="utf-8", errors="replace") != build.brief_markdown(b)
-        if changed:                                 # the person's words stay; check_page reads the .json, which is refreshed
-            config.write_private(path.with_suffix(".json"), json.dumps(b, indent=1, default=str))
-        else:
+        # written over only when nobody changed it: it is what this call would write, or what the last one did
+        untouched = not path.exists() or path.read_text(encoding="utf-8", errors="replace") in (build.brief_markdown(b), _last_brief(path))
+        if untouched:
             build.save_brief(cfg.root, b)
-        out = {"saved_to": str(path), "brief_file": "left as it is" if changed else "written", "brief": b, "markdown": build.brief_markdown(b)}
+        else:                                       # the person's words stay; check_page reads the .json, which is refreshed
+            config.write_private(path.with_suffix(".json"), json.dumps(b, indent=1, default=str))
+        out = {"saved_to": str(path), "brief_file": "written" if untouched else "left as it is", "brief": b, "markdown": build.brief_markdown(b)}
+        if not untouched:
+            out["brief_file_note"] = "The file differs from this brief, so it was left as it is. This reply is the current one."
         if _size(_cut(out, name)) > ROW_BUDGET:         # the markdown says all of it once
             out["brief"] = {k: b[k] for k in ("id", "kind", "title", "question", "words", "needs") if k in b}
-            out["brief_note"] = "The brief is long, so it is in markdown here and whole in the file."
+            out["brief_note"] = "The brief is long, so it is in markdown here" + (" and whole in the file." if untouched else ".")
+            if _size(_cut(out, name)) > ROW_BUDGET:
+                whole = path if untouched else path.with_suffix(".json")
+                out["markdown"] = _not_sent(out["markdown"], f"It is in {whole}.")
+                out["brief_note"] = "The brief is long, so it is in the file."
         return out
     if name == "check_page":
         b = build.load_brief(cfg.root, conn, cfg, args["id"])
@@ -1105,12 +1264,9 @@ def _call(name, args, cfg, conn):
         c = build.check(draft, b, cfg)
         return dict(c, summary=build.check_text(c, b))
     if name == "verify_actions":
-        key = str(Path(cfg.root).resolve())
-        rows = _VERIFIED.get(key) if _window(args, 50)[1] else None
-        if rows is None:
-            order = ("worked", "no_change", "waiting")
-            rows = sorted(research.verify(conn, cfg), key=lambda r: (order.index(r["result"]), r["id"]))
-            _VERIFIED[key] = rows = [{**r, "title": _line(r["title"], 140)} for r in rows]
+        if not _window(args, 50)[1]:                # the first page judges what is waiting; the later ones only read
+            research.verify(conn, cfg)
+        rows = _verdicts(conn, cfg)
         return _paged(name, args, {"counts": dict(Counter(r["result"] for r in rows)), "results": rows}, [("results",)], 50)
     if name == "get_status":
         out = dict(services.doctor_data(cfg, conn), status=services.status_data(cfg, conn))
@@ -1175,7 +1331,6 @@ def _call(name, args, cfg, conn):
         if not site:
             raise ValueError("set [brand] domain in marmalade.toml first, or pass site")
         text, info = research.llms_txt_draft(site, pages=_int(args, "pages", 40, 5, 200))
-        text = "\n".join(_cut(line, name, SHORT, "line") for line in text.split("\n"))     # each line holds a title and a description from a page
         return {"site": site, **info, "text": text, **_unsaved(own)}
     if name == "check_identity":
         from . import identity

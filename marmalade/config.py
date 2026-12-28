@@ -366,8 +366,10 @@ def load(root="."):
 
 
 def quote(v):
-    """A TOML basic string."""
-    return '"' + str(v).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
+    """A TOML basic string. A line break becomes a space, and every other control character, which TOML does not allow raw
+    (a tab it does), is written as its escape."""
+    text = str(v).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+    return '"' + re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", lambda m: f"\\u{ord(m.group()):04x}", text) + '"'
 
 
 def _section(p):
@@ -513,6 +515,22 @@ def reading():
         _READING.reset(token)
 
 
+def _open_to_read(path, timeout):
+    """The database at `path`, opened read-only -> (connection, is it a snapshot). In a folder that cannot be written, SQLite
+    cannot make the side file it wants beside a WAL database, so the file is read as it stands."""
+    uri = path.resolve().as_uri()
+    for how, snapshot in (("?mode=ro", False), ("?immutable=1", True)):
+        c = sqlite3.connect(uri + how, uri=True, timeout=timeout)
+        try:
+            c.execute("select count(*) from sqlite_master").fetchone()
+            return c, snapshot
+        except sqlite3.OperationalError as e:
+            c.close()
+            if locked(e):
+                raise
+    raise SystemExit(f"{DB} cannot be read: this folder does not let SQLite open it. Give yourself write access to the folder, or copy the project.")
+
+
 def _db_to_read(root, timeout):
     """The database opened read-only. When there is none, or it is from an older version, a copy in memory: an empty
     one, or the file's rows upgraded there."""
@@ -520,9 +538,9 @@ def _db_to_read(root, timeout):
     mem = None
     try:
         if path.exists():
-            c = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=timeout)
-            c.row_factory = sqlite3.Row
-            if c.execute("pragma user_version").fetchone()[0] == SCHEMA_VERSION:
+            c, snapshot = _open_to_read(path, timeout)
+            if not snapshot and c.execute("pragma user_version").fetchone()[0] == SCHEMA_VERSION:
+                c.row_factory = sqlite3.Row
                 return c
             mem = sqlite3.connect(":memory:")
             try:
