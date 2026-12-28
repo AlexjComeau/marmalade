@@ -1579,10 +1579,12 @@ def _benchmark_key(res):
 
 
 def _audit_vs(ctx):
-    """`audit --vs`: your site and up to four others, the same checks on each, side by side. Nothing is saved."""
+    """`audit --vs`: your site and up to four others, the same checks on each, side by side. Nothing is saved. In a
+    project, the sites from marmalade.toml are read exactly as `marmalade audit` reads them, folder and all."""
     args, root = ctx.args, ctx.root
-    extra = [f for f, on in (("--batch", args.batch), ("--csv", args.csv), ("--kit", args.kit), ("--repo", args.repo), ("--training", args.training != "keep"),
-                             ("--badge", args.badge), ("--all", args.all), ("--pages", args.pages)) if on]
+    extra = [f for f, on in (("--batch", args.batch is not None), ("--csv", args.csv is not None), ("--kit", args.kit is not None),
+                             ("--repo", args.repo is not None), ("--training", args.training != "keep"), ("--badge", args.badge),
+                             ("--all", args.all), ("--pages", args.pages is not None)) if on]
     if extra:
         raise SystemExit(f"`--vs` only compares sites: run it without {', '.join(extra)}.")
     in_project = (Path(root) / config.CONFIG).exists()
@@ -1592,7 +1594,7 @@ def _audit_vs(ctx):
     elif cfg is None:
         raise SystemExit("Name your own site first, such as `marmalade audit yoursite.com --vs rival.com`.")
     elif cfg.brand.domain:
-        mine = _site_arg(cfg.brand.domain, "audit")
+        mine = cfg.brand.domain
     else:
         raise SystemExit("Set [brand] domain in marmalade.toml first.")
     named, notes = args.vs, []
@@ -1605,17 +1607,27 @@ def _audit_vs(ctx):
             notes.append(f"Left out, because marmalade.toml gives no site: {', '.join(bare)}.")
         if not named:
             raise SystemExit("No competitor in marmalade.toml has a site. Add a domain under [[competitor]], or name the sites after `--vs`.")
-    sites, unusable, seen = [mine], {}, {mine.lower().removeprefix("www.").rstrip("/")}
-    for raw in named:
-        try:
-            site = _site_arg(raw, "audit")
-        except SystemExit:      # one rival that cannot be read gets an empty column, the others still count
-            site = raw.strip()
-            unusable[site] = "not a public site name, or it does not resolve from this machine"
-        same = site.lower().removeprefix("www.").rstrip("/")
-        if same not in seen:
-            seen.add(same)
-            sites.append(site)
+    key = lambda s: s.lower().removeprefix("www.").rstrip("/")
+    sites, unusable, seen, again = [mine], {}, {key(mine)}, []
+    for raw in filter(str.strip, named):
+        site, usable = raw.strip(), True
+        dotted = "." in site.split("//")[-1].split("/")[0]
+        if args.vs:             # typed by hand, so read like any typed site
+            try:
+                site = _site_arg(raw, "audit")
+            except SystemExit:      # one rival that cannot be read gets an empty column, the others still count
+                usable = False
+        else:
+            usable = dotted and research._public(f"https://{site.split('/')[0]}/")
+        if key(site) in seen:
+            again.append(site)
+            continue
+        seen.add(key(site))
+        sites.append(site)
+        if not usable:
+            unusable[site] = "not a public site, or it does not resolve from this machine" if dotted else "that is not a site name, such as rival.com"
+    if again:
+        notes.append(f"Your own site, or a site named twice, is counted once: {', '.join(again)}.")
     if len(sites) == 1:
         raise SystemExit("Name at least one site other than your own after `--vs`.")
     if len(sites) > compare.MOST + 1:
@@ -1624,7 +1636,8 @@ def _audit_vs(ctx):
         notes.append(f"Left out, because {compare.MOST} sites is the most for one table: {', '.join(sites[compare.MOST + 1:])}.")
         sites = sites[:compare.MOST + 1]
     print(f"Checking {len(sites)} sites...", file=sys.stderr, flush=True)
-    results = compare.audit([s for s in sites if s not in unusable])
+    ask = [s for s in sites if s not in unusable]
+    results = compare.audit(ask, failed=unusable, done=lambda site, n: print(f"Finished {site} ({n} of {len(ask)}).", file=sys.stderr, flush=True))
     made = compare.build(sites, results, unusable)
     if in_project:
         notes.append("The price check is left out here, so every site is judged alike.")

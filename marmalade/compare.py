@@ -1,29 +1,56 @@
 """`marmalade audit SITE --vs SITE ...`: your site and up to four others, checked the same way and set side by side.
 It reads each site's public pages with the requests the audit makes for any site, and saves nothing."""
-import collections
+import queue
 import textwrap
 import threading
-from concurrent.futures import ThreadPoolExecutor
+import time
 
 from . import benchmark, ready, research
 
 MOST = 4                    # other sites beside yours
 WIDE = 99                   # no line of the table or its notes is longer than this
-LABEL, CELL = 31, 13        # 31 + 5 sites of 13 is 96
+LABEL = 31                  # the width of the check names; 5 sites then get 13 each
+LONGEST = 180               # seconds for the whole comparison; a site still being read then gets an empty column
 UNREAD = "could not check: "
 
 
-def audit(sites, check=None):
-    """Audit each site, {site: results}. One worker per host: two folders of one host are read one after the other."""
+def _host(site):
+    return site.split("/")[0].lower().removeprefix("www.")
+
+
+def audit(sites, check=None, failed=None, longest=LONGEST, done=None):
+    """Audit each site, {site: results}. One worker per host: two folders of one host are read one after the other.
+    A site whose check raises, or is not finished after `longest` seconds, gets no results and a reason in `failed`.
+    `done(site, how many so far)` is called as each one finishes."""
     check = check or research.audit_site
-    busy = collections.defaultdict(threading.Lock)
+    failed = {} if failed is None else failed
+    busy = {_host(s): threading.Lock() for s in sites}
+    back, got = queue.Queue(), {}
 
     def one(site):
-        with busy[site.split("/")[0]]:
-            return check(site)
-    hosts = len({s.split("/")[0] for s in sites}) or 1
-    with ThreadPoolExecutor(max_workers=hosts) as pool:
-        return dict(zip(sites, pool.map(one, sites)))
+        try:
+            with busy[_host(site)]:
+                back.put((site, check(site), None))
+        except (Exception, SystemExit) as e:        # one site must not lose the others
+            back.put((site, {}, f"the check stopped with an error ({type(e).__name__}: {e})"))
+    for site in sites:
+        # a daemon thread, not a pool: a pool is waited for on the way out, so Ctrl-C would do nothing until every site ended
+        threading.Thread(target=one, args=(site,), daemon=True).start()
+    end = time.monotonic() + longest
+    while len(got) < len(set(sites)) and time.monotonic() < end:
+        try:
+            site, results, why = back.get(timeout=0.1)     # short waits, so Ctrl-C is heard on every system
+        except queue.Empty:
+            continue
+        got[site] = results
+        if why:
+            failed[site] = why
+        if done:
+            done(site, len(got))
+    for site in sites:
+        if site not in got:
+            failed[site] = f"it was not finished after {longest:g} seconds"
+    return {s: got.get(s, {}) for s in sites}
 
 
 def why_unread(results):
@@ -61,27 +88,35 @@ def wrap(text, indent="", after="    "):
     return textwrap.wrap(text, WIDE, initial_indent=indent, subsequent_indent=after, break_long_words=False, break_on_hyphens=False) or [""]
 
 
-def _short(names):
+def _short(names, cell):
     """Column headers for the other sites: the names, cut to fit, and numbered when two would look the same."""
-    cut = [n if len(n) <= CELL - 1 else n[:CELL - 3] + ".." for n in (x.removeprefix("www.") for x in names)]
-    return [c if cut.count(c) == 1 else f"{c[:CELL - 5]}..{i}" for i, c in enumerate(cut, 1)]
+    cut = [n if len(n) < cell else n[:cell - 3].rstrip(".") + ".." for n in (x.removeprefix("www.") for x in names)]
+    return [c if cut.count(c) == 1 else f"{c[:cell - 5].rstrip('.')}..{i}" for i, c in enumerate(cut, 1)]
 
 
-def _row(label, cells):
-    return (f"{label:<{LABEL}}" + "".join(f"{c:<{CELL}}" for c in cells)).rstrip()
+def _row(label, cells, cell):
+    return (f"{label:<{LABEL}}" + "".join(f"{c:<{cell}}" for c in cells)).rstrip()
+
+
+def _higher(col):
+    """A column's "higher than" cell. Under 1% is not 0%, which would say no site scored lower."""
+    if not col["benchmark"]:
+        return "-"
+    return "<1%" if 0 < benchmark.higher_than(col["benchmark"]["compared_score"]) < 0.01 else f"{col['benchmark']['higher_than']}%"
 
 
 def text(made):
     """The comparison as plain lines."""
     cols = made["sites"]
     mine = cols[0]
-    out = [f"{mine['site']} beside {len(cols) - 1} other site{'s' if len(cols) != 2 else ''}, checked the same way", ""]
+    cell = min(24, (WIDE - LABEL) // len(cols))
+    out = [*wrap(f"{mine['site']} beside {len(cols) - 1} other site{'s' if len(cols) != 2 else ''}, checked the same way"), ""]
     out += [f"  {c['site']}" + (" (you)" if c["you"] else "") for c in cols]
-    out += ["", _row("", ["you", *_short([c["site"] for c in cols[1:]])]),
-            _row("AI-readiness, of 100", ["-" if c["score"] is None else str(c["score"]) for c in cols])]
+    out += ["", _row("", ["you", *_short([c["site"] for c in cols[1:]], cell)], cell),
+            _row("AI-readiness, of 100", ["-" if c["score"] is None else str(c["score"]) for c in cols], cell)]
     ranked = any(c["benchmark"] for c in cols)
     if ranked:
-        out.append(_row("Higher than, of startups", [f"{c['benchmark']['higher_than']}%" if c["benchmark"] else "-" for c in cols]))
+        out.append(_row("Higher than, of startups", [_higher(c) for c in cols], cell))
     for group, title in ready.GROUPS:
         keys = [k for k, v in ready.CHECKS.items() if v[0] == group and any(k in c["checks"] for c in cols)]
         if not keys:
@@ -89,7 +124,7 @@ def text(made):
         out += ["", title]
         for k in keys:
             oks = [c["checks"].get(k, {}).get("ok") for c in cols]
-            out.append(_row(f"  {ready.LABELS[k]}", ["-" if ok is None else "pass" if ok else "FIX" for ok in oks]))
+            out.append(_row(f"  {ready.LABELS[k]}", ["-" if ok is None else "pass" if ok else "FIX" for ok in oks], cell))
     notes = ["- means not checked: it could not be read, or there was nothing to check (no docs, no sitemap)."]
     if ranked:
         data = benchmark.load()
@@ -100,6 +135,12 @@ def text(made):
     for n in notes:
         out += wrap(n, after="  ")
     return "\n".join(out + _lists(made))
+
+
+def _command(cmd):
+    """The fix line. A command is pasted whole, so it is never wrapped: a long one moves to a line of its own."""
+    said = f"      fix: `{cmd}`"
+    return [said] if len(said) <= WIDE else ["      fix, on the next line:", f"  {cmd}"]
 
 
 def _lists(made):
@@ -113,7 +154,7 @@ def _lists(made):
     for x in made["they_pass_you_fail"]:
         out += wrap(f"{ready.LABELS[x['check']]}: {', '.join(x['sites'])}", "  ", "      ")
         if x["fix"]:
-            out.append(f"      fix: `{x['fix']}`")          # a command is pasted whole, so it is never wrapped
+            out += _command(x["fix"])
         elif x["what"]:
             out += wrap(f"to do: {x['what']}", "      ", "        ")
     if not made["they_pass_you_fail"]:
