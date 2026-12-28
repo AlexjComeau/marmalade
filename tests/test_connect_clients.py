@@ -166,6 +166,14 @@ class ProjectFiles(Base):
         self.assertEqual(both["mcp_servers"]["marmalade"]["args"], self.args)
         self.assertEqual(both["mcp_servers"]["other"], {"command": "x"})
 
+    def test_nothing_new_is_written_when_the_project_is_the_home_folder(self):
+        with mock.patch.object(Path, "home", lambda: self.root):
+            done = connect.connect(self.root, clients=["gemini", "codex", "opencode"])
+        self.assertEqual([f["result"].split(":")[0] for f in done["files"]], ["left alone"] * 3)
+        self.assertTrue(all("marmalade" in f["add"] for f in done["files"]))
+        for name in (".gemini", ".codex", "opencode.json"):
+            self.assertFalse((self.root / name).exists(), name)
+
     def test_written_files_are_kept_out_of_git_and_others_are_not_listed(self):
         self.put(".codex/config.toml", 'model = "m"\n')
         self.connect("--client", "gemini", "--client", "codex")

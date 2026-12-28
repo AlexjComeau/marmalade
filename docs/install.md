@@ -15,7 +15,7 @@ marmalade connect --client all
 An agent that reads a settings file inside the project gets that file written: Claude Code, Cursor, VS Code,
 Copilot CLI, Codex CLI, Gemini CLI, opencode, Zed, Kiro, Devin CLI, Antigravity CLI and Amp. An existing file
 keeps its other servers. A file with comments, or an existing Codex `config.toml`, is not changed: the lines to
-add are printed. Several of these agents load a project's servers only after you trust the folder.
+add are printed, and the same happens when the project folder is your home folder. Several of these agents load a project's servers only after you trust the folder.
 
 Goose, LM Studio, Cline and the Claude desktop app keep their settings in your home folder. Marmalade writes
 nothing there and prints the command or the lines to add.

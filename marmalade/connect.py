@@ -256,6 +256,10 @@ def _project_file(root, client, command, args):
     out = {"client": client, "file": name, **({"note": note} if note else {})}
     if client in DEFAULT:
         return {**out, "result": _json_file(root, name, keys[0], extra, command, args)}
+    if root == Path.home().resolve():                               # here the same path is the client's settings for every project
+        block = _toml(command, args) if client == "codex" else _snippet(keys, {"command": [command, *args], **extra} if client == "opencode"
+                                                                        else {"command": command, "args": args, **extra})
+        return {**out, "result": "left alone: this is your home folder, where this file covers every project", "add": block}
     try:
         text = path.read_bytes().decode("utf-8") if path.exists() else ""
     except (OSError, UnicodeDecodeError):
