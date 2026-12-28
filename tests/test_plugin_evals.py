@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from marmalade import demo, draft, mcp
+from marmalade import demo, draft, mcp, research
 
 ROOT = Path(__file__).resolve().parent.parent
 EVALS = ROOT / "evals" / "plugin"
@@ -161,7 +161,8 @@ class Cases(unittest.TestCase):
                              "a mock this test does not hold to the server")
         empty = Path(tempfile.mkdtemp())
         page = {"domain": "brambleworks.example", "name": "Brambleworks", "description": "Garden furniture.", "ok": True}
-        with mock.patch.object(draft, "read_site", lambda site: dict(page)):
+        # the site is made up: its name is not looked up (a build server would not find it), and its home page is the stand-in above
+        with mock.patch.object(draft, "read_site", lambda site: dict(page)), mock.patch.object(research, "_public", lambda url: True):
             blocks = mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "start_project", "arguments": {"site": page["domain"]}}},
                                 str(empty))["result"]["content"]
         self.assertEqual(set(json.loads((MOCKS / "start_project.md").read_text(encoding="utf-8"))), set(json.loads(blocks[len(blocks) // 2]["text"])), "start_project")
