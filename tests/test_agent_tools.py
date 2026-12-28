@@ -452,7 +452,8 @@ class Changes(Watched):
 
 
 def git(folder, *args):
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t.example", *args], cwd=folder, check=True, capture_output=True)
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t.example", "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false",
+                    "-c", "gc.auto=0", *args], cwd=folder, check=True, capture_output=True)
 
 
 def repository(folder, files):
@@ -480,7 +481,12 @@ class Fixes(Repository):
         """Every real call into fix.run, and every folder walked, from here on."""
         runs, walked, real, walk = [], [], fix.run, os.walk
         self.patch(fix, "run", lambda *a, **k: runs.append((a, k)) or real(*a, **k))
-        self.patch(os, "walk", lambda top, **k: walked.append(str(top)) or walk(top, **k))
+        # on Windows, removing the empty folder fix hands git as its hooks folder is itself a walk: that one reads nobody's code
+        def spied(top, **k):
+            if "marmalade-no-hooks-" not in str(top):
+                walked.append(str(top))
+            return walk(top, **k)
+        self.patch(os, "walk", spied)
         return runs, walked
 
     def test_the_plan_is_shown_and_nothing_is_written(self):

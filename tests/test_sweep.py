@@ -566,6 +566,9 @@ class Command(unittest.TestCase):
         old = os.getcwd()
         os.chdir(self.tmp.name)
         self.addCleanup(os.chdir, old)
+        public = mock.patch.object(research, "_public", lambda url: True)      # the made-up site has no address to look up
+        public.start()
+        self.addCleanup(public.stop)
         self.get = Site({"/sitemap.xml": sitemap("/a", "/b", "/c"), "/": page("home"), "/a": page("a"),
                          "/b": page("b", title="=HYPERLINK(1)", head='<meta name="robots" content="noindex">'), "/robots.txt": "User-agent: *\nAllow: /\n"})
 

@@ -9,6 +9,7 @@ asks anything.
 """
 import json
 import math
+import re
 import shlex
 import sys
 
@@ -776,7 +777,8 @@ def _error(error, sent):
     an argument of a hundred thousand characters must not come back in the reply."""
     text = str(error)
     for words in sorted({t for t in _texts(sent) if len(t) > ECHO}, key=len, reverse=True)[:20]:
-        for form in dict.fromkeys((words, repr(words)[1:-1], words.strip(), words.lower())):
+        # a folder comes back in the system's own spelling (other slashes, a drive in front), so each part of it is held too
+        for form in dict.fromkeys((words, repr(words)[1:-1], words.strip(), words.lower(), *re.split(r"[\\/]+", words))):
             if len(form) > ECHO:
                 text = text.replace(form, f"{form[:ECHO]}... ({len(form) - ECHO:,} more characters)")
     return text if len(text) <= ERROR_CHARS else f"{text[:ERROR_CHARS]}... ({len(text) - ERROR_CHARS:,} more characters)"

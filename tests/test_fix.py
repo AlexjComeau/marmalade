@@ -8,7 +8,6 @@ import shutil
 import signal
 import sqlite3
 import subprocess
-import sys
 import tempfile
 import time
 import unittest
@@ -56,7 +55,9 @@ def put(root, files):
 
 
 def git(root, *args):
-    return subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@quillbase.example", "-c", "commit.gpgsign=false", *args],
+    # no tidying in the background after a commit: its lock file comes and goes while a test copies or reads the folder
+    return subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@quillbase.example", "-c", "commit.gpgsign=false",
+                           "-c", "maintenance.auto=false", "-c", "gc.auto=0", *args],
                           cwd=root, check=True, capture_output=True, text=True).stdout
 
 
@@ -74,10 +75,13 @@ def repo(files, commit=True):
         put(made, files)
         git(made, "init", "-q", "-b", "main")
         git(made, "config", "core.autocrlf", "false")
+        for off in ("maintenance.auto", "gc.autoDetach"):       # git tidies up in the background after a commit, and its
+            git(made, "config", off, "false")                   # lock file comes and goes while the folder is being copied
+        git(made, "config", "gc.auto", "0")
         git(made, "add", "-A")
         git(made, "commit", "-q", "-m", "first", "--allow-empty")
         _MADE[key] = made
-    shutil.copytree(_MADE[key], root, dirs_exist_ok=True, symlinks=True)
+    shutil.copytree(_MADE[key], root, dirs_exist_ok=True, symlinks=True, ignore=shutil.ignore_patterns("*.lock"))
     return root
 
 
@@ -505,8 +509,8 @@ def mid_merge():
 
 def mid_rebase():
     root = history()
-    subprocess.run(["git", "rebase", "-i", "HEAD~2"], cwd=root, capture_output=True,
-                   env={**os.environ, "GIT_SEQUENCE_EDITOR": f"{sys.executable} -c \"import sys;p=sys.argv[1];t=open(p).read();open(p,'w').write(t.replace('pick','edit',1))\""})
+    # a rebase that stops after its first commit, with no editor to start: the same on every system
+    subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@quillbase.example", "rebase", "-x", "exit 1", "HEAD~2"], cwd=root, capture_output=True)
     return root, "rebase-merge", "rebase"
 
 
@@ -1520,7 +1524,7 @@ class Spelling(unittest.TestCase):
     def another(self, name, typed):
         base = Path(tempfile.mkdtemp()).resolve()
         made = base / name
-        shutil.copytree(repo({**NEXT, "public/robots.txt": BLOCKING}), made)
+        shutil.copytree(repo({**NEXT, "public/robots.txt": BLOCKING}), made, ignore=shutil.ignore_patterns("*.lock"))
         if not (base / typed).exists():
             self.skipTest("this disk tells the two spellings apart")
         r = run(base / typed)
@@ -1677,7 +1681,7 @@ class Kept(unittest.TestCase):
         outside = Path(tempfile.mkdtemp()) / "shared.js"
         outside.write_text("export default {}\n", encoding="utf-8")
         root = repo(VITE | {"public/a": "x"})
-        put(root, {"vite.config.js": f"import s from '{os.path.relpath(outside, root)}'\n"})
+        put(root, {"vite.config.js": f"import s from '{Path(os.path.relpath(outside, root)).as_posix()}'\n"})     # an import is written with "/"
         r = run(root, dry_run=True)
         self.assertEqual(roots(r), [])
         self.assertIn("could not be read", why(r))
@@ -2173,7 +2177,8 @@ class Failures(unittest.TestCase):
                     except SystemExit as err:
                         out.write(str(err.code))
                 self.assertIn(words, out.getvalue())
-        with mock.patch.object(fix, "run", side_effect=KeyboardInterrupt), self.assertRaisesRegex(SystemExit, "Stopped.*--undo"):
+        with mock.patch.object(fix, "run", side_effect=KeyboardInterrupt), mock.patch("marmalade.research._public", lambda url: True), \
+                self.assertRaisesRegex(SystemExit, "Stopped.*--undo"):
             cli.main(["fix", SITE, "--repo", str(root)])
 
     def test_refusals_say_nothing_was_written(self):
