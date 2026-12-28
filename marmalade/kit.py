@@ -235,7 +235,7 @@ SITE_CODE = {
     # https://gohugo.io/configuration/introduction/ ; staticDir, publishDir, mounts, module, baseURL, layoutDir, themesDir,
     # theme: https://gohugo.io/configuration/all/
     "hugo": {"heads": r"layouts/.*\.html", "head": r"layouts/(?:_default/)?baseof\.html|layouts/_?partials/head\.html",
-             "configs": r"(?:hugo|config)" + _HUGO_FILE + r"|config/.*" + _HUGO_FILE, "family": r"(?:hugo|config)[._-][^/]*" + _HUGO_FILE,
+             "configs": r"(?:hugo|config)" + _HUGO_FILE + r"|config/.*" + _HUGO_FILE, "family": r"(?!hugo_stats\.json$)(?:hugo|config)[._-][^/]*" + _HUGO_FILE,
              "root": (r"staticDir\d*", "mounts", "baseURL", "publishDir"), "head_names": ("layoutDir", "themesDir", "theme", "mounts", "module"),
              "served": "Hugo copies static/ to the site root",
              "flags": r"\bhugo\b[^&|;\n]*\s(?:--config|--configDir|--source|-s|--baseURL|-b|--layoutDir|--themesDir|--theme|-t)\b"

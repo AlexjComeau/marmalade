@@ -5,6 +5,7 @@ import json
 import os
 import shlex
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -647,7 +648,7 @@ class Atomic(unittest.TestCase):
             def late(*a, root=root, name=name, body=body, real=real):
                 put(root, {name: body})
                 return real(*a)
-            with mock.patch.object(fix, "_plan_twins", late), self.assertRaisesRegex(fix.FixError, "changed while this ran"):
+            with mock.patch.object(fix, "_plan_twins", late), self.assertRaisesRegex(fix.FixError, "changed while this ran.*as it was"):
                 run(root, no_branch=True)
             self.assertEqual((root / name).read_text(encoding="utf-8"), body)
             self.assertEqual(git(root, "status", "--porcelain").split(), ["M" if name == "robots.txt" else "??", name])
@@ -1262,6 +1263,10 @@ class Named(unittest.TestCase):
         r = run(repo(dependency("nuxt", **{"layers/a/nuxt.config.ts": "export default {}"})), dry_run=True)
         self.assertIn("layers/", why(r))
 
+    def test_names_that_are_not_settings(self):
+        r = run(repo({**HUGO, "hugo_stats.json": "{}"}), dry_run=True)
+        self.assertIn("static/llms.txt", paths(r))
+
     def test_the_package_json_key(self):
         files = {"package.json": '{"dependencies": {"nuxt": "4"}, "nuxt": {"srcDir": "app"}}'}
         r = run(repo(files), dry_run=True)
@@ -1502,6 +1507,26 @@ class Failures(unittest.TestCase):
         run(root)
         with mock.patch("pathlib.Path.read_bytes", side_effect=PermissionError(13, "Permission denied")), self.assertRaisesRegex(fix.FixError, "Permission denied"):
             fix.undo(root)
+
+    def test_a_differing_file_the_live_site_fails_says_so(self):
+        r = run(repo({**PLAIN, "llms.txt": "# Ours, written by hand and long enough\n"}))
+        self.assertIn("not served from there", why(r))
+
+    def test_the_project_database_fails_in_a_sentence(self):
+        project = repo({"marmalade.toml": f'[brand]\nname = "Quillbase"\ndomain = "{SITE}"\n'}, commit=False)
+        root = repo(PLAIN)
+        real = fix.run
+        with mock.patch.object(fix, "run", lambda *a, **k: real(*a, get=site(), **k)), mock.patch("marmalade.research._public", lambda url: True):
+            for broken, words in (("get_meta", "Nothing was written"), ("set_meta", "could not be saved")):
+                out = io.StringIO()
+                with mock.patch.object(config, broken, side_effect=sqlite3.OperationalError("disk I/O error")), contextlib.redirect_stdout(out):
+                    try:
+                        cli.main(["--dir", str(project), "fix", "--repo", str(root)])
+                    except SystemExit as err:
+                        out.write(str(err.code))
+                self.assertIn(words, out.getvalue())
+        with mock.patch.object(fix, "run", side_effect=KeyboardInterrupt), self.assertRaisesRegex(SystemExit, "Stopped.*--undo"):
+            cli.main(["fix", SITE, "--repo", str(root)])
 
     def test_refusals_say_nothing_was_written(self):
         for files, kw in ((PLAIN, {"branch": "-x"}), (PLAIN, {"root": "nowhere"}), ({}, {})):

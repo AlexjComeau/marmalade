@@ -23,6 +23,7 @@ BRANCH = "marmalade/ai-readiness"
 START, END = "<!-- marmalade:identity start -->", "<!-- marmalade:identity end -->"
 GATE = ".github/workflows/marmalade-gate.yml"
 RECORD = "marmalade-fix.json"       # in the git folder; outside git, beside the files with a dot before it
+STILL_FAILS = "The live site still fails this check: either the change is not deployed yet or the file is not served from there"
 LIMIT = 1_000_000           # bytes of a repository file read for its settings or edited; a larger one is left for the person
 MOST_FILES = 100_000
 # folders that hold other people's code or what a build wrote
@@ -317,7 +318,7 @@ def _named(configs, names):
     """The first of `names` that is a word anywhere in the settings -> (the file, the word as written), or None."""
     if not names:
         return None
-    pattern = re.compile(rf"(?i)(?<![\w-])(?:{'|'.join(names)})(?![\w-])")
+    pattern = re.compile(rf"(?i)\b(?:{'|'.join(names)})\b")
     return next(((rel, found[0]) for rel, text in configs if (found := pattern.search(text))), None)
 
 
@@ -429,8 +430,9 @@ def recognise(repo, publish=".", named=False):
         return {"framework": "static", "evidence": "the folder has index.html and no build setup"}
     if named:
         return {"framework": None, "evidence": "you named the folder with --root; the framework could not be told"}
-    raise FixError(f"Nothing was written. Could not tell how this site is built from {repo}. Point --repo at the folder of the site's own code, or run "
-                   "`marmalade audit SITE --kit DIR`, which writes the same fixes into a folder.")
+    raise FixError(f"Nothing was written. Could not tell how this site is built from {repo}. Point --repo at the folder of the site's own code, pass "
+                   "--root DIR with the folder your site serves at its root, or run `marmalade audit SITE --kit DIR`, which writes "
+                   "the same fixes into a folder.")
 
 
 def _nuxt_major(repo):
@@ -501,12 +503,11 @@ def _generator(repo, files, framework, name, configs, problem):
                 return f"{rel} writes it"
     # a robots or sitemap plugin, or a setting of either: any word with the name in it, in the settings or the packages
     words = "robots|sitemap" if name == "robots" else name
-    if framework not in (None, "static"):       # a host file that names robots is read below, for the address itself
-        if problem:
-            return problem
-        found = _named(configs, (rf"[\w-]*(?:{words})[\w-]*(?!\.txt)",))
-        if found:
-            return f"{found[0]} names `{found[1]}`, so the build may write {name}.txt"
+    if problem:
+        return problem
+    found = _named(configs, (rf"[\w-]*(?:{words})[\w-]*",))
+    if found:
+        return f"{found[0]} names `{found[1]}`, so the build may write {name}.txt"
     listed = kit._dependencies(repo)
     for package in sorted(listed):
         if re.search(words, package.lower()) or package == "@nuxtjs/seo":      # @nuxtjs/seo installs the robots module and nuxt-ai-ready
@@ -515,13 +516,10 @@ def _generator(repo, files, framework, name, configs, problem):
         return "the Gemfile lists a plugin that may write it"
     try:
         scripts = json.loads(_read(repo / "package.json") or "{}").get("scripts", {})
-        if any(name in str(v) for v in scripts.values()):
-            return f"package.json has a script that mentions {name}, which may write it"
+        if any(re.search(words, str(v)) for v in scripts.values()):
+            return f"package.json has a script that mentions {words.replace('|', ' or ')}, which may write it"
     except (ValueError, AttributeError, RecursionError):
         pass
-    for rel, text in configs:
-        if re.search(rf"\b{stem}\.txt\b", text):
-            return f"{rel} mentions {name}.txt"
     for rel in files:
         if (rel in _HOSTING or _ANSWERS.fullmatch(rel)) and re.search(rf"\b{stem}\.txt\b", _read(repo.joinpath(*rel.split("/"))) or ""):
             return f"{rel} mentions {name}.txt, so it may answer for that address"
@@ -657,8 +655,7 @@ class _Plan:
     def done(self, path, why, checks=()):
         """A file that is already there. It counts for nothing: `checks` are only asked whether the live site still fails them."""
         if self.failing & set(checks):
-            why += (". The live site still fails this check: either the change is not deployed yet or the file is not served from "
-                    "there")
+            why += f". {STILL_FAILS}"
         self.already.append({"path": self.rel(path), "why": why})
 
     def refuse(self, path, base):
@@ -698,6 +695,8 @@ class _Plan:
                 return
             elif before is None:
                 why = "it is there and differs from the draft, so it was left as you have it"
+                if self.failing & set(passes):
+                    why += f". {STILL_FAILS}"
             elif now != before.encode("utf-8"):
                 why = "it changed while this ran"
         if why is None and (before is not None or not there) and self.hidden(path):
@@ -996,9 +995,10 @@ def _put(item):
     data = item["text"].encode("utf-8")
     if item["old"] is None:
         with open(path, "xb") as f:
-            item["opened"] = True
+            item["touched"] = True
             f.write(data)
     else:
+        item["touched"] = True
         _swap(path, data)
     if _on_disk(path) != data:
         raise FixError(f"what is on disk at {item['name']} is not what was written")
@@ -1009,10 +1009,12 @@ def _take_back(writes, dirs):
     stuck = []
     for item in reversed(writes):
         path, new = item["path"], item["text"].encode("utf-8")
+        if not item.get("touched"):
+            continue
         try:
             data = _bytes(path)
             if item["old"] is None:
-                if not item.get("opened") or not os.path.lexists(path):
+                if not os.path.lexists(path):
                     continue
                 if data is None or not new.startswith(data):        # part of what was being written is still ours
                     stuck.append(item["name"])
@@ -1125,8 +1127,8 @@ def run(site, repo=".", get=None, branch=BRANCH, no_branch=False, dry_run=False,
     try:
         return _run(site, Path(repo), get or research._get, branch, no_branch, dry_run, training, key, root)
     except (OSError, UnicodeError) as err:          # writing has its own handling in _apply, so nothing was written here
-        raise FixError(f"Nothing was written. Something could not be read ({_why_os(err)}). Check that file or folder, then run "
-                       "this again.") from None
+        raise FixError(f"Nothing was written. A file or folder could not be used ({_why_os(err)}). Put that right, then run this "
+                       "again.") from None
 
 
 def _run(site, repo, get, branch, no_branch, dry_run, training, key, root):
@@ -1299,7 +1301,8 @@ def undo(repo="."):
     try:
         return _undo(Path(repo))
     except (OSError, UnicodeError) as err:
-        raise FixError(f"--undo stopped: {_why_os(err)}. The record is kept, so fix that and run `marmalade fix --undo` again.") from None
+        raise FixError(f"--undo stopped: {_why_os(err)}. Nothing was taken off the record, so put that right and run "
+                       "`marmalade fix --undo` again.") from None
 
 
 def _undo(repo):

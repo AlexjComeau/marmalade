@@ -1873,21 +1873,32 @@ def _cmd_fix(ctx):
         raise SystemExit("marmalade.toml names no site under [brand]. Pass one: `marmalade fix yoursite.com`")
     if cfg is not None and demo.is_demo(cfg):
         raise SystemExit(f"This is the demo project, so {site} is a made-up site with no page to read. Try a real one: `marmalade fix yoursite.com`.")
-    conn = config.db(root) if cfg is not None and not args.dry_run else None       # a dry run leaves the database alone too
+    conn = None
     try:
-        stored = (config.get_meta(conn, "indexnow") or {}) if conn is not None else {}
+        try:
+            conn = config.db(root) if cfg is not None and not args.dry_run else None       # a dry run leaves the database alone too
+            stored = (config.get_meta(conn, "indexnow") or {}) if conn is not None else {}
+        except (sqlite3.Error, OSError, ValueError) as err:
+            raise SystemExit(f"Nothing was written. This project's database could not be read ({err}).")
         key = stored.get("key") if stored.get("site") == site else None
         try:
             made = fix.run(site, args.repo, branch=fix.BRANCH if args.branch is None else args.branch, no_branch=args.no_branch,
                            dry_run=args.dry_run, training=args.training, key=key, root=args.root)
         except fix.FixError as err:
             raise SystemExit(str(err))
+        except KeyboardInterrupt:
+            raise SystemExit("Stopped. `git status` in the site's folder shows what is there, and `marmalade fix --undo` takes back a "
+                             "run that wrote.")
         # the project keeps a key only when the site's code holds it, and never replaces one that may be live
         name = f"{made['indexnow_key']}.txt"
         if conn is not None and any(w["path"].rsplit("/", 1)[-1] == name for w in made["written"] + made["already"]):
             if key is None:
-                config.set_meta(conn, "indexnow", {"key": made["indexnow_key"], "site": site})
-                conn.commit()
+                try:
+                    config.set_meta(conn, "indexnow", {"key": made["indexnow_key"], "site": site})
+                    conn.commit()
+                except sqlite3.Error as err:
+                    made["notes"].append(f"The changes are written, but the IndexNow key could not be saved in this project's database ({err}). "
+                                         "The key file in the site's code holds it.")
             elif key != made["indexnow_key"]:
                 made["notes"].append("This project already holds another IndexNow key, which was not replaced.")
     finally:
