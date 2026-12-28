@@ -193,7 +193,7 @@ class Files(unittest.TestCase):
     def test_a_line_cut_by_the_limit_is_dropped_rather_than_read_short(self):
         head = "User-agent: *\n"
         rule = "Disallow: /private-and-long\n"
-        fill = robotstxt.LIMIT - len(head) - len("Disallow: /") - 1        # the cut falls just after the "/"
+        fill = robotstxt.LIMIT - len(head) - len("Disallow: /") - 1        # the cut falls right after the "/"
         text = head + "#" * fill + "\n" + rule
         self.assertTrue(may(text, "bot", "/"))
 
