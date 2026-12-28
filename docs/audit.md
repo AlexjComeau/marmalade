@@ -122,7 +122,7 @@ pass and you fail, each with the command that drafts your fix when there is one,
 In a project, `--vs` with no sites after it uses the sites of the competitors in `marmalade.toml`; a competitor with no
 site is left out and named. A site that cannot be read gets an empty column and a line saying why.
 
-It reads each site's public pages with the same requests the audit makes for any site. Nothing is saved, the price
+It reads each site's public pages with the same requests the audit makes for any site. No result is saved, the price
 check is not run, and `--vs` cannot be combined with `--batch`, `--kit` or `--badge`. `--json` carries every site's
 results.
 
