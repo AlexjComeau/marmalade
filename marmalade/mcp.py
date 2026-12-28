@@ -3,12 +3,13 @@
     claude mcp add marmalade -- marmalade mcp
 
 It speaks JSON-RPC 2.0, one message per line. The tools set up a project (status, prices, questions,
-competitors, the site check), read the stored answers and the report, work the plan, write briefs and check drafts. No
-tool here spends money. Every paid command stays on the command line, which prints the price before it
+competitors, the site check), read the stored answers and the report, work the plan, write briefs and check drafts, set the
+site beside rivals, and show what the watch and `marmalade fix` would say without posting or writing. No tool here spends money. Every paid command stays on the command line, which prints the price before it
 asks anything.
 """
 import json
 import math
+import shlex
 import sys
 
 from . import __version__, build, config, engines, metrics, paste, research, scan, services
@@ -84,7 +85,31 @@ TOOLS = {
                        "In a project with answers, dead_pages, noindex_pages and canonical_pages list the pages of the brand's site that AI answers cite and that now "
                        "return 404 or 410, tell search engines not to index them, or name another page in their canonical tag. readiness holds the AI-readiness score out of 100 "
                        "(capped_by names the check that holds it down), fix gives the free command that drafts the fix for each failed check, and kit is the command that "
-                       "writes every drafted fix into one folder with a checklist. Reads public pages; spends nothing.", {}, []),
+                       "writes every drafted fix into one folder with a checklist. benchmark, when there is one, says where the score sits among startup sites. With "
+                       "all_pages it also reads every page the sitemap lists (or the ones linked from the home page), up to pages, and pages_read holds the counts and the pages "
+                       "AI bots cannot read or use, each with the reason; a large site takes minutes, and the score does not change. Reads public pages; spends nothing.",
+                       {"all_pages": {"type": "boolean", "description": "also read every page and name the ones with a problem", "default": False},
+                        "pages": {"type": "integer", "description": "with all_pages: the most pages to read, 1 to 5000", "default": 500}}, []),
+    "read_picks": ("Which packages the stored answers of the last N days install or import: coding_agents first, then others, each with its packages (yours and your "
+                   "competitors' marked when marmalade.toml lists them under packages) and missed, the questions where another package was picked and yours was "
+                   "not. Free: it reads stored answers, asks no engine and changes nothing.",
+                   {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
+    "compare_sites": ("Your site and up to four others, checked the same way and set side by side, as data: sites (yours first, each with its score, every "
+                      "check and where the score sits among startup sites), they_pass_you_fail (each with the command that drafts your fix) and you_pass_they_fail. "
+                      "Free, no key: it reads each site's public pages with the requests run_site_check makes. It saves nothing and never changes a site.",
+                      {"sites": {"type": "array", "items": {"type": "string"}, "description": "the sites to compare with, up to 4 (default: the sites of the competitors the project tracks)"},
+                       "site": {"type": "string", "description": "your site, when it is not the brand's domain"}}, []),
+    "check_site_changes": ("Whether AI bots can still read the brand's site: what `marmalade watch --no-post` reports, held against the last watch run in this project: "
+                           "broke, fixed, worse, failing (with the date each started), the score then and now, and alert. A change is read twice before it counts, so "
+                           "allow half a minute or so. Free: it reads public pages and asks no engine. It never posts to a channel, never writes a schedule and records nothing, "
+                           "so the next `marmalade watch` still announces the change. A watch kept with --state, as in GitHub Actions, is not read.", {}, []),
+    "plan_site_fixes": ("What `marmalade fix --dry-run` would write into a site's own code: written lists each file that would be written, with its content or diff "
+                        "(nothing is written), then what is already there, what is left for a person, what would stop a real run (blockers) and the score now and expected. "
+                        "Free: it reads the repository and the site's public pages. It never writes a file, never makes a branch and never commits. To apply, the person, or "
+                        "you with their yes, runs `marmalade fix` in a terminal: apply holds the command.",
+                        {"repo": {"type": "string", "description": "the folder of the site's own code, absolute or relative to the project folder"},
+                         "site": {"type": "string", "description": "the live site that code serves (default: the brand's domain)"},
+                         "training": {"type": "string", "enum": ["keep", "block", "allow"], "description": "bots that only collect training data", "default": "keep"}}, ["repo"]),
     "get_brand_facts": ("How the engines describe the brand (not facts.md, which holds what is true): the newest sentence naming it from each engine, and the tone mix when answers were graded.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
     "get_webmaster": ("What Bing and Google themselves report about the brand in their AI answers, from exports imported with `marmalade webmaster FILE`: "
                       "Bing's citations of its pages and the grounding queries the AI searched, Search Console's AI impressions and clicks, each page with how many "
@@ -295,6 +320,132 @@ def _text(args, key, required=False):
     return v.strip()
 
 
+PAGE_ROWS = 100         # pages listed in pages_read: an agent reads every byte, and the counts above them cover the whole run
+
+
+def _every_page(cfg, conn, res, limit):
+    """`audit --all` for an agent: the same read, with only the pages that have something to say, and at most PAGE_ROWS of them."""
+    if all(ok is None for ok, _ in res.values()):
+        return None
+    from . import sweep
+    result = sweep.sweep(cfg.brand.domain, limit=limit)
+    research.save_pages(conn, sweep.page_rows(result))
+    conn.commit()
+    order = list(sweep.KINDS)
+    worth = sorted((r for r in result["pages"] if r["findings"] or r["not_judged"]),
+                   key=lambda r: min((order.index(k) for k in r["findings"]), default=len(order)))
+    return {**result, "pages": worth[:PAGE_ROWS], "pages_left_out": max(0, len(worth) - PAGE_ROWS)}
+
+
+def _public_site(raw):
+    """A typed site as the command line reads it, or a ValueError with the sentence it would show."""
+    try:
+        return services.site_arg(raw, "audit")
+    except SystemExit as e:
+        raise ValueError(str(e)) from None
+
+
+def _compare(args, cfg):
+    """`audit --vs` for an agent: the same sites, the same checks, the same table as data."""
+    from . import compare
+    given = args.get("sites")
+    if given is not None and not (isinstance(given, list) and all(isinstance(s, str) for s in given)):
+        raise ValueError('sites must be a list of sites, such as ["rival.com"]')
+    mine = _text(args, "site")
+    mine = _public_site(mine) if mine else cfg.brand.domain
+    if not mine:
+        raise ValueError("set [brand] domain in marmalade.toml first, or pass site")
+    typed = [s.strip() for s in given or [] if s.strip()]
+    named, notes = typed or [c.domain for c in cfg.competitors if c.domain], []
+    if not typed and (bare := [c.name for c in cfg.competitors if not c.domain]):
+        notes.append(f"Left out, because marmalade.toml gives no site: {', '.join(bare)}.")
+    if not named:
+        raise ValueError("no competitor in marmalade.toml has a site: pass sites, or add a domain under [[competitor]]")
+    key = lambda s: s.lower().removeprefix("www.").rstrip("/")
+    sites, unusable, seen, again = [mine], {}, {key(mine)}, []
+    for raw in named:
+        site, usable = raw, True
+        dotted = "." in raw.split("//")[-1].split("/")[0]
+        if typed:
+            try:
+                site = _public_site(raw)
+            except ValueError:          # one rival that cannot be read gets an empty column, the others still count
+                usable = False
+        else:
+            usable = dotted and research._public(f"https://{raw.split('/')[0]}/")
+        if key(site) in seen:
+            again.append(site)
+            continue
+        seen.add(key(site))
+        sites.append(site)
+        if not usable:
+            unusable[site] = "not a public site, or it does not resolve from this machine" if dotted else "that is not a site name, such as rival.com"
+    if again:
+        notes.append(f"Your own site, or a site named twice, is counted once: {', '.join(again)}.")
+    if len(sites) == 1:
+        raise ValueError("name at least one site other than your own in sites")
+    if len(sites) > compare.MOST + 1:
+        if typed:
+            raise ValueError(f"sites takes up to {compare.MOST} sites, and {len(sites) - 1} were named")
+        notes.append(f"Left out, because {compare.MOST} sites is the most for one table: {', '.join(sites[compare.MOST + 1:])}.")
+        sites = sites[:compare.MOST + 1]
+    results = compare.audit([s for s in sites if s not in unusable], failed=unusable)
+    notes.append("The price check is left out here, so every site is judged alike.")
+    return {**compare.build(sites, results, unusable), "notes": notes}
+
+
+def _site_changes(cfg, conn):
+    """One watch look at the project's site, read only: saving it would make the scheduled watch treat a change as already told."""
+    from . import watch
+    site = cfg.brand.domain
+    if not site:
+        raise ValueError("set [brand] domain in marmalade.toml first")
+    saved = config.get_meta(conn, "watch")
+    saved = saved if watch.valid(saved) and saved["site"] == site else None
+    found = watch.run(site, saved)
+    note = ("Nothing was recorded or posted. The next `marmalade watch` run still announces these changes." if saved else
+            "No watch of this site has run in this project, so there is nothing to compare with: this is a first look, and it was not "
+            "recorded. Run `marmalade watch` in a terminal to start one.")
+    return {**watch.data(found, [], {}, "this project's database"), "recorded": False, "note": note}
+
+
+FILE_CHARS = 4000       # of each file's content or diff in plan_site_fixes: an llms-full.txt can run to megabytes
+
+
+def _fix_dry_run(site, repo, training, key):
+    """The one call into fix.py. It always asks for the dry run, so the tool cannot write, whatever the caller sends."""
+    from . import fix
+    try:
+        return fix.run(site, repo, dry_run=True, training=training, key=key)
+    except fix.FixError as e:
+        raise ValueError(str(e)) from None
+
+
+def _fix_plan(args, cfg, conn):
+    """`fix --dry-run` for an agent, with the command that applies it."""
+    from pathlib import Path
+    repo = Path(_text(args, "repo", required=True)).expanduser()
+    repo = (repo if repo.is_absolute() else Path(cfg.root) / repo).resolve()
+    training = _text(args, "training") or "keep"
+    if training not in ("keep", "block", "allow"):
+        raise ValueError("training is keep, block or allow")
+    site = _text(args, "site")
+    try:
+        site = services.site_arg(site, "fix") if site else cfg.brand.domain
+    except SystemExit as e:
+        raise ValueError(str(e)) from None
+    if not site:
+        raise ValueError("set [brand] domain in marmalade.toml first, or pass site")
+    stored = config.get_meta(conn, "indexnow") or {}
+    made = _fix_dry_run(site, repo, training, stored.get("key") if stored.get("site") == site else None)
+    for w in made.get("written", []):
+        for part in ("content", "diff"):
+            if len(w.get(part, "")) > FILE_CHARS:
+                w[part] = f"{w[part][:FILE_CHARS]}\n... cut here, {len(w[part]) - FILE_CHARS:,} more characters"
+    apply = f"marmalade fix {shlex.quote(site)} --repo {shlex.quote(str(repo))}" + (f" --training {training}" if training != "keep" else "")
+    return {**made, "apply": apply}
+
+
 def _call(name, args, cfg, conn):
     """The body of every tool: pick the work by name. Raises on bad input, which `handle` turns into an error reply."""
     days = _int(args, "days", 30, 1, 3650)
@@ -450,6 +601,12 @@ def _call(name, args, cfg, conn):
     if name == "run_site_check":
         if not cfg.brand.domain:
             raise ValueError("set [brand] domain in marmalade.toml first")
+        all_pages = args.get("all_pages")
+        if all_pages is not None and not isinstance(all_pages, bool):
+            raise ValueError("all_pages must be true or false")
+        if args.get("pages") is not None and not all_pages:
+            raise ValueError("pages sets how many pages all_pages reads: set all_pages to true")
+        limit = _int(args, "pages", 500, 1, 5000)                    # refused before anything is read
         res = research.audit_site(cfg.brand.domain)
         research.save_audit(conn, res)
         reached = getattr(res, "found", None)                       # the site answered
@@ -467,7 +624,21 @@ def _call(name, args, cfg, conn):
             site = cfg.brand.domain
             out["readiness"] = {**scored, "fix": {k: ready.fix(k, site) for k, (ok, _) in res.items() if ok is False and ready.fix(k, site)},
                                 "kit": f"marmalade audit {ready.typed(site)} --kit DIR"}
+        from . import benchmark
+        if said := benchmark.as_json(res):
+            out["benchmark"] = said
+        if all_pages:
+            out["pages_read"] = _every_page(cfg, conn, res, limit)
         return out
+    if name == "read_picks":
+        from . import picks
+        return picks.board(cfg, metrics.window(conn, days), days)
+    if name == "compare_sites":
+        return _compare(args, cfg)
+    if name == "check_site_changes":
+        return _site_changes(cfg, conn)
+    if name == "plan_site_fixes":
+        return _fix_plan(args, cfg, conn)
     if name == "get_brand_facts":
         return metrics.profile(metrics.scored(metrics.window(conn, days), cfg), cfg)
     if name == "get_webmaster":

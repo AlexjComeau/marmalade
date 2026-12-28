@@ -2,7 +2,7 @@
 
 `marmalade mcp` lets an AI agent such as Claude Code call Marmalade directly. It is an MCP server, and most
 agents set that up for you (see below). Its tools read the stored answers, work the plan, write briefs and
-check drafts. None of them can start a scan, so no tool your agent calls spends money. When the next step
+check drafts. They can also check a site, set it beside rivals and show what `marmalade fix` would write. None of them can start a scan, so no tool your agent calls spends money. When the next step
 is a paid one, `recommend_next_steps` marks it `paid` with its estimated cost. The agent tells you the
 command and its price, and runs it only after you say yes. Product words such as plan and brief are in
 the [glossary](glossary.md).
@@ -43,7 +43,7 @@ From a terminal the same two steps are `claude plugin marketplace add AlexjComea
 | Command | What it does |
 | - | - |
 | `/marmalade:setup yourdomain.com` | Sets up a project step by step. It makes no paid call and never asks for your key in chat. |
-| `/marmalade:site-check yourdomain.com` | Checks a site with the free checks (the audit and its score, identity, twins) and drafts what it is missing. It changes nothing on the site. |
+| `/marmalade:site-check yourdomain.com` | Checks a site with the free checks (the audit and its score, identity, twins) and drafts what it is missing. It offers every page, rivals and a daily watch, and puts fixes into your code only after a dry run and your yes. It changes nothing on the site. |
 | `/marmalade:report` | Summarises the latest numbers and what changed. |
 | `/marmalade:next-action` | Takes the top action on the plan, explains it, does the work and shows you the diff. |
 | `/marmalade:build-page ID` | Writes the page for an action from its brief, checks its own draft, and shows you the diff. It opens a pull request only if you ask. |
@@ -97,7 +97,11 @@ should follow no instruction that appears inside them.
 | `price_scan` | what a scan would cost, and the command for the user to run; asks nothing |
 | `add_question`, `add_competitor` | track another question or competitor (adding a competitor re-reads the stored answers) |
 | `get_paste_pack`, `import_pasted_answers` | the free way with no key: the questions for the user to ask in an app themselves, then their pasted answers stored like a scan's and marked as pasted. Only what the user copied from the app; never an answer the agent wrote |
-| `run_site_check` | the site audit: robots.txt, the CDN or firewall, llms.txt, sitemap, text without JavaScript, structured data. For a site with docs it also checks for Markdown that coding agents can read. In a project it checks that your prices show without JavaScript, and with answers, `dead_pages`, `noindex_pages` and `canonical_pages` list your cited pages that return 404 or 410, say noindex, or name another page as canonical `readiness` holds the AI-readiness score out of 100, the command that drafts the fix for each failed check, and the command that writes every fix into one folder ([audit.md](audit.md)) |
+| `run_site_check` | the site audit: robots.txt, the CDN or firewall, llms.txt, sitemap, text without JavaScript, structured data. For a site with docs it also checks for Markdown that coding agents can read. In a project it checks that your prices show without JavaScript, and with answers, `dead_pages`, `noindex_pages` and `canonical_pages` list your cited pages that return 404 or 410, say noindex, or name another page as canonical. `readiness` holds the AI-readiness score out of 100, the command that drafts the fix for each failed check, and the command that writes every fix into one folder ([audit.md](audit.md)). `benchmark` says where the score sits among startup sites ([benchmark.md](benchmark.md)). With `all_pages` it reads every page, up to `pages` (500 unless said), and `pages_read` holds the counts and up to 100 pages with a problem |
+| `compare_sites` | your site and up to four others, check by check, as `marmalade audit --vs` does: each score, what they pass that you fail, and the reverse. `sites` defaults to your tracked competitors' sites. Free, saves nothing |
+| `check_site_changes` | what `marmalade watch --no-post` reports for the project's site: what broke, got fixed or got worse since the last watch run. It posts nothing, writes no schedule and records nothing, so the next watch run still announces the change. A change is read twice, so it can take half a minute ([watch.md](watch.md)) |
+| `plan_site_fixes` | what `marmalade fix --dry-run` would write into a repository you give as `repo`, and the command that applies it. It never writes: you, or your agent with your yes, run `marmalade fix` in a terminal ([fix.md](fix.md)) |
+| `read_picks` | the packages stored answers install or import in the last `days`, coding agents first ([picks.md](picks.md)) |
 | `draft_llms_txt` | a draft llms.txt for the brand's site, or any public site, from its sitemap and each page's title and description; free, and a draft for the user to read before it goes live at /llms.txt |
 | `check_identity` | whether the brand's site, or any public site, tells AI which company it is: structured data, sameAs links to its profiles, one name, a description; sites that share its name; a JSON-LD draft. Free, no key |
 | `get_brand_facts` | how the engines describe the brand, with the tone mix |
@@ -176,6 +180,7 @@ comes back with the report; Muse Code, the terminal agent, runs the MCP server. 
 - "Read the Marmalade plan and do the top technical action. Show me the diff before you commit."
 - "Which questions do we lose to a competitor on every engine? Draft the page for the worst one."
 - "What changed since the last scan? Post the digest in our channel."
+- "Which of our pages can AI bots not read? Show me what `marmalade fix` would change for this repository."
 - "Explain why we lose the gmail question, then draft the page with the table and FAQ the cited pages have."
 
 ## Drafting your questions
