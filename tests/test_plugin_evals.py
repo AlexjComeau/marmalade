@@ -72,6 +72,12 @@ class Cases(unittest.TestCase):
             self.assertEqual(t["inputSchema"]["type"], "object", t["name"])
             self.assertLessEqual(set(t["inputSchema"].get("properties", {})), set(mcp.TOOLS[t["name"]][1]), t["name"])   # no argument it lacks
 
+    def test_a_mock_of_the_reply_without_a_project_says_what_the_server_says(self):
+        quoting = [p for p in EVALS.rglob("mocks/marmalade/*.md") if "There is no project" in p.read_text(encoding="utf-8")]
+        self.assertGreaterEqual(len(quoting), 4)
+        for path in quoting:
+            self.assertIn(f"error: {mcp.NO_PROJECT}\n", path.read_text(encoding="utf-8"), path.name)
+
     def test_every_tool_a_grader_names_is_mocked(self):
         named = []
         for case in CASES:
