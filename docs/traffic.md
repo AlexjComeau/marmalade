@@ -17,6 +17,9 @@ It counts three things.
 | Search bots | OAI-SearchBot, Claude-SearchBot, PerplexityBot, Amzn-SearchBot, MistralAI-Index, meta-webindexer | Building the index an assistant searches before it answers |
 | Training bots | GPTBot, ClaudeBot, CCBot, Bytespider, Amazonbot, MistralAI-Training, meta-externalagent and others | Collecting pages to train models |
 
+Claude-Agent and Google-Agent use a whole browser, so only the pages they open are counted, not the stylesheets,
+scripts and images that come with them.
+
 And one more: **visits from AI answers**, people who clicked a link in ChatGPT, Perplexity, Gemini,
 Copilot, Claude and other assistants. They are found by the referrer, and by `utm_source=chatgpt.com`,
 which ChatGPT adds to the links it cites.

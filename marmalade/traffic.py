@@ -63,6 +63,8 @@ BOTS = [
     ("MistralAI-Training", "MistralAI-Training", "Mistral", "training"),
     ("cohere-ai", "cohere-ai", "Cohere", "training"),
 ]
+# These drive a whole browser, so one page read also asks for its stylesheets, scripts and images: not counted.
+_BROWSERS = frozenset({"Claude-Agent", "Google-Agent"})
 PURPOSES = {"answer": "fetched live to answer someone's question", "search": "crawled for an AI search index",
             "training": "crawled to train models"}
 
@@ -374,6 +376,8 @@ def _classify(rec, bots):
     if agent:
         for sub, name, owner, purpose in bots:
             if sub in agent:
+                if name in _BROWSERS and _asset(rec.get("path") or ""):
+                    return None
                 return ("bot", name, owner, purpose)
     if _asset(rec.get("path") or ""):
         return None

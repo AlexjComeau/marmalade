@@ -210,6 +210,12 @@ class Classify(unittest.TestCase):
                    "MistralAI-Training/1.0"):
             self.assertEqual(purpose(ua), "training", ua)
 
+    def test_a_browsing_agent_is_counted_by_its_pages(self):
+        for ua in ("Claude-Agent/1.0", "Google-Agent"):
+            self.assertIsNone(traffic.classify(rec("/app.css", ua)), ua)
+            self.assertEqual(traffic.classify(rec("/pricing", ua))[3], "answer", ua)
+        self.assertEqual(traffic.classify(rec("/logo.png", GPTBOT))[1], "GPTBot")      # a crawler that asks for a file read it
+
     def test_every_address_list_belongs_to_a_known_bot(self):
         self.assertLessEqual(set(traffic.RANGES), {b[1] for b in traffic.BOTS})
         for name in ("Amazonbot", "Amzn-SearchBot", "Amzn-User", "Google-Agent", "MistralAI-Index"):
