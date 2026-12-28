@@ -143,13 +143,14 @@ def _listed(base, root, section, robots, read, inside):
 
 
 class _Reader:
-    """Asks the site for its pages, politely. A page with no answer is asked once more. After "429, too many requests" it
-    waits, goes on one request at a time, and stops when that keeps happening."""
+    """Asks the site for its pages, politely. After "429, too many requests" it waits, goes on one request at a time,
+    and stops when that keeps happening. A page with no answer is asked again by `sweep` itself, which sees the pages
+    in order: several readers at once cannot tell one lost page from an outage."""
 
     def __init__(self, fetch, wait):
         self.fetch, self.wait = fetch, wait
         self.slow = self.stopped = False
-        self.busy = self.silent = 0
+        self.busy = 0
         self.turn = threading.Lock()
 
     def __call__(self, url):
@@ -157,10 +158,6 @@ class _Reader:
         if not self.slow:
             got = self.fetch(url)
             if got[0] != 429:
-                if not got[0] and self.silent < STRETCH:
-                    self.wait(GAP)
-                    got = self.fetch(url)
-                self.silent = 0 if got[0] else self.silent + 1
                 return got
             self.slow = True
         with self.turn:
@@ -335,7 +332,14 @@ def sweep(site, limit=DEFAULT_PAGES, get=None, say=None, wait=time.sleep):
         while at < len(queue) and len(rows) < limit and not stopped:
             batch = queue[at:at + min(GIVE_UP, limit - len(rows))]
             at += len(batch)
-            for done in pool.map(judge, batch):
+            results = list(pool.map(judge, batch))
+            quiet = [i for i, done in enumerate(results) if done and done[0]["status"] == 0]
+            if quiet and len(quiet) < GIVE_UP and not reader.stopped:       # a few lost pages, not an outage: ask those once more
+                wait(GAP)
+                for i, done in zip(quiet, pool.map(judge, [batch[i] for i in quiet])):
+                    if done is not None:
+                        results[i] = done
+            for done in results:
                 if done is None:
                     continue
                 row, text, links = done
@@ -351,7 +355,7 @@ def sweep(site, limit=DEFAULT_PAGES, get=None, say=None, wait=time.sleep):
             elif silent >= GIVE_UP and not paused:          # a short outage: wait, and ask for that stretch once more
                 wait(PAUSE)
                 del rows[-silent:], texts[-silent:]
-                at, silent, paused, reader.silent = len(rows), 0, True, 0
+                at, silent, paused = len(rows), 0, True
             elif silent >= GIVE_UP:
                 stopped = f"{GIVE_UP} pages in a row got no answer, again after a pause"
             if say:
