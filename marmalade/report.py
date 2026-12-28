@@ -1273,6 +1273,52 @@ def _sec_site(page):
     return "".join(h)
 
 
+def _sec_unread(page):
+    """What `marmalade audit --all` found the last time it read every page: the counts, then the pages behind each kind
+    of problem, the first ten in sight and the rest folded."""
+    m, L = page.m, page.L
+    d = m.get("swept")
+    if not d:
+        return ""
+    from . import sweep
+    h = [f'<h2 id="unread-pages">{L("Pages AI cannot read")}</h2><p class="note">{L("From the last time every page was read, on {day}.", day=e(L.date(d["day"])))}</p>']
+    counts = {"listed": f"{d['listed']:,}", "read": f"{d['read']:,}", "fine": f"{d['fine']:,}", "bad": f"{d['with_a_problem']:,}"}
+    said = [L("Pages listed in the sitemap: {listed}; read: {read}; fine: {fine}; with a problem: {bad}.", **counts) if d["source"] == "sitemap"
+            else L("Pages found by following links: {listed}; read: {read}; fine: {fine}; with a problem: {bad}.", **counts)]
+    if d.get("unread"):
+        said.append(L("Could not be read that time: {n}.", n=f"{d['unread']:,}"))
+    if d.get("not_judged"):
+        said.append(L("Not judged: {n}.", n=f"{d['not_judged']:,}"))
+    if not d["with_a_problem"]:
+        said.append(L("No page has a problem.") if d["whole"] else L("None of the pages read has a problem."))
+    if not d["whole"]:
+        said.append(L("That read did not cover the whole site, so there can be more pages with problems."))
+    h.append(f'<p><b>{L.sp.join(said)}</b></p>')
+
+    def table(rows, kind):
+        body = "".join('<tr><td class="wrap">' + (f'<a href="{e(r["url"])}">' if _web(r["url"]) else "") + e(re.sub(r"^https?://(www[.])?", "", r["url"]))
+                       + ("</a>" if _web(r["url"]) else "") + f'</td><td class="note">{e(r["findings"][kind])}</td></tr>' for r in rows)
+        return f'<div class="card scroll"><table><tr><th>{L("Page")}</th><th>{L("Why")}</th></tr>{body}</table></div>'
+
+    part = None
+    for kind, (_, heading, group) in sweep.KINDS.items():
+        total = d["counts"].get(kind)
+        if not total:
+            continue
+        if group != part:
+            part = group
+            h.append(f'<h3>{e(L(sweep.PARTS[group]))}</h3>')
+        rows = [r for r in d["pages"] if kind in r["findings"]]
+        h.append(f'<p><b>{e(L(heading))}</b> ({total:,})</p>' + table(rows[:10], kind))
+        if len(rows) > 10:
+            h.append(f'<details><summary>{L("and {n} more", n=len(rows) - 10)}</summary>{table(rows[10:], kind)}</details>')
+        if total > len(rows):
+            h.append(f'<p class="note">{L("{n} more are not listed here.", n=f"{total - len(rows):,}")}</p>')
+    if not page.brand:                                  # an agency's client runs nothing
+        h.append(f'<p class="note">{L("<code>marmalade audit --all</code> reads every page again. Add <code>--csv FILE</code> for one row for each page.")}</p>')
+    return "".join(h)
+
+
 def _sec_traffic(page):
     """AI bots and visits from AI answers, from your server logs."""
     m, L = page.m, page.L
@@ -1385,7 +1431,7 @@ GROUPS = (
     ("breakdowns", (_sec_engines, _sec_countries, _sec_segments, _sec_topics, _sec_niche)),
     ("questions", (_sec_misses, _sec_questions, _sec_searches)),
     ("sources", (_sec_cited, _sec_own_pages, _sec_outreach, _sec_leaned_on)),
-    ("site", (_sec_accuracy, _sec_site, _sec_traffic, _sec_webmaster)),
+    ("site", (_sec_accuracy, _sec_site, _sec_unread, _sec_traffic, _sec_webmaster)),
     ("plan", (_sec_plan,)),
 )
 _H2 = re.compile(r'<h2 id="([^"]+)">(.*?)</h2>')
