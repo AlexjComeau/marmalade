@@ -223,7 +223,7 @@ def swept(rows, **extra):
 
 class Unread(Project):
     def keep(self, rows, **extra):
-        cli._keep_swept(self.conn, "lumen.example", swept(rows, **extra))
+        sweep.keep(self.conn, "lumen.example", swept(rows, **extra))
 
     def text(self, **kw):
         return section(self.render(**kw), "unread-pages")
@@ -330,7 +330,7 @@ class Unread(Project):
         self.assertIn("No page has a problem.", self.text())
 
     def test_another_domain_s_list_is_not_shown(self):
-        cli._keep_swept(self.conn, "old.example", swept([page_row("/a", noindex="noindex")]))
+        sweep.keep(self.conn, "old.example", swept([page_row("/a", noindex="noindex")]))
         self.assertNotIn("unread-pages", self.render())
 
     def test_what_the_site_sends_is_escaped_and_only_web_addresses_are_links(self):

@@ -11,6 +11,7 @@ turns the answer bots away scores at most 30, and a home page with almost no tex
 Blocking the bots that only collect training data is a choice and costs nothing.
 """
 import re
+import shlex
 
 from . import research
 
@@ -68,9 +69,10 @@ def title(key):
 
 
 def fix(key, site):
-    """The command that drafts the fix for a failed check, or "" when the fix is a setting only the owner can change."""
+    """The command that drafts the fix for a failed check, or "" when the fix is a setting only the owner can change.
+    It is made to be pasted into a shell, so a site that holds anything a shell would act on is quoted."""
     command = CHECKS.get(key, (None, None, 0, None))[3]
-    return command.format(site=typed(site)) if command else ""
+    return command.format(site=shlex.quote(typed(site))) if command else ""
 
 
 def score(results):

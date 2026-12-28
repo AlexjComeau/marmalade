@@ -12,6 +12,7 @@ WIDE = 99                   # no line of the table or its notes is longer than t
 LABEL = 31                  # the width of the check names; 5 sites then get 13 each
 LONGEST = 180               # seconds for the whole comparison; a site still being read then gets an empty column
 UNREAD = "could not check: "
+SLOW = "it was not finished after "   # how the reason of a site still being read at the end starts
 
 
 def _host(site):
@@ -49,7 +50,7 @@ def audit(sites, check=None, failed=None, longest=LONGEST, done=None):
             done(site, len(got))
     for site in sites:
         if site not in got:
-            failed[site] = f"it was not finished after {longest:g} seconds"
+            failed[site] = f"{SLOW}{longest:g} seconds"
     return {s: got.get(s, {}) for s in sites}
 
 

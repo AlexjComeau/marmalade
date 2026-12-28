@@ -14,6 +14,14 @@ import sys
 
 from . import __version__, build, config, engines, metrics, paste, research, scan, services
 
+PAGES, MOST_PAGES = 100, 500    # pages run_site_check reads with all_pages unless told, and at most: more is a job for a terminal
+PAGE_SECONDS = 45               # how long that read asks for pages; a client that waits a minute for a tool still gets the reply
+COMPARE_SECONDS = 45            # and how long compare_sites waits for the sites
+FILE_CHARS = 4000               # of any one text in plan_site_fixes (a file, a diff, a step for a person): an llms-full.txt can run to megabytes
+NAME_CHARS = 2000               # of a site or a folder a caller names: nothing longer is a name
+ECHO = 200                      # characters of the caller's own text that an error repeats
+ERROR_CHARS = 2000              # and of a whole error
+
 TOOLS = {
     "get_overview": ("Visibility, citation share, average position, the leaderboard, engines (each with where its citations come from, by kind of site), topics and the closest misses (questions nearly won) for the last N days.",
                      {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
@@ -86,16 +94,21 @@ TOOLS = {
                        "return 404 or 410, tell search engines not to index them, or name another page in their canonical tag. readiness holds the AI-readiness score out of 100 "
                        "(capped_by names the check that holds it down), fix gives the free command that drafts the fix for each failed check, and kit is the command that "
                        "writes every drafted fix into one folder with a checklist. benchmark, when there is one, says where the score sits among startup sites. With "
-                       "all_pages it also reads every page the sitemap lists (or the ones linked from the home page), up to pages, and pages_read holds the counts and the pages "
-                       "AI bots cannot read or use, each with the reason; a large site takes minutes, and the score does not change. Reads public pages; spends nothing.",
+                       f"all_pages it also reads the pages the sitemap lists (or the ones linked from the home page), up to pages ({PAGES} unless told, {MOST_PAGES} at most), "
+                       f"and asks for no more of them once {PAGE_SECONDS} seconds have passed: pages_read holds the counts and the pages AI bots cannot read or use, each with "
+                       "the reason, and the score does not change. When the time runs out it returns what it read, with partial true and stopped saying how many of the pages "
+                       "found were read. "
+                       "A bigger site is a job for `marmalade audit --all` in a terminal. In a project it saves what it read: the result of each check and, with "
+                       "all_pages, the word count of each page and the list the report shows. Reads public pages; spends nothing.",
                        {"all_pages": {"type": "boolean", "description": "also read every page and name the ones with a problem", "default": False},
-                        "pages": {"type": "integer", "description": "with all_pages: the most pages to read, 1 to 5000", "default": 500}}, []),
+                        "pages": {"type": "integer", "description": f"with all_pages: the most pages to read, 1 to {MOST_PAGES}", "default": PAGES}}, []),
     "read_picks": ("Which packages the stored answers of the last N days install or import: coding_agents first, then others, each with its packages (yours and your "
                    "competitors' marked when marmalade.toml lists them under packages) and missed, the questions where another package was picked and yours was "
                    "not. Free: it reads stored answers, asks no engine and changes nothing.",
                    {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
     "compare_sites": ("Your site and up to four others, checked the same way and set side by side, as data: sites (yours first, each with its score, every "
                       "check and where the score sits among startup sites), they_pass_you_fail (each with the command that drafts your fix) and you_pass_they_fail. "
+                      f"It waits {COMPARE_SECONDS} seconds at most: a site not finished by then has no results, and notes names it. "
                       "Free, no key: it reads each site's public pages with the requests run_site_check makes. It saves nothing and never changes a site.",
                       {"sites": {"type": "array", "items": {"type": "string"}, "description": "the sites to compare with, up to 4 (default: the sites of the competitors the project tracks)"},
                        "site": {"type": "string", "description": "your site, when it is not the brand's domain"}}, []),
@@ -103,11 +116,16 @@ TOOLS = {
                            "broke, fixed, worse, failing (with the date each started), the score then and now, and alert. A change is read twice before it counts, so "
                            "allow half a minute or so. Free: it reads public pages and asks no engine. It never posts to a channel, never writes a schedule and records nothing, "
                            "so the next `marmalade watch` still announces the change. A watch kept with --state, as in GitHub Actions, is not read.", {}, []),
-    "plan_site_fixes": ("What `marmalade fix --dry-run` would write into a site's own code: written lists each file that would be written, with its content or diff "
-                        "(nothing is written), then what is already there, what is left for a person, what would stop a real run (blockers) and the score now and expected. "
-                        "Free: it reads the repository and the site's public pages. It never writes a file, never makes a branch and never commits. To apply, the person, or "
-                        "you with their yes, runs `marmalade fix` in a terminal: apply holds the command.",
-                        {"repo": {"type": "string", "description": "the folder of the site's own code, absolute or relative to the project folder"},
+    "plan_site_fixes": ("What `marmalade fix --dry-run` would write into a site's own code, as data. written lists each file that would be written (nothing is "
+                        "written): a new file with its content, a file that exists with a diff of the lines that change and none of the lines around them. already "
+                        "is what is in place, left is what stays with a person (what, why, how), blockers is what would stop a real run, notes is what else to "
+                        "know, and score holds the score now and the one to expect. site, repo, framework, evidence, dry_run and indexnow_key say what was planned "
+                        f"and how the code was recognised. Any text longer than {FILE_CHARS:,} characters is cut, and notes says where. apply is the command that "
+                        "writes the plan, and then says what to do with it: show the plan to the person first. repo must be inside a git work tree, and not the "
+                        "home folder, a folder above it or a folder whose name starts with a dot. Free: it reads the repository and the site's public pages. "
+                        "It never writes a file, never makes a branch and never commits. To apply, the person, or you with their yes, runs `marmalade fix` in a "
+                        "terminal: apply holds the command.",
+                        {"repo": {"type": "string", "description": "the folder of the site's own code, in a git repository, absolute or relative to the project folder"},
                          "site": {"type": "string", "description": "the live site that code serves (default: the brand's domain)"},
                          "training": {"type": "string", "enum": ["keep", "block", "allow"], "description": "bots that only collect training data", "default": "keep"}}, ["repo"]),
     "get_brand_facts": ("How the engines describe the brand (not facts.md, which holds what is true): the newest sentence naming it from each engine, and the tone mix when answers were graded.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
@@ -328,13 +346,26 @@ def _every_page(cfg, conn, res, limit):
     if all(ok is None for ok, _ in res.values()):
         return None
     from . import sweep
-    result = sweep.sweep(cfg.brand.domain, limit=limit)
+    result = sweep.sweep(cfg.brand.domain, limit=limit, deadline=PAGE_SECONDS)
     research.save_pages(conn, sweep.page_rows(result))
+    sweep.keep(conn, cfg.brand.domain, result)                 # what the report shows, as `audit --all` keeps it
     conn.commit()
     order = list(sweep.KINDS)
     worth = sorted((r for r in result["pages"] if r["findings"] or r["not_judged"]),
                    key=lambda r: min((order.index(k) for k in r["findings"]), default=len(order)))
-    return {**result, "pages": worth[:PAGE_ROWS], "pages_left_out": max(0, len(worth) - PAGE_ROWS)}
+    out = {**result, "pages": worth[:PAGE_ROWS], "pages_left_out": max(0, len(worth) - PAGE_ROWS)}
+    if result["stopped"]:           # out of time, or the site stopped answering: said where an agent reads first
+        out["partial"] = True
+        out["stopped"] = next((n for n in result["notes"] if n.startswith(sweep.STOPPED)), "Stopped before every page was read.")
+    return out
+
+
+def _named(args, key, required=False):
+    """A site or a folder from the caller: text as long as a name can be. A longer one is refused and not read back."""
+    v = _text(args, key, required)
+    if v is not None and len(v) > NAME_CHARS:
+        raise ValueError(f"{key} is {len(v):,} characters long, and no site or folder has a name that long")
+    return v
 
 
 def _public_site(raw):
@@ -351,11 +382,13 @@ def _compare(args, cfg):
     given = args.get("sites")
     if given is not None and not (isinstance(given, list) and all(isinstance(s, str) for s in given)):
         raise ValueError('sites must be a list of sites, such as ["rival.com"]')
-    mine = _text(args, "site")
+    mine = _named(args, "site")
     mine = _public_site(mine) if mine else cfg.brand.domain
     if not mine:
         raise ValueError("set [brand] domain in marmalade.toml first, or pass site")
     typed = [s.strip() for s in given or [] if s.strip()]
+    if long := [s for s in typed if len(s) > NAME_CHARS]:
+        raise ValueError(f"sites holds a name {len(long[0]):,} characters long, and no site has a name that long")
     named, notes = typed or [c.domain for c in cfg.competitors if c.domain], []
     if not typed and (bare := [c.name for c in cfg.competitors if not c.domain]):
         notes.append(f"Left out, because marmalade.toml gives no site: {', '.join(bare)}.")
@@ -389,7 +422,11 @@ def _compare(args, cfg):
             raise ValueError(f"sites takes up to {compare.MOST} sites, and {len(sites) - 1} were named")
         notes.append(f"Left out, because {compare.MOST} sites is the most for one table: {', '.join(sites[compare.MOST + 1:])}.")
         sites = sites[:compare.MOST + 1]
-    results = compare.audit([s for s in sites if s not in unusable], failed=unusable)
+    asked = [s for s in sites if s not in unusable]
+    results = compare.audit(asked, failed=unusable, longest=COMPARE_SECONDS)
+    if late := [s for s in asked if unusable.get(s, "").startswith(compare.SLOW)]:
+        notes.append(f"Not finished after {COMPARE_SECONDS} seconds, so not compared: {', '.join(late)}. In a terminal, `marmalade audit --vs` waits "
+                     f"up to {compare.LONGEST} seconds.")
     notes.append("The price check is left out here, so every site is judged alike.")
     return {**compare.build(sites, results, unusable), "notes": notes}
 
@@ -409,11 +446,8 @@ def _site_changes(cfg, conn):
     return {**watch.data(found, [], {}, "this project's database"), "recorded": False, "note": note}
 
 
-FILE_CHARS = 4000       # of each file's content or diff in plan_site_fixes: an llms-full.txt can run to megabytes
-
-
 def _fix_dry_run(site, repo, training, key):
-    """The one call into fix.py. It always asks for the dry run, so the tool cannot write, whatever the caller sends."""
+    """The one call into fix.py that plans. It always asks for the dry run, so the tool cannot write, whatever the caller sends."""
     from . import fix
     try:
         return fix.run(site, repo, dry_run=True, training=training, key=key)
@@ -421,29 +455,98 @@ def _fix_dry_run(site, repo, training, key):
         raise ValueError(str(e)) from None
 
 
-def _fix_plan(args, cfg, conn):
-    """`fix --dry-run` for an agent, with the command that applies it."""
+def _site_code(raw, root):
+    """The folder `repo` names -> its real path, or a ValueError before anything in it is read. The plan hands back lines
+    of the files it would change, so the folder has to be a site's code in a git work tree: never the home folder, a
+    folder above it, or a folder whose name starts with a dot (.ssh, .config)."""
+    import shutil
     from pathlib import Path
-    repo = Path(_text(args, "repo", required=True)).expanduser()
-    repo = (repo if repo.is_absolute() else Path(cfg.root) / repo).resolve()
+
+    from . import fix
+    typed = Path(raw).expanduser()
+    try:
+        repo = (typed if typed.is_absolute() else Path(root) / typed).resolve()       # where it really is, behind any link or ".."
+        there = repo.is_dir()
+    except OSError as e:                        # a name too long for the disk, a loop of links
+        raise ValueError(f"repo cannot be read as a folder: {e.strerror or type(e).__name__}") from None
+    try:
+        home = Path.home().resolve()
+    except (RuntimeError, OSError):
+        home = None
+    if repo == Path(repo.anchor) or (home is not None and home.is_relative_to(repo)):
+        raise ValueError("repo must be the folder of one site's code, not the home folder or a folder above it")
+    if any(part.startswith(".") for part in repo.parts[1:]):
+        raise ValueError("repo must not be, or sit inside, a folder whose name starts with a dot, such as .ssh or .config")
+    if not there:
+        raise ValueError(f"There is no folder {repo}.")
+    if shutil.which("git") is None:
+        raise ValueError("git is not installed here, so this tool cannot tell whether repo is a repository. `marmalade fix --dry-run` in a terminal shows the plan")
+    try:
+        top, _ = fix._repository(repo)          # the check `fix` makes: it asks git where the work tree is, and starts no program the repository names
+    except fix.FixError as e:
+        raise ValueError(str(e)) from None
+    if top is None:
+        raise ValueError(f"{repo} is not a folder git tracks, so this tool does not read it. In a site's own repository it does; anywhere else, "
+                         "`marmalade fix --dry-run` in a terminal shows the plan")
+    return repo
+
+
+def _changes_only(diff):
+    """A diff without the lines around each change: the file and hunk headers, and the lines that go and come. The
+    lines around a change are the repository's own text, and showing the plan does not need them."""
+    return "".join(line for line in diff.splitlines(keepends=True) if line.startswith(("+", "-", "@@")))
+
+
+def _held(value, where, cut):
+    """`value` with every text in it held to FILE_CHARS, however deep it sits. `cut` gets the place of each one cut."""
+    if isinstance(value, str) and len(value) > FILE_CHARS:
+        cut.append(where)
+        return f"{value[:FILE_CHARS]}\n... cut here, {len(value) - FILE_CHARS:,} more characters"
+    if isinstance(value, list):
+        return [_held(v, f"{where}[{i}]", cut) for i, v in enumerate(value)]
+    if isinstance(value, dict):
+        return {k: _held(v, f"{where}.{k}" if where else str(k), cut) for k, v in value.items()}
+    return value
+
+
+def _fix_plan(args, cfg, conn):
+    """`fix --dry-run` for an agent: the plan, and the command that writes the same plan."""
+    from pathlib import Path
+
+    from . import ready
+    repo = _site_code(_named(args, "repo", required=True), cfg.root)
     training = _text(args, "training") or "keep"
     if training not in ("keep", "block", "allow"):
         raise ValueError("training is keep, block or allow")
-    site = _text(args, "site")
+    site = _named(args, "site")
     try:
         site = services.site_arg(site, "fix") if site else cfg.brand.domain
     except SystemExit as e:
         raise ValueError(str(e)) from None
     if not site:
         raise ValueError("set [brand] domain in marmalade.toml first, or pass site")
+    # The project's own site is applied from the project, which holds its IndexNow key. Any other site is applied by
+    # name, and `marmalade fix SITE` reads no project: it makes a key of its own.
+    own = site == cfg.brand.domain
     stored = config.get_meta(conn, "indexnow") or {}
-    made = _fix_dry_run(site, repo, training, stored.get("key") if stored.get("site") == site else None)
+    key = stored.get("key") if own and stored.get("site") == site else None
+    made = _fix_dry_run(site, repo, training, key)
+    for unwritten in ("next", "undo", "branch"):        # nothing was written: there is no branch, nothing to commit and nothing to take back
+        made.pop(unwritten, None)
     for w in made.get("written", []):
-        for part in ("content", "diff"):
-            if len(w.get(part, "")) > FILE_CHARS:
-                w[part] = f"{w[part][:FILE_CHARS]}\n... cut here, {len(w[part]) - FILE_CHARS:,} more characters"
-    apply = f"marmalade fix {shlex.quote(site)} --repo {shlex.quote(str(repo))}" + (f" --training {training}" if training != "keep" else "")
-    return {**made, "apply": apply}
+        if "diff" in w:
+            w["diff"] = _changes_only(w["diff"])
+    cut = []
+    made = _held(made, "", cut)
+    notes = made.setdefault("notes", [])
+    if cut:
+        notes.append(f"Text longer than {FILE_CHARS:,} characters was cut, and says so where it stops: {', '.join(cut)}.")
+    planned = made.get("indexnow_key")
+    if planned != key and any(w["path"].rsplit("/", 1)[-1] == f"{planned}.txt" for w in made.get("written", [])):
+        notes.append("The real run makes its own IndexNow key, so the key file it writes will have another name than the one shown here.")
+    flags = f"--repo {shlex.quote(str(repo))}" + (f" --training {shlex.quote(training)}" if training != "keep" else "")
+    apply = f"marmalade -C {shlex.quote(str(Path(cfg.root).resolve()))} fix {flags}" if own else f"marmalade fix {shlex.quote(ready.typed(site))} {flags}"
+    return {**made, "apply": apply, "then": "Show this plan to the person. After their yes, run the command in apply."}
 
 
 def _call(name, args, cfg, conn):
@@ -534,7 +637,7 @@ def _call(name, args, cfg, conn):
         judge = args["judge"] if isinstance(args.get("judge"), bool) else None
         n, est = scan.estimate(cfg, only, sample, repeats, judge=judge)
         n_now, est_now = scan.estimate(cfg, only, sample, repeats, judge=judge, conn=conn)
-        command = "marmalade scan" + (f" --engines {','.join(only)}" if only else "") + (f" --sample {sample}" if sample else "") + (f" --repeats {repeats}" if repeats else "") + ({True: " --judge" if not cfg.judge else "", False: " --no-judge"}.get(judge, ""))
+        command = "marmalade scan" + (f" --engines {shlex.quote(','.join(only))}" if only else "") + (f" --sample {sample}" if sample else "") + (f" --repeats {repeats}" if repeats else "") + ({True: " --judge" if not cfg.judge else "", False: " --no-judge"}.get(judge, ""))
         free = engines.on_plan(only or cfg.engines, cfg.judge if judge is None else judge, cfg.router)
         return {"answers": n, "estimate": round(est, 4), "cap": cfg.max_cost, "over_cap": est > cfg.max_cost, "command": command, "paid": not free,
                 "today": {"answers": n_now, "estimate": round(est_now, 4), "why": "a scan run today asks only what has no answer yet today"},
@@ -606,7 +709,7 @@ def _call(name, args, cfg, conn):
             raise ValueError("all_pages must be true or false")
         if args.get("pages") is not None and not all_pages:
             raise ValueError("pages sets how many pages all_pages reads: set all_pages to true")
-        limit = _int(args, "pages", 500, 1, 5000)                    # refused before anything is read
+        limit = _int(args, "pages", PAGES, 1, MOST_PAGES)            # refused before anything is read
         res = research.audit_site(cfg.brand.domain)
         research.save_audit(conn, res)
         reached = getattr(res, "found", None)                       # the site answered
@@ -623,7 +726,7 @@ def _call(name, args, cfg, conn):
         if scored:                                                  # the number, and for each failure the command that drafts its fix
             site = cfg.brand.domain
             out["readiness"] = {**scored, "fix": {k: ready.fix(k, site) for k, (ok, _) in res.items() if ok is False and ready.fix(k, site)},
-                                "kit": f"marmalade audit {ready.typed(site)} --kit DIR"}
+                                "kit": f"marmalade audit {shlex.quote(ready.typed(site))} --kit DIR"}
         from . import benchmark
         if said := benchmark.as_json(res):
             out["benchmark"] = said
@@ -651,6 +754,30 @@ def _call(name, args, cfg, conn):
         from . import demand
         return demand.stored(conn) or {"checked": None, "note": "Not fetched yet. `marmalade volume` fetches it in one paid call, about a cent: run it only after the user says yes."}
     raise KeyError(f"unknown tool {name}")
+
+
+def _texts(value):
+    """Every text in what the caller sent, however deep."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield from _texts(k)
+            yield from _texts(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _texts(v)
+
+
+def _error(error, sent):
+    """What went wrong, as text. The caller's own words in it are held to ECHO characters, and the whole to ERROR_CHARS:
+    an argument of a hundred thousand characters must not come back in the reply."""
+    text = str(error)
+    for words in sorted({t for t in _texts(sent) if len(t) > ECHO}, key=len, reverse=True)[:20]:
+        for form in dict.fromkeys((words, repr(words)[1:-1], words.strip(), words.lower())):
+            if len(form) > ECHO:
+                text = text.replace(form, f"{form[:ECHO]}... ({len(form) - ECHO:,} more characters)")
+    return text if len(text) <= ERROR_CHARS else f"{text[:ERROR_CHARS]}... ({len(text) - ERROR_CHARS:,} more characters)"
 
 
 def handle(msg, root="."):
@@ -684,7 +811,7 @@ def handle(msg, root="."):
             mime = {r["uri"]: r["mimeType"] for r in resources(root)}[uri]
             return ok({"contents": [{"uri": uri, "mimeType": mime, "text": text}]})
         except (Exception, SystemExit) as e:       # a bad name or uri is the caller's mistake: say so, and carry on
-            return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": str(e)}}
+            return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": _error(e, params)}}
     if method == "tools/call":
         try:
             args = params.get("arguments") or {}
@@ -693,8 +820,8 @@ def handle(msg, root="."):
             out = call_tool(params.get("name"), args, root)
             return ok({"content": [{"type": "text", "text": json.dumps(out, indent=1, default=str)}], "isError": False})
         except (Exception, SystemExit) as e:    # the server outlives any one bad request
-            return ok({"content": [{"type": "text", "text": f"error: {e}"}], "isError": True})
-    return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"method not found: {method}"}}
+            return ok({"content": [{"type": "text", "text": f"error: {_error(e, params)}"}], "isError": True})
+    return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": _error(f"method not found: {method}", method)}}
 
 
 DRAFTS = (".md", ".markdown", ".html", ".htm", ".txt")      # what check_page reads from disk: drafts, never settings or data

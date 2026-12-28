@@ -1725,35 +1725,9 @@ def _sweep(args, site, res, conn=None):
             written, unwritten = None, f"Could not write {args.csv}: {err.strerror or err}."
     if conn is not None:
         research.save_pages(conn, sweep.page_rows(result))
-        _keep_swept(conn, site, result)
+        sweep.keep(conn, site, result)
         conn.commit()
     return {"pages_read": result}, "\n\n" + sweep.text(result, site, written), unwritten
-
-
-KEPT_PAGES = 500        # pages with a problem kept for the report
-
-
-def _keep_swept(conn, site, result):
-    """What `audit --all` found in a project, for the report: the counts and the pages with a problem. At most 500
-    pages, taken from each kind of problem in turn, so a long list of one kind does not crowd out the others. A run
-    that read nothing keeps the last list."""
-    import datetime
-
-    from . import sweep
-    if not result["read"] and not result["with_a_problem"]:
-        return
-    worst = {"thin": lambda r: r["own"], "empty": lambda r: r["words"], "status": lambda r: r["findings"]["status"]}
-    hits = {k: sorted((r for r in result["pages"] if k in r["findings"]), key=worst.get(k, lambda r: 0)) for k in sweep.KINDS}
-    kept = {}
-    for turn in range(max(map(len, hits.values()))):
-        for rows in hits.values():
-            if turn < len(rows) and len(kept) < KEPT_PAGES:
-                kept.setdefault(rows[turn]["url"], rows[turn])
-    config.set_meta(conn, "pages_read", {
-        "site": site, "day": datetime.date.today().isoformat(), **{k: result[k] for k in ("source", "listed", "read", "fine", "with_a_problem", "unread", "not_judged")},
-        "whole": not (result["partial"] or result["cut"] or result["stopped"] or result["unread"] or result["not_judged"]),
-        "counts": {k: len(v) for k, v in hits.items() if v},
-        "pages": [{"url": r["url"], "findings": r["findings"], "words": r["words"], "own": r["own"]} for r in kept.values()]})
 
 
 def _ready_badge(args, res, said=False):
