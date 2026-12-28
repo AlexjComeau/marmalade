@@ -38,7 +38,7 @@ FILES = {
     # https://code.visualstudio.com/docs/agents/reference/mcp-configuration 2026-12-27 (calls this file the older harness's)
     "vscode": ("VS Code", ".vscode/mcp.json", ("servers",), {"type": "stdio"}, ""),
     # https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers 2026-12-27
-    "copilot": ("Copilot CLI", ".mcp.json", ("mcpServers",), {"type": "stdio"}, "It loads this file once you trust the folder."),
+    "copilot": ("Copilot CLI", ".mcp.json", ("mcpServers",), {"type": "stdio"}, "Copilot CLI loads this file once you trust the folder."),
     # https://learn.chatgpt.com/docs/extend/mcp 2026-12-27
     "codex": ("Codex CLI", ".codex/config.toml", ("mcp_servers",), {}, "Codex reads this file only in a project you have marked as trusted."),
     # https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md and docs/reference/configuration.md 2026-12-27
@@ -493,6 +493,8 @@ def connect(root, cfg=None, clients=None, uvx=False):
     files, ready = [], []
     for c in (c for c in names if c in FILES):
         row = _project_file(root, c, command, args, bool(clients))
+        if row["result"].startswith("left alone: this is your home folder"):
+            row.pop("note", None)                                   # a word on trusting a file means nothing where none was written
         if clients and row["result"] in ("added to", "updated"):
             row["warning"] = f"{row['file']} now holds this machine's paths. Keep that change out of a commit you share."
         if not row["result"].startswith("left alone"):

@@ -370,6 +370,7 @@ class Home(Base):
         self.assertTrue(all("marmalade" in f["add"] for f in done["files"]))
         for _, name, *_ in connect.FILES.values():
             self.assertFalse((self.root / name).exists(), name)
+        self.assertFalse([f["note"] for f in done["files"] if "note" in f], "a note on trusting a file that was not written")
 
     def test_the_home_folder_is_known_by_what_it_is_not_how_it_is_spelled(self):
         other = self.tmp / "another name for it"
