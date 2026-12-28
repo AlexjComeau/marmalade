@@ -709,6 +709,7 @@ class Undo(unittest.TestCase):
         put(root, {"llms.txt": "# mine\n", "index.html": (root / "index.html").read_text(encoding="utf-8") + "<!-- mine -->\n"})
         said = fix.undo(root)
         self.assertEqual({x["path"] for x in said["left"]}, {"llms.txt", "index.html"})
+        self.assertIn("still in the folder, now on main", fix.undo_text(said))
         self.assertEqual((root / "llms.txt").read_text(encoding="utf-8"), "# mine\n")
         self.assertIn("<!-- mine -->", (root / "index.html").read_text(encoding="utf-8"))
         self.assertEqual((root / "robots.txt").read_text(encoding="utf-8"), BLOCKING)

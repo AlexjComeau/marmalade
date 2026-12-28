@@ -1262,6 +1262,8 @@ def undo(repo="."):
                 notes.append(f"You are still on {branch}: {why.rstrip('.')}. Switch to {previous} yourself, then run this again.")
     elif branch and current != branch:
         notes.append(f"You are on {current or 'no branch'}, not on the branch fix made, so you were left there.")
+    if switched and any(x["why"] != "it is committed" for x in left):
+        notes.append(f"What was left and is not committed is still in the folder, now on {switched}.")
     if exists and current != branch:
         if own:
             notes.append(f"The branch {branch} is kept: it has commits of its own.")
