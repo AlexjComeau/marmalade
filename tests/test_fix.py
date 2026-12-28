@@ -753,7 +753,7 @@ class Undo(unittest.TestCase):
     def test_outside_git_the_record_sits_beside_the_files_and_goes(self):
         root = repo(PLAIN, commit=False)
         with mock.patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": str(root.parent)}):
-            run(root, no_branch=True)
+            self.assertIn("do not publish it", " ".join(run(root, no_branch=True)["notes"]))
             self.assertTrue((root / ".marmalade-fix.json").is_file())
             fix.undo(root)
         self.assertEqual(tree(root), {"index.html": INDEX.encode()})
@@ -953,6 +953,20 @@ class Places(unittest.TestCase):
                              ({"docs/index.html": INDEX}, "docs"),
                              ({".github/workflows/pages.yml": "- uses: actions/upload-pages-artifact@v3\n  with:\n    path: web\n"}, "pages.yml")):
             self.none({**PLAIN, **extra}, named)
+
+    def test_a_workflow_that_publishes_the_top_folder(self):
+        for path in (".", "./", "'.'", '"./"  # the repository'):
+            flow = f"- uses: actions/upload-pages-artifact@v3\n  with:\n    path: {path}\n"
+            self.under({**PLAIN, ".github/workflows/pages.yml": flow}, "")
+
+    def test_the_head_follows_the_root_you_name(self):
+        r = run(repo({**PLAIN, "www/a": "x"}), root="www")
+        self.assertNotIn("index.html", paths(r))
+        r = run(repo({**PLAIN, "www/index.html": INDEX}), root="www")
+        self.assertIn("www/index.html", paths(r))
+        self.assertNotIn("index.html", paths(r))
+        with self.assertRaisesRegex(fix.FixError, "--root"):
+            run(repo(PLAIN), root="")
 
     def test_a_server_app_gets_nothing(self):
         for extra in ({"manage.py": "", "requirements.txt": "django"}, {"config.ru": "run App"}, {"artisan": "", "composer.json": "{}"},

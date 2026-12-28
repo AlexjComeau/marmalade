@@ -176,7 +176,8 @@ def _busy(top):
         where = _out(_git(top, "rev-parse", "--git-path", name))
         if where and (top / where).exists():
             out.append(f"{what} is in progress here ({_say_git(top, 'status')} shows it). Finish or abort it, then run this again.")
-    if not out and _git(top, "symbolic-ref", "-q", "HEAD").returncode == 1:
+    head = _git(top, "symbolic-ref", "-q", "HEAD")
+    if not out and head is not None and head.returncode == 1:
         out.append(f"HEAD is detached here ({_say_git(top, 'status')} shows it). Check out a branch, then run this again.")
     return out
 
@@ -370,7 +371,7 @@ def _publish(repo, top, files):
         if rel.startswith(".github/"):
             text = _read(repo.joinpath(*rel.split("/"))) or ""
             if re.search(r"upload-pages-artifact|actions-gh-pages|github-pages-deploy-action", text) and re.match(
-                    r"""\s*(?:path|publish_dir|folder)\s*:\s*(?!["']?\.?/?["']?\s*(?:#|$))""", line):
+                    r"""\s*(?:path|publish_dir|folder)\s*:(?!\s*["']?\.?/?["']?\s*(?:#|$))""", line):
                 return None, f"{rel} publishes a folder other than the top one"
     if not named:
         for other in ("public", "docs", "site", "www", "dist", "build", "out", "_site", "src"):
@@ -463,10 +464,8 @@ def _root_folder(repo, files, framework, configs, problem, site):
 def _named_root(repo, root):
     """The folder --root names, which must be a plain folder inside the repository."""
     path = Path(os.path.normpath(repo / root))
-    if path != repo and (unsafe(repo, path / "x") or not path.is_dir()):
+    if not root or (path != repo and (unsafe(repo, path / "x") or not path.is_dir())):
         raise FixError(f"--root {root!r} is not a plain folder inside {repo}. Name the folder your site serves at its root.")
-    if path == repo and Path(os.path.normpath(root)).is_absolute() and Path(root).resolve() != repo:
-        raise FixError(f"--root {root!r} is not inside {repo}.")
     return path
 
 
@@ -914,7 +913,7 @@ def _load(path):
             raise ValueError
         data = json.loads(path.read_bytes().decode("utf-8"))
         runs = data["runs"]
-        if data["tool"] != "marmalade fix" or not all(isinstance(r["files"], list) and isinstance(r["dirs"], list) and all(
+        if data["tool"] != "marmalade fix" or not all(isinstance(r["files"], list) and all(isinstance(d, str) for d in r["dirs"]) and all(
                 isinstance(f["path"], str) and isinstance(f["after"], str) and (f["before"] is None or isinstance(f["before"], str))
                 for f in r["files"]) for r in runs):
             raise ValueError
@@ -1070,8 +1069,7 @@ def run(site, repo=".", get=None, branch=BRANCH, no_branch=False, dry_run=False,
     if detected == "static" and named is None:
         published, unsure = _publish(repo, top, _walk(repo, detected))
     elif named is not None:
-        published = Path(os.path.relpath(named, repo)).as_posix()
-        published = published if published != "." and (named / "index.html").is_file() else "."
+        published = Path(os.path.relpath(named, repo)).as_posix()     # a plain site's home page is in the folder it serves
     found = recognise(repo, published or ".", named is not None)
     framework = found["framework"]
     if framework != "static" and published is not None:
@@ -1125,6 +1123,8 @@ def run(site, repo=".", get=None, branch=BRANCH, no_branch=False, dry_run=False,
             if not dry_run:
                 raise FixError(blocker)
     branch = branch if plan.writes and not no_branch else None
+    if plan.writes and top is None:
+        plan.notes.append(f"The record for --undo is {record}. It holds the earlier text of changed files: do not publish it.")
     if plan.writes and not dry_run:
         _apply(plan, branch, record, runs)
 
@@ -1232,8 +1232,8 @@ def undo(repo="."):
     for item in entry["files"]:
         try:
             did, why = _undo_file(item, base, top, bool(branch))
-        except OSError as err:
-            did, why = "left", err.strerror or str(err)
+        except (OSError, ValueError) as err:
+            did, why = "left", getattr(err, "strerror", None) or str(err)
         if did:
             shown = Path(os.path.relpath(base / item["path"], repo)).as_posix()
             (undone if did == "undone" else left).append({"path": shown, "why": why})
