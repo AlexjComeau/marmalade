@@ -46,17 +46,22 @@ package your config loads by name, is out of its sight.
 
 `fix` writes root files into a served folder that is already there and holds a file git tracks (outside git, any
 file). It starts that folder itself only when the framework's own settings file is here, such as `next.config.js` or
-`hugo.toml`, because then the folder it serves is known. Your site also has to be the one at this level, so the root
-files are left to you when:
+`hugo.toml`, and no other site's settings file sits in a folder below (a theme's sample site, `tests/`, `fixtures/` and
+`examples/` do not count), because then the folder it serves is known. Your site also has to be the one at this level,
+so the root files are left to you when:
 
 - neither the framework's settings file nor one of its source folders is here (`app/`, `pages/`, `src/`, `content/`,
   `layouts/`, `docs/`, `blog/`, `_posts/`, `_layouts/`, as the framework uses them): a package in `package.json` alone is no sign;
-- the folder, or the top of the repository, holds `nx.json`, `lerna.json`, `rush.json`, `angular.json`,
-  `pnpm-workspace.yaml`, `turbo.json` or a `workspaces` key;
+- the folder, or the top of the repository, holds `nx.json`, `lerna.json`, `rush.json`, `angular.json`, `turbo.json`,
+  a `pnpm-workspace.yaml` that lists `packages`, or a `workspaces` key. In such a repository, point `--repo` at the one
+  app: when that folder holds the framework's own settings file, what sits at the top no longer holds it back
+  (`marmalade fix yoursite.com --repo apps/web`);
 - a framework's settings file sits in a folder below and none sits here;
 - a build or dev command is given any word but a flag `fix` knows takes no value, or a port number (`next build web`
   and `vite build --emptyOutDir app` hold it back, `next dev -p 3001` does not), or a script changes folder before it
-  builds. This holds the head too.
+  builds. This holds the head too. The commands read are the scripts in `package.json`, and the lines of `Makefile`,
+  `netlify.toml`, `vercel.json` and the GitHub workflows inside the folder you give. A workflow at the top of a larger
+  repository is not read when `--repo` names a folder below it.
 
 `fix` does not load or run a config file. It looks for names. When one of the names below is anywhere in a config,
 as a key, a shorthand, a variable or a word in a comment, the step it governs is left to you, with the name and the
@@ -167,8 +172,9 @@ cannot finish, the run stays on record and you can run `--undo` again.
 
 `--undo` changes nothing when the branch to go back to is checked out in another work tree, or when the repository's
 config names a git hook and there is a branch to take back. Its checkout does not replace an ignored file of yours: it
-names the file and keeps the record. After a `--no-branch` run, a change you had staged before is still staged, and the
-file is put back as it was. A file left because you staged another version of it keeps the run on record.
+names the file and keeps the record. After a `--no-branch` run, a file you had staged a change to is put back as it
+was, with that change still staged, unless you have since staged the run's version too: then the text is restored and
+your earlier change is left unstaged. A file left because you staged another version of it keeps the run on record.
 
 The record it works from is `marmalade-fix.json` in the git folder. Outside git it is `.marmalade-fix.json` beside your
 files, which holds the earlier text of the files that were changed: keep it out of what you publish or commit. `--undo`
