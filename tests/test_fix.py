@@ -1475,7 +1475,9 @@ class Level(unittest.TestCase):
     def test_each_sign_on_its_own(self):
         for name in ("nx.json", "lerna.json", "rush.json", "angular.json", "turbo.json"):
             self.held({**NEXT, name: "{}"}, name)
-        self.held({**NEXT, "pnpm-workspace.yaml": "packages:\n  - apps/*\n"}, "pnpm-workspace.yaml")
+        for listed in ("packages:\n  - apps/*\n", '"packages":\n  - "apps/*"\n', "{packages: ['apps/*']}\n", "onlyBuiltDependencies: [sharp]\npackages: [apps/*]\n",
+                       "# packages: apps/*\n"):
+            self.held({**NEXT, "pnpm-workspace.yaml": listed}, "pnpm-workspace.yaml")
         alone = run(repo({**NEXT, "pnpm-workspace.yaml": "ignoredBuiltDependencies:\n  - sharp\n"}))     # pnpm's own settings, one package
         self.assertIn("public/llms.txt", paths(alone), alone["left"])
         self.held({"package.json": NEXT_15, "public/favicon.ico": "x"}, "no source folder")

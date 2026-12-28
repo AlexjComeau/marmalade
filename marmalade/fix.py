@@ -604,8 +604,8 @@ def _elsewhere(repo, top, files, framework, where):
     """Why the site may not be the one at this level, so that nothing would serve a file written into `where`, or None."""
     for folder in dict.fromkeys((repo, top or repo)):
         for name in _WORKSPACE_FILES:
-            # pnpm keeps settings of its own in that file: only one that lists packages is a workspace
-            if os.path.lexists(folder / name) and (name != "pnpm-workspace.yaml" or re.search(r"(?m)^\s*packages\s*:", _read(folder / name) or "")):
+            # pnpm keeps settings of its own in that file: only one that names `packages`, in any spelling of the key, is a workspace
+            if os.path.lexists(folder / name) and (name != "pnpm-workspace.yaml" or re.search(r"\bpackages\b", _read(folder / name) or "")):
                 return f"{os.path.relpath(folder / name, repo)} is there, so the repository may hold several sites"
         try:
             if folder != repo and "workspaces" in json.loads(_read(folder / "package.json") or "{}"):

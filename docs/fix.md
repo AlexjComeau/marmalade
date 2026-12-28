@@ -52,7 +52,7 @@ level, so the root files are left to you when:
 - neither the framework's settings file nor one of its source folders is here (`app/`, `pages/`, `src/`, `content/`,
   `layouts/`, `docs/`, `blog/`, `_posts/`, `_layouts/`, as the framework uses them): a package in `package.json` alone is no sign;
 - the folder, or the top of the repository, holds `nx.json`, `lerna.json`, `rush.json`, `angular.json`, `turbo.json`,
-  a `pnpm-workspace.yaml` that lists `packages`, or a `workspaces` key. In such a repository `fix` does not guess which
+  a `pnpm-workspace.yaml` that names `packages`, or a `workspaces` key. In such a repository `fix` does not guess which
   app is the site: point `--repo` at the app and name the folder it serves, as in
   `marmalade fix yoursite.com --repo apps/web --root public`;
 - a framework's settings file sits in a folder below and none sits here;
