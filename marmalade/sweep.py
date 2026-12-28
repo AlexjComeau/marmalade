@@ -261,7 +261,7 @@ def text(result, site, csv_path=None):
     fine, bad = result["fine"], result["with_a_problem"]
     out = [f"Every page of {site}",
            f"{_n(result['listed'], 'page')} {how}, {result['read']:,} read. {fine:,} {'is' if fine == 1 else 'are'} fine, "
-           + (f"{bad:,} {'has' if bad == 1 else 'have'} a problem." if bad else "None has a problem.")]
+           + (f"{bad:,} {'has' if bad == 1 else 'have'} a problem." if bad else "none has a problem.")]
     if result["source"] == "links":
         out.append("No sitemap with pages was found, so they come from following links from the home page.")
     if result["cut"] and not result["stopped"]:
