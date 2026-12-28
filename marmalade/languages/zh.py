@@ -452,7 +452,7 @@ TABLE = {
     # Where the audit's score sits among startup sites (0.22.0)
     "Lower than all {n} startup sites scored in {month}.": "得分低于{month}接受评分的全部 {n} 个初创公司网站。",
     "Level with the lowest score among the {n} startup sites scored in {month}.": "得分与{month}接受评分的 {n} 个初创公司网站中的最低分持平。",
-    "Higher than fewer than 1% of the {n} startup sites scored in {month}.": "得分仅高于{month}接受评分的 {n} 个初创公司网站中不到 1% 的网站。",
+    "Fewer than 1% of the {n} startup sites scored in {month} have a lower score.": "得分仅高于{month}接受评分的 {n} 个初创公司网站中不到 1% 的网站。",
     "Higher than {share}% of the {n} startup sites scored in {month}.": "得分高于{month}接受评分的 {n} 个初创公司网站中 {share}% 的网站。",
     "Without the price check, which none of those sites had, this site scores {score}: {sentence}": "那些网站都没有价格检查项，去掉它后本站得分为 {score}：{sentence}",
     "Most sites pass this where it could be checked, and this site does not: {list}": "在能够检查的网站中，多数通过了这一项，本站没有通过：{list}",

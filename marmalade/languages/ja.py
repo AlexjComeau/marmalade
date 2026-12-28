@@ -452,7 +452,7 @@ TABLE = {
     # Where the audit's score sits among startup sites (0.22.0)
     "Lower than all {n} startup sites scored in {month}.": "{month}に採点したスタートアップ{n}サイトのどれよりも低いスコアです。",
     "Level with the lowest score among the {n} startup sites scored in {month}.": "{month}に採点したスタートアップ{n}サイトの最低スコアと同じです。",
-    "Higher than fewer than 1% of the {n} startup sites scored in {month}.": "{month}に採点したスタートアップ{n}サイトのうち、上回っているのは1%未満です。",
+    "Fewer than 1% of the {n} startup sites scored in {month} have a lower score.": "{month}に採点したスタートアップ{n}サイトのうち、上回っているのは1%未満です。",
     "Higher than {share}% of the {n} startup sites scored in {month}.": "{month}に採点したスタートアップ{n}サイトの{share}%を上回るスコアです。",
     "Without the price check, which none of those sites had, this site scores {score}: {sentence}": "比較対象のサイトにはない価格チェックを除くと、このサイトは{score}点です。{sentence}",
     "Most sites pass this where it could be checked, and this site does not: {list}": "確認できたサイトの多くが合格しているのに、このサイトが不合格の項目があります：{list}",

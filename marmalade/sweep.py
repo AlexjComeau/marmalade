@@ -518,12 +518,12 @@ def text(result, site, csv_path=None):
         if len(later) > 10:
             cut = True
             out.append(f"  and {len(later) - 10:,} more")
+    if result["with_a_problem"]:
+        out += ["", UNCHANGED]
     if csv_path:
         out += ["", *_wrap(f"Wrote {csv_path}: one row for each page looked at.", "")]
     elif cut:
         out += ["", "`--csv FILE` writes one row for each page looked at, with what is wrong with it."]
-    if result["with_a_problem"]:
-        out += ["", UNCHANGED]
     return "\n".join(out)
 
 

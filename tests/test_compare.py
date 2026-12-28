@@ -216,10 +216,10 @@ class Vs(unittest.TestCase):
 
     def test_a_cut_header_shows_two_dots_and_a_few_sites_get_wider_columns(self):
         one = {"robots": (True, "")}
-        sites = [f"s{i}.example" for i in range(4)] + ["usefathom.com"]
+        sites = [f"s{i}.example" for i in range(4)] + ["quillbase.net.example"]
         header = lambda names: compare.text(compare.build(names, dict.fromkeys(names, one))).split("AI-readiness")[0].splitlines()[-1].split()
-        self.assertIn("usefathom..", header(sites))
-        self.assertIn("usefathom.com", header([sites[0], "usefathom.com"]))
+        self.assertIn("quillbase..", header(sites))
+        self.assertIn("quillbase.net.example", header([sites[0], "quillbase.net.example"]))
 
     def test_a_site_named_twice_is_said_to_be_counted_once(self):
         out = self.run_cli("audit", "mine.example", "--vs", "rival.example", "WWW.rival.example", "www.mine.example")[1]

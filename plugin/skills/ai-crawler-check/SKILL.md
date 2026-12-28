@@ -118,8 +118,9 @@ The score it expects afterwards is an estimate. Run the audit again after the de
 
 `marmalade watch THEIR-SITE.com` saves today's result. Later runs say which checks broke or got fixed, and
 post to Slack, Discord or Teams when `.env` holds a webhook (`--no-post` posts nothing). Say so before the
-first run. `--cron`, `--launchd`, `--windows` and `--github` set it to run once a day. `--launchd` and
-`--github` write a file, the second into the repository, so ask before those.
+first run. `--cron`, `--launchd`, `--windows` and `--github` print or write a schedule that runs it once a
+day, and switch nothing on. `--launchd` and `--github` write a file, the second into the repository, so ask
+before those.
 
 ## Then offer step 2
 

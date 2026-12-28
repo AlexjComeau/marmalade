@@ -233,7 +233,7 @@ Check that your site tells AI which company you are: structured data that names 
 
 ### `marmalade fix [--repo DIR] [--branch NAME] [--no-branch] [--root DIR] [--undo] [--dry-run] [--training {keep,block,allow}] [--json] [SITE]`
 
-Put the audit's drafted fixes into your site's own code, on a new git branch: robots.txt, llms.txt, the IndexNow key, the identity JSON-LD and the pull request check, each only where nothing it reads puts its place in doubt. The rest is listed for you. It never commits or pushes. Free, no key and, with a site name, no project.
+Put the audit's drafted fixes into your site's own code, on a new git branch: robots.txt, llms.txt, llms-full.txt, the IndexNow key, the identity JSON-LD and the pull request check, each only where nothing it reads puts its place in doubt. The rest is listed for you. It never commits or pushes. Free, no key and, with a site name, no project.
 
 | Argument | Meaning |
 | - | - |

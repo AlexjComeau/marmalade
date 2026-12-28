@@ -54,8 +54,8 @@
   seconds, and returns the benchmark, `compare_sites` sets sites side by side, `read_picks` lists what answers
   install, `check_site_changes` says what changed since the last watch and posts nothing, and `plan_site_fixes` shows
   what `marmalade fix` would write in a git repository you name and writes nothing. All free. A command a tool hands
-  back is quoted for a shell. `/marmalade:site-check` and the crawler check skill use the new commands.
-  [docs/agent.md](docs/agent.md)
+  back is quoted for bash, zsh and PowerShell, so a folder or a site name with a space or a `$` in it pastes as one
+  word. `/marmalade:site-check` and the crawler check skill use the new commands. [docs/agent.md](docs/agent.md)
 - `marmalade completion bash`, `zsh` or `fish` prints tab completion for every command, flag and choice.
   [docs/completion.md](docs/completion.md)
 - `marmalade traffic` reads IIS logs in the W3C extended format. Thanks to @hasandenizuk (#9).

@@ -113,7 +113,7 @@ def _place(score):
         # no site scored less: "lower than all" when none scored the same either, else this score is the lowest of theirs
         return f"Lower than all {n:,} {group}" if not data["scores"][score] else f"Level with the lowest score among the {n:,} {group}"
     if share < 0.01:
-        return f"Higher than fewer than 1% of the {n:,} {group}"
+        return f"Fewer than 1% of the {n:,} {group[:-1]} have a lower score."
     return f"Higher than {percent(share)}% of the {n:,} {group}"
 
 
@@ -133,7 +133,9 @@ def lines(results):
     said = place(score_of(results), s["score"] if s else None)
     if not said:
         return []
-    return [line for x in (said, common(results)) if x for line in textwrap.wrap(x, WIDE, break_long_words=False, break_on_hyphens=False)]
+    # a share stays on the line of the name it belongs to: the space before "(" is not a place to break
+    return [line.replace("\u00a0", " ") for x in (said, common(results)) if x
+            for line in textwrap.wrap(x.replace(" (", "\u00a0("), WIDE, break_long_words=False, break_on_hyphens=False)]
 
 
 def as_json(results):

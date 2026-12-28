@@ -166,7 +166,7 @@ class Made(unittest.TestCase):
         many = [row(f"m{i}.example", robots=True, llms_txt=True, sitemap=False, description=False) for i in range(150)]
         self.made(few + many)
         benchmark.load.cache_clear()
-        self.assertEqual(benchmark.place(int(many[0]["score"])), "Higher than fewer than 1% of the 151 startup sites scored in December 2026.")
+        self.assertEqual(benchmark.place(int(many[0]["score"])), "Fewer than 1% of the 151 startup sites scored in December 2026 have a lower score.")
 
     def test_a_damaged_file_costs_the_comparison_and_nothing_else(self):
         good = json.loads(self.data.read_text(encoding="utf-8"))

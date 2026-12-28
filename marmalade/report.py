@@ -1282,7 +1282,7 @@ def _place(results, L):
     elif not share:
         said = L("Level with the lowest score among the {n} startup sites scored in {month}.", n=n, month=month)
     elif share < 0.01:
-        said = L("Higher than fewer than 1% of the {n} startup sites scored in {month}.", n=n, month=month)
+        said = L("Fewer than 1% of the {n} startup sites scored in {month} have a lower score.", n=n, month=month)
     else:
         said = L("Higher than {share}% of the {n} startup sites scored in {month}.", share=benchmark.percent(share), n=n, month=month)
     shown = ready.score(results)

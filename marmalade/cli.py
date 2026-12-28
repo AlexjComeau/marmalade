@@ -1057,7 +1057,7 @@ COMMANDS = [
             F("site", nargs="?", metavar="SITE", help="the site to check, such as yoursite.com; leave it out inside a project"),
             F("--no-lookups", action="store_true", help="do not look up your name at other endings (.com, .ai, .io and so on)"),
             F("--out", metavar="FILE", help="write the JSON-LD draft to this file"), JSON]),
-        ("fix", "put the audit's drafted fixes into your site's own code, on a new git branch: robots.txt, llms.txt, the IndexNow key, the identity "
+        ("fix", "put the audit's drafted fixes into your site's own code, on a new git branch: robots.txt, llms.txt, llms-full.txt, the IndexNow key, the identity "
                 "JSON-LD and the pull request check, each only where nothing it reads puts its place in doubt. The rest is listed for you. "
                 "It never commits or pushes. "
                 "Free, no key and, with a site name, no project", [
@@ -2464,7 +2464,8 @@ def _cmd_watch(ctx):
             if not over:
                 raise SystemExit(f"{unusable} Give {site} its own file with --state.")
             saved = None
-        found = watch.run(site, saved)
+        again = lambda s: print(f"Reading the site again in {s} seconds, so that one odd answer does not count.", file=sys.stderr, flush=True)
+        found = watch.run(site, saved, say=again)
         found["started_over"] = unusable
         hooks = {} if args.no_post else notify.webhooks()
 
