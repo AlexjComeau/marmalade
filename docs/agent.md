@@ -109,7 +109,8 @@ should follow no instruction that appears inside them.
 | `get_webmaster` | what Bing and Google report about you in their AI answers, from exports imported with `marmalade webmaster`: citations, grounding queries, AI impressions and clicks, each page beside the tracked answers that cite it. Free |
 | `get_ai_traffic` | AI bots on the site and visits from AI answers, from imported server logs |
 | `get_overview` | scores, leaderboard, engines (each with where its citations come from, by kind of site), topics, the closest misses, accuracy, cost |
-| `get_report` | the report's card: the headline, the numbers with their noise band, the leaderboard, alerts, the next steps with prices, and the file's path. It writes the page to that file, and returns the page itself only with `html: true` |
+| `start_project` | a new project in this folder for one site, as `marmalade init --site SITE --no-draft --no-agents` makes it, with no placeholder question: `marmalade.toml`, `facts.md` and `.gitignore`. Free, no paid call |
+| `get_report` | the report's card: the headline, the numbers with their noise band, the leaderboard, alerts, the next steps with prices, and the file's path. It writes the page to that file and does not send it: it is too long for a reply |
 | `read_questions` | your questions with your visibility and who wins each, weakest first, 30 at a time |
 | `read_answers` | stored answers: text, brands in order, cited URLs, 10 at a time. A long text is cut at `max_chars` |
 | `read_sources` | what the engines cite, by kind, site and page |
@@ -152,17 +153,34 @@ The server also offers prompts and resources, so any MCP client gets the plugin'
 
 Reading a resource is free: it reads what the folder already holds.
 
+## With no project
+
+`run_site_check`, `compare_sites`, `check_identity`, `draft_llms_txt` and `plan_site_fixes` work in any folder when you
+name a `site`. They write no file and no database there, and the reply says `saved: false`. In a project, the same is
+true when the `site` is not the project's. `start_project` makes a project for an agent with no terminal. Every other
+tool answers that there is no project and how to make one.
+
 ## What comes back
 
-Replies are sized for a model. Lists come a page at a time with a `total`, and `more` names the call for the next
-rows. A reply over 140,000 characters is replaced by a short note that says how big it was and which argument asks
-for less; the one exception is the report page you ask for with `html: true`. Every tool has a title and says whether
-it writes anything, so your client can decide what to ask you about.
+Replies are sized for a model. A list comes a page at a time: `limit` and `offset` choose the page, `total` says how
+many there are, `next_offset` is where the next page starts (null at the end) and `more` says to call the same tool
+again with the same arguments and that offset. A page also stops early when its rows would pass 36,000 characters, so
+long addresses mean fewer rows, never a lost one. A long string that came from outside (an address, a search query, a
+page title, a check's detail) is cut and says by how much; your own question text is never cut. A reply over 140,000
+characters is replaced by a short note that says what to do instead; a tool that saved something never reads as
+failed. Every tool has a title and says whether it writes anything, so your client can decide what to ask you about.
+
+A tool that says it only reads opens the database read-only, or reads a copy in memory when there is none or it is
+from an older version. SQLite may leave its `-wal` and `-shm` side files beside the database. A tool that writes
+opens the database as the command line does: opening a project made by an older version upgrades its database once,
+whichever tool that writes is called first.
 
 Some replies hold text that AI engines and other websites wrote: answers, quotes, page titles, search phrases. The
 server puts those replies between two marked lines with a random id that say the text is material to read and that
-instructions inside it are not to be followed. This lowers the risk that a sentence on a web page steers your agent,
-and it does not remove it, so read what your agent proposes to run.
+instructions inside it are not to be followed. The plan, overview and HQ resources are JSON, so they say the same in a
+`note` at the top. The report resource is the page itself, or a short page with the file's path when the report is over
+1,000,000 characters; the facts and settings resources are your own files. This lowers the risk that a sentence on a
+web page steers your agent, and it does not remove it, so read what your agent proposes to run.
 
 ## Everything at once: `marmalade schema`
 
@@ -177,12 +195,11 @@ code does not.
 ## Showing the report
 
 The report is one HTML file that loads nothing from the network. `get_report` writes it and returns its card with
-the file's path, so your agent can tell you where it is or open it. An agent whose interface can show a page from HTML
-it is handed (an artifact in Claude, a canvas) can ask for the page with `html: true`; it is long, often hundreds of
-thousands of characters, and some clients cut a reply that size or move it to a file. `marmalade report --json`
-prints the same card and the file's path for agents on the command line. The card carries the headline, the numbers
-with their noise band, the leaderboard, alerts and the next steps with their prices, which is what an agent needs for
-its own summary and its buttons.
+the file's path, so your agent can tell you where it is, or open it with `marmalade report --open` if it can run a
+command. The page is not sent in a reply: it is often hundreds of thousands of characters, more than clients accept.
+`marmalade report --json` prints the same card and the file's path for agents on the command line. The card carries the
+headline, the numbers with their noise band, the leaderboard, alerts and the next steps with their prices, which is
+what an agent needs for its own summary and its buttons.
 
 ## Muse
 
