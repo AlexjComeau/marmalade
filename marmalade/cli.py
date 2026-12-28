@@ -1046,6 +1046,17 @@ COMMANDS = [
             F("site", nargs="?", metavar="SITE", help="the site to check, such as yoursite.com; leave it out inside a project"),
             F("--no-lookups", action="store_true", help="do not look up your name at other endings (.com, .ai, .io and so on)"),
             F("--out", metavar="FILE", help="write the JSON-LD draft to this file"), JSON]),
+        ("fix", "put the audit's drafted fixes into your site's own code, on a new git branch: robots.txt, llms.txt, the IndexNow key, the identity "
+                "JSON-LD and the pull request check, each only where its place is certain. The rest is listed for you. It never commits or pushes. "
+                "Free, no key and, with a site name, no project", [
+            F("site", nargs="?", metavar="SITE", help="the site to fix, such as yoursite.com; leave it out inside a project"),
+            F("--repo", metavar="DIR", default=".", help="the folder of the site's own code (default: this one)"),
+            F("--branch", metavar="NAME", help="the new branch to write on (default marmalade/ai-readiness)"),
+            F("--no-branch", action="store_true", help="write into the folder as it is, with no new branch; the only way outside git"),
+            F("--dry-run", action="store_true", help="show what would be written and where, and change nothing"),
+            F("--training", choices=["keep", "block", "allow"], default="keep",
+              help="what the new robots.txt does with bots that only collect training data (default keep: leave them as they are)"),
+            JSON]),
         ("rescore", "re-read every stored answer after you add a competitor or an alias; asks nothing", []),
     ]),
     ("Read", [
@@ -1230,6 +1241,7 @@ SHORT = {
     "indexnow": "tell Bing a page changed, free",
     "llms-txt": "draft an llms.txt for your site, free",
     "identity": "does your site tell AI which company you are? Free",
+    "fix": "put the drafted fixes into your site's code, on a new branch, free",
     "twins": "a Markdown copy of each page, for AI bots, free",
     "rescore": "re-read stored answers after a config change",
     "status": "where the project stands and what to run next",
@@ -1623,6 +1635,37 @@ def _audit_batch(args):
             print(f"  {n}/{len(todo)}  {r['site']}: {r['score'] if str(r['score']) != '' else 'could not check (' + r['why'] + ')'}", file=sys.stderr, flush=True)
     mine = [r for r in rows if r["site"] in set(sites)]
     _say(args, {"csv": str(path), "sites": len(mine), "rows": mine}, f"Wrote {path} ({len(mine)} sites, {len(todo)} asked now).\n" + ready.summary(mine))
+    return 0
+
+
+def _cmd_fix(ctx):
+    """`marmalade fix` (before a project is loaded)."""
+    from . import fix
+    args, root = ctx.args, ctx.root
+    if args.branch and args.no_branch:
+        raise SystemExit("`--branch` names the new branch and `--no-branch` makes none: pass one of the two.")
+    cfg = config.load(root) if (Path(root) / config.CONFIG).exists() and not args.site else None
+    site = _site_arg(args.site, "fix") if cfg is None else cfg.brand.domain
+    if not site:
+        raise SystemExit("marmalade.toml names no site under [brand]. Pass one: `marmalade fix yoursite.com`")
+    if cfg is not None and demo.is_demo(cfg):
+        raise SystemExit(f"This is the demo project, so {site} is a made-up site with no page to read. Try a real one: `marmalade fix yoursite.com`.")
+    conn = config.db(root) if cfg is not None and not args.dry_run else None       # a dry run leaves the database alone too
+    try:
+        stored = (config.get_meta(conn, "indexnow") or {}) if conn is not None else {}
+        key = stored.get("key") if stored.get("site") == site else None
+        try:
+            made = fix.run(site, args.repo, branch=args.branch or fix.BRANCH, no_branch=args.no_branch, dry_run=args.dry_run,
+                           training=args.training, key=key)
+        except fix.FixError as err:
+            raise SystemExit(str(err))
+        if conn is not None:
+            config.set_meta(conn, "indexnow", {"key": made["indexnow_key"], "site": site})
+            conn.commit()
+    finally:
+        if conn is not None:
+            conn.close()
+    _say(args, made, fix.text(made))
     return 0
 
 
@@ -2727,6 +2770,7 @@ _COMMANDS = {
     "gate": _cmd_gate,
     "llms-txt": _cmd_llms_txt,
     "identity": _cmd_identity,
+    "fix": _cmd_fix,
     "robots": _cmd_robots,
     "indexnow": _cmd_indexnow,
     "twins": _cmd_twins,
@@ -2771,7 +2815,7 @@ _COMMANDS = {
     "schema": _cmd_schema,
 }
 # These commands run before the project loads. `audit` joins them when `_audit_without_project` says so.
-_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "twins", "robots", "indexnow", "agency", "schema", "gate"}
+_NO_PROJECT = {"init", "demo", "mcp", "overview", "cost", "llms-txt", "identity", "fix", "twins", "robots", "indexnow", "agency", "schema", "gate"}
 
 
 
