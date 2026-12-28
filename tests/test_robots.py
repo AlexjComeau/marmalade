@@ -1,14 +1,13 @@
 """The corrected robots.txt: who it lets in, and what it leaves alone."""
 
 import unittest
-import urllib.robotparser
 
 try:
     import tidy  # noqa: F401
 except ImportError:
     from tests import tidy  # noqa: F401
 
-from marmalade import robots
+from marmalade import robots, robotstxt
 from marmalade.research import AI_BOTS, TRAINING_BOTS
 
 SHARED = "User-agent: GPTBot\nUser-agent: OAI-SearchBot\nDisallow: /\n"
@@ -40,9 +39,7 @@ FIXTURES = {
 
 
 def may(robots_txt: str, bot: str, path: str = "/") -> bool:
-    rp = urllib.robotparser.RobotFileParser()
-    rp.parse(robots_txt.splitlines())
-    return rp.can_fetch(bot, "https://shop.example" + path)
+    return robotstxt.parse(robots_txt).allowed(bot, "https://shop.example" + path)
 
 
 class Draft(unittest.TestCase):
@@ -59,10 +56,25 @@ class Draft(unittest.TestCase):
                         self.assertEqual(shut, [])
                     self.assertEqual(robots.draft(after, training), (after, []))
 
-    def test_blocked_agrees_with_the_parser(self):
-        for name, before in FIXTURES.items():
+    def test_who_each_shape_shuts_out(self):
+        claude = ["ClaudeBot", "Claude-User"]
+        everyone = list(AI_BOTS)
+        for name, expected in (("star", everyone), ("allow_first", []), ("disallow_first", []), ("crlf", claude), ("partial", []),
+                               ("shadowed", []), ("gap", ["GPTBot"]), ("behind_partial", ["OAI-SearchBot"]), ("two_groups", ["Claude-User"])):
             with self.subTest(name):
-                self.assertEqual(robots.blocked(before), [b for b in AI_BOTS if not may(before, b)])
+                self.assertEqual(robots.blocked(FIXTURES[name]), expected)
+
+    def test_a_group_naming_part_of_a_bot_and_a_tie_need_no_change(self):
+        for name in ("partial", "shadowed", "disallow_first"):
+            with self.subTest(name):
+                self.assertEqual(robots.draft(FIXTURES[name]), (FIXTURES[name], []))
+
+    def test_crawl_delay_does_not_split_a_list_of_agents(self):
+        before = "User-agent: OAI-SearchBot\nCrawl-delay: 5\nUser-agent: GPTBot\nDisallow: /\n"
+        self.assertEqual(robots.groups(before)[0]["agents"], ["OAI-SearchBot", "GPTBot"])
+        after, _ = robots.draft(before)
+        self.assertTrue(may(after, "OAI-SearchBot"), after)
+        self.assertFalse(may(after, "GPTBot"), after)
 
     def test_star_block_gets_one_new_group_and_keeps_others_out(self):
         after, changes = robots.draft(FIXTURES["star"])

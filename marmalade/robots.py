@@ -1,20 +1,17 @@
 """A corrected robots.txt: the bots that answer questions can read the site, the rules written for other
 crawlers stay, and blocking the bots that collect training data is the owner's choice.
 
-Python's robots parser reads a file differently from one version to the next: older ones take the first rule
-that matches and the first group that names the bot, newer ones let Allow win a tie (RFC 9309). The draft is
-written to mean the same under both."""
+The file is read as robotstxt.py reads it, which is how the large crawlers do."""
 
 from __future__ import annotations
 
 import re
-import urllib.parse
-import urllib.robotparser
 
+from marmalade import robotstxt
 from marmalade.research import AI_BOTS, TRAINING_BOTS
 
 ANSWER_BOTS = tuple(b for b in AI_BOTS if b not in TRAINING_BOTS)
-RULES = ("allow", "disallow", "crawl-delay", "request-rate")    # the fields that end a group's list of agents
+RULES = ("allow", "disallow", "crawl-delay", "request-rate")    # the fields that are a group's rules
 TRAINING = ("keep", "block", "allow")
 
 
@@ -37,23 +34,20 @@ def groups(text: str) -> list[dict]:
             continue
         else:
             out[-1]["rules"].append((field, value))
-            naming = naming and field not in RULES
+            naming = naming and field not in ("allow", "disallow")
         out[-1]["end"] = i
     return out
 
 
 def blocked(text: str, base: str = "https://site.example") -> list[str]:
-    """The AI bots that may not fetch the home page, by the same parser the site check uses."""
-    rp = urllib.robotparser.RobotFileParser()
-    rp.parse(text.splitlines())
-    return [b for b in AI_BOTS if not rp.can_fetch(b, base + "/")]
+    """The AI bots that may not fetch the home page, by the same reading the site check uses."""
+    rules = robotstxt.parse(text)
+    return [b for b in AI_BOTS if not rules.allowed(b, base + "/")]
 
 
 def _covers_root(value: str) -> bool:
     """Whether a rule's path matches "/", such as "/", "/*" or "/$"."""
-    path = urllib.parse.unquote(value)
-    pattern = re.escape(path.removesuffix("$")).replace(r"\*", ".*") + ("$" if path.endswith("$") else "")
-    return bool(path) and re.match(pattern, "/") is not None
+    return robotstxt.covers(value, "/")
 
 
 def _root_rules(rules: list) -> list[str]:
@@ -61,29 +55,20 @@ def _root_rules(rules: list) -> list[str]:
 
 
 def _closed(rules: list) -> bool:
-    """Shut out by every reading: the home page is disallowed and nothing allows it."""
-    found = _root_rules(rules)
-    return "disallow" in found and "allow" not in found
+    """These rules, read as one group, keep a bot off the home page."""
+    return not robotstxt.allows(rules, "/")
 
 
-def _open(rules: list) -> bool:
-    """Let in by every reading: no rule covers the home page, or the first that does is an Allow."""
-    return _root_rules(rules)[:1] != ["disallow"]
-
-
-def _token(agent: str) -> str:
-    return agent.split("/")[0].strip().lower()
-
-
-def _reading(found: list[dict], bot: str) -> tuple[list, list, bool]:
-    """The groups that name a bot exactly, the rules it follows, and whether an older parser would follow
-    a different, earlier group (one naming only part of the bot's name)."""
+def _reading(found: list[dict], bot: str) -> tuple[list, list]:
+    """The groups that name a bot, and the rules it follows: theirs, or those of the groups for everyone."""
     name = bot.lower()
-    exact = [g for g in found if name in map(_token, g["agents"])]
-    partial = [g for g in found if any(a != "*" and a.lower() in name for a in g["agents"])]
-    used = exact or partial or [g for g in found if "*" in g["agents"]]
-    rules = [r for g in used for r in g["rules"]]
-    return exact, rules, bool(partial) and partial[0] is not used[0]
+    exact = [g for g in found if name in map(robotstxt.token, g["agents"])]
+    used = exact or [g for g in found if _for_everyone(g)]
+    return exact, [r for g in used for r in g["rules"]]
+
+
+def _for_everyone(group: dict) -> bool:
+    return "*" in map(robotstxt.token, group["agents"])
 
 
 def _narrow(rules: list) -> list:
@@ -105,30 +90,28 @@ def draft(text: str, training: str = "keep", sitemap: str | None = None) -> tupl
     nl = "\r\n" if "\r\n" in bare else "\n"
     lines = bare.splitlines(keepends=True)
     found = groups(bare)
-    shut_out = blocked(bare)                        # what this Python's parser makes of the file as it stands
+    shut_out = blocked(bare)
 
     unblock, block, own = [], [], {}
     for bot in AI_BOTS:
         choice = training if bot in TRAINING_BOTS else "allow"
         if choice == "keep":
             continue
-        exact, rules, shadowed = _reading(found, bot)
         if choice == "block":
-            if not _closed(rules) or bot not in shut_out:
+            if bot not in shut_out:
                 block.append(bot)
-        elif not _open(rules) or bot in shut_out:
+        elif bot in shut_out:
             unblock.append(bot)
-            own[bot] = (exact, rules, shadowed)
+            own[bot] = _reading(found, bot)
 
     # A bot is fixed where it stands when every group naming it names only bots being unblocked.
     ours = {b.lower() for b in unblock}
-    stays = {b.lower() for b, (exact, rules, shadowed) in own.items()
-             if exact and not shadowed and not _open(rules) and all(_token(a) in ours for g in exact for a in g["agents"])}
+    stays = {b.lower() for b, (exact, _) in own.items() if exact and all(robotstxt.token(a) in ours for g in exact for a in g["agents"])}
     moves = {b.lower() for b in unblock + block} - stays
 
     # A bot let back in through a group of its own stops following the group for every crawler, so the paths
     # closed there are written into its group: opening the site to it must not open what was closed to all.
-    shared = _narrow([r for g in found if "*" in g["agents"] for r in g["rules"]])
+    shared = _narrow([r for g in found if _for_everyone(g) for r in g["rules"]])
     inherits: set[str] = set()
     drop: set[int] = set()
     add_after: dict[int, str] = {}
@@ -136,29 +119,29 @@ def draft(text: str, training: str = "keep", sitemap: str | None = None) -> tupl
         span = range(g["start"], g["end"] + 1)
         fields = {i: _field(lines[i]) for i in span}
         agents = [i for i in span if fields[i][0] == "user-agent"]
-        leaving = [i for i in agents if _token(fields[i][1]) in moves]
+        leaving = [i for i in agents if robotstxt.token(fields[i][1]) in moves]
         rules = [i for i in span if fields[i][0] in RULES]
         drop.update(leaving)
         if leaving and len(leaving) == len(agents):
             drop.update(rules)
-        elif any(_token(fields[i][1]) in stays for i in agents):
+        elif any(robotstxt.token(fields[i][1]) in stays for i in agents):
             shut = [i for i in rules if fields[i][0] == "disallow" and _covers_root(fields[i][1])]
             drop.update(shut)
             extra = [f"{f.capitalize()}: {v}" for f, v in shared if shut and (f, v) not in g["rules"]]
             if extra:
-                inherits.update(_token(fields[i][1]) for i in agents)
+                inherits.update(robotstxt.token(fields[i][1]) for i in agents)
             if shut and "allow" not in _root_rules(g["rules"]):
                 extra.append("Allow: /")
             if extra:
                 add_after[rules[-1]] = nl.join(extra)
-            if shut:                                # older parsers end a group at a blank line
+            if shut:                                # some older parsers end a group at a blank line
                 drop.update(i for i in range(g["start"], rules[-1]) if not lines[i].strip())
 
     new_groups: dict[tuple, list[str]] = {}
     for bot in unblock:
         if bot.lower() in stays:
             continue
-        exact, rules, _ = own[bot]
+        exact, rules = own[bot]
         keep = RULES if exact else ("allow", "disallow")
         copied = [(f, v) for f, v in rules if f in keep and v and not (f in ("allow", "disallow") and _covers_root(v))]
         missing = [r for r in shared if r not in copied]
@@ -190,7 +173,7 @@ def draft(text: str, training: str = "keep", sitemap: str | None = None) -> tupl
             out.append(add_after[i] + nl)
 
     changes = _sentences(unblock, block, stays, own, inherits)
-    everyone = [r for g in found if "*" in g["agents"] for r in g["rules"]]
+    everyone = [r for g in found if _for_everyone(g) for r in g["rules"]]
     if unblock and _closed(everyone):
         changes.insert(0, "Check this first: the file closes the site to every crawler, which is usually deliberate (a staging "
                           "or private site). Use this draft only if AI answer bots are meant to read it.")
