@@ -110,8 +110,8 @@ def _place(score):
     n, share = data["scored"], higher_than(score)
     group = f"startup sites scored in {when()}."
     if not share:
-        # "lower than all" only when no site scored the same or less
-        return f"Lower than all {n:,} {group}" if not data["scores"][score] else f"Higher than none of the {n:,} {group}"
+        # no site scored less: "lower than all" when none scored the same either, else this score is the lowest of theirs
+        return f"Lower than all {n:,} {group}" if not data["scores"][score] else f"Level with the lowest score among the {n:,} {group}"
     if share < 0.01:
         return f"Higher than fewer than 1% of the {n:,} {group}"
     return f"Higher than {percent(share)}% of the {n:,} {group}"

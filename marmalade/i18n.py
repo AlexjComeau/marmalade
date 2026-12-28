@@ -3,7 +3,7 @@
 Every sentence and label the HTML report shows is looked up here by its English text, so the English report is the
 source and a language is a table under it. `Lang(code)` is a callable: `L("Visibility")` gives the label, and
 `L("{n} of your {total} questions", n=3, total=5)` fills a template, which keeps the same `{fields}` in every
-language. Plurals go through `L.n(count, "answer")`, dates through `L.date(iso)`.
+language. Plurals go through `L.n(count, "answer")`, dates through `L.date(iso)`, a list through `L.listed(items)`.
 
 Languages: the six the README comes in. A text that has no entry for a language falls back to English, so a
 missing line is a wrong word on the page, never a crash. `python3 -m marmalade.i18n` lists what is missing.
@@ -126,6 +126,19 @@ class Lang:
     def share(self, v):
         """A share for a sentence: "under 1%" rather than a 0% that is not zero."""
         return self("under 1%") if 0 < v < 0.005 else ("-" if v is None else f"{v * 100:.0f}%")
+
+    def listed(self, items):
+        """["a", "b", "c"] -> "a, b, c": items in a row, with "、" between them in Japanese and Chinese."""
+        return ("、" if self.code in ("ja", "zh") else ", ").join(items)
+
+    def parts(self, parts):
+        """The parts of one sentence, each of which may hold a list, with a semicolon between them as this language
+        writes one: "; ", " ; " in French, "；" in Japanese and Chinese."""
+        return {"fr": " ; ", "ja": "；", "zh": "；"}.get(self.code, "; ").join(parts)
+
+    def percent(self, n):
+        """98 -> "98%", or "98 %" in German and French, which put a space before the sign."""
+        return f"{n} %" if self.code in ("de", "fr") else f"{n}%"
 
     def names(self, names, cap=3):
         """["A"] -> A, ["A", "B"] -> A and B, more -> A, B and 2 others."""
