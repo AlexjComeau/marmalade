@@ -8,7 +8,7 @@ import os
 import shlex
 from pathlib import Path
 
-from . import build, config, connect, demand, engines, metrics, notify, ready, report, research, scan
+from . import benchmark, build, config, connect, demand, engines, metrics, notify, ready, report, research, scan
 
 REPORT = "marmalade-report.html"
 DOCS = "https://github.com/AlexjComeau/marmalade/blob/main/docs/"      # the guides are not installed with the package
@@ -196,7 +196,7 @@ def audit_text(site, res, project, kit=False):
         return (f"Could not check {site}: {why}.\nThe site turned this check away or did not answer, so nothing was judged. "
                 "Some sites refuse every automated request; others let it through later." + step2)
     s = ready.score(res)
-    out = [f"Can AI bots read {site}?"] + ([f"AI-readiness: {s['score']} of 100"] if s else [])
+    out = [f"Can AI bots read {site}?"] + ([f"AI-readiness: {s['score']} of 100", *benchmark.lines(res)] if s else [])
     for title, rows in ready.groups(res) + [("Other checks", [(k, ok, d) for k, (ok, d) in res.items() if k not in ready.CHECKS])]:
         if not rows:
             continue

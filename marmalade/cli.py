@@ -15,7 +15,7 @@ import urllib.parse
 import webbrowser
 from pathlib import Path
 
-from . import __version__, badge, build, card, config, connect, demand, demo, draft, engines, mcp, metrics, notify, packs, ready, report, research, scan, schedule
+from . import __version__, badge, benchmark, build, card, compare, config, connect, demand, demo, draft, engines, mcp, metrics, notify, packs, ready, report, research, scan, schedule
 from . import overview as rollup       # `overview` is the help text below
 from . import services
 
@@ -1011,6 +1011,7 @@ COMMANDS = [
             F("--batch", metavar="FILE", help="score every site in this file, one per line, and write the results as CSV (see --csv)"),
             F("--csv", metavar="FILE", help="with --batch: where the CSV goes (default audit-batch.csv); sites already in it are not asked again"),
             F("--badge", action="store_true", help="also print a README badge with the score"),
+            F("--vs", nargs="*", metavar="SITE", help="compare your site with up to four others, check by check; in a project, leave the sites out to use the competitors it tracks"),
             JSON]),
         ("robots", "draft a corrected robots.txt: the AI bots that answer questions get in, every rule you wrote for other crawlers stays, and "
                    "blocking the bots that only collect training data is your call. It prints the file and what changed. Free, no key, no project needed", [
@@ -1497,6 +1498,8 @@ def _cmd_audit(ctx):
     """`marmalade audit` (before a project is loaded)."""
     args, root = ctx.args, ctx.root
     cfg, conn = ctx.cfg, ctx.conn
+    if args.vs is not None:
+        return _audit_vs(ctx)
     if args.batch and (args.site or args.kit or args.badge):
         raise SystemExit("`--batch` scores the sites in its file: leave out the site, `--kit` and `--badge`.")
     if args.csv and not args.batch:
@@ -1510,7 +1513,7 @@ def _cmd_audit(ctx):
         res = research.audit_site(site)
         in_project = (Path(root) / config.CONFIG).exists()
         _say(args, {"site": site, "score": ready.score(res), "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
-                    "kit": _kit(args, site, res), **_ready_badge(args, res)},
+                    "kit": _kit(args, site, res), **_ready_badge(args, res), **_benchmark_key(res)},
              _audit_text(site, res, project=in_project, kit=bool(args.kit)) + _kit_text(args) + _ready_badge(args, res, said=True))
         return 0
     if not cfg.brand.domain:
@@ -1524,8 +1527,68 @@ def _cmd_audit(ctx):
     lines = _cited_text(found)
     _say(args, {"site": cfg.brand.domain, "score": ready.score(res), "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
                 "dead_pages": pages("dead"), "noindex_pages": pages("noindex"), "canonical_pages": pages("canonical"),
-                "kit": _kit(args, cfg.brand.domain, res, conn), **_ready_badge(args, res)},
+                "kit": _kit(args, cfg.brand.domain, res, conn), **_ready_badge(args, res), **_benchmark_key(res)},
          _audit_text(cfg.brand.domain, res, project=True, kit=bool(args.kit)) + ("\n" + lines if lines else "") + _kit_text(args) + _ready_badge(args, res, said=True))
+    return 0
+
+
+def _benchmark_key(res):
+    """`audit --json`: where the score sits among startup sites -> {"benchmark": {...}}, or {} without one."""
+    said = benchmark.as_json(res)
+    return {"benchmark": said} if said else {}
+
+
+def _audit_vs(ctx):
+    """`audit --vs`: your site and up to four others, the same checks on each, side by side. Nothing is saved."""
+    args, root = ctx.args, ctx.root
+    extra = [f for f, on in (("--batch", args.batch), ("--csv", args.csv), ("--kit", args.kit), ("--repo", args.repo), ("--training", args.training != "keep"),
+                             ("--badge", args.badge), ("--all", getattr(args, "all", False))) if on]
+    if extra:
+        raise SystemExit(f"`--vs` only compares sites: run it without {', '.join(extra)}.")
+    in_project = (Path(root) / config.CONFIG).exists()
+    cfg = (ctx.cfg or config.load(root)) if in_project and not (args.site and args.vs) else None
+    if args.site:
+        mine = _site_arg(args.site, "audit")
+    elif cfg is None:
+        raise SystemExit("Name your own site first, such as `marmalade audit yoursite.com --vs rival.com`.")
+    elif cfg.brand.domain:
+        mine = _site_arg(cfg.brand.domain, "audit")
+    else:
+        raise SystemExit("Set [brand] domain in marmalade.toml first.")
+    named, notes = args.vs, []
+    if not named:
+        if cfg is None:
+            raise SystemExit("Name the sites to compare with, such as `marmalade audit yoursite.com --vs rival.com`.")
+        named = [c.domain for c in cfg.competitors if c.domain]
+        bare = [c.name for c in cfg.competitors if not c.domain]
+        if bare:
+            notes.append(f"Left out, because marmalade.toml gives no site: {', '.join(bare)}.")
+        if not named:
+            raise SystemExit("No competitor in marmalade.toml has a site. Add a domain under [[competitor]], or name the sites after `--vs`.")
+    sites, unusable, seen = [mine], {}, {mine.lower().removeprefix("www.").rstrip("/")}
+    for raw in named:
+        try:
+            site = _site_arg(raw, "audit")
+        except SystemExit:      # one rival that cannot be read gets an empty column, the others still count
+            site = raw.strip()
+            unusable[site] = "not a public site name, or it does not resolve from this machine"
+        same = site.lower().removeprefix("www.").rstrip("/")
+        if same not in seen:
+            seen.add(same)
+            sites.append(site)
+    if len(sites) == 1:
+        raise SystemExit("Name at least one site other than your own after `--vs`.")
+    if len(sites) > compare.MOST + 1:
+        if args.vs:
+            raise SystemExit(f"`--vs` takes up to {compare.MOST} sites, and {len(sites) - 1} were named.")
+        notes.append(f"Left out, because {compare.MOST} sites is the most for one table: {', '.join(sites[compare.MOST + 1:])}.")
+        sites = sites[:compare.MOST + 1]
+    print(f"Checking {len(sites)} sites...", file=sys.stderr, flush=True)
+    results = compare.audit([s for s in sites if s not in unusable])
+    made = compare.build(sites, results, unusable)
+    if in_project:
+        notes.append("The price check is left out here, so every site is judged alike.")
+    _say(args, {**made, "notes": notes}, "\n".join([compare.text(made), *([""] if notes else []), *(line for n in notes for line in compare.wrap(n, after="  "))]))
     return 0
 
 

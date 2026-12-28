@@ -28,7 +28,7 @@ marmalade-ai = "marmalade.cli:main"   # the same command under the package name,
 packages = ["marmalade", "marmalade.agency", "marmalade.languages"]
 
 [tool.setuptools.package-data]
-marmalade = ["packs/*.toml", "prompts/*.md"]
+marmalade = ["packs/*.toml", "prompts/*.md", "benchmark.json"]
 
 [tool.ruff]
 target-version = "py312"

@@ -98,6 +98,34 @@ It says nothing about whether AI recommends you: that is what a scan measures.
 `--json` gives the same result for a script or an agent: `score` (the number, how many checks passed, failed and were
 skipped, and `capped_by` when a cap applies) and `checks`, each with `ok` and `detail`.
 
+## Your score beside others
+
+Two things tell you whether a score is good.
+
+**Where it sits among startup sites.** Directly under the score, the audit says what share of a few thousand real
+startup sites scored lower. When your site fails a check that at least three in four of them pass, a second line names
+up to four of those checks with the share that pass each. [The benchmark](benchmark.md) says which sites these are and
+what the number does and does not mean. In a project, the price check is left out of the comparison, because none of
+the benchmark sites had it. With `--json`, the `benchmark` key holds `higher_than` (a whole percent), `sites`, `made`,
+`source`, and in `pass_share` the share that pass each check you fail.
+
+**Your rivals, check by check.**
+
+```
+marmalade audit yoursite.com --vs rival.com another-rival.com
+marmalade audit --vs
+```
+
+`--vs` audits your site and up to four others at once and prints one table: a row for each check, a column for each
+site, with `pass`, `FIX`, or `-` for a check that could not be judged. Under it are two short lists: the checks they
+pass and you fail, each with the command that drafts your fix when there is one, and the checks you pass and they fail.
+In a project, `--vs` with no sites after it uses the sites of the competitors in `marmalade.toml`; a competitor with no
+site is left out and named. A site that cannot be read gets an empty column and a line saying why.
+
+It reads each site's public pages with the same requests the audit makes for any site. No result is saved, the price
+check is not run, and `--vs` cannot be combined with `--batch`, `--kit` or `--badge`. `--json` carries every site's
+results.
+
 ## A badge for your README
 
 ```
@@ -174,6 +202,7 @@ sends only the pages under it.
 
 ## Related
 
+- [The benchmark](benchmark.md): the startup sites a score is compared with
 - [`marmalade twins`](twins.md): the Markdown copies, and how each host serves them
 - [`marmalade identity`](identity.md): who the site says you are
 - [`marmalade gate`](gate.md): the same checks on every pull request
