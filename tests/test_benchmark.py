@@ -286,8 +286,7 @@ class Shipped(unittest.TestCase):
         self.assertEqual(block.split("-->\n", 1)[1].strip(), script.describe(data), "docs/benchmark.md is behind marmalade/benchmark.json: "
                          "run scripts/benchmark.py with --describe and paste what it prints between the two figures comments.")
         for figure in (data["listed"], data["scored"]):
-            if figure != data["listed"] or "--listed" not in after:         # the command that makes it again names the list's size
-                self.assertNotIn(f"{figure:,}", before + after, "each figure appears once, in the block")
+            self.assertNotIn(f"{figure:,}", before + after, "each figure appears once, in the block")
 
 
 if __name__ == "__main__":
