@@ -180,7 +180,7 @@ class Comments(unittest.TestCase):                      # must fix 4
         for page in (f"<head><!-- a -->{NOINDEX}</head>", f"<head><!-->{NOINDEX}</head>", f"<head><!--->{NOINDEX}</head>",
                      f'<head><script>var a = "<!--";</script>{NOINDEX}</head>', f'<head><meta content="<!--">{NOINDEX}</head>',
                      f"<head><style>/* <!-- */</style>{NOINDEX}</head>", f"<!DOCTYPE html><head><?xml ?><title><!--</title>{NOINDEX}</head>",
-                     f"<head><!--[if !IE]><!-->{NOINDEX}<!--<![endif]--></head>", f"<head><!-- <script> -->{NOINDEX}</head>"):
+                     f"<head><!--[if !IE]><!-->{NOINDEX}<!--<![endif]--></head>", f"<head><!-- <script> -->{NOINDEX}</head>", f"<head><!-- a --!>{NOINDEX}</head>"):
             with self.subTest(page):
                 self.assertEqual(research._noindex(page, {}), "meta")
 
@@ -193,6 +193,9 @@ class Comments(unittest.TestCase):                      # must fix 4
         self.assertEqual(research._forwards_to(ie, B + "/", B), "")
         self.assertEqual(research._canonical_href(B + "/", f'<head><!-- <link rel="canonical" href="{B}/old"> --></head>'), "")
         self.assertTrue(ready._snippets({B + "/": ('<head><!-- <meta name="robots" content="nosnippet"> --></head>', {})})[0])
+
+    def test_a_canonical_in_the_body_is_not_read(self):
+        self.assertEqual(research._canonical_href(B + "/", f'<head></head><body><link rel="canonical" href="{B}/a"></body>'), "")
 
     def test_commented_structured_data_and_links_are_not_on_the_page(self):
         found = audit({B + "/": HOME.replace("</head>", f"<!-- {ORG} --></head>")})
@@ -226,12 +229,12 @@ class TrainingBotHeader(unittest.TestCase):             # should fix 5
                 self.assertEqual(research._noindex("", {"x-robots-tag": f"{bot}: noindex"}), "header")
 
 
-def real(pages, cut=()):
+def real(pages, cut=(), how="time"):
     """The audit with the page reader replaced, as the real one reports a page: `cut` names those that stopped early."""
     def fake(url, timeout=20, local=False, ua=None, limit=600_000, into=None):
         got = pages.get(url, (404, ""))
         if into is not None and url in cut:
-            into[":cut"] = "time"
+            into[":cut"] = how
         return got if isinstance(got, tuple) else (200, got)
     with mock.patch.object(research, "_get", fake):
         return research.audit_site("s.example", get=fake, as_bot=lambda u, ua: fake(u))
@@ -244,6 +247,10 @@ class Forwarded(unittest.TestCase):                     # should fix 6, breakage
     def test_a_target_that_did_not_arrive_in_time_is_not_judged(self):
         found = real({B + "/": STUB.format("/en/"), B + "/en/": "<body>" + "word " * 60}, cut=[B + "/en/"])
         self.assertEqual(found["renders"], (None, "could not check: the page the home page forwards to did not arrive in full in time"))
+
+    def test_a_damaged_gzip_home_page_is_not_judged(self):
+        found = real({B + "/": "<body>" + "word " * 60}, cut=[B + "/"], how="damaged")
+        self.assertIsNone(found["renders"][0], found["renders"])
 
     def test_a_slow_stub_does_not_excuse_a_target_that_arrived(self):
         found = real({B + "/": STUB.format("/en/"), B + "/en/": "<body>" + "word " * 60}, cut=[B + "/"])
@@ -380,6 +387,8 @@ class Breakages(unittest.TestCase):                     # should fix 12: rules t
     def test_a_folder_site_is_asked_about_its_folder(self):
         found = audit({B + "/t/": HOME, ROBOTS: "User-agent: *\nDisallow: /\nAllow: /$\n"}, "s.example/t")
         self.assertFalse(found["robots"][0], found["robots"])
+        found = audit({B + "/t/": STUB.format("/t/en/"), B + "/t/en/": HOME, ROBOTS: "User-agent: *\nDisallow: /t/$\n"}, "s.example/t")
+        self.assertFalse(found["robots"][0], found["robots"])                  # the folder itself is closed, what it forwards to is not
 
     def test_a_nested_index_does_not_stand_for_the_dates(self):
         nested = index(B + "/x.xml")
