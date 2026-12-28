@@ -1058,7 +1058,8 @@ COMMANDS = [
             F("--no-lookups", action="store_true", help="do not look up your name at other endings (.com, .ai, .io and so on)"),
             F("--out", metavar="FILE", help="write the JSON-LD draft to this file"), JSON]),
         ("fix", "put the audit's drafted fixes into your site's own code, on a new git branch: robots.txt, llms.txt, the IndexNow key, the identity "
-                "JSON-LD and the pull request check, each only where its place is certain. The rest is listed for you. It never commits or pushes. "
+                "JSON-LD and the pull request check, each only where nothing it reads puts its place in doubt. The rest is listed for you. "
+                "It never commits or pushes. "
                 "Free, no key and, with a site name, no project", [
             F("site", nargs="?", metavar="SITE", help="the site to fix, such as yoursite.com; leave it out inside a project"),
             F("--repo", metavar="DIR", default=".", help="the folder of the site's own code (default: this one)"),
@@ -1843,7 +1844,10 @@ def _cmd_fix(ctx):
         return 0
     if args.branch is not None and args.no_branch:
         raise SystemExit("`--branch` names the new branch and `--no-branch` makes none: pass one of the two.")
-    cfg = config.load(root) if (Path(root) / config.CONFIG).exists() and not args.site else None
+    settings = Path(root) / config.CONFIG
+    if not args.site and settings.exists() and not settings.is_file():
+        raise SystemExit(f"Nothing was written. {settings} is not a regular file, so it was not read. Pass the site: `marmalade fix yoursite.com`")
+    cfg = config.load(root) if settings.exists() and not args.site else None
     site = _site_arg(args.site, "fix") if cfg is None else cfg.brand.domain
     if not site:
         raise SystemExit("marmalade.toml names no site under [brand]. Pass one: `marmalade fix yoursite.com`")
