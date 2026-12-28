@@ -2410,6 +2410,8 @@ def _cmd_watch(ctx):
                 watch.save(path, state)
 
         watch.queue(found, hooks)
+        if conn is not None:
+            _keep_watch_change(conn, found)
         try:
             keep(found["state"])                # before anything is posted, so a run cannot say the same thing every day
         except SystemExit as e:
@@ -2421,6 +2423,15 @@ def _cmd_watch(ctx):
     said = watch.text(found, posted, failed, where, no_post=args.no_post, hooks=bool(hooks), state_file=args.state)
     _say(args, watch.data(found, posted, failed, where), said)
     return 2 if found["alert"] else 0
+
+
+def _keep_watch_change(conn, r):
+    """What the watch last saw change, for the report: its state only holds how things stand now."""
+    change = {k: [row["key"] for row in r[k]] for k in ("broke", "worse", "fixed")}
+    fell = [r["score_before"], r["score"]] if r["fell"] else None
+    down = bool(r["unreadable"]) and r["alert"]
+    if any(change.values()) or fell or down or r["back"]:
+        config.set_meta(conn, "watch_change", {"site": r["site"], "day": r["day"], **change, "fell": fell, "down": down, "back": r["back"]})
 
 
 def _watch_schedule(args, root, site):

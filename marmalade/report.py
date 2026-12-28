@@ -1295,10 +1295,30 @@ def _place(results, L):
     return out
 
 
+def _watched(w, L):
+    """One line on `marmalade watch`: when it last looked, how many checks it follows and what changed last."""
+    said = [L("The site watch last looked on {day}. Checks it follows: {n}.", day=L.date(w["day"]), n=w["checks"])]
+    if w["unreadable"]:
+        said.append(L("It could not read the site that time."))
+    c = w["change"]
+    if not c:
+        said.append(L("It has recorded no change."))
+    else:
+        names = lambda keys: ", ".join(L(SITE_CHECKS.get(k, k)) for k in keys)
+        what = [L("now failing: {list}", list=names(c["broke"]))] if c["broke"] else []
+        what += [L("got worse: {list}", list=names(c["worse"]))] if c["worse"] else []
+        what += [L("fixed: {list}", list=names(c["fixed"]))] if c["fixed"] else []
+        what += [L("the score fell from {was} to {now}", was=c["fell"][0], now=c["fell"][1])] if c["fell"] else []
+        what += [L("the site could not be read")] if c["down"] else []
+        what += [L("the site could be read again")] if c["back"] else []
+        said.append(L("Last change, on {day}: {what}.", day=L.date(c["day"]), what="; ".join(what)))
+    return f'<p class="note">{e(L.sp.join(said))}</p>'
+
+
 def _sec_site(page):
     """Whether the engines can read your site. The app can run the check, so there the section shows before the first one."""
-    L, site = page.L, page.site
-    if not site and not page.live:
+    L, site, watched = page.L, page.site, page.m.get("watch")
+    if not site and not page.live and not watched:
         return ""
     h = [f'<h2 id="site">{L("Can the engines read your site?")}</h2>']
     if site:
@@ -1314,8 +1334,10 @@ def _sec_site(page):
             mark = f'<span class="chip good">{L("Fine")}</span>' if r["ok"] else f'<span class="chip bad">{L("Fix")}</span>'
             h.append(f'<tr><td>{e(L(SITE_CHECKS.get(r["key"], r["key"])))}</td><td>{e(r["detail"])}</td><td>{mark}</td></tr>')
         h.append("</table></div>")
-    else:
+    elif page.live:
         h.append(f'<p class="note">{L("The site has not been checked yet.")}</p>')
+    if watched:
+        h.insert(1, _watched(watched, L))
     h.append(_form(page, "/audit", "", L("Check the site now"), L("Free. It fetches a few pages of your own site.")))
     return "".join(h)
 

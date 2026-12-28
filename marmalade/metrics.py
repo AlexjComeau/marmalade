@@ -451,6 +451,11 @@ def compute(conn, cfg, days=30, today=None):
     found = picks.board(cfg, everything, days)           # the packages the answers install or import
     if found["coding_agents"]["packages"] or found["others"]["packages"]:
         m["picks"] = found
+    seen = config.get_meta(conn, "watch")                # `marmalade watch`, when it has run on this site
+    if seen and seen.get("site") == cfg.brand.domain and seen.get("day"):
+        change = config.get_meta(conn, "watch_change")
+        m["watch"] = {"day": seen["day"], "checks": len(seen.get("checks") or {}), "unreadable": bool(seen.get("unreadable")),
+                      "change": change if change and change.get("site") == seen["site"] else None}
     m["traffic"] = traffic.summary(conn, days, today)
     m["webmaster"] = webmaster.summary(conn, cfg, days, today if isinstance(today, datetime.date) else None)
     m["alerts"] = alerts(m)

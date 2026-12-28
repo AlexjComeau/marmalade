@@ -496,4 +496,15 @@ TABLE = {
     "Picked": "选中的软件包",
     "To mark which packages are yours and your competitors', add <code>packages</code> under [brand] and each [[competitor]] in marmalade.toml.": "要区分哪些软件包是你的、哪些是竞争对手的，请在 marmalade.toml 的 [brand] 和每个 [[competitor]] 下添加 <code>packages</code>。",
     "Add <code>packages</code> under [brand] in marmalade.toml to see what was picked when yours was not.": "在 marmalade.toml 的 [brand] 下添加 <code>packages</code>，即可看到没选你的软件包时选了什么。",
+    # The site watch in the report (0.22.0)
+    "The site watch last looked on {day}. Checks it follows: {n}.": "网站监控最近一次查看是在{day}。跟踪的检查项：{n} 个。",
+    "It could not read the site that time.": "那次未能读取网站。",
+    "It has recorded no change.": "尚未记录到任何变化。",
+    "Last change, on {day}: {what}.": "最近一次变化（{day}）：{what}。",
+    "now failing: {list}": "现在未通过：{list}",
+    "got worse: {list}": "情况变差：{list}",
+    "fixed: {list}": "已修复：{list}",
+    "the score fell from {was} to {now}": "得分从 {was} 降到 {now}",
+    "the site could not be read": "网站无法读取",
+    "the site could be read again": "网站可以重新读取了",
 }

@@ -496,4 +496,15 @@ TABLE = {
     "Picked": "選ばれたもの",
     "To mark which packages are yours and your competitors', add <code>packages</code> under [brand] and each [[competitor]] in marmalade.toml.": "どのパッケージが自社のもので、どれが競合のものかを示すには、marmalade.tomlの[brand]と各[[competitor]]に<code>packages</code>を追加してください。",
     "Add <code>packages</code> under [brand] in marmalade.toml to see what was picked when yours was not.": "marmalade.tomlの[brand]に<code>packages</code>を追加すると、自社のパッケージが選ばれなかったときに何が選ばれたかがわかります。",
+    # The site watch in the report (0.22.0)
+    "The site watch last looked on {day}. Checks it follows: {n}.": "サイトの監視が最後に確認したのは{day}です。追跡中のチェック：{n}件。",
+    "It could not read the site that time.": "そのときはサイトを読み込めませんでした。",
+    "It has recorded no change.": "変化はまだ記録されていません。",
+    "Last change, on {day}: {what}.": "直近の変化（{day}）：{what}。",
+    "now failing: {list}": "不合格になった項目：{list}",
+    "got worse: {list}": "悪化した項目：{list}",
+    "fixed: {list}": "解消した項目：{list}",
+    "the score fell from {was} to {now}": "スコアが{was}から{now}に下がった",
+    "the site could not be read": "サイトを読み込めなかった",
+    "the site could be read again": "サイトを再び読み込めるようになった",
 }

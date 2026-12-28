@@ -11,9 +11,15 @@ import io
 import re
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
-from marmalade import benchmark, cli, config, demo, i18n, metrics, ready, report, research, sweep
+from marmalade import benchmark, cli, config, demo, i18n, metrics, ready, report, research, sweep, watch
+
+try:
+    import test_watch
+except ImportError:
+    from tests import test_watch
 
 ALL = ("es", "fr", "de", "pt", "ja", "zh")
 AGENCY = {"name": "Northlight Growth", "contact": "hello@northlight.example", "whitelabel": True}
@@ -252,6 +258,62 @@ class Picks(Project):
         self.assertNotIn("<script>", text)
         self.assertNotIn("<i>", text)
         self.assertIn("&lt;i&gt;Harbor", text)
+
+
+class Watch(unittest.TestCase):
+    """A project on test_watch's made-up site, watched through the real command."""
+    def setUp(self):
+        self.site, self.dir = test_watch.Site(), tempfile.mkdtemp()
+        Path(self.dir, config.CONFIG).write_text('[brand]\nname = "Quillbase"\ndomain = "quill.example"\n\n[[prompt]]\ntext = "shared inbox"\n', encoding="utf-8")
+        for p in (mock.patch.object(research, "_get", self.site.get), mock.patch.object(research, "_public", lambda url: True),
+                  mock.patch.object(watch.time, "sleep", self.site.sleep)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def watch(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return cli.main(["-C", self.dir, "watch", "--no-post"])
+
+    def text(self, **kw):
+        cfg, conn = config.load(self.dir), config.db(self.dir)
+        try:
+            page = report.render(metrics.compute(conn, cfg, 30), [], config.rows(conn, "select * from site order by ok, key"), **kw)
+        finally:
+            conn.close()
+        return html.unescape(section(page, "site")) if '<h2 id="site">' in page else ""
+
+    def test_nothing_before_it_has_run(self):
+        self.assertEqual(self.text(), "")
+
+    def test_when_it_looked_and_what_it_holds_then_what_changed_last(self):
+        self.watch()
+        today = i18n.EN.date(datetime.date.today().isoformat())
+        first = self.text()
+        self.assertIn(f"The site watch last looked on {today}. Checks it follows: ", first)
+        self.assertIn("It has recorded no change.", first)
+        self.assertNotIn("not been checked yet", first)
+        robots = self.site.pages["/robots.txt"]
+        self.site.pages["/robots.txt"] = "User-agent: *\nDisallow: /\n"
+        self.watch()
+        self.assertIn(f"Last change, on {today}: now failing: robots.txt", self.text())
+        self.watch()                                    # a quiet run keeps what changed last
+        self.assertIn("now failing: robots.txt", self.text())
+        self.site.pages["/robots.txt"] = robots
+        self.watch()
+        self.assertIn("fixed: robots.txt", self.text())
+
+    def test_a_site_that_cannot_be_read_is_said(self):
+        self.watch()
+        self.site.down = True
+        self.watch()
+        self.assertIn("It could not read the site that time.", self.text())
+        self.watch()
+        self.assertIn("the site could not be read", self.text())
+
+    def test_it_speaks_the_report_s_language_and_an_agency_sees_no_command(self):
+        self.watch()
+        self.assertNotIn("site watch", self.text(lang="ja"))
+        self.assertNotIn("marmalade watch", self.text(brand=AGENCY))
 
 
 if __name__ == "__main__":

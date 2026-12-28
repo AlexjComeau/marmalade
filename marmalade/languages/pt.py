@@ -496,4 +496,15 @@ TABLE = {
     "Picked": "Escolhidos",
     "To mark which packages are yours and your competitors', add <code>packages</code> under [brand] and each [[competitor]] in marmalade.toml.": "Para marcar quais pacotes são seus e quais são dos concorrentes, acrescente <code>packages</code> em [brand] e em cada [[competitor]] no marmalade.toml.",
     "Add <code>packages</code> under [brand] in marmalade.toml to see what was picked when yours was not.": "Acrescente <code>packages</code> em [brand] no marmalade.toml para ver o que foi escolhido quando o seu ficou de fora.",
+    # The site watch in the report (0.22.0)
+    "The site watch last looked on {day}. Checks it follows: {n}.": "O monitoramento do site olhou pela última vez em {day}. Verificações acompanhadas: {n}.",
+    "It could not read the site that time.": "Dessa vez não foi possível ler o site.",
+    "It has recorded no change.": "Nenhuma mudança foi registrada.",
+    "Last change, on {day}: {what}.": "Última mudança, em {day}: {what}.",
+    "now failing: {list}": "agora reprovadas: {list}",
+    "got worse: {list}": "pioraram: {list}",
+    "fixed: {list}": "corrigidas: {list}",
+    "the score fell from {was} to {now}": "a pontuação caiu de {was} para {now}",
+    "the site could not be read": "não foi possível ler o site",
+    "the site could be read again": "o site voltou a ser lido",
 }
