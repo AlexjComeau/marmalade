@@ -84,7 +84,11 @@ TOOLS = {
                        "In a project with answers, dead_pages, noindex_pages and canonical_pages list the pages of the brand's site that AI answers cite and that now "
                        "return 404 or 410, tell search engines not to index them, or name another page in their canonical tag. readiness holds the AI-readiness score out of 100 "
                        "(capped_by names the check that holds it down), fix gives the free command that drafts the fix for each failed check, and kit is the command that "
-                       "writes every drafted fix into one folder with a checklist. Reads public pages; spends nothing.", {}, []),
+                       "writes every drafted fix into one folder with a checklist. benchmark, when there is one, says where the score sits among startup sites. With "
+                       "all_pages it also reads every page the sitemap lists (or the ones linked from the home page), up to pages, and pages_read holds the counts and the pages "
+                       "AI bots cannot read or use, each with the reason; a large site takes minutes, and the score does not change. Reads public pages; spends nothing.",
+                       {"all_pages": {"type": "boolean", "description": "also read every page and name the ones with a problem", "default": False},
+                        "pages": {"type": "integer", "description": "with all_pages: the most pages to read, 1 to 5000", "default": 500}}, []),
     "get_brand_facts": ("How the engines describe the brand (not facts.md, which holds what is true): the newest sentence naming it from each engine, and the tone mix when answers were graded.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
     "get_webmaster": ("What Bing and Google themselves report about the brand in their AI answers, from exports imported with `marmalade webmaster FILE`: "
                       "Bing's citations of its pages and the grounding queries the AI searched, Search Console's AI impressions and clicks, each page with how many "
@@ -295,6 +299,23 @@ def _text(args, key, required=False):
     return v.strip()
 
 
+PAGE_ROWS = 100         # pages listed in pages_read: an agent reads every byte, and the counts above them cover the whole run
+
+
+def _every_page(cfg, conn, res, limit):
+    """`audit --all` for an agent: the same read, with only the pages that have something to say, and at most PAGE_ROWS of them."""
+    if all(ok is None for ok, _ in res.values()):
+        return None
+    from . import sweep
+    result = sweep.sweep(cfg.brand.domain, limit=limit)
+    research.save_pages(conn, sweep.page_rows(result))
+    conn.commit()
+    order = list(sweep.KINDS)
+    worth = sorted((r for r in result["pages"] if r["findings"] or r["not_judged"]),
+                   key=lambda r: min((order.index(k) for k in r["findings"]), default=len(order)))
+    return {**result, "pages": worth[:PAGE_ROWS], "pages_left_out": max(0, len(worth) - PAGE_ROWS)}
+
+
 def _call(name, args, cfg, conn):
     """The body of every tool: pick the work by name. Raises on bad input, which `handle` turns into an error reply."""
     days = _int(args, "days", 30, 1, 3650)
@@ -450,6 +471,12 @@ def _call(name, args, cfg, conn):
     if name == "run_site_check":
         if not cfg.brand.domain:
             raise ValueError("set [brand] domain in marmalade.toml first")
+        all_pages = args.get("all_pages")
+        if all_pages is not None and not isinstance(all_pages, bool):
+            raise ValueError("all_pages must be true or false")
+        if args.get("pages") is not None and not all_pages:
+            raise ValueError("pages sets how many pages all_pages reads: set all_pages to true")
+        limit = _int(args, "pages", 500, 1, 5000)                    # refused before anything is read
         res = research.audit_site(cfg.brand.domain)
         research.save_audit(conn, res)
         reached = getattr(res, "found", None)                       # the site answered
@@ -467,6 +494,11 @@ def _call(name, args, cfg, conn):
             site = cfg.brand.domain
             out["readiness"] = {**scored, "fix": {k: ready.fix(k, site) for k, (ok, _) in res.items() if ok is False and ready.fix(k, site)},
                                 "kit": f"marmalade audit {ready.typed(site)} --kit DIR"}
+        from . import benchmark
+        if said := benchmark.as_json(res):
+            out["benchmark"] = said
+        if all_pages:
+            out["pages_read"] = _every_page(cfg, conn, res, limit)
         return out
     if name == "get_brand_facts":
         return metrics.profile(metrics.scored(metrics.window(conn, days), cfg), cfg)

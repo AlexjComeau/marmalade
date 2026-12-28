@@ -419,7 +419,7 @@ class Agents(unittest.TestCase):
             self.assertEqual(checked["llms_txt"], {"ok": False, "detail": "not found"})
             self.assertEqual((checked["readiness"]["score"], checked["readiness"]["failed"]), (0, 1))
             self.assertTrue(checked["readiness"]["fix"]["llms_txt"].startswith("marmalade llms-txt "))
-            self.assertEqual(set(checked), {"llms_txt", "readiness"})
+            self.assertEqual(set(checked) - {"benchmark"}, {"llms_txt", "readiness"})
         finally:
             research.audit_site = real
         names = [t["name"] for t in mcp.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, self.dir)["result"]["tools"]]
