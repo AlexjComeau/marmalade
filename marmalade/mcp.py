@@ -1153,7 +1153,7 @@ def _call(name, args, cfg, conn):
             _head(target, key, most)
         return out
     if name == "get_report":
-        path, m = services.write_report(cfg, conn, days)
+        path, m = views.seen(services.write_report(cfg, conn, days))     # MCP Apps: the view shows these numbers
         card = services.report_card(cfg, conn, days, path, m)
         for key, most in (("board", 30), ("alerts", 10), ("alert_items", 10)):
             _head(card, key, most)
@@ -1465,11 +1465,12 @@ def handle(msg, root="."):
     if not isinstance(msg, dict):
         return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "a request is one JSON object"}}
     mid, method, params = msg.get("id"), msg.get("method"), msg.get("params") or {}
+    if method == "initialize":
+        views.hello(params)                                     # MCP Apps (views.py): does this client draw our page? A refused one does not
     if not isinstance(params, dict):
         return None if mid is None else {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": "params must be an object"}}
     ok = lambda result: {"jsonrpc": "2.0", "id": mid, "result": result}
     if method == "initialize":
-        views.hello(params)                                     # MCP Apps (views.py): does this client draw our page?
         asked = params.get("protocolVersion")
         return ok({"protocolVersion": asked if asked in PROTOCOLS else PROTOCOLS[0], "capabilities": {"tools": {}, "prompts": {}, "resources": {}},
                    "serverInfo": {"name": "marmalade", "version": __version__},

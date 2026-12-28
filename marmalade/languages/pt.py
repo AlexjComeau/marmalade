@@ -527,6 +527,11 @@ TABLE = {
     "the site could not be read": "não foi possível ler o site",
     "the site could be read again": "o site voltou a ser lido",
     # The views a chat app draws (MCP Apps)
+    "{action}: set to {status}.": "{action}: definido como {status}.",
+    "Undo": "Desfazer",
+    "No actions to show here.": "Não há ações para mostrar aqui.",
+    "And {n} more: ask for the next page.": "E mais {n}: peça a próxima página.",
+    "{gained} gained, {lost} lost": "{gained} ganhas, {lost} perdidas",
     "Paste the address of the live page first.": "Cole primeiro o endereço da página publicada.",
     "The full report is the file at {path}. <code>marmalade report --open</code> shows it.": "O relatório completo é o arquivo {path}. <code>marmalade report --open</code> mostra o relatório.",
     "Paid, about {cost}": "Pago, cerca de {cost}",

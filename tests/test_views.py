@@ -5,9 +5,12 @@ try:
     import tidy  # noqa: F401
 except ImportError:
     from tests import tidy  # noqa: F401
+import hashlib
+import io
 import json
 import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 from html.parser import HTMLParser
@@ -19,7 +22,12 @@ try:
 except ImportError:
     from tests import test_agent_fit as fit
 
-from marmalade import config, demo, mcp, research, views
+try:
+    import test_tool_list
+except ImportError:
+    from tests import test_tool_list
+
+from marmalade import config, demo, mcp, metrics, research, views
 from marmalade.agency import demo as agency_demo
 from marmalade.i18n import Lang
 
@@ -57,6 +65,23 @@ class Tags(HTMLParser):
 
 def size(value):
     return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
+
+
+def calls(fragment):
+    """Each card of a plan fragment -> (the arguments that put it back, the arguments of each of its buttons)."""
+    cards = []
+    for _, attrs in Tags(fragment).found:
+        if "data-undo" in attrs:
+            cards.append((json.loads(attrs["data-undo"]), []))
+        if "data-call" in attrs:
+            cards[-1][1].append(json.loads(attrs["data-call"]))
+    return cards
+
+
+def files(folder):
+    """Every file under `folder` with what is in it, but for SQLite's side files, which a reader makes too."""
+    return {p.relative_to(folder).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(folder.rglob("*")) if p.is_file() and not p.name.endswith(("-wal", "-shm"))}
 
 
 class Base(unittest.TestCase):
@@ -186,7 +211,37 @@ class Shapes(Base):
         self.assertEqual(set(re.findall(r"\bM\.(\w+)", script)), set(views.MESSAGES))
         self.assertIn('protocolVersion:"2026-01-26"', script)
         self.assertIn("appCapabilities:", script)
+        self.assertNotIn("args={id:", script)                   # the page builds no call: it parses the one on the button
+        self.assertIn('JSON.parse(button.getAttribute("data-call"))', script)
         self.assertIn("ev.source!==window.parent", script)
+
+
+    @unittest.skipUnless(shutil.which("node"), "no node here to parse the page's script")
+    def test_the_pages_script_parses(self):
+        with tempfile.TemporaryDirectory() as folder:
+            script = Path(folder) / "page.js"
+            script.write_text(re.search(r"<script>(.*)</script>", views.TEMPLATE, re.S).group(1), encoding="utf-8")
+            checked = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+
+    def test_a_refused_initialize_leaves_no_client_behind(self):
+        root = self.project()
+        for params in (["x"], "x", 7, []):
+            self.client(root)
+            mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": params}, str(root))
+            self.assertNotIn("_meta", reply(root, "read_actions"), params)
+
+
+class Order(unittest.TestCase):
+    def test_a_views_test_leaves_nothing_on_for_the_snapshot_that_follows(self):
+        self.addCleanup(views.hello, {})
+        suite = unittest.TestSuite([Views("test_each_tool_sends_the_same_data_twice_and_a_fragment"),
+                                    test_tool_list.ToolList("test_the_list_is_the_one_in_the_snapshot")])
+        Views.setUpClass()
+        self.addCleanup(Views.tearDownClass)
+        said = io.StringIO()
+        result = unittest.TextTestRunner(stream=said).run(suite)
+        self.assertTrue(result.wasSuccessful(), said.getvalue())
 
 
 class Views(Base):
@@ -197,9 +252,11 @@ class Views(Base):
             self.client(root)
             result = reply(root, tool)
             self.assertFalse(result["isError"], tool)
-            self.assertEqual(result["structuredContent"], fit.body(result), tool)
+            data = result["structuredContent"]                      # the reply's data, with the warning its text carries first
+            self.assertEqual(next(iter(data)), "note", tool)
+            self.assertEqual(data, {"note": mcp.RESOURCE_NOTE, **fit.body(result)}, tool)
             self.assertLess(size(result), mcp.REPLY_MOST, tool)
-            self.assertTrue(self.fragment(result, kind).startswith("<section>"))
+            self.assertTrue(self.fragment(result, kind).startswith('<section lang="en">'))
 
     def test_the_views_say_what_their_data_says(self):
         fit.stand_in_web(self)
@@ -208,35 +265,172 @@ class Views(Base):
         check = reply(root, "run_site_check")
         made = self.fragment(check, "site-check")
         self.assertIn(f'<p class="score">{check["structuredContent"]["readiness"]["score"]} <small>of 100', made)
-        for said in ("startup sites scored in", "Fix these first", "Can AI bots get in?"):
-            self.assertIn(said, made)
+        first, folded = made.split("<details>", 1)
+        for said in ("startup sites scored in", "Fix these first"):
+            self.assertIn(said, first)
+        self.assertTrue(folded.startswith(f"<summary>All {sum(1 for v in check['structuredContent'].values() if isinstance(v, dict) and 'ok' in v)} checks</summary>"))
+        for said in ("Can AI bots get in?", "robots.txt", "Can your pages be found?"):
+            self.assertIn(said, folded)
         report = reply(root, "get_report")
         card, made = report["structuredContent"], self.fragment(report, "report")
-        for said in (card["headline"].replace("'", "&#x27;"), "plus or minus", "Leaderboard", "Since the last scan", "Do these first",
+        for said in (card["headline"].replace("'", "&#x27;"), "plus or minus", "Leaderboard", "Do these first",
                      "<details><summary>How to read this.</summary>", card["report"]):
             self.assertIn(said, made)
+        self.assertRegex(made, r'<details><summary><b>Since the last scan</b> <span class="note">\d+ gained, \d+ lost</span></summary>')
+        self.assertLess(made.index("Do these first"), made.index("Since the last scan"))
         plan = reply(root, "read_actions")
         rows, made = plan["structuredContent"], self.fragment(plan, "plan")
         self.assertEqual(made.count('class="card act"'), 5)
-        self.assertIn(f"And {rows['total'] - 5} more.", made)
+        self.assertIn(f"And {rows['total'] - 5} more: ask for the next page.", made)
+        self.assertNotIn("marmalade plan", made)
+        self.assertNotIn("<details><summary>Instructions", made)
         later = self.fragment(reply(root, "read_actions", offset=5), "plan")
         self.assertIn('<span class="act-n">6</span>', later)
 
-    def test_the_plans_buttons_are_the_workbenchs_and_a_new_page_needs_its_address(self):
+    def statuses(self, root, client=None):
+        conn = config.db(root / client if client else root)
+        out = {r["id"]: r["status"] for r in conn.execute("select id, status from actions")}
+        conn.close()
+        return out
+
+    def press_everything(self, root, folder, args):
+        """Every call a plan's buttons hold, sent to the server as written, then the card's undo."""
+        read = reply(root, "read_actions", **args)
+        cards = calls(self.fragment(read, "plan"))
+        self.assertEqual(len(cards), min(5, read["structuredContent"]["total"]))
+        self.assertTrue(any(buttons for _, buttons in cards))
+        for back, buttons in cards:
+            before = self.statuses(folder)[back["id"]]
+            self.assertEqual(back["status"], before)                # the status a card was drawn with is its undo
+            self.assertNotIn(before, [c["status"] for c in buttons])
+            self.assertEqual("skipped" in [c["status"] for c in buttons], before in ("open", "doing", "pitched"), before)
+            for call in buttons:
+                self.assertEqual(set(call), {"id", "status", *args}, call)
+                extra = {"url": "https://lumen.example/made-up"} if call["status"] == "shipped" else {}
+                self.assertFalse(reply(root, "set_action_status", **call, **extra)["isError"], call)
+                self.assertEqual(self.statuses(folder)[call["id"]], call["status"])
+                self.assertFalse(reply(root, "set_action_status", **back)["isError"], back)
+                self.assertEqual(self.statuses(folder)[call["id"]], before)
+
+    def test_every_call_a_plan_draws_is_accepted_and_its_undo_puts_it_back(self):
+        root = self.project()
+        self.client(root)
+        first = [r["id"] for r in fit.body(reply(root, "read_actions"))["actions"][:2]]
+        reply(root, "set_action_status", id=first[0], status="doing")
+        self.press_everything(root, root, {})
+
+    def test_in_an_agency_every_call_names_the_client(self):
+        root = self.work / "agency"
+        agency_demo.build(root)
+        self.client(root)
+        first = fit.body(reply(root, "list_clients"))["clients"][0]
+        for given in (first["name"], first["folder"]):
+            self.press_everything(root, root / first["folder"], {"client": given})
+
+    def test_a_clients_name_cannot_change_a_call(self):
+        root = self.work / "agency"
+        agency_demo.build(root)
+        folder = fit.body(reply(root, "list_clients"))["clients"][0]
+        name = 'Made Up" data-call="{&quot; \u00e9 \u202e <b>'
+        toml = root / "agency.toml"
+        toml.write_text(toml.read_text(encoding="utf-8").replace(json.dumps(folder["name"]), json.dumps(name), 1), encoding="utf-8")
+        self.client(root)
+        cards = calls(self.fragment(reply(root, "read_actions", client=name), "plan"))
+        self.assertEqual({c.get("client") for back, buttons in cards for c in [back, *buttons]}, {name})
+        self.press_everything(root, root / folder["folder"], {"client": name})
+
+    def test_a_card_holds_its_undo_and_each_button_the_line_to_show(self):
+        root = self.project()
+        self.client(root)
+        rows = fit.body(reply(root, "read_actions"))["actions"]
+        reply(root, "set_action_status", id=rows[0]["id"], status="doing")
+        made = self.fragment(reply(root, "read_actions"), "plan")
+        self.assertEqual(calls(made)[0][0], {"id": rows[0]["id"], "status": "doing"})
+        said = [attrs for _, attrs in Tags(made).found if "data-call" in attrs]
+        self.assertEqual(said[0]["data-said"], f"{rows[0]['title']}: set to open.")
+        self.assertEqual({a["data-word"] for a in said}, {"Undo"})
+
+    def test_a_new_page_asks_for_its_address_and_shipped_work_has_no_buttons(self):
         root = self.project()
         self.client(root)
         made = self.fragment(reply(root, "read_actions", kind="write"), "plan")
-        self.assertEqual(made.count('data-needs="tools"'), 5)
         self.assertEqual(made.count("<input type=\"url\" data-url "), 5)
+        self.assertEqual(made.count(' data-go>'), 5)
         self.assertNotIn("<input", self.fragment(reply(root, "read_actions", kind="setup"), "plan"))
         first = reply(root, "read_actions")["structuredContent"]["actions"][0]["id"]
-        self.assertFalse(reply(root, "set_action_status", id=first, status="doing")["isError"])
-        card = self.fragment(reply(root, "read_actions"), "plan").split(f'data-action="{first}"')[1].split("</li><li class=\"card")[0]
-        self.assertEqual(re.findall(r'data-status="(\w+)"', card), ["open", "skipped", "shipped"])
         self.assertFalse(reply(root, "set_action_status", id=first, status="shipped")["isError"])
         shipped = self.fragment(reply(root, "read_actions", status="shipped"), "plan")
-        self.assertNotIn("data-status", shipped)
+        self.assertNotIn("data-call", shipped)
         self.assertIn("Shipped ", shipped)
+
+    def test_an_empty_page_says_what_is_true(self):
+        root = self.project()
+        self.client(root)
+        total = reply(root, "read_actions")["structuredContent"]["total"]
+        for args in ({"status": "pitched"}, {"offset": 500}):
+            made = self.fragment(reply(root, "read_actions", **args), "plan")
+            self.assertIn("<p>No actions to show here.</p>", made, args)
+            self.assertNotIn("Nothing on the plan yet.", made, args)
+        conn = config.db(root)
+        conn.execute("update actions set status = 'skipped'")
+        conn.commit()
+        conn.close()
+        made = self.fragment(reply(root, "read_actions", status="skipped"), "plan")
+        self.assertIn(f"And {total - 5} more: ask for the next page.", made)
+        self.assertNotIn("marmalade plan", made)
+        self.assertIn("No actions to show here.", self.fragment(reply(root, "read_actions", kind="write"), "plan"))
+        self.assertIn("Nothing on the plan yet.", self.fragment(reply(root, "read_actions"), "plan"))
+
+    def test_how_to_read_this_is_said_once_in_every_language(self):
+        root = self.project()
+        toml = root / config.CONFIG
+        kept = toml.read_text(encoding="utf-8")
+        for code in ("en", "de", "es", "fr", "ja", "pt", "zh"):
+            toml.write_text(kept + f'\n[report]\nlanguage = "{code}"\n', encoding="utf-8")
+            self.client(root)
+            made = self.fragment(reply(root, "get_report"), "report")
+            self.assertEqual(made.count(Lang(code)("How to read this.")), 1, code)
+            self.assertTrue(made.startswith(f'<section lang="{code}">'), code)
+            self.assertIn(f'<section lang="{code}">', self.fragment(reply(root, "read_actions"), "plan"))
+
+    def test_the_report_view_is_drawn_from_the_numbers_of_the_reply(self):
+        root = self.project()
+        counted = {}
+        for draws in (False, True):
+            self.client(root, draws)
+            with mock.patch.object(metrics, "compute", wraps=metrics.compute) as compute:
+                result = reply(root, "get_report", days=7)
+            counted[draws] = compute.call_count
+        self.assertEqual(counted[True], counted[False])
+        self.assertIn(f"{result['structuredContent']['answers']:,} answers", self.fragment(result, "report"))
+
+    def test_drawing_a_view_changes_no_file_of_the_project(self):
+        fit.stand_in_web(self)
+        for tool in THREE:
+            for database in (True, False):
+                root = self.project()
+                self.client(root)
+                with mock.patch.object(views, "_apps", False):
+                    plain = reply(root, tool)
+                if not database:
+                    for left in root.glob("marmalade.db*"):
+                        left.unlink()
+                before = files(root)
+                numbers = mock.patch.object(views, "_seen", None)
+                with numbers:
+                    views.attach(plain, tool, {}, str(root), mcp.REPLY_MOST)
+                self.assertEqual(files(root), before, (tool, database))
+
+    def test_read_actions_changes_no_file_with_the_extension_on(self):
+        for database in (True, False):
+            root = self.project()
+            self.client(root)
+            if not database:
+                for left in root.glob("marmalade.db*"):
+                    left.unlink()
+            before = files(root)
+            self.assertIn("_meta", reply(root, "read_actions"), database)
+            self.assertEqual(files(root), before, database)
 
     def test_the_report_and_plan_speak_the_projects_language(self):
         root = self.project()
@@ -249,6 +443,7 @@ class Views(Base):
         made = self.fragment(reply(root, "read_actions", kind="write"), "plan")
         self.assertIn(L("Set status"), made)
         self.assertIn(f'data-need="{L("Paste the address of the live page first.")}"', made)
+        self.assertIn(f'data-word="{L("Undo")}"', made)
 
     def test_an_agency_names_the_client(self):
         root = self.work / "agency"
@@ -266,7 +461,9 @@ class Views(Base):
             broken = reply(root, "read_actions")
         self.assertEqual((broken["isError"], "_meta" in broken, broken["structuredContent"]), (False, False, plain["structuredContent"]))
         bare = {"content": plain["content"], "isError": False}
-        both = size({**bare, "structuredContent": plain["structuredContent"]})
+        with mock.patch.object(mcp, "OUTSIDE", {}):                 # a tool whose text is not marked keeps an exact copy
+            self.assertEqual(views.attach(bare, "read_actions", {}, str(root), mcp.REPLY_MOST)["structuredContent"], fit.body(bare))
+        both = size({**bare, "structuredContent": plain["structuredContent"]})          # the warning counts too
         self.assertEqual(set(views.attach(bare, "read_actions", {}, str(root), both)), {"content", "isError", "structuredContent"})
         self.assertEqual(views.attach(bare, "read_actions", {}, str(root), both - 1), bare)
         failed = reply(root, "read_actions", status="no such status")
@@ -377,9 +574,9 @@ class Sizes(Base):
         m["alerts"] = [f"made up alert {i}" for i in range(9)]
         made = views.report_card({"next": [], "report": "/made/up.html"}, m, Lang("en"))
         self.sound(made)
-        for said in ("43 others", "6 others", "Made up 40", '<span class="you">you</span>'):
+        for said in ("44 others", "6 others", "Made up 40", '<span class="you">you</span>'):
             self.assertIn(said, made)
-        self.assertNotIn("Made up 6<", made)
+        self.assertNotIn("Made up 5<", made)
         self.assertIn("made up alert 2", made)
         self.assertNotIn("made up alert 3", made)
 
