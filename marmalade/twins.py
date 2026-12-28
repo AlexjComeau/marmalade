@@ -298,7 +298,7 @@ def to_markdown(page, url):
     except (AssertionError, ValueError):            # badly broken markup: keep what was read
         pass
     body = parser.markdown()
-    words = len(re.findall(r"\w+", body))
+    words = research.count_words(" ".join(re.findall(r"\w+", body)))
     body = body.strip()
     if not body.startswith("# "):
         body = (f"# {title}\n\n" if title else "") + body
@@ -465,9 +465,10 @@ def twin_url(url, site=""):
 
 def check(twin_urls, get=None, n=3):
     """Ask up to `n` twins as GPTBot -> (ok, detail). A twin counts when it answers 200 with text that is not HTML, sent
-    as Markdown or plain text."""
+    as Markdown or plain text. Only 200, 404 and 410 are answers: ok is None when a twin was refused and none is known
+    to be wrong."""
     get = get or research._get
-    tried, good, why = 0, 0, []
+    tried, good, why, refused = 0, 0, [], []
     for u in list(twin_urls)[:n]:
         tried += 1
         seen = {}
@@ -476,7 +477,9 @@ def check(twin_urls, get=None, n=3):
         except TypeError:                           # a stand-in for research._get with fewer options
             status, body = get(u)
         kind = (seen.get("content-type") or "").split(";")[0].strip().lower()
-        if status != 200:
+        if status not in (200, 404, 410):           # a refusal or an outage: not an answer about the twin
+            refused.append(f"{_short(u)} answered {status or 'nothing'}")
+        elif status != 200:
             why.append(f"{_short(u)} answers {status or 'nothing'}")
         elif body.lstrip().startswith("<") and MARK not in body[:200]:
             why.append(f"{_short(u)} comes back as a web page, not Markdown")
@@ -488,9 +491,11 @@ def check(twin_urls, get=None, n=3):
             good += 1
     if not tried:
         return None, "no twins to check"
+    if refused and not why:                         # nothing is known to be wrong, and not everything is known
+        return None, "could not check: " + "; ".join(refused[:3])
     if good == tried:
         return True, f"GPTBot gets {good} of {tried} twins as text"
-    return False, f"{good} of {tried} twins reach GPTBot as text: " + "; ".join(why[:3])
+    return False, f"{good} of {tried} twins reach GPTBot as text: " + "; ".join((why + refused)[:3])
 
 
 # ------------------------------------------------------------------ server setups

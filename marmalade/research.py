@@ -14,6 +14,8 @@ import math
 import re
 import socket
 import sys
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -167,8 +169,8 @@ _open = urllib.request.build_opener(_PublicRedirects, _PinnedHTTPHandler, _Pinne
 def _ascii(url):
     """https://例子.中国/ガイド -> https://xn--fsqu00a.xn--fiqs8s/%E3%82%AC%E3%82%A4%E3%83%89: urllib sends only ASCII."""
     p = urllib.parse.urlsplit(url)
-    if url.isascii():
-        return url
+    if url.isascii():                       # urllib refuses an address holding a space; a browser sends %20
+        return urllib.parse.urlunsplit(p._replace(path=p.path.replace(" ", "%20"), query=p.query.replace(" ", "%20"))) if " " in url else url
     host = (p.hostname or "").encode("idna").decode("ascii") + (f":{p.port}" if p.port else "")
     return urllib.parse.urlunsplit((p.scheme, host, urllib.parse.quote(p.path, safe="/%:@!$&'()*+,;=-._~"),
                                     urllib.parse.quote(p.query, safe="=&%:@!$'()*+,;/?-._~"), ""))
@@ -178,7 +180,7 @@ def _get(url, timeout=20, local=False, ua=None, limit=600_000, into=None):
     """-> (status, the first `limit` characters). Never raises: anything that goes wrong is status 0.
     `local` allows an address on your own machine or network, for a draft you are serving yourself.
     `ua` sends another user agent, for the check that asks the home page as an AI bot.
-    `into`, a dict, gets the reply's headers and the address it came from (see `_get_page`)."""
+    `into`, a dict, gets the reply's headers and the address it came from (see `_get_page`), and ":cut" when the page was not read to its end."""
     try:
         url = _ascii(url)
         if not (_public(url) or (local and urllib.parse.urlsplit(url).scheme in ("http", "https"))):
@@ -188,7 +190,7 @@ def _get(url, timeout=20, local=False, ua=None, limit=600_000, into=None):
             if into is not None:
                 into.update({k.lower(): ", ".join(r.headers.get_all(k)) for k in r.headers})
                 into[":url"] = r.url
-            return r.status, _read_until(r, limit, timeout * 3)
+            return r.status, _read_until(r, limit, timeout * 3, into)
     except urllib.error.HTTPError as e:
         return e.code, ""
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
@@ -216,20 +218,52 @@ def _gunzip(data, limit):
     return b"".join(out)
 
 
-def _read_until(r, limit, seconds):
+def _read_until(r, limit, seconds, into=None):
     """Up to `limit` bytes of a reply within `seconds` in all: a page that drips one byte at a time cannot hold a check
-    open for longer than that. What arrived by the deadline is kept. A gzip reply, such as a sitemap.xml.gz, is unpacked
-    to at most `limit` bytes."""
-    import time
-    stop, chunks, got = time.monotonic() + seconds, [], 0
-    while got < limit and time.monotonic() < stop:
-        chunk = r.read(min(65_536, limit - got))
-        if not chunk:
-            break
-        chunks.append(chunk)
-        got += len(chunk)
+    open for longer than that. A single read can wait a long time for more bytes, so a timer closes the connection when
+    the time is up. What arrived by then is kept, and `into` (a dict) gets ":cut": "time" or "size" when that was not the
+    whole reply. A gzip reply, such as a sitemap.xml.gz, is unpacked to at most `limit` bytes."""
+    stop, chunks, got, cut = time.monotonic() + seconds, [], 0, ""
+    sock = getattr(getattr(getattr(r, "fp", None), "raw", None), "_sock", None)
+    late = threading.Event()
+
+    def hang_up():
+        late.set()
+        try:
+            socket.socket.shutdown(sock, socket.SHUT_RDWR)      # the plain socket's own: ssl's would leave a read going without TLS
+        except OSError:
+            pass
+    timer = threading.Timer(seconds, hang_up) if isinstance(sock, socket.socket) else None
+    if timer:
+        timer.daemon = True
+        timer.start()
+    read = getattr(r, "read1", None) or r.read                  # read1 hands over what has arrived; read waits for all it asked for
+    try:
+        while got < limit:
+            if late.is_set() or time.monotonic() >= stop:
+                cut = "time"
+                break
+            chunk = read(min(65_536, limit - got))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            got += len(chunk)
+    except (OSError, http.client.HTTPException):
+        if not (late.is_set() or time.monotonic() >= stop):
+            raise
+        cut = "time"
+    finally:
+        if timer:
+            timer.cancel()
     data = b"".join(chunks)
-    return (_gunzip(data, limit) if data.startswith(_GZIP) else data).decode("utf-8", "replace")
+    cut = "time" if late.is_set() else cut
+    if cut and not data:
+        raise TimeoutError("nothing arrived in time")
+    if data.startswith(_GZIP):
+        data = _gunzip(data, limit)
+    if into is not None and (cut or len(data) >= limit):
+        into[":cut"] = cut or "size"
+    return data.decode("utf-8", "replace")
 
 
 def _get_page(url, timeout=20, limit=600_000):
@@ -293,9 +327,25 @@ def _turned_away(status, body):
 FORWARD_WORDS, FORWARD_SECONDS = 50, 5      # a page with fewer words that sends the visitor on within this long is only a forward
 
 
+# The letters of scripts written with no space between words: Han, Japanese kana, Thai, Lao, Khmer and Myanmar. Korean
+# puts spaces between its words, so Hangul is counted like Latin text. Vowel and tone marks are not letters of their own.
+_UNSPACED = re.compile("[\u3005-\u3007\u3041-\u309f\u30a1-\u30fa\u30fc-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f"
+                       "\U00020000-\U000323af\u0e01-\u0e30\u0e32\u0e33\u0e40-\u0e46\u0e81-\u0eb0\u0eb2\u0eb3\u0ebd-\u0ec6\u0edc-\u0edf\u1000-\u102a"
+                       "\u103f\u1050-\u1055\u1780-\u17b3]")
+
+
+def count_words(text):
+    """How many words a text holds: what lies between spaces, and for scripts written without spaces one word for every
+    two letters. Text with none of those letters counts exactly as `len(text.split())`."""
+    rest, letters = _UNSPACED.subn(" ", text)
+    if not letters:
+        return len(text.split())
+    return (letters + 1) // 2 + sum(1 for w in rest.split() if any(c.isalnum() for c in w))       # their punctuation is no word
+
+
 def _visible_words(page):
     """The words in a page as it arrives, before any script runs."""
-    return len(_TAG.sub(" ", _strip(page, ("script", "style", "noscript"))).split())
+    return count_words(_TAG.sub(" ", _strip(page, ("script", "style", "noscript"))))
 
 
 def _inside(url, base):
@@ -317,7 +367,8 @@ def _forwards_to(page, at, base):
         if not m:                               # a refresh of the same page
             continue
         to = _join(at, m[2].strip().strip("\"'").strip()).partition("#")[0]
-        return to if float(m[1]) <= FORWARD_SECONDS and to and _inside(to, base) and not _same_page(to, at) else ""
+        here = lambda u: (score.domain(u), urllib.parse.unquote(_path(u)).removesuffix("/"))     # "/" may forward to /index.html: follow that
+        return to if float(m[1]) <= FORWARD_SECONDS and to and _inside(to, base) and here(to) != here(at) else ""
     return ""
 
 
@@ -411,6 +462,8 @@ def audit_site(domain, get=_get, as_bot=None):
     words = _visible_words(home)
     if words < 120 and len(home) >= HOME_LIMIT and "<body" not in home.lower():      # too big to reach the text: say so, judge nothing
         out["renders"] = (None, f"could not check: the home page is over {HOME_LIMIT // 1_000_000} MB before its text starts")
+    elif words < 120 and seen.get(":cut") == "time" and not forward:
+        out["renders"] = (None, "could not check: the home page did not arrive in full in time")
     else:
         where = f", on {_path(home_at)}, where the home page forwards" if forward else ""
         out["renders"] = (words >= 120, f"{words} word{'s' if words != 1 else ''} readable without JavaScript{where}")
@@ -460,12 +513,17 @@ def _agent_docs(base, urls, sitemap, get, home, stub=""):
     full_at = f"{parts.scheme}://{parts.netloc}/llms-full.txt"
     status, body = get(full_at)
     full = bool(is_text(status, body)) and len(body.strip()) > 300   # all the docs in one file, not a stub
+    refused = [] if full or status in (200, 404, 410) else [f"{_short(full_at)} answered {status or 'nothing'}"]
     md = None
     if _path(page).rstrip("/"):                 # a page with an address of its own, not the front page of a docs. host
         status, body = get(urllib.parse.urlsplit(page)._replace(query="", fragment="").geturl().rstrip("/") + ".md")
         md = bool(is_text(status, body))
+        if not md and status not in (200, 404, 410):
+            refused.append(f"the .md version of {_short(page)} answered {status or 'nothing'}")
     if full or md:
         return True, "found " + " and ".join(x for x, on in ((_short(full_at), full), (f"a Markdown version of {_short(page)}", md)) if on)
+    if refused:
+        return None, "could not check: " + " and ".join(refused)
     return False, f"no {_short(full_at)}" + (f", and {_short(page)} has no .md version" if md is False else "")
 
 
@@ -523,11 +581,26 @@ def _canonical_href(url, page):
     return ""
 
 
+_INDEX = re.compile(r"(?<=/)index\.(?:html?|php)$")                   # what a server sends for the folder itself
+_TRACKING = re.compile(r"(?i)(?:utm_\w+|gclid|fbclid|msclkid|ref)(?:=|$)")  # says where a visitor came from, never which page
+
+
+def _page_key(url):
+    """What makes two addresses one page: the host without www. or a port, the path without an index file or a trailing
+    slash, and the query in its order without tracking tags. Scheme and fragment do not count."""
+    try:
+        query = urllib.parse.urlsplit(url).query
+    except ValueError:
+        query = ""
+    kept = "&".join(x for x in query.split("&") if x and not _TRACKING.match(x))
+    return score.domain(url), urllib.parse.unquote(_INDEX.sub("", _path(url))).removesuffix("/"), urllib.parse.unquote(kept)
+
+
 def _same_page(a, b):
-    """Two addresses of one page, as the canonical check compares them: the host without www. and the path without one
-    trailing slash. Scheme, query and fragment do not count."""
-    key = lambda u: (score.domain(u), urllib.parse.unquote(_path(u)).removesuffix("/"))
-    return key(a) == key(b)
+    """Two addresses of one page, as the canonical check compares them (see `_page_key`). Two queries have to match; a
+    query on one side only does not count, since a canonical that leaves it off names the plain form of the page."""
+    a, b = _page_key(a), _page_key(b)
+    return a[:2] == b[:2] and (a[2] == b[2] or not (a[2] and b[2]))
 
 
 CITED_LIMIT = 300_000          # characters of each cited page the check reads: the <head> is near the start
@@ -737,7 +810,7 @@ def own_text(pages, others=()):
 
 
 def _words(blocks):
-    return sum(len(b.split()) for b in blocks)
+    return sum(count_words(b) for b in blocks)
 
 
 def _page_title(page):
@@ -1331,7 +1404,7 @@ def page_facts(url, cfg, get=None, home=None):
     text = clean(body)
     heads = [h for h in (clean(h) for h in re.findall(r"(?is)<h[12][^>]{0,300}>(.{0,300}?)</h[12]>", body)) if h.lower() not in _CHROME]
     stamp = re.search(r'(?:dateModified|article:modified_time|datePublished|article:published_time)["\'\s:=a-z]{0,40}?(20\d\d-\d\d-\d\d)', page, re.I)
-    return {"url": url, "ok": True, "words": len(text.split()), "headings": [h for h in heads if h][:10],
+    return {"url": url, "ok": True, "words": count_words(text), "headings": [h for h in heads if h][:10],
             "table": bool(re.search(r"(?i)<table[\s>]", body)), "faq": "FAQPage" in types or bool(re.search(r"(?i)frequently asked|\bFAQs?\b", text)),
             "pricing": bool(re.search(r"[$\u20ac\u00a3]\s?\d", text)), "lists": len(re.findall(r"(?i)<(?:ul|ol)[\s>]", body)),
             "schema": types[:8], "updated": stamp.group(1) if stamp else None, "names": score.brands_in(text, cfg.brands), **own}

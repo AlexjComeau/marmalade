@@ -332,6 +332,7 @@ def check(draft, b, cfg):
     """Hold a draft against its brief -> {"passed", "results": [...], "figures": [...], "words"}."""
     text, heads, table, raw = _parse(draft)
     words = text.split()
+    length = research.count_words(text)
     me = cfg.brand
     key = lambda s: _keys(s)
     question = key(b.get("question", ""))
@@ -340,7 +341,7 @@ def check(draft, b, cfg):
     tests = {
         "brand_first": lambda n: bool(score.brands_in(" ".join(words[:120]), [me])),
         "title": lambda n: bool(question) and len(question & top) / len(question) >= 0.6,
-        "length": lambda n: len(words) >= n["words"],
+        "length": lambda n: length >= n["words"],
         "table": lambda n: table,
         "competitor": lambda n: bool(score._pattern(n["name"]).search(text)),
         "faq": lambda n: faq,
@@ -352,7 +353,7 @@ def check(draft, b, cfg):
     squash = lambda s: re.sub(r"[\s,]", "", s.lower())
     known = squash(b.get("facts") or cfg.facts_text())
     figures = sorted({m.group(0) for m in _FIGURE.finditer(text) if squash(m.group(0)) not in known})
-    return {"passed": all(r["ok"] for r in results if r["required"]), "results": results, "figures": figures[:20], "words": len(words)}
+    return {"passed": all(r["ok"] for r in results if r["required"]), "results": results, "figures": figures[:20], "words": length}
 
 
 def check_text(c, b):
@@ -511,8 +512,8 @@ def draft_page(b, cfg, engine="claude", call=None, run=None, today=None):
         raw, cost = (call or engines.call)(ENGINES[engine]["tool"], [req], "POST", "marmalade-draft", max_cost=DRAFT_MAX_COST)
     ok, text, _ = engines.extract(engine, raw)
     text = _unfenced(text).strip()
-    if not ok or len(text.split()) < 80:
-        raise NoDraft(_why(raw) or f"{ENGINES[engine]['label']} sent back no page" + (f" (it wrote {len(text.split())} words)" if text else ""))
+    if not ok or research.count_words(text) < 80:
+        raise NoDraft(_why(raw) or f"{ENGINES[engine]['label']} sent back no page" + (f" (it wrote {research.count_words(text)} words)" if text else ""))
     if not re.search(r"(?i)\b(updated|published|reviewed)\b.{0,40}\b20\d\d\b", text):
         text += f"\n\nUpdated: {today}"
     return text + "\n", cost
