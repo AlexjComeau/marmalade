@@ -9,6 +9,7 @@ asks anything.
 """
 import json
 import math
+import shlex
 import sys
 
 from . import __version__, build, config, engines, metrics, paste, research, scan, services
@@ -102,6 +103,13 @@ TOOLS = {
                            "broke, fixed, worse, failing (with the date each started), the score then and now, and alert. A change is read twice before it counts, so "
                            "allow half a minute or so. Free: it reads public pages and asks no engine. It never posts to a channel, never writes a schedule and records nothing, "
                            "so the next `marmalade watch` still announces the change. A watch kept with --state, as in GitHub Actions, is not read.", {}, []),
+    "plan_site_fixes": ("What `marmalade fix --dry-run` would write into a site's own code: written lists each file that would be written, with its content or diff "
+                        "(nothing is written), then what is already there, what is left for a person, what would stop a real run (blockers) and the score now and expected. "
+                        "Free: it reads the repository and the site's public pages. It never writes a file, never makes a branch and never commits. To apply, the person, or "
+                        "you with their yes, runs `marmalade fix` in a terminal: apply holds the command.",
+                        {"repo": {"type": "string", "description": "the folder of the site's own code, absolute or relative to the project folder"},
+                         "site": {"type": "string", "description": "the live site that code serves (default: the brand's domain)"},
+                         "training": {"type": "string", "enum": ["keep", "block", "allow"], "description": "bots that only collect training data", "default": "keep"}}, ["repo"]),
     "get_brand_facts": ("How the engines describe the brand (not facts.md, which holds what is true): the newest sentence naming it from each engine, and the tone mix when answers were graded.", {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
     "get_webmaster": ("What Bing and Google themselves report about the brand in their AI answers, from exports imported with `marmalade webmaster FILE`: "
                       "Bing's citations of its pages and the grounding queries the AI searched, Search Console's AI impressions and clicks, each page with how many "
@@ -401,6 +409,43 @@ def _site_changes(cfg, conn):
     return {**watch.data(found, [], {}, "this project's database"), "recorded": False, "note": note}
 
 
+FILE_CHARS = 4000       # of each file's content or diff in plan_site_fixes: an llms-full.txt can run to megabytes
+
+
+def _fix_dry_run(site, repo, training, key):
+    """The one call into fix.py. It always asks for the dry run, so the tool cannot write, whatever the caller sends."""
+    from . import fix
+    try:
+        return fix.run(site, repo, dry_run=True, training=training, key=key)
+    except fix.FixError as e:
+        raise ValueError(str(e)) from None
+
+
+def _fix_plan(args, cfg, conn):
+    """`fix --dry-run` for an agent, with the command that applies it."""
+    from pathlib import Path
+    repo = Path(_text(args, "repo", required=True)).expanduser()
+    repo = (repo if repo.is_absolute() else Path(cfg.root) / repo).resolve()
+    training = _text(args, "training") or "keep"
+    if training not in ("keep", "block", "allow"):
+        raise ValueError("training is keep, block or allow")
+    site = _text(args, "site")
+    try:
+        site = services.site_arg(site, "fix") if site else cfg.brand.domain
+    except SystemExit as e:
+        raise ValueError(str(e)) from None
+    if not site:
+        raise ValueError("set [brand] domain in marmalade.toml first, or pass site")
+    stored = config.get_meta(conn, "indexnow") or {}
+    made = _fix_dry_run(site, repo, training, stored.get("key") if stored.get("site") == site else None)
+    for w in made.get("written", []):
+        for part in ("content", "diff"):
+            if len(w.get(part, "")) > FILE_CHARS:
+                w[part] = f"{w[part][:FILE_CHARS]}\n... cut here, {len(w[part]) - FILE_CHARS:,} more characters"
+    apply = f"marmalade fix {shlex.quote(site)} --repo {shlex.quote(str(repo))}" + (f" --training {training}" if training != "keep" else "")
+    return {**made, "apply": apply}
+
+
 def _call(name, args, cfg, conn):
     """The body of every tool: pick the work by name. Raises on bad input, which `handle` turns into an error reply."""
     days = _int(args, "days", 30, 1, 3650)
@@ -592,6 +637,8 @@ def _call(name, args, cfg, conn):
         return _compare(args, cfg)
     if name == "check_site_changes":
         return _site_changes(cfg, conn)
+    if name == "plan_site_fixes":
+        return _fix_plan(args, cfg, conn)
     if name == "get_brand_facts":
         return metrics.profile(metrics.scored(metrics.window(conn, days), cfg), cfg)
     if name == "get_webmaster":

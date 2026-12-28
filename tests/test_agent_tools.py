@@ -7,12 +7,15 @@ except ImportError:
 import datetime
 import json
 import os
+import shlex
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from marmalade import config, engines, mcp, notify, research, sweep, watch
+from marmalade import config, engines, fix, mcp, notify, research, sweep, watch
 
 HOME = "https://lumen.example"
 TOML = """[brand]
@@ -215,6 +218,65 @@ class Changes(Project):
         self.assertEqual((out["first"], out["alert"], out["recorded"]), (True, False, False))
         self.assertIn("marmalade watch", out["note"])
         self.assertIsNone(self.stored())
+
+
+def git(folder, *args):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t.example", *args], cwd=folder, check=True, capture_output=True)
+
+
+@unittest.skipUnless(shutil.which("git"), "git is not installed")
+class Fixes(Project):
+    def setUp(self):
+        super().setUp()
+        self.repo = self.base / "site"
+        self.repo.mkdir()
+        (self.repo / "index.html").write_text(page("home"), encoding="utf-8")
+        git(self.repo, "init", "-q")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "one")
+
+    def test_the_plan_is_shown_and_nothing_is_written(self):
+        files = tree(self.base)
+        real, asked = fix.run, []
+        self.patch(fix, "run", lambda *a, **k: asked.append(k) or real(*a, **k))
+        out = self.call("plan_site_fixes", repo=str(self.repo), dry_run=False, no_branch=True)
+        self.assertEqual([k["dry_run"] for k in asked], [True])
+        self.assertTrue(out["dry_run"])
+        self.assertIn("llms.txt", [w["path"] for w in out["written"]])
+        self.assertEqual(out["apply"], f"marmalade fix lumen.example --repo {shlex.quote(str(self.repo.resolve()))}")
+        after = tree(self.base)
+        self.assertEqual({k: v for k, v in after.items() if k.startswith("site/")}, {k: v for k, v in files.items() if k.startswith("site/")})
+        self.assertEqual(sorted(set(after) - set(files)), ["project/marmalade.db"])      # the project's own database, made by any tool
+
+    def test_a_folder_relative_to_the_project_and_the_training_choice(self):
+        out = self.call("plan_site_fixes", repo="../site", site="bolt.example", training="block")
+        self.assertIn("marmalade fix bolt.example --repo", out["apply"])
+        self.assertTrue(out["apply"].endswith("--training block"), out["apply"])
+
+    def test_a_long_file_is_cut_and_says_so(self):
+        self.patch(mcp, "FILE_CHARS", 20)
+        for w in self.call("plan_site_fixes", repo=str(self.repo))["written"]:
+            body = w.get("content", w.get("diff"))
+            self.assertLessEqual(len(body), 20 + 60, w["path"])
+
+    def test_refusals(self):
+        self.assertIn("repo is required", self.call("plan_site_fixes"))
+        self.assertIn("no folder", self.call("plan_site_fixes", repo=str(self.base / "nowhere")))
+        (self.base / "empty").mkdir()
+        self.assertIn("Could not tell", self.call("plan_site_fixes", repo=str(self.base / "empty")))
+        self.assertIn("keep, block or allow", self.call("plan_site_fixes", repo=str(self.repo), training="everything"))
+
+
+class Listed(Project):
+    NEW = ("compare_sites", "read_picks", "check_site_changes", "plan_site_fixes")
+
+    def test_each_new_tool_says_it_is_free(self):
+        listed = {t["name"]: t for t in mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, str(self.dir))["result"]["tools"]}
+        for name in self.NEW:
+            self.assertIn("Free", listed[name]["description"], name)
+        self.assertEqual(listed["plan_site_fixes"]["inputSchema"]["required"], ["repo"])
+        self.assertIn("never writes", listed["plan_site_fixes"]["description"])
+        self.assertIn("`marmalade fix`", listed["plan_site_fixes"]["description"])
 
 
 if __name__ == "__main__":
