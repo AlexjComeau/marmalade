@@ -40,6 +40,8 @@ KINDS = {"status": ("not_answering", "Do not answer", 0), "robots": ("robots_txt
          "canonical": ("canonical", "Their canonical names another page", 0), "quote": ("quoting", "May not be quoted", 1),
          "thin": ("thin", "Little text of their own", 2), "redirect": ("redirect", "Redirect to another address", 2)}
 PARTS = ("AI cannot read these, or will not use them", "AI may not quote these", "Worth a look")
+UNREAD_TITLE = "Could not be read this time (not counted as problems)"
+UNCHANGED = "The score above comes from the site checks and does not change with this list."
 COLUMNS = ["address", "status", "words", "words_of_its_own", "title", *(k[0] for k in KINDS.values()), "not_judged"]
 # an address in a sitemap, plain or in CDATA, read whole so that one holding a space is not lost
 _LOC = re.compile(r"<loc>\s*(?:<!\[CDATA\[([^\]<]*(?:\](?!\]>)[^\]<]*)*)\]\]>|([^<]*))\s*</loc>")
@@ -403,17 +405,17 @@ def _rows(pairs, pad):
     return out
 
 
-def text(result, site, csv_path=None):
-    """The list a site owner works from: one line of counts, then each problem with up to ten pages."""
+def intro(result):
+    """What was read and what came of it, a sentence each: the counts, where the list of pages came from, where it was
+    cut and what could not be read."""
     rows = result["pages"]
     how = "listed in the sitemap" if result["source"] == "sitemap" else "found"
     fine, bad, unread = result["fine"], result["with_a_problem"], result["unread"]
     # "none has a problem" is only said of the whole site when the whole list was found and judged
     whole = not (result["partial"] or result["cut"] or result["stopped"] or unread or result["not_judged"])
     verdict = f"{bad:,} {'has' if bad == 1 else 'have'} a problem" if bad else "none has a problem" if whole else "none of those read has a problem"
-    out = [f"Every page of {site}"]
-    out += _wrap(f"{_n(result['listed'], 'page')} {how}, {result['read']:,} read. {fine:,} {'is' if fine == 1 else 'are'} fine, {verdict}."
-                 + (f" {unread:,} could not be read this time." if unread else ""), "")
+    out = [f"{_n(result['listed'], 'page')} {how}, {result['read']:,} read. {fine:,} {'is' if fine == 1 else 'are'} fine, {verdict}."
+           + (f" {unread:,} could not be read this time." if unread else "")]
     if result["source"] == "links":
         out.append("No sitemap with pages was read, so they come from following links from the home page.")
     if result["cut"] and not result["stopped"]:
@@ -421,34 +423,60 @@ def text(result, site, csv_path=None):
         verb = "Read" if result["read"] == len(rows) else "Looked at"
         out.append(f"{verb} {len(rows):,} of the {result['listed']:,} pages listed: {more}." if result["source"] == "sitemap"
                    else f"{verb} {len(rows):,} pages and more are linked: {more}.")
-    for note in result["notes"]:
-        out += _wrap(note, "")
-    skipped = Counter(r["not_judged"] for r in rows if r["not_judged"] and not r["not_judged"].startswith(UNREAD) and not r["findings"])
-    out += [f"{_n(n, 'page')} {why}." if why.startswith("not opened") else f"{_n(n, 'page')} not judged: {why}." for why, n in skipped.items()]
-    part, cut = None, False
+    return out + result["notes"]
+
+
+def not_judged(result):
+    """A sentence for each reason pages were left unjudged, with how many. Never wrapped: it names a content type."""
+    skipped = Counter(r["not_judged"] for r in result["pages"] if r["not_judged"] and not r["not_judged"].startswith(UNREAD) and not r["findings"])
+    return [f"{_n(n, 'page')} {why}." if why.startswith("not opened") else f"{_n(n, 'page')} not judged: {why}." for why, n in skipped.items()]
+
+
+def problems(result, site):
+    """Each kind of problem that was found, worst first -> [(part title, heading with its count, the reason when every
+    page has the same one else "", [(address, short name, reason)])]."""
+    out = []
     for kind, (_, heading, section) in KINDS.items():
-        hit = [r for r in rows if kind in r["findings"]]
+        hit = [r for r in result["pages"] if kind in r["findings"]]
         if not hit:
             continue
         if kind in ("thin", "empty"):
             hit.sort(key=lambda r: r["own" if kind == "thin" else "words"])
         elif kind == "status":
             hit.sort(key=lambda r: r["findings"][kind])
+        same = len({r["findings"][kind] for r in hit}) == 1 and len(hit) > 1 and kind not in ("thin", "empty")
+        out.append((PARTS[section], f"{heading} ({len(hit):,})", _why(hit[0], kind, site).removeprefix("robots.txt keeps out ") if same else "",
+                    [(r["url"], _where(r["url"], site), _why(r, kind, site)) for r in hit]))
+    return out
+
+
+def unread_pages(result, site):
+    """The pages that could not be read this time -> [(address, short name, why)]."""
+    later = [r for r in result["pages"] if r["not_judged"].startswith(UNREAD) and not r["findings"]]
+    return [(r["url"], _where(r["url"], site), r["not_judged"].removeprefix(UNREAD)) for r in later]
+
+
+def text(result, site, csv_path=None):
+    """The list a site owner works from: one line of counts, then each problem with up to ten pages."""
+    out = [f"Every page of {site}"]
+    for line in intro(result):
+        out += _wrap(line, "")
+    out += not_judged(result)
+    part, cut = None, False
+    for section, heading, same, hit in problems(result, site):
         if section != part:
             part = section
-            out += ["", PARTS[section]]
+            out += ["", section]
         shown = hit[:10]
-        names = [_where(r["url"], site) for r in shown]
-        same = len({r["findings"][kind] for r in hit}) == 1 and len(hit) > 1 and kind not in ("thin", "empty")
-        out += _wrap(f"  {heading} ({len(hit):,})" + (f": {_why(hit[0], kind, site).removeprefix('robots.txt keeps out ')}" if same else ""))
-        out += [f"    {name}" for name in names] if same else _rows([(n, _why(r, kind, site)) for n, r in zip(names, shown)], "    ")
+        out += _wrap(f"  {heading}" + (f": {same}" if same else ""))
+        out += [f"    {name}" for _, name, _ in shown] if same else _rows([(name, why) for _, name, why in shown], "    ")
         if len(hit) > len(shown):
             cut = True
             out.append(f"    and {len(hit) - len(shown):,} more")
-    later = [r for r in rows if r["not_judged"].startswith(UNREAD) and not r["findings"]]
+    later = unread_pages(result, site)
     if later:
-        out += ["", "Could not be read this time (not counted as problems)"]
-        out += _rows([(_where(r["url"], site), r["not_judged"].removeprefix(UNREAD)) for r in later[:10]], "  ")
+        out += ["", UNREAD_TITLE]
+        out += _rows([(name, why) for _, name, why in later[:10]], "  ")
         if len(later) > 10:
             cut = True
             out.append(f"  and {len(later) - 10:,} more")
@@ -456,8 +484,8 @@ def text(result, site, csv_path=None):
         out += ["", *_wrap(f"Wrote {csv_path}: one row for each page looked at.", "")]
     elif cut:
         out += ["", "`--csv FILE` writes one row for each page looked at, with what is wrong with it."]
-    if bad:
-        out += ["", "The score above comes from the site checks and does not change with this list."]
+    if result["with_a_problem"]:
+        out += ["", UNCHANGED]
     return "\n".join(out)
 
 

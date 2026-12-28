@@ -105,34 +105,64 @@ def _higher(col):
     return "<1%" if 0 < benchmark.higher_than(col["benchmark"]["compared_score"]) < 0.01 else f"{col['benchmark']['higher_than']}%"
 
 
+def heading(made):
+    cols = made["sites"]
+    return f"{cols[0]['site']} beside {len(cols) - 1} other site{'s' if len(cols) != 2 else ''}, checked the same way"
+
+
+def rows(made):
+    """The table without its layout -> (top rows, [(group title, rows)]), each row (label, one cell per site)."""
+    cols = made["sites"]
+    top = [("AI-readiness, of 100", ["-" if c["score"] is None else str(c["score"]) for c in cols])]
+    if any(c["benchmark"] for c in cols):
+        top.append(("Higher than, of startups", [_higher(c) for c in cols]))
+    groups = []
+    for group, title in ready.GROUPS:
+        found = []
+        for k, v in ready.CHECKS.items():
+            if v[0] == group and any(k in c["checks"] for c in cols):
+                oks = [c["checks"].get(k, {}).get("ok") for c in cols]
+                found.append((ready.LABELS[k], ["-" if ok is None else "pass" if ok else "FIX" for ok in oks]))
+        if found:
+            groups.append((title, found))
+    return top, groups
+
+
+def notes(made):
+    """The notes under the table: what "-" means, what "higher than" compares with, and each site held or not read."""
+    cols = made["sites"]
+    out = ["- means not checked: it could not be read, or there was nothing to check (no docs, no sitemap)."]
+    if any(c["benchmark"] for c in cols):
+        data = benchmark.load()
+        out.append(f"Higher than: the share of {data['scored']:,} startup sites scored in {benchmark.when()} with a lower score.")
+    out += [f"Could not check {c['site']}: {c['why']}." for c in cols if c["why"]]
+    out += [f"{c['site']} is held at {c['score']} until \"{ready.LABELS[c['capped_by']]}\" is fixed." for c in cols if c["capped_by"]]
+    return out
+
+
+def nothing_to_compare(made):
+    """Why the two lists cannot be made, or ""."""
+    mine, others = made["sites"][0], made["sites"][1:]
+    if mine["score"] is None:
+        return "Your site could not be checked, so there is nothing to compare check by check."
+    if all(c["score"] is None for c in others):
+        return "None of the other sites could be checked, so there is nothing to compare check by check."
+    return ""
+
+
 def text(made):
     """The comparison as plain lines."""
     cols = made["sites"]
-    mine = cols[0]
     cell = min(24, (WIDE - LABEL) // len(cols))
-    out = [*wrap(f"{mine['site']} beside {len(cols) - 1} other site{'s' if len(cols) != 2 else ''}, checked the same way"), ""]
+    out = [*wrap(heading(made)), ""]
     out += [f"  {c['site']}" + (" (you)" if c["you"] else "") for c in cols]
-    out += ["", _row("", ["you", *_short([c["site"] for c in cols[1:]], cell)], cell),
-            _row("AI-readiness, of 100", ["-" if c["score"] is None else str(c["score"]) for c in cols], cell)]
-    ranked = any(c["benchmark"] for c in cols)
-    if ranked:
-        out.append(_row("Higher than, of startups", [_higher(c) for c in cols], cell))
-    for group, title in ready.GROUPS:
-        keys = [k for k, v in ready.CHECKS.items() if v[0] == group and any(k in c["checks"] for c in cols)]
-        if not keys:
-            continue
-        out += ["", title]
-        for k in keys:
-            oks = [c["checks"].get(k, {}).get("ok") for c in cols]
-            out.append(_row(f"  {ready.LABELS[k]}", ["-" if ok is None else "pass" if ok else "FIX" for ok in oks], cell))
-    notes = ["- means not checked: it could not be read, or there was nothing to check (no docs, no sitemap)."]
-    if ranked:
-        data = benchmark.load()
-        notes.append(f"Higher than: the share of {data['scored']:,} startup sites scored in {benchmark.when()} with a lower score.")
-    notes += [f"Could not check {c['site']}: {c['why']}." for c in cols if c["why"]]
-    notes += [f"{c['site']} is held at {c['score']} until \"{ready.LABELS[c['capped_by']]}\" is fixed." for c in cols if c["capped_by"]]
+    out += ["", _row("", ["you", *_short([c["site"] for c in cols[1:]], cell)], cell)]
+    top, groups = rows(made)
+    out += [_row(label, cells, cell) for label, cells in top]
+    for title, found in groups:
+        out += ["", title, *(_row(f"  {label}", cells, cell) for label, cells in found)]
     out.append("")
-    for n in notes:
+    for n in notes(made):
         out += wrap(n, after="  ")
     return "\n".join(out + _lists(made))
 
@@ -145,11 +175,8 @@ def _command(cmd):
 
 def _lists(made):
     """The two short lists under the table."""
-    mine, others = made["sites"][0], made["sites"][1:]
-    if mine["score"] is None:
-        return ["", *wrap("Your site could not be checked, so there is nothing to compare check by check.")]
-    if all(c["score"] is None for c in others):
-        return ["", *wrap("None of the other sites could be checked, so there is nothing to compare check by check.")]
+    if why := nothing_to_compare(made):
+        return ["", *wrap(why)]
     out = ["", "They pass and you fail:"]
     for x in made["they_pass_you_fail"]:
         out += wrap(f"{ready.LABELS[x['check']]}: {', '.join(x['sites'])}", "  ", "      ")

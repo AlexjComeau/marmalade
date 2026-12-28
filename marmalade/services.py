@@ -186,6 +186,30 @@ def doctor_data(cfg, conn):
 AUDIT_LABELS = ready.LABELS
 
 
+def audit_heading(site):
+    return f"Can AI bots read {site}?"
+
+
+def audit_groups(res):
+    """The groups of checks in reading order -> [(title, [(key, ok, detail)])], with any check the score does not know."""
+    found = ready.groups(res) + [("Other checks", [(k, ok, d) for k, (ok, d) in res.items() if k not in ready.CHECKS])]
+    return [(title, rows) for title, rows in found if rows]
+
+
+def audit_closing(site, res, kit=False):
+    """The lines that close an audit: how many to fix, why the score is held, and the command that writes the fixes."""
+    s = ready.score(res)
+    skipped = sum(1 for ok, _ in res.values() if ok is None)
+    fixes = sum(1 for ok, _ in res.values() if ok is not None and not ok)
+    note = f" {skipped} could not be checked." if skipped else ""
+    out = [f"{fixes} to fix.{note}" if fixes else f"Nothing to fix in what was checked.{note}" if skipped else "Nothing to fix: AI bots can read the site."]
+    if s and s["capped_by"]:
+        out.append(f"The score is held at {s['score']} until \"{AUDIT_LABELS[s['capped_by']]}\" is fixed: nothing else helps before that.")
+    if fixes and not kit:                   # `kit`: this run is writing it
+        out.append(f"`marmalade audit {ready.typed(site)} --kit DIR` writes every fix it can draft into one folder.")
+    return out
+
+
 def audit_text(site, res, project, kit=False):
     """The site audit as plain lines: the readiness score, then each group of checks, and beside each failure what to do
     and the command that drafts the fix when there is one."""
@@ -196,10 +220,8 @@ def audit_text(site, res, project, kit=False):
         return (f"Could not check {site}: {why}.\nThe site turned this check away or did not answer, so nothing was judged. "
                 "Some sites refuse every automated request; others let it through later." + step2)
     s = ready.score(res)
-    out = [f"Can AI bots read {site}?"] + ([f"AI-readiness: {s['score']} of 100", *benchmark.lines(res)] if s else [])
-    for title, rows in ready.groups(res) + [("Other checks", [(k, ok, d) for k, (ok, d) in res.items() if k not in ready.CHECKS])]:
-        if not rows:
-            continue
+    out = [audit_heading(site)] + ([f"AI-readiness: {s['score']} of 100", *benchmark.lines(res)] if s else [])
+    for title, rows in audit_groups(res):
         out += ["", title]
         for key, ok, detail in rows:
             out.append(f"  {'SKIP' if ok is None else 'ok  ' if ok else 'FIX '}  {AUDIT_LABELS.get(key, key):<30} {detail}")
@@ -207,16 +229,7 @@ def audit_text(site, res, project, kit=False):
                 what, command = ready.title(key), ready.fix(key, site)
                 if what or command:
                     out.append(f"        {'':<30} -> " + (f"{what}: `{command}`" if what and command else what or f"`{command}`"))
-    skipped = sum(1 for ok, _ in res.values() if ok is None)
-    fixes = sum(1 for ok, _ in res.values() if ok is not None and not ok)
-    note = f" {skipped} could not be checked." if skipped else ""
-    out += ["", (f"{fixes} to fix.{note}" if fixes else f"Nothing to fix in what was checked.{note}" if skipped
-                 else "Nothing to fix: AI bots can read the site.")]
-    if s and s["capped_by"]:
-        out.append(f"The score is held at {s['score']} until \"{AUDIT_LABELS[s['capped_by']]}\" is fixed: nothing else helps before that.")
-    if fixes and not kit:                   # `kit`: this run is writing it
-        out.append(f"`marmalade audit {ready.typed(site)} --kit DIR` writes every fix it can draft into one folder.")
-    return "\n".join(out) + step2
+    return "\n".join(out + ["", *audit_closing(site, res, kit)]) + step2
 
 
 def site_arg(raw, cmd):

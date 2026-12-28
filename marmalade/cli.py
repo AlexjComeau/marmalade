@@ -1016,6 +1016,9 @@ COMMANDS = [
               "With --all: write one row for each page to this file"),
             F("--badge", action="store_true", help="also print a README badge with the score"),
             F("--vs", nargs="*", metavar="SITE", help="compare your site with up to four others, check by check; in a project, leave the sites out to use the competitors it tracks"),
+            F("--html", nargs="?", const="marmalade-audit.html", metavar="FILE",
+              help="also write the audit as one page to hand on (default marmalade-audit.html); with --all or --vs it holds those too"),
+            F("--open", action="store_true", help="with --html: open the page in your browser"),
             JSON]),
         ("robots", "draft a corrected robots.txt: the AI bots that answer questions get in, every rule you wrote for other crawlers stays, and "
                    "blocking the bots that only collect training data is your call. It prints the file and what changed. Free, no key, no project needed", [
@@ -1529,6 +1532,7 @@ def _cmd_audit(ctx):
     """`marmalade audit` (before a project is loaded)."""
     args, root = ctx.args, ctx.root
     cfg, conn = ctx.cfg, ctx.conn
+    _check_page(args)
     if args.vs is not None:
         return _audit_vs(ctx)
     if args.all and args.batch:
@@ -1554,12 +1558,11 @@ def _cmd_audit(ctx):
         res = research.audit_site(site)
         in_project = (Path(root) / config.CONFIG).exists()
         swept, listing, unwritten = _sweep(args, site, res)
+        paged, wrote, unpaged = _page(args, site, res, swept=swept.get("pages_read"))
         _say(args, {"site": site, "score": ready.score(res), "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
-                    "kit": _kit(args, site, res), **_ready_badge(args, res), **_benchmark_key(res), **swept},
-             _audit_text(site, res, project=in_project, kit=bool(args.kit)) + listing + _kit_text(args) + _ready_badge(args, res, said=True))
-        if unwritten:
-            raise SystemExit(unwritten)
-        return 0
+                    "kit": _kit(args, site, res), **_ready_badge(args, res), **_benchmark_key(res), **swept, **paged},
+             _audit_text(site, res, project=in_project, kit=bool(args.kit)) + listing + _kit_text(args) + _ready_badge(args, res, said=True) + wrote)
+        return _after_page(args, paged, unwritten, unpaged)
     if not cfg.brand.domain:
         raise SystemExit("Set [brand] domain in marmalade.toml first.")
     res = research.audit_site(cfg.brand.domain)
@@ -1570,13 +1573,53 @@ def _cmd_audit(ctx):
     pages = lambda k: found.get(k) if found else None       # None: the cited pages were not checked this time
     lines = _cited_text(found)
     swept, listing, unwritten = _sweep(args, cfg.brand.domain, res, conn)
+    paged, wrote, unpaged = _page(args, cfg.brand.domain, res, swept=swept.get("pages_read"), extra=lines)
     _say(args, {"site": cfg.brand.domain, "score": ready.score(res), "checks": {k: {"ok": ok, "detail": d} for k, (ok, d) in res.items()},
                 "dead_pages": pages("dead"), "noindex_pages": pages("noindex"), "canonical_pages": pages("canonical"),
-                "kit": _kit(args, cfg.brand.domain, res, conn), **_ready_badge(args, res), **_benchmark_key(res), **swept},
+                "kit": _kit(args, cfg.brand.domain, res, conn), **_ready_badge(args, res), **_benchmark_key(res), **swept, **paged},
          _audit_text(cfg.brand.domain, res, project=True, kit=bool(args.kit)) + ("\n" + lines if lines else "") + listing + _kit_text(args)
-         + _ready_badge(args, res, said=True))
-    if unwritten:
-        raise SystemExit(unwritten)
+         + _ready_badge(args, res, said=True) + wrote)
+    return _after_page(args, paged, unwritten, unpaged)
+
+
+def _check_page(args):
+    """`audit --html` and `--open`: stop before any page is read when the file cannot be written."""
+    if args.html is None:
+        if args.open:
+            raise SystemExit("`--open` opens the page `--html` writes: add `--html`.")
+        return
+    if args.batch:
+        raise SystemExit("`--html` writes the page for one site: leave out `--batch`.")
+    from . import auditpage
+    if why := auditpage.blocked(args.html):
+        raise SystemExit(why)
+    if args.csv and Path(args.csv).resolve() == Path(args.html).resolve():
+        raise SystemExit("`--csv` and `--html` name the same file: give each its own.")
+
+
+def _page(args, site, res, swept=None, extra="", made=None, notes=()):
+    """`audit --html`: write the page -> ({"html": path} for --json, the line that follows the text, why it was not
+    written or "")."""
+    if args.html is None:
+        return {}, "", ""
+    from . import auditpage
+    command = ["marmalade audit", *([ready.typed(site)] if args.site else []), *(["--all"] if args.all else []),
+               *([f"--pages {args.pages}"] if args.pages else []),
+               *(["--vs", *(c["site"] for c in made["sites"][1:] if args.vs)] if made else []), "--html"]
+    text = auditpage.page(site, res, " ".join(command), extra=extra, swept=swept, made=made, notes=notes, kit=bool(args.kit))
+    if not text:
+        return {"html": None}, "\n\nNo page was written: the site could not be read.", ""
+    if why := auditpage.write(args.html, text):
+        return {"html": None}, "", why
+    return {"html": args.html}, f"\n\nWrote {args.html}: this audit as one page you can hand on.", ""
+
+
+def _after_page(args, paged, *unwritten):
+    """After the audit is printed: open the page if asked, then stop with what could not be written."""
+    if args.open and paged.get("html"):
+        _open_report(Path(paged["html"]))
+    if any(unwritten):
+        raise SystemExit("\n".join(filter(None, unwritten)))
     return 0
 
 
@@ -1649,8 +1692,11 @@ def _audit_vs(ctx):
     made = compare.build(sites, results, unusable)
     if in_project:
         notes.append("The price check is left out here, so every site is judged alike.")
-    _say(args, {**made, "notes": notes}, "\n".join([compare.text(made), *([""] if notes else []), *(line for n in notes for line in compare.wrap(n, after="  "))]))
-    return 0
+    res = {k: (c["ok"], c["detail"]) for k, c in made["sites"][0]["checks"].items()}
+    paged, wrote, unpaged = _page(args, mine, res, made=made, notes=notes)
+    _say(args, {**made, "notes": notes, **paged},
+         "\n".join([compare.text(made), *([""] if notes else []), *(line for n in notes for line in compare.wrap(n, after="  "))]) + wrote)
+    return _after_page(args, paged, unpaged)
 
 
 def _sweep(args, site, res, conn=None):
