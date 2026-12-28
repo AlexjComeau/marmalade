@@ -25,11 +25,13 @@ domain = "example.com"
 # path = "/your-product"     # when only part of the site is yours (a GitHub Pages project, a repo, one product on a bigger site): citations count under it alone
 aliases = []                 # other spellings an answer might use
 niche = []                   # the platform, place or kind of customer you serve, as buyers write it, such as ["Shopify"]
+# packages = ["your-package"]  # if you ship packages: their names as installed, so `marmalade picks` knows which are yours
 
 [[competitor]]
 name = "Competitor One"
 domain = "competitor-one.example"
 aliases = []
+# packages = ["their-package"]
 
 [scan]
 engines = ["chatgpt", "gemini", "perplexity", "aimode", "overview", "copilot"]   # add "claude" if you want it, or "claude_code", "codex" or "gemini_cli" to ask your own coding agents

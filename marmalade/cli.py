@@ -3097,7 +3097,7 @@ SPENDS = {
     "agency": "setup, add, pitch, prospects and run, only with --yes; schedule sets up paid runs",
 }
 EXIT_CODES = {"0": "done", "1": "stopped: the message on stderr says why and what to run",
-              "2": "a usage mistake (unknown flag or value), with --fail-on-alert an alert, or for gate, something worse than the baseline"}
+              "2": "a usage mistake (unknown flag or value), with --fail-on-alert an alert, for gate something worse than the baseline, or for watch an alert"}
 
 
 def schema(only=None):

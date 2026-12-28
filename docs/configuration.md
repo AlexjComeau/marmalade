@@ -28,6 +28,7 @@ plan and a brief are defined in [glossary.md](glossary.md).
 | `path` | none | When only part of the site is yours, such as `"/tracker"` for a GitHub Pages project at `you.github.io/tracker`, or `"/acme/tracker"` for a repo on `github.com`. Citations and own pages then count under that path alone, and the site audit reads the home page, `llms.txt` and the sitemap there (robots.txt stays the host's). Without a project, `marmalade audit you.github.io/tracker/` checks the same |
 | `aliases` | `[]` | Other spellings an answer might use, such as `["Acme CRM", "AcmeCRM"]` |
 | `niche` | `[]` | The platform, place or kind of customer you serve, as buyers write it, such as `["Shopify"]` or `"Palantir Foundry"`. The report splits your numbers between the questions that name it and the rest. `marmalade init --site` drafts it. When it is empty, see [the niche split](scoring.md#the-niche-split) |
+| `packages` | `[]` | The packages you ship, each name as it is installed, with no version, such as `["quillbase", "@quillbase/sdk"]`. List the import name too when it differs. [`marmalade picks`](picks.md) uses it to mark which picks are yours; a name can belong to one brand only |
 
 ### `[[competitor]]` (repeat for each competitor)
 
@@ -37,6 +38,7 @@ plan and a brief are defined in [glossary.md](glossary.md).
 | `domain` | none | Its site. Pages on it are grouped as competitor sites in the sources |
 | `path` | none | Only this part of its site counts as its own, such as `"/en/products/viewpoint"`, for a vendor with several products. Without it, every page on the vendor's site counts as a citation of this competitor. `marmalade add-competitor NAME --domain SITE --path PATH` writes it |
 | `aliases` | `[]` | Other spellings |
+| `packages` | `[]` | The packages this competitor ships, written as under `[brand]` |
 
 After you add a competitor or an alias, `marmalade rescore` re-reads every stored answer. It asks nothing.
 
