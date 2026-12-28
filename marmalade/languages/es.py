@@ -526,4 +526,9 @@ TABLE = {
     "the score fell from {was} to {now}": "la puntuación bajó de {was} a {now}",
     "the site could not be read": "no se pudo leer el sitio",
     "the site could be read again": "el sitio se pudo volver a leer",
+    # The views a chat app draws (MCP Apps)
+    "Paste the address of the live page first.": "Pega primero la dirección de la página publicada.",
+    "The full report is the file at {path}. <code>marmalade report --open</code> shows it.": "El informe completo es el archivo {path}. <code>marmalade report --open</code> lo muestra.",
+    "Paid, about {cost}": "De pago, unos {cost}",
+    "The full result is in the conversation.": "El resultado completo está en la conversación.",
 }

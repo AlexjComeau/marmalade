@@ -9,6 +9,8 @@ A fragment holds no script and no event handler, and every string from outside i
 message: it cuts rows and says how many more there are."""
 import json
 import re
+from pathlib import Path
+from types import SimpleNamespace
 
 from . import __version__, auditpage, benchmark, config, metrics, ready, report, research, services, workbench
 from .auditpage import e
@@ -92,9 +94,9 @@ def _fragment(kind, data, args, root):
     from . import mcp
     if mcp.agency_root(root):
         root = mcp._client_folder(root, args.get("client"))
-    project = (mcp.Path(root) / config.CONFIG).exists()
+    project = (Path(root) / config.CONFIG).exists()
     with config.reading():
-        cfg = config.load(root) if project else mcp.SimpleNamespace(brand=mcp.SimpleNamespace(domain="", name=""))
+        cfg = config.load(root) if project else SimpleNamespace(brand=SimpleNamespace(domain="", name=""))
         if kind == "site-check":
             return site_check(data, mcp._site_of(args, cfg, "audit")[0])
         L = Lang(cfg.report_language)
@@ -115,13 +117,13 @@ def _cut(text, most):
     return text if len(text) <= most else text[:most - 3].rstrip() + "..."
 
 
-def _held(build):
+def _held(build, L):
     """`build(share)` under MOST characters: with its strings held shorter when it must, and at the last, one line."""
     for share in (1.0, 0.4, 0.1):
         out = build(share)
         if len(out) < MOST:
             return out
-    return '<section><p>This result is too long to draw here. The full result is in the conversation.</p></section>'
+    return f'<section><p>{L("The full result is in the conversation.")}</p></section>'
 
 
 def _rest(total, shown, L):
@@ -133,13 +135,14 @@ def site_check(data, site):
     """`run_site_check`'s data -> the score, where it sits, the top fixes, then each group of checks. In English, as the
     audit's own page is."""
     res = {k: (v["ok"], v["detail"]) for k, v in data.items() if isinstance(v, dict) and set(v) == {"ok", "detail"}}
-    return _held(lambda share: _site_check(data, str(site), res, share))
+    return _held(lambda share: _site_check(data, str(site), res, share), Lang("en"))
 
 
 def _site_check(data, site, res, share):
     wide = lambda text, most: _cut(text, max(20, int(most * share)))
     name = wide(site, 120)
-    out = [f'<section><h1>{e(services.audit_heading(name))}</h1>', f'<p class="sub"><a href="https://{e(name)}">{e(name)}</a></p>']
+    address = f'<a href="https://{e(name)}">{e(name)}</a>' if name == site else e(name)                        # a cut name is no address
+    out = [f'<section><h1>{e(services.audit_heading(name))}</h1>', f'<p class="sub">{address}</p>']
     score, fixes = data.get("readiness"), []
     if not score:
         why = "; ".join(sorted({d.removeprefix("could not check: ") for _, d in res.values()}))
@@ -199,7 +202,7 @@ def _pages_read(read_, wide):
 def report_card(card, m, L):
     """`get_report`'s card and the period's metrics -> the headline, the numbers with their noise band, the leaderboard,
     what changed, the next steps and where the full page is."""
-    return _held(lambda share: _report_card(card, m, L, share))
+    return _held(lambda share: _report_card(card, m, L, share), L)
 
 
 def _report_card(card, m, L, share):
@@ -261,7 +264,7 @@ def _moves(m, L, wide):
 def plan(data, full, made, L):
     """`read_actions`' page of rows -> the first of them as cards with status buttons. `full` holds those actions as stored,
     by id, and `made` what `workbench.made` found."""
-    return _held(lambda share: _plan(data, full, made, L, share))
+    return _held(lambda share: _plan(data, full, made, L, share), L)
 
 
 def _plan(data, full, made, L, share):
