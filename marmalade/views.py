@@ -322,7 +322,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 _JS = """(function(){
 "use strict";
 var M=@MESSAGES@,META=@META@;
-var box=document.getElementById("view"),nextId=1,waiting={},can={},context={},input=null,shown=false,ready=false,busy=false,size="";
+var box=document.getElementById("view"),nextId=1,waiting={},marks=[],can={},context={},input=null,shown=false,ready=false,busy=false,size="";
 function post(msg){msg.jsonrpc="2.0";window.parent.postMessage(msg,"*")}
 function notify(method,params){post({method:method,params:params||{}})}
 function request(method,params){return new Promise(function(ok,no){var id=nextId++;waiting[id]={ok:ok,no:no};post({id:id,method:method,params:params})})}
@@ -377,8 +377,8 @@ function setStatus(button){
   function failed(err){note.textContent=String(err&&err.message||err)}
   call("set_action_status",args).then(function(){
     return call("read_actions",input||{}).then(show,failed).then(function(){
-      var told="The person marked "+id+" as "+status+" in the plan view.";
-      return request(M.updateContext,{content:[{type:"text",text:told}]}).catch(function(){});
+      marks.push("The person marked "+id+" as "+status+" in the plan view.");         // each update replaces the one before, so it holds them all
+      return request(M.updateContext,{content:[{type:"text",text:marks.join("\\n")}]}).catch(function(){});
     });
   },failed).then(done,done);
 }
