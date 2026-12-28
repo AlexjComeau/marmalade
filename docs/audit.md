@@ -33,7 +33,7 @@ The score is held at 30 until "robots.txt" is fixed: nothing else helps before t
 `marmalade audit quillbase.example --kit DIR` writes every fix it can draft into one folder.
 ```
 
-(The sample leaves out two groups to stay short.)
+(The sample leaves out two groups, and the benchmark lines under the score, to stay short.)
 
 ## What it checks
 
@@ -126,8 +126,9 @@ Two things tell you whether a score is good.
 startup sites scored lower. When your site fails a check that at least three in four of them pass, a second line names
 up to four of those checks with the share that pass each. [The benchmark](benchmark.md) says which sites these are and
 what the number does and does not mean. In a project, the price check is left out of the comparison, because none of
-the benchmark sites had it. With `--json`, the `benchmark` key holds `higher_than` (a whole percent), `sites`, `made`,
-`source`, and in `pass_share` the share that pass each check you fail.
+the benchmark sites had it; when that gives another score than the one above, the line says which score it compares.
+With `--json`, the `benchmark` key holds `compared_score`, `higher_than` (a whole percent), `sites`, `made`, `source`,
+and in `pass_share` the share that pass each check you fail.
 
 **Your rivals, check by check.**
 
@@ -139,12 +140,18 @@ marmalade audit --vs
 `--vs` audits your site and up to four others at once and prints one table: a row for each check, a column for each
 site, with `pass`, `FIX`, or `-` for a check that could not be judged. Under it are two short lists: the checks they
 pass and you fail, each with the command that drafts your fix when there is one, and the checks you pass and they fail.
-In a project, `--vs` with no sites after it uses the sites of the competitors in `marmalade.toml`; a competitor with no
-site is left out and named. A site that cannot be read gets an empty column and a line saying why.
 
-It reads each site's public pages with the same requests the audit makes for any site. No result is saved, the price
-check is not run, and `--vs` cannot be combined with `--batch`, `--kit` or `--badge`. `--json` carries every site's
-results.
+In a project, `--vs` with no sites after it uses the sites of the competitors in `marmalade.toml`, and reads your site
+and theirs with the `path` the file gives, as `marmalade audit` does. A competitor with no site is left out and named,
+and so is every one past the fourth.
+
+Each site is named as it finishes. A site that cannot be read, or is not finished after three minutes, gets an empty
+column and a line saying why. The table and the lists stay under 100 characters wide; a command is never cut, so a very
+long site name can make its line longer.
+
+It reads each site's public pages with the same requests the audit makes for any site. No result is saved and the price
+check is not run. `--vs` cannot be combined with `--all`, `--pages`, `--batch`, `--csv`, `--kit`, `--repo`,
+`--training` or `--badge`. `--json` carries every site's results.
 
 ## A badge for your README
 
