@@ -6,6 +6,8 @@ marmalade.toml. `marmalade notify --print` shows the messages without sending th
 import http.client
 import json
 import os
+import re
+import unicodedata
 import urllib.error
 import urllib.request
 
@@ -157,14 +159,30 @@ def plain(text, kind="slack"):
     return {"text": text}
 
 
+_LINKS = str.maketrans("[]<>", "\uff3b\uff3d\uff1c\uff1e")          # the same shapes, wider: no channel reads them as a link or a mention
+_MARKS = str.maketrans("*_~`|\\", "\uff0a\uff3f\uff5e\uff40\uff5c\uff3c")    # bold, italics, code and the like
+
+
+def _inert(text):
+    """Text from a site with its markup taken out and its addresses broken, by a space of no width, so nothing opens."""
+    broken = text.translate(_MARKS).replace("://", ":\u200b//")
+    return re.sub(r"(?<=\w)\.(?=[^\W\d_]{2})", "\u200b.", broken)
+
+
+def _safe(text):
+    """Any line of an alert: no control characters, nothing that reads as a mention or a masked link."""
+    return "".join(" " if unicodedata.category(c)[0] == "C" and c != "\u200b" else c for c in text).translate(_LINKS).replace("@", "@\u200b")
+
+
 def alert(title, lines, kind="slack"):
-    """A short plain message, a first line and then one line per item, for `marmalade watch`. It carries text read from a
-    site, so it must not ping anyone: Slack's markup is escaped and Discord is told to mention nobody."""
-    if kind == "discord":
-        return {"content": "\n".join([title, *lines])[:2000], "allowed_mentions": {"parse": []}}
+    """A short plain message, a first line and then one line per item, for `marmalade watch`. A line is text, or a pair
+    [ours, theirs] where theirs was read from a site: it must not ping anyone or carry a link."""
+    title, lines = _safe(title), [_safe(x if isinstance(x, str) else x[0] + _inert(x[1])) for x in lines]
+    if kind == "discord":                   # 4: no previews under any address
+        return {"content": "\n".join([title, *lines])[:2000], "allowed_mentions": {"parse": []}, "flags": 4}
     if kind == "teams":                     # one block per line: Teams runs single line breaks together
         return _card([{"type": "TextBlock", "weight": "Bolder", "wrap": True, "text": title}, *({"type": "TextBlock", "wrap": True, "text": t} for t in lines)])
-    return {"text": _esc("\n".join([title, *lines]))[:30_000]}
+    return {"text": _esc("\n".join([title, *lines]))[:30_000], "unfurl_links": False, "unfurl_media": False}
 
 
 def test_payload(brand, kind="slack"):

@@ -540,12 +540,12 @@ A check for every pull request: did this change make the site worse for AI bots?
 
 ### `marmalade watch [--state FILE] [--no-post] [--github | --launchd | --windows | --cron] [--at HH:MM] [--json] [SITE]`
 
-A daily check that says when a site stops being readable by AI bots, such as a new firewall rule, CDN setting or noindex, and when it is fixed. It runs the site audit and compares it with the last run. A failure is read twice before it counts and is announced once, to your Slack, Discord or Teams webhook when one is set. Exit 2 when something broke. Free, no key, no engine is asked.
+A daily check that says when a site stops being readable by AI bots, such as a new firewall rule, CDN setting or noindex, and when it is fixed. It runs the site audit and compares it with the last run. A change is read twice before it counts and is announced once, to your Slack, Discord or Teams webhook when one is set. Exit 2 on an alert: something broke, got worse or could not be read. Free, no key, no engine is asked.
 
 | Argument | Meaning |
 | - | - |
 | `site` | the site to watch (default: the project's site) |
-| `--state` `FILE` | where to keep what the last run saw (default: the project's database, or .marmalade-watch.json outside a project) |
+| `--state` `FILE` | where to keep what the last run saw (default: the project's database, or .marmalade-watch.json outside a project, and a file of its own for a second site) |
 | `--no-post` | post nothing to any webhook |
 | `--github` | write .github/workflows/marmalade-watch.yml, a daily run on GitHub |
 | `--launchd` | write a macOS launchd job for a daily run |
