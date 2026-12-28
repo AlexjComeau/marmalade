@@ -600,21 +600,9 @@ def _extra_word(repo, files, framework):
     return None
 
 
-# the settings file a framework is named for. With it in the folder given, that folder is the framework's own
-_MAIN = {"nextjs": r"next\.config\.\w+", "astro": r"astro\.config\.\w+", "vite": r"vite\.config\.\w+", "nuxt": r"nuxt\.config\.\w+",
-         "sveltekit": r"svelte\.config\.\w+", "gatsby": r"gatsby-config\.\w+", "docusaurus": r"docusaurus\.config\.\w+",
-         "hugo": r"(?:hugo|config)\.(?:toml|yaml|yml|json)"}
-# folders whose settings files are somebody's sample or a theme's, not another site of this repository
-_NOT_A_SITE = frozenset(("themes", "theme", "tests", "test", "fixtures", "examples", "example", "exampleSite", "node_modules", "vendor"))
-
-
 def _elsewhere(repo, top, files, framework, where):
     """Why the site may not be the one at this level, so that nothing would serve a file written into `where`, or None."""
-    facts = kit.SITE_CODE.get(framework, {})
-    main = any(re.fullmatch(_MAIN[framework], f) for f in files) if framework in _MAIN else False
     for folder in dict.fromkeys((repo, top or repo)):
-        if folder != repo and main:              # --repo names one app of a workspace, with that app's own settings file in it
-            continue
         for name in _WORKSPACE_FILES:
             # pnpm keeps settings of its own in that file: only one that lists packages is a workspace
             if os.path.lexists(folder / name) and (name != "pnpm-workspace.yaml" or re.search(r"(?m)^\s*packages\s*:", _read(folder / name) or "")):
@@ -624,13 +612,15 @@ def _elsewhere(repo, top, files, framework, where):
                 return f"{os.path.relpath(folder / 'package.json', repo)} lists workspaces, so the repository may hold several sites"
         except (ValueError, TypeError, RecursionError):
             pass
+    facts = kit.SITE_CODE.get(framework, {})
     own = [f for f in files if "configs" in facts and framework != "static" and re.fullmatch(facts["configs"], f)]
     any_config = "|".join(rf"(?:{v['configs']})" for k, v in kit.SITE_CODE.items() if k not in ("static", "hugo"))
     any_config += r"|hugo\.(?:toml|yaml|yml|json)"
-    below = next((f for f in files if "/" in f and not any(p.startswith(".") or p in _NOT_A_SITE for p in f.split("/")[:-1])
-                  and re.fullmatch(any_config, f.rsplit("/", 1)[-1])), None)
-    if below and not own and not any("/" not in f and re.fullmatch(any_config, f) for f in files):
-        return f"{below} sits in a folder below and no settings file sits here, so the site may be there"
+    if not own and not any("/" not in f and re.fullmatch(any_config, f) for f in files):
+        below = next((f for f in files if "/" in f and not any(p.startswith(".") for p in f.split("/")[:-1])
+                      and re.fullmatch(any_config, f.rsplit("/", 1)[-1])), None)
+        if below:
+            return f"{below} sits in a folder below and no settings file sits here, so the site may be there"
     if framework != "static" and not own and not any((repo / d).is_dir() for d in facts.get("sources", ())) and not (
             framework == "vite" and (repo / "index.html").is_file()):
         return "nothing here but package.json says the site is in this folder: no settings file and no source folder of the framework"
@@ -641,12 +631,9 @@ def _elsewhere(repo, top, files, framework, where):
         inside = f"{where.relative_to(repo).as_posix()}/"
         tracked = (_out(_git(repo, "--literal-pathspecs", "ls-files", "-z", "--", str(where))) if top is not None else
                    where.is_dir() and any(p.is_file() for p in where.rglob("*")))
-        # with the framework's own settings file at this level, and no other site's in a folder below, the folder it serves
-        # is known, so fix may start it
-        start = main and not below and not (os.path.lexists(where) and not where.is_dir())
-        if (not where.is_dir() or not tracked) and not start:
+        if not where.is_dir() or not tracked:
             return (f"there is no {inside} folder here with a file {'git tracks ' if top is not None else ''}in it, and fix does not "
-                    "make the folder a site is served from" + (f" ({below} sits in a folder below, so the site may be there)" if below and main else ""))
+                    "make the folder a site is served from: make it yourself, with a file in it, and run this again")
     return None
 
 
@@ -1047,9 +1034,8 @@ def _plan_root_files(plan, files, framework, root, unsure, configs, problem, mad
 def _gate_command(code):
     """Whether a shell line runs `marmalade gate`: the words outside any quotes, in a command that is not an echo of them."""
     for found in re.finditer(r"\bmarmalade\s+gate\b", code):
-        before = code[:found.start()]
-        said = re.split(r"&&|\|\||[;|]", before)[-1]
-        if before.count('"') % 2 == 0 and before.count("'") % 2 == 0 and not re.match(r"\s*(?:echo|printf)\b", said):
+        said = re.split(r"&&|\|\||[;|]", code[:found.start()])[-1]         # the command the words are in, up to them
+        if said.count('"') % 2 == 0 and said.count("'") % 2 == 0 and not re.match(r"\s*(?:sudo\s+)?(?:echo|printf)\b", said):
             return True
     return False
 
@@ -1067,14 +1053,14 @@ def _runs_gate(text):
                 return True
             continue
         block = None
-        if re.search(r"""(?i)(?:^|[\s{,\[-])uses:\s*["']?AlexjComeau/marmalade-gate(?=[@/"'}\s,]|$)""", code):     # also `steps: [{uses: ...}]`
+        if re.search(r"""(?i)(?:^|[\s{,\[])uses:\s*["']?AlexjComeau/marmalade-gate(?=[@/"'}\s,]|$)""", code):     # also `steps: [{uses: ...}]`
             return True
         found = re.match(r"(?:-\s+)?run:\s*(.*)", code)
         if found:
             if found[1].startswith(("|", ">")):
                 block = line.index("run:")
-            elif _gate_command(found[1]):
-                return True
+            elif _gate_command(found[1][1:-1] if len(found[1]) > 1 and found[1][0] == found[1][-1] and found[1][0] in "\"'" else found[1]):
+                return True                         # a value in quotes is the same command
     return False
 
 
@@ -1097,8 +1083,8 @@ def _plan_gate(plan, made, drafts, site):
             return plan.done(running, "already has the pull request check")
         named = next((other for other, t in others if re.search(r"(?i)marmalade[- ]gate", t)), None)
         if named:
-            return plan.leave(plan.rel(path), f"{plan.rel(named)} mentions the marmalade gate but does not run it",
-                              "Add the check there, or take the mention out and run this again.")
+            return plan.leave(plan.rel(path), f"{plan.rel(named)} mentions the marmalade gate, and fix could not tell that it runs it",
+                              "If it runs the check, there is nothing to do. If not, add the check there, or take the mention out and run this again.")
     plan.write(path, text, what, lambda t: "marmalade-gate" in t, base=plan.base, how="Compare the two by hand.")
 
 

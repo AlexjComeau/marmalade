@@ -1496,36 +1496,39 @@ class Level(unittest.TestCase):
             r = run(repo(files))
             self.assertIn(folder + "llms.txt", paths(r), (files, r["left"]))
 
-    def test_another_sites_settings_file_below_stops_fix_starting_a_folder(self):
+    def test_fix_never_starts_the_served_folder(self):
         library = {"package.json": '{"name":"my-lib","files":["dist"],"scripts":{"dev":"vite","build":"vite build"},"devDependencies":{"vite":"^7"}}',
-                   "vite.config.js": "export default {build: {lib: {entry: 'lib/main.js'}}}\n", "index.html": INDEX, "lib/main.js": "export const x = 1\n",
-                   "website/package.json": '{"dependencies":{"@docusaurus/core":"3"}}', "website/docusaurus.config.js": STOCK_DOCUSAURUS,
-                   "website/static/img/logo.svg": "<svg/>", "website/docs/intro.md": "# x"}
-        self.held(library, "website/docusaurus.config.js")              # the site is the one in website/, and no public/ is made at the top
-        docs = run(repo(library) / "website")                           # pointed at it, fix places the files there
-        self.assertIn("static/llms.txt", paths(docs), docs["left"])
-        self.held({"package.json": NEXT_15, "next.config.mjs": "export default {}\n", "app/layout.tsx": "x",
-                   "docs/docusaurus.config.js": STOCK_DOCUSAURUS}, "docs/docusaurus.config.js")
+                   "vite.config.js": "export default {build: {lib: {entry: 'lib/main.js'}}}\n", "index.html": INDEX, "lib/main.js": "export const x = 1\n"}
+        docusaurus = {"website/package.json": '{"dependencies":{"@docusaurus/core":"3"}}', "website/docusaurus.config.js": STOCK_DOCUSAURUS,
+                      "website/static/img/logo.svg": "<svg/>", "website/docs/intro.md": "# x"}
+        old_hugo = {"docs/config.toml": "baseURL = 'https://quillbase.example/'\ntitle = 'Docs'\n", "docs/content/_index.md": "x", "docs/static/favicon.ico": "x"}
+        for below in (docusaurus, old_hugo, {"docs/mkdocs.yml": "site_name: x\n"}, {}):       # whatever sits below, or nothing at all
+            self.held({**library, **below}, "there is no public/ folder")
+        placed = run(repo({**library, **docusaurus}) / "website")      # pointed at the site itself, fix places the files there
+        self.assertIn("static/llms.txt", paths(placed), placed["left"])
+        hugo = {"hugo.toml": STOCK_HUGO, "content/_index.md": "x"}      # `hugo new site`, as git keeps it: an empty static/ is not there
+        self.held(hugo, "there is no static/ folder")
+        self.held({"package.json": NEXT_15, "next.config.js": "module.exports = {}", "app/layout.tsx": "x"}, "there is no public/ folder")
+        self.held({"package.json": NEXT_15, "next.config.js": "x", "app/layout.tsx": "x", "public": "a file, not a folder"}, "there is no public/ folder")
         self.held({"package.json": '{"dependencies":{"nuxt":"4"}}', ".nuxtrc": "telemetry.enabled=false\n", "web/nuxt.config.ts": "export default {}\n",
-                   "web/app.vue": "x"}, "there is no public/ folder")    # .nuxtrc is not the settings file that says the app is here
-        self.held({"package.json": '{"devDependencies":{"@sveltejs/kit":"2","vite":"7"}}', "vite.config.ts": "export default {}\n",
-                   "site/svelte.config.js": "export default {}\n", "site/src/app.html": "x"}, "there is no static/ folder")
-        theme = {"hugo.toml": STOCK_HUGO, "content/_index.md": "x", "themes/ananke/exampleSite/hugo.toml": "baseURL = 'https://example.org/blog/'\n",
-                 "tests/fixtures/site/hugo.toml": "title = 'x'\n"}
-        r = run(repo(theme))                                            # a theme's sample site, or a test fixture, is not another site
-        self.assertIn("static/llms.txt", paths(r), r["left"])
+                   "web/app.vue": "x"}, "there is no public/ folder")
+        self.assertIn("make it yourself", why(run(repo(hugo))))
+        made = repo({**hugo, "static/favicon.ico": "x"})                # the folder made and committed: now fix writes there
+        self.assertIn("static/llms.txt", paths(run(made)))
 
-    def test_one_app_of_a_workspace_is_fixed_when_repo_names_it(self):
-        for marker in ({"package.json": '{"private":true,"workspaces":["apps/*"]}'}, {"pnpm-workspace.yaml": "packages:\n  - apps/*\n", "package.json": "{}"},
-                       {"turbo.json": "{}", "package.json": "{}"}):
-            app = {f"apps/web/{k}": v for k, v in NEXT.items()}
-            root = repo({**marker, **app, "apps/web/next.config.js": "module.exports = {}\n"})
+    def test_a_workspace_is_left_to_the_person_wherever_repo_points(self):
+        app = {**{f"apps/web/{k}": v for k, v in NEXT.items()}, "apps/web/next.config.js": "module.exports = {}\n"}
+        for marker, word in (({"package.json": '{"private":true,"workspaces":["apps/*"]}'}, "lists workspaces"),
+                             ({"pnpm-workspace.yaml": "ignoredBuiltDependencies:\n  - sharp\npackages:\n  - apps/*\n", "package.json": "{}"}, "pnpm-workspace.yaml"),
+                             ({"turbo.json": "{}", "package.json": "{}"}, "turbo.json")):
+            root = repo({**marker, **app})
             r = run(root / "apps/web")
-            self.assertIn("public/llms.txt", paths(r), (marker, r["left"]))
-            self.assertTrue((root / "apps/web/public/llms.txt").is_file())
-            bare = run(repo({**marker, **app}) / "apps/web")            # no settings file of its own in the folder named: still left
-            self.assertEqual(roots(bare), [], marker)
-            whole = repo({**marker, **app, "apps/web/next.config.js": "module.exports = {}\n"})        # and the top of a workspace never gets them
+            self.assertEqual(roots(r), [], marker)
+            self.assertIn(word, why(r), marker)
+            self.assertIn("--root", left(r)["llms.txt"]["how"])
+            named = run(repo({**marker, **app}) / "apps/web", root="public")       # the person names the folder: then it is written
+            self.assertIn("public/llms.txt", paths(named), (marker, named["left"]))
+            whole = repo({**marker, **app})
             try:
                 self.assertEqual(roots(run(whole)), [], marker)
             except fix.FixError as stopped:
@@ -1559,18 +1562,6 @@ class Level(unittest.TestCase):
             self.assertIn("public/llms.txt", paths(r), (script, r["left"]))
         for script in ("next dev -p web", "next dev -p 3001 web", "next dev --port", "next dev -H 3001", "next dev --port=web"):
             self.held(builds("next", script, **{"app/a": "x", "public/a": "x"}), "passes `")
-
-    def test_the_settings_file_here_lets_fix_start_the_served_folder(self):
-        hugo = {"hugo.toml": "baseURL = 'https://example.org/'\nlanguageCode = 'en-us'\ntitle = 'My New Hugo Site'\n", "content/_index.md": "x"}
-        for files, at in ((hugo, "static/llms.txt"), ({"package.json": NEXT_15, "next.config.js": "module.exports = {}", "app/layout.tsx": "x"}, "public/llms.txt")):
-            root = repo(files)
-            r = run(root)
-            self.assertIn(at, paths(r), (files, r["left"]))
-            self.assertTrue((root / at).is_file())
-        self.held({"package.json": NEXT_15, "app/layout.tsx": "x"}, "there is no public/ folder")             # no settings file: as before
-        self.held({"package.json": NEXT_15, "next.config.js": "x", "app/layout.tsx": "x", "public": "a file, not a folder"}, "there is no public/ folder")
-        self.held({"package.json": NEXT_15, "next.config.js": "x", "app/layout.tsx": "x", "nx.json": "{}"}, "nx.json")   # and no other rule is loosened
-        self.held(builds("next", "next build web", **{"next.config.js": "x", "app/layout.tsx": "x"}), "`web`")
 
     def test_a_build_folder_holds_the_head_too(self):
         r = run(repo(builds("vite", "vite build --emptyOutDir app", **{"index.html": INDEX, "public/a": "x"})))
@@ -1623,17 +1614,19 @@ class Gate(unittest.TestCase):
         for body in ("jobs:\n  a:\n    steps:\n      - uses: AlexjComeau/marmalade-gate@v1\n", "  - uses: 'alexjcomeau/marmalade-gate@v1' # c\n",
                      "  - run: marmalade gate quillbase.example\n", "  - run: |\n      pip install marmalade-ai\n      marmalade gate x\n",
                      "jobs:\n  a:\n    steps: [{uses: AlexjComeau/marmalade-gate@v1}]\n", "  - run: pip install marmalade-ai && marmalade gate x\n",
-                     "  - run: uvx --from marmalade-ai marmalade gate x\n"):
+                     "  - run: uvx --from marmalade-ai marmalade gate x\n", '  - run: "marmalade gate quillbase.example"\n',
+                     "  - run: 'pip install marmalade-ai && marmalade gate x'\n", "  - run: echo \"don't stop\"; marmalade gate x\n"):
             r = self.of(body)
             self.assertNotIn(fix.GATE, paths(r), body)
             self.assertIn(".github/workflows/x.yml", [a["path"] for a in r["already"]], body)
         for body in ("# TODO: add AlexjComeau/marmalade-gate some day\n", "  - run: ls # then marmalade gate\n", "name: marmalade-gate\n",
                      "  # - uses: AlexjComeau/marmalade-gate@v1\n", "  - run: |\n      ls\n    name: marmalade gate\n",
                      '  - run: echo "marmalade gate is not set up yet"\n', "  - run: ls && echo marmalade gate soon\n",
-                     "  - run: |\n      echo 'todo: marmalade gate'\n"):
+                     "  - run: |\n      echo 'todo: marmalade gate'\n", '  - run: CMD="marmalade gate x"\n',
+                     "  - uses: AlexjComeau/marmalade-gate-fork@v1\n", "  - run: sudo echo marmalade gate\n"):
             r = self.of(body)
             self.assertNotIn(fix.GATE, paths(r), body)
-            self.assertIn("does not run it", left(r)[fix.GATE]["why"], body)
+            self.assertIn("could not tell that it runs it", left(r)[fix.GATE]["why"], body)
 
 
 @unittest.skipIf(GIT is None, "git is not installed, so fix's branch cannot be tried")
