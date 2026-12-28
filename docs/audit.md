@@ -63,6 +63,13 @@ The score is held at 30 until "robots.txt" is fixed: nothing else helps before t
 A check that could not run (the site timed out, the sitemap is too small to sample) prints as `SKIP` and counts for
 neither side. The audit reads the home page, robots.txt, the sitemap, llms.txt and a few pages from the sitemap.
 
+For llms.txt, llms-full.txt, a Markdown twin, `/docs` and the docs files, only a 200, 404 or 410 says whether the thing
+is there. A refusal, a timeout or a server error prints as `SKIP`, "could not check".
+
+Words are what lies between spaces. Chinese, Japanese, Thai, Lao, Khmer and Burmese are written without them, so there
+two letters count as one word. A canonical that spells the same page another way (`/docs/index.html` for `/docs/`,
+`www.`, `http`, a trailing slash) does not count as naming another page.
+
 Blocking the bots that only collect training data (GPTBot, ClaudeBot, CCBot, Google-Extended) is your choice. It fails nothing and costs no points.
 
 Some sites answer `/` with a page that only sends the visitor on, to `/en/` for instance. When that page has under 50
@@ -223,11 +230,11 @@ marmalade audit yoursite.com --all --pages 5000 --csv pages.csv
 
 The audit judges a handful of pages. `--all` then reads every page your sitemap lists, up to `--pages` of them (500
 unless you say otherwise, 5,000 at most), and names the ones AI bots cannot read or will not use. With no sitemap it
-follows the links from your home page instead, and says so. It asks for each page once, at most four at a time.
+can read, it follows the links from your home page instead, and says so. It asks at most four pages at a time.
 
 | A page is listed when | What it means |
 |---|---|
-| it does not answer 200 | an error status, no answer, or a challenge page |
+| it does not answer 200 | an error status, no answer, a redirect that does not end, or a challenge page |
 | robots.txt keeps out a bot that answers questions | the bots are named; keeping out training bots is your choice and is not listed |
 | it is marked `noindex` | in a meta tag or the `X-Robots-Tag` header |
 | its canonical names another page | AI is pointed to that page instead |
@@ -236,22 +243,37 @@ follows the links from your home page instead, and says so. It asks for each pag
 | it has fewer than 60 words of its own | once the text it shares with other pages is taken out |
 | its address redirects to another page | worth updating the sitemap or the link |
 
-The text shows up to ten pages for each problem. `--csv FILE` writes one row for every page read, with its status, its
-word counts, its title and what is wrong. `--json` carries the same list under `pages_read`. The score does not change:
-it stays the site audit's, so you can compare it with other sites.
+The text shows up to ten pages for each problem. `--csv FILE` writes one row for every page looked at, with its status,
+its word counts, its title and what is wrong. It replaces a file only when `--all` wrote it. `--json` carries the same
+list under `pages_read`. The score does not change: it stays the site audit's, so you can compare it with other sites.
+
+Some pages are listed apart, under "could not be read this time", and are not counted as problems:
+
+- A page that answers "429, too many requests". The run waits and goes on one page at a time, and stops after 5 pages in
+  a row that still answer 429 after a wait.
+- Three or more pages in a row with no answer. A single page with no answer is asked once more and then listed as a
+  problem. After 40 in a row the run pauses, tries that stretch once more, and stops if it is silent again.
+- A page that did not arrive in full in time.
+
+A run that stops says how many pages it did not try.
 
 What to know before acting on the list:
 
+- A sitemap that robots.txt names, or one that is there, and cannot be read or is cut short is named, and the run then
+  does not say that no page has a problem.
+- Words are what lies between spaces. In Chinese, Japanese, Thai, Lao, Khmer and Burmese, which are written without
+  them, two letters count as one word.
+- `/docs/` and `/docs/index.html` are one page, and so are two addresses that differ only in tracking tags such as
+  `utm_source` or `ref`.
 - "Words of its own": on up to 12 pages, text that another page or the home page also shows does not count, as in the
   audit's own check. On more pages than that, a line has to show on 5 of them to count as menu or footer, so a page that
-  lists your posts in full does not leave every post looking empty.
+  lists your posts in full does not leave every post looking empty. The other side of that: a template shared by only 2
+  to 4 pages counts as each page's own text, so nearly empty pages of that kind are not listed as thin.
 - A page that robots.txt closes to unnamed crawlers is not opened.
 - The robots.txt rules are read as the site audit reads them (see "How robots.txt is read" above).
-- Compressed sitemaps (`.xml.gz`) are unpacked in memory, to no more than a plain one of the same kind would be read; the
-  run says when a sitemap could not be read.
+- Compressed sitemaps (`.xml.gz`) are unpacked in memory, to no more than a plain one of the same kind would be read.
 - It does not run JavaScript, and it asks as Marmalade, so a firewall that treats AI bots differently is what the
   "CDN or firewall" check is for.
-- After 40 pages in a row with no answer, or with "429, too many requests", it stops.
 
 ## Telling search engines a page changed
 

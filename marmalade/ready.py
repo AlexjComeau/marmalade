@@ -213,15 +213,22 @@ def more(domain, base, root, home, robots, sitemap, urls, get, home_at, dates=No
         out["one_name"] = (by["one_name"]["ok"], by["one_name"]["detail"])
         out["description"] = (by["description"]["ok"], "found" if by["description"]["ok"] else by["description"]["detail"])
     is_text = lambda status, body: status == 200 and body.strip() and not body.lstrip().startswith("<")
-    status, full = get(base + "/llms-full.txt")
-    if base != root and not is_text(status, full):
-        status, full = get(root + "/llms-full.txt")
+    at, asked = base, [get(base + "/llms-full.txt")]
+    if base != root and not is_text(*asked[0]):
+        at, asked = root, asked + [get(root + "/llms-full.txt")]
+    status, full = asked[-1]
     has_full = bool(is_text(status, full)) and len(full.strip()) > 300
-    out["llms_full"] = (has_full, "found" if has_full else "not found")
+    refused = next(((s, w) for (s, _), w in zip(asked, (base, root) if at == root else (base,)) if s not in (200, 404, 410)), None)
+    if has_full or not refused:                 # as for llms.txt: a refusal or an outage says nothing about the file
+        out["llms_full"] = (has_full, "found" if has_full else "not found")
+    else:
+        out["llms_full"] = (None, f"could not check: {research._path(refused[1] + '/llms-full.txt')} answered {refused[0] or 'nothing'}")
     sample = [home_at] + [u for u in pages if u != home_at][:1]
     ok, detail = twins.check([twins.twin_url(u, domain) for u in sample], get=get)
     if ok is not None:
         out["twins"] = (ok, detail if ok else "no Markdown twin answers for " + " or ".join(research._short(u) for u in sample))
+    elif detail.startswith("could not check"):
+        out["twins"] = (None, detail)
     if sitemap:
         named = bool(re.search(r"(?im)^\s*sitemap\s*:\s*\S+", robots or ""))
         out["sitemap_named"] = (named, "robots.txt names the sitemap" if named else "robots.txt does not name the sitemap")

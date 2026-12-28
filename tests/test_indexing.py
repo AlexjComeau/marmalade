@@ -183,7 +183,8 @@ class Indexing(unittest.TestCase):
         with mock.patch.object(research, "_open", lambda req, timeout: Reply()), mock.patch.object(research, "_resolve", PUBLIC):
             status, text, headers = research._get_page(PRICING, timeout=10, limit=12)
         self.assertEqual((status, text), (200, "<html><head>"))
-        self.assertEqual(headers, {"x-robots-tag": "googlebot: noindex, bingbot: noarchive", ":url": "https://lumen.example/pricing/"})
+        self.assertEqual(headers, {"x-robots-tag": "googlebot: noindex, bingbot: noarchive", ":url": "https://lumen.example/pricing/",
+                                   ":cut": "size"})                               # only the first 12 characters were read
 
 
 if __name__ == "__main__":
