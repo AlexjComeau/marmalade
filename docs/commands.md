@@ -50,9 +50,16 @@ Start a project here: writes marmalade.toml and facts.md.
 | `--city` | with --example local: the place you serve |
 | `--no-agents` | do not write the agent settings and AGENTS.md (`marmalade connect` writes them later) |
 
-### `marmalade connect`
+### `marmalade connect [--client NAME] [--list] [--uvx] [--json]`
 
-Set up Claude Code, Cursor and VS Code for this project (MCP settings) and write an AGENTS.md for any agent.
+Set up Claude Code, Cursor and VS Code for this project (MCP settings) and write an AGENTS.md for any agent. --client sets up other agents: a settings file in the project is written, and for one kept in your home folder the lines are printed.
+
+| Argument | Meaning |
+| - | - |
+| `--client` `NAME` | an agent to set up, such as codex, gemini or zed; repeat it for more, or say all. --list names them |
+| `--list` | name every agent, and the file it gets or what is printed for it |
+| `--uvx` | have the entry run `uvx marmalade-ai` instead of the installed marmalade, for a machine with uv |
+| `--json` | print the result as JSON, for scripts and agents |
 
 ### `marmalade doctor [--json]`
 

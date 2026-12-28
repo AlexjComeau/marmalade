@@ -202,21 +202,30 @@ def _ignore_env(root, extra=()):
         path.write_text(have + ("" if have.endswith("\n") or not have else "\n") + "\n".join(add) + "\n", encoding="utf-8")
 
 
-def _connect(root, quiet=False):
+def _connect(root, quiet=False, clients=None, uvx=False, as_json=False):
     """Write the agent settings and AGENTS.md (see connect.py) and keep the settings files out of git."""
     try:
         cfg = config.load(root)
     except SystemExit:
         cfg = None
-    done = connect.write(root, cfg)
-    _ignore_env(root, connect.IGNORE)
+    done = connect.connect(root, cfg, clients, uvx)
+    ours = [f["file"] for f in done["files"] if not f["result"].startswith("left alone")]
+    _ignore_env(root, ours if clients else connect.IGNORE)
+    rows = [(f["file"], f["result"]) for f in done["files"]] + [("AGENTS.md", done["agents_md"])]
     if quiet:
-        wrote = [f for f, what in done if what in ("wrote", "added to", "updated")]
+        wrote = [f for f, what in rows if what in ("wrote", "added to", "updated")]
         if wrote:
             print(f"Wrote agent settings for Claude Code, Cursor and VS Code, and AGENTS.md ({', '.join(wrote)}). `marmalade connect` redoes it.")
-    else:
-        for f, what in done:
+    elif not as_json:
+        for f, what in rows:
             print(f"{what:<10} {f}")
+        for f in done["files"]:
+            if f.get("add"):
+                print(f"\nLines for {f['file']}:\n{f['add']}")
+            if f.get("note"):
+                print(f"{f['file']}: {f['note']}")
+        for p in done["print"]:
+            print(f"\n{connect.PRINTED[p['client']]}: nothing written. {p['path']}\n{p['how']}\n{p['text']}\nTo try the server yourself: {p['server']}")
     return done
 
 
@@ -958,7 +967,13 @@ COMMANDS = [
             F("--category", help="with --example: what a buyer would call what you sell, such as \"help desk software\""),
             F("--city", help="with --example local: the place you serve"),
             F("--no-agents", action="store_true", help="do not write the agent settings and AGENTS.md (`marmalade connect` writes them later)")]),
-        ("connect", "set up Claude Code, Cursor and VS Code for this project (MCP settings) and write an AGENTS.md for any agent", []),
+        ("connect", "set up Claude Code, Cursor and VS Code for this project (MCP settings) and write an AGENTS.md for any agent. "
+                    "--client sets up other agents: a settings file in the project is written, and for one kept in your home folder the lines are printed", [
+            F("--client", action="append", choices=[*connect.CLIENTS, "all"], metavar="NAME",
+              help="an agent to set up, such as codex, gemini or zed; repeat it for more, or say all. --list names them"),
+            F("--list", action="store_true", help="name every agent, and the file it gets or what is printed for it"),
+            F("--uvx", action="store_true", help="have the entry run `uvx marmalade-ai` instead of the installed marmalade, for a machine with uv"),
+            JSON]),
         ("doctor", "the setup check: it reads the config and the key, prices a full scan and a first look, and points out what is thin", [JSON]),
         ("completion", "print the tab completion script for your shell: every command, flag and choice, written from the same table the commands are built from. "
                        "For bash, `eval \"$(marmalade completion bash)\"`; docs/completion.md has the line for each shell. Free", [
@@ -2129,9 +2144,18 @@ def _cmd_doctor(ctx):
 
 def _cmd_connect(ctx):
     """`marmalade connect`."""
-    root = ctx.root
-    _connect(root)
-    print("Next: open this folder in Claude Code, Cursor or VS Code and ask what to do next for your AI visibility. Any other agent can read AGENTS.md.")
+    args = ctx.args
+    if args.list:
+        rows = connect.listing()
+        _say(args, rows, "\n".join(f"{r['client']:<15} {'writes' if r['writes'] else 'prints':<7} {r['where']:<30} {r['name']}" for r in rows))
+        return 0
+    done = _connect(ctx.root, clients=args.client, uvx=args.uvx, as_json=args.json)
+    if args.json:
+        _say(args, done, "")
+    elif args.client:
+        print("\nNext: open this folder in your agent and ask what to do next for your AI visibility. Any other agent can read AGENTS.md.")
+    else:
+        print("Next: open this folder in Claude Code, Cursor or VS Code and ask what to do next for your AI visibility. Any other agent can read AGENTS.md.")
     return 0
 
 
@@ -3228,7 +3252,7 @@ def _main(argv, db):
         return 0
 
     ctx = types.SimpleNamespace(args=args, root=root, db=db, cfg=None, conn=None)
-    if args.cmd in _NO_PROJECT or (args.cmd == "audit" and _audit_without_project(args, root)):
+    if args.cmd in _NO_PROJECT or (args.cmd == "audit" and _audit_without_project(args, root)) or (args.cmd == "connect" and args.list):
         return _COMMANDS[args.cmd](ctx)
     cfg, conn = config.load(root), db(root)
     ctx.cfg, ctx.conn = cfg, conn
