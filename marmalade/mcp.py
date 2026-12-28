@@ -3,8 +3,8 @@
     claude mcp add marmalade -- marmalade mcp
 
 It speaks JSON-RPC 2.0, one message per line. The tools set up a project (status, prices, questions,
-competitors, the site check), read the stored answers and the report, work the plan, write briefs and check drafts. No
-tool here spends money. Every paid command stays on the command line, which prints the price before it
+competitors, the site check), read the stored answers and the report, work the plan, write briefs and check drafts, set the
+site beside rivals, and show what the watch and `marmalade fix` would say without posting or writing. No tool here spends money. Every paid command stays on the command line, which prints the price before it
 asks anything.
 """
 import json
