@@ -768,7 +768,7 @@ def _compare(args, cfg):
         notes.append(f"Left out, because marmalade.toml gives no site: {', '.join(bare)}.")
     if not named:
         raise ValueError("no competitor in marmalade.toml has a site: pass sites, or add a domain under [[competitor]]" if cfg.competitors
-                         else "name the sites to compare with in sites, such as [\"rival.com\"]")
+                         else "name the sites to compare with in sites, such as [\"rival.example\"]")
     key = lambda s: s.lower().removeprefix("www.").rstrip("/")
     sites, unusable, seen, again = [mine], {}, {key(mine)}, []
     for raw in named:
