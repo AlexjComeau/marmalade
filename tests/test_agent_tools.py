@@ -4,6 +4,7 @@ try:
     import tidy  # noqa: F401
 except ImportError:
     from tests import tidy  # noqa: F401
+import datetime
 import json
 import tempfile
 import unittest
@@ -152,6 +153,28 @@ class Compare(Project):
         self.assertIn("other than your own", self.call("compare_sites", sites=["lumen.example"]))
         self.patch(research, "_public", lambda url: False)
         self.assertIn("private or local", self.call("compare_sites", site="10.0.0.1", sites=["bolt.example"]))
+
+
+def answer(conn, engine, prompt, text, day=None):
+    conn.execute("insert into answers (day, prompt, engine, answered, text, brands, urls, queries, country) values (?, ?, ?, 1, ?, '[]', '[]', '[]', '')",
+                 (day or datetime.date.today().isoformat(), prompt, engine, text))
+    conn.commit()
+
+
+class Picks(Project):
+    def test_the_stored_picks_for_a_period(self):
+        conn = config.db(self.dir)
+        answer(conn, "claude_code", "how do I send a form", "Run this:\n```bash\npip install bolt-sdk\n```")
+        answer(conn, "chatgpt", "how do I send a form", "```bash\npip install oldthing\n```", (datetime.date.today() - datetime.timedelta(days=90)).isoformat())
+        conn.close()
+        out = self.call("read_picks")
+        self.assertEqual(out["days"], 30)
+        self.assertEqual([(p["package"], p["owner"]) for p in out["coding_agents"]["packages"]], [("bolt-sdk", "Bolt")])
+        self.assertEqual(out["others"]["packages"], [])
+        self.assertEqual([p["package"] for p in self.call("read_picks", days=180)["others"]["packages"]], ["oldthing"])
+
+    def test_no_answers_is_not_an_error(self):
+        self.assertEqual(self.call("read_picks")["answers"], 0)
 
 
 if __name__ == "__main__":

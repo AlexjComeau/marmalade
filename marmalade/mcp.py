@@ -89,6 +89,10 @@ TOOLS = {
                        "AI bots cannot read or use, each with the reason; a large site takes minutes, and the score does not change. Reads public pages; spends nothing.",
                        {"all_pages": {"type": "boolean", "description": "also read every page and name the ones with a problem", "default": False},
                         "pages": {"type": "integer", "description": "with all_pages: the most pages to read, 1 to 5000", "default": 500}}, []),
+    "read_picks": ("Which packages the stored answers of the last N days install or import: coding_agents first, then others, each with its packages (yours and your "
+                   "competitors' marked when marmalade.toml lists them under packages) and missed, the questions where another package was picked and yours was "
+                   "not. Free: it reads stored answers, asks no engine and changes nothing.",
+                   {"days": {"type": "integer", "description": "how many days back to read, 1 to 3650", "default": 30}}, []),
     "compare_sites": ("Your site and up to four others, checked the same way and set side by side, as data: sites (yours first, each with its score, every "
                       "check and where the score sits among startup sites), they_pass_you_fail (each with the command that drafts your fix) and you_pass_they_fail. "
                       "Free, no key: it reads each site's public pages with the requests run_site_check makes. It saves nothing and never changes a site.",
@@ -562,6 +566,9 @@ def _call(name, args, cfg, conn):
         if all_pages:
             out["pages_read"] = _every_page(cfg, conn, res, limit)
         return out
+    if name == "read_picks":
+        from . import picks
+        return picks.board(cfg, metrics.window(conn, days), days)
     if name == "compare_sites":
         return _compare(args, cfg)
     if name == "get_brand_facts":
