@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.23.1
 
 - The desktop bundle no longer needs a setting before it can start. Its project folder is now optional: with none
   set, Marmalade keeps its files in a folder named `Marmalade` in your home folder, which it makes if it is not there.
