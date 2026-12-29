@@ -1,0 +1,123 @@
+label = "Two-sided marketplaces"
+category_hint = "singular, for example: freelance design marketplace"
+example_category = "freelance design marketplace"
+
+[[prompt]]
+text = "best {category} to find a provider for a small project"
+topic = "Choosing a marketplace"
+intent = "shortlist"
+audience = "Buyer"
+
+[[prompt]]
+text = "which {category} is easiest to get started with as a new seller"
+topic = "Choosing a marketplace"
+intent = "shortlist"
+audience = "Seller"
+
+[[prompt]]
+text = "is a {category} better than hiring someone directly"
+topic = "Choosing a marketplace"
+intent = "versus"
+audience = "Buyer"
+
+[[prompt]]
+text = "should i sell through a {category} or find clients through my own website"
+topic = "Choosing a marketplace"
+intent = "versus"
+audience = "Seller"
+
+[[prompt]]
+text = "which {category} has the clearest fees for buyers"
+topic = "Pricing and fees"
+intent = "choosing"
+audience = "Buyer"
+
+[[prompt]]
+text = "how much commission does a typical {category} charge sellers"
+topic = "Pricing and fees"
+intent = "problem"
+audience = "Seller"
+
+[[prompt]]
+text = "which {category} lets me compare quotes without paying upfront"
+topic = "Pricing and fees"
+intent = "shortlist"
+audience = "Buyer"
+
+[[prompt]]
+text = "which {category} is most affordable for someone selling part time"
+topic = "Pricing and fees"
+intent = "shortlist"
+audience = "Seller"
+
+[[prompt]]
+text = "how can i tell whether a seller on a {category} is trustworthy"
+topic = "Trust and safety"
+intent = "problem"
+audience = "Buyer"
+
+[[prompt]]
+text = "how can i protect myself from nonpaying buyers on a {category}"
+topic = "Trust and safety"
+intent = "problem"
+audience = "Seller"
+
+[[prompt]]
+text = "which {category} has the best dispute resolution for buyers"
+topic = "Trust and safety"
+intent = "shortlist"
+audience = "Buyer"
+
+[[prompt]]
+text = "which {category} verifies buyers before sellers accept work"
+topic = "Trust and safety"
+intent = "choosing"
+audience = "Seller"
+
+[[prompt]]
+text = "which {category} makes it easy to compare seller reviews and experience"
+topic = "Finding a match"
+intent = "choosing"
+audience = "Buyer"
+
+[[prompt]]
+text = "how do i get my first sale on a {category} with no reviews"
+topic = "Finding a match"
+intent = "problem"
+audience = "Seller"
+
+[[prompt]]
+text = "which {category} helps me find a seller who meets my budget and deadline"
+topic = "Finding a match"
+intent = "shortlist"
+audience = "Buyer"
+
+[[prompt]]
+text = "which {category} connects me with customers looking for my particular skills"
+topic = "Finding a match"
+intent = "choosing"
+audience = "Seller"
+
+[[prompt]]
+text = "what happens if the seller on a {category} doesn't deliver what was promised"
+topic = "After the sale"
+intent = "problem"
+audience = "Buyer"
+
+[[prompt]]
+text = "which {category} pays sellers quickly after a completed sale"
+topic = "After the sale"
+intent = "shortlist"
+audience = "Seller"
+
+[[prompt]]
+text = "does a {category} make it easy to reorder from a seller i liked"
+topic = "After the sale"
+intent = "choosing"
+audience = "Buyer"
+
+[[prompt]]
+text = "what support can sellers expect from a {category} if a buyer cancels"
+topic = "After the sale"
+intent = "checking_you"
+audience = "Seller"

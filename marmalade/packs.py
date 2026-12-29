@@ -36,7 +36,7 @@ def fill(pack, category, city=None):
         raise SystemExit(f"This pack is for local businesses: add --city, for example --city \"{pack.get('example_city', 'Austin')}\".")
     city = " ".join((city or "").split()).lower()
     return [{"text": p["text"].replace("{category}", category).replace("{city}", city), "topic": p["topic"], "persona": "shopper",
-             "intent": p.get("intent"), "audience": None} for p in pack["prompt"]]
+             "intent": p.get("intent"), "audience": p.get("audience")} for p in pack["prompt"]]
 
 
 def listing():
