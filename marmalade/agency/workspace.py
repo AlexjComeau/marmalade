@@ -183,7 +183,7 @@ def init(root, name):
     connect.write(root)
     ignore = root / ".gitignore"
     have = ignore.read_text(encoding="utf-8").splitlines() if ignore.exists() else []
-    want = [x for x in (".env", "**/.env", "**/marmalade.log", *connect.IGNORE) if x not in have]
+    want = [x for x in (".env", "**/.env", "**/marmalade.log", "**/marmalade.db-wal", "**/marmalade.db-shm", *connect.IGNORE) if x not in have]
     if want:
         ignore.write_text("\n".join(have + want) + "\n", encoding="utf-8")
     return [AGENCY, "AGENTS.md", ".mcp.json", CLIENTS + "/", PITCHES + "/"]

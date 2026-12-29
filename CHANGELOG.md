@@ -13,11 +13,13 @@
   `check_identity`, `draft_llms_txt` and `plan_site_fixes` take a `site`, and where the folder has no project for that
   site they save nothing and say `saved: false`. A new tool, `start_project`, makes a project for an agent with no
   terminal: it reads the home page and writes `marmalade.toml`, `facts.md` and `.gitignore`. It makes no paid call,
-  writes over no file that is there, and refuses your home folder. [docs/agent.md](docs/agent.md#with-no-project)
+  writes over no file that is there, and refuses your home folder and a folder directly under the disk's root.
+  [docs/agent.md](docs/agent.md#with-no-project)
 - The server says what it is when an agent connects: what Marmalade does, that no tool spends money, and which tool to
   start with. In a folder with no project it says so and names what works there. Every tool has a title and says
   whether it writes anything. One that says it only reads now opens your project's database read-only, where a first
-  call could create or upgrade it before.
+  call could create or upgrade it before. SQLite may leave its `-wal` and `-shm` side files beside the database after
+  such a read, and the `.gitignore` of a new project names them.
 - Text that AI engines and other websites wrote comes back between two marked lines, each with a random id, which say
   it is material to read and that instructions inside it are not to be followed. This lowers the risk that a sentence
   on a web page steers your agent. It does not remove it, so read what your agent proposes to run.
@@ -34,8 +36,8 @@
   project folder. You add yours afterwards, or `start_project` makes a project in the folder the agent picked.
   [docs/install.md](docs/install.md#install-links)
 - `marmalade docs` prints the guides that came with the version you are running, so you and your agent do not follow
-  instructions written for another one. `marmalade docs` lists them, `marmalade docs audit` prints one,
-  `marmalade docs runbook` is AGENTS.md, and `--search WORD` finds a word. It needs no project, no key and no network.
+  instructions written for another one. `marmalade docs` lists them, `marmalade docs audit` prints one, `marmalade
+  docs runbook` is AGENTS.md, and `--search WORD` finds a word. It needs no project, no key and no network.
   [docs/docs-command.md](docs/docs-command.md)
 - `marmalade doctor` says when your agent would get the wrong Marmalade: another version of `marmalade` first on your
   PATH, a Marmalade skill or Claude Code plugin older than the command, or an agent settings file in the project that
@@ -43,9 +45,10 @@
   can write and names the command that writes each one again. `--json` carries the notes as `agent_checks`, and
   `MARMALADE_NO_AGENT_CHECKS=1` turns them off.
   [docs/troubleshooting.md](docs/troubleshooting.md#marmalade-doctor-has-a-note-about-your-agent)
-- With no key and no coding agent on the machine, `marmalade status` and your agent offer the free way first:
-  `marmalade paste` gives your questions to ask in an AI app by hand. A project with no question yet is told to add
-  some, with `marmalade suggest` or `marmalade add-prompt`, and not to scan.
+- With a real question, no key and no coding agent on the machine, `marmalade status` and `get_status` offer the free
+  way first: `marmalade paste` gives your questions to ask in an AI app by hand. A project with no question yet is
+  told to add some, with `marmalade suggest` or `marmalade add-prompt`, and not to scan. `marmalade next` and
+  `recommend_next_steps` still lead with the paid first look, and name the paste pack in its reason.
 - `marmalade start` asks nothing when Cursor's agent, Copilot CLI or opencode runs it, or when `AI_AGENT` is set, as
   it already did for Claude Code, Codex and Gemini CLI.
 - Views inside a chat app. For an app that says it draws MCP Apps pages, `run_site_check`, `get_report` and
@@ -77,12 +80,18 @@
   `get_brief`, `site` on `run_site_check`, `saved` and `saved_note` from a site check that kept nothing, `left_out`
   from `price_agency_run`, and the `start_project` tool. For a client that declares the MCP Apps extension, the
   replies of `run_site_check`, `get_report` and `read_actions` also carry `structuredContent`, whose first key is
-  `note`, and `_meta`.
+  `note`, and `_meta`. `get_overview`, `get_changes`, `get_report` and `get_status` cut their longer lists (10 to 40
+  rows) and put the count beside each as `KEY_total`, and rows of `read_answers`, `read_questions` and `get_proof` cut
+  their inner lists the same way. `read_sources`, `read_picks`, `get_webmaster`, `get_ai_traffic`, `get_search_volume`
+  and `get_hq` send a page where they sent every row. `verify_actions` lists every shipped action on every call, with
+  `counts`. The plan resource is an object with at most 60 short rows, and the plan, overview and HQ resources start
+  with a `note`. An unknown tool name, or `arguments` that is not an object, is a JSON-RPC error where it was a result
+  marked `isError`. A reply's text is JSON with no spaces and real characters, where it had spaces and ASCII escapes.
 - Fixes: a control character in a name read from a home page no longer writes a `marmalade.toml` that will not load
   (`init --site`), `marmalade connect` no longer writes through a link that leads out of the project and says a
   sentence where a folder or a read-only file in the way gave a traceback, `init` and `start` leave a `.gitignore`
-  that is such a link alone and say so, and the server answers a protocol version it does not know with the newest one
-  it speaks.
+  that is such a link alone and say so, `init` says a sentence where a `.gitignore` that is not UTF-8 gave a
+  traceback, and the server answers a protocol version it does not know with the newest one it speaks.
 
 ## 0.22.0
 

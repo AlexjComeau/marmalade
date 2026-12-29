@@ -515,10 +515,17 @@ def reading():
         _READING.reset(token)
 
 
+def _file_uri(path):
+    """The address SQLite opens a file by. It takes no server name in one, so a network path (//server/share/...) goes into
+    the path part, after four slashes."""
+    uri = path.as_uri()
+    return uri if uri.startswith("file:///") else "file:////" + uri[len("file://"):]
+
+
 def _open_to_read(path, timeout):
     """The database at `path`, opened read-only -> (connection, is it a snapshot). In a folder that cannot be written, SQLite
     cannot make the side file it wants beside a WAL database, so the file is read as it stands."""
-    uri = path.resolve().as_uri()
+    uri = _file_uri(path.resolve())
     for how, snapshot in (("?mode=ro", False), ("?immutable=1", True)):
         c = sqlite3.connect(uri + how, uri=True, timeout=timeout)
         try:

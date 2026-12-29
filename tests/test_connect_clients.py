@@ -476,7 +476,7 @@ class Command(Base):
             self.assertEqual(read(name), json.dumps({key: {"marmalade": {**extra, "command": PROGRAM[0], "args": self.args}}}, indent=2) + "\n")
         self.assertIn("\n- The MCP server (`marmalade mcp`) has settings in this folder for Claude Code, Cursor and VS Code. "
                       "An agent may ask you to trust or approve it the first time.\n", read("AGENTS.md"))
-        self.assertEqual(read(".gitignore"), ".env\nmarmalade.log\n.mcp.json\n.cursor/mcp.json\n.vscode/mcp.json\n")
+        self.assertEqual(read(".gitignore"), ".env\nmarmalade.log\nmarmalade.db-wal\nmarmalade.db-shm\n.mcp.json\n.cursor/mcp.json\n.vscode/mcp.json\n")
         self.assertEqual(sorted(p.name for p in self.root.iterdir() if p.name.startswith(".")), [".cursor", ".gitignore", ".mcp.json", ".vscode"])
 
     def test_agents_md_points_at_guides_the_docs_command_has(self):

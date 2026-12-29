@@ -654,6 +654,16 @@ class Folders(unittest.TestCase):
         stand_in_web(self)
 
     @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "needs file permissions that hold")
+    def test_a_database_on_a_network_drive_gets_an_address_sqlite_opens(self):
+        import warnings
+        from pathlib import PurePosixPath, PureWindowsPath
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")                             # newer Pythons would rather a pure path were not asked for its address
+            # SQLite takes no server name in an address ("invalid uri authority"), so the share goes into the path part
+            self.assertEqual(config._file_uri(PureWindowsPath(r"\\nas\projects\site\marmalade.db")), "file:////nas/projects/site/marmalade.db")
+            self.assertEqual(config._file_uri(PureWindowsPath(r"C:\projects\a b\marmalade.db")), "file:///C:/projects/a%20b/marmalade.db")
+            self.assertEqual(config._file_uri(PurePosixPath("/srv/a b/marmalade.db")), "file:///srv/a%20b/marmalade.db")
+
     def test_a_project_in_a_read_only_folder_can_be_read(self):
         root = self.base / "project"
         _, conn = demo.build(root)

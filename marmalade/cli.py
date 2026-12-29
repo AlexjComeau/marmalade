@@ -204,7 +204,8 @@ def _ignore_env(root, extra=()):
     try:
         have = path.read_text(encoding="utf-8") if path.exists() else None
         lines = [] if have is None else [line.strip() for line in have.splitlines()]
-        add = [w for w in ([".env"] + ([] if have is not None else ["marmalade.log"]) + list(extra)) if w not in lines]
+        # a new one also names the log and the two side files SQLite can leave beside the database after a read
+        add = [w for w in ([".env"] + ([] if have is not None else ["marmalade.log", "marmalade.db-wal", "marmalade.db-shm"]) + list(extra)) if w not in lines]
         if have is None:
             path.write_text("\n".join(add) + "\n", encoding="utf-8")
         elif add:

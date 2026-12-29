@@ -620,7 +620,7 @@ def _start_project(args, root):
         if add_env:
             if old is None:
                 made.append(ignore)
-                _create(ignore, b".env\nmarmalade.log\n")
+                _create(ignore, b".env\nmarmalade.log\nmarmalade.db-wal\nmarmalade.db-shm\n")
             else:
                 newline = b"\r\n" if b"\r\n" in old else b"\n"
                 _create(ignore, (b"" if not old or old.endswith(b"\n") else newline) + b".env" + newline, "ab")
