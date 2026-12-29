@@ -46,8 +46,21 @@ class Page(unittest.TestCase):
         story = " ".join(self.d["story"])
         self.assertIn("AI assistants named Lumen in", story)
         self.assertIn(self.d["label"], story)
-        self.assertRegex(story, r"(up|down) \d+ points from \d+% the month before")
         self.assertIn("brands tracked", story)
+        # the demo's answers reach back about two months, so in a month's last days the month before the last full one has none
+        if (self.d["m"].get("before") or {}).get("answers"):
+            self.assertRegex(story, r"(up|down) \d+ points from \d+% the month before|, the same as the month before")
+
+    def test_the_change_from_the_month_before_is_said_whatever_the_day(self):
+        me = self.d["m"]["me"]["visibility"]
+        m = {**self.d["m"], "before": {"answers": 500, "visibility": me - 0.10, "margin": 0.02}}
+        self.assertRegex(monthly.narrative(m, "November 2026", [])[0], r", up 10 points from \d+% the month before \(a real change")
+        m["before"] = {"answers": 500, "visibility": me + 0.01, "margin": 0.02}
+        self.assertRegex(monthly.narrative(m, "November 2026", [])[0], r", down 1 points from \d+% the month before \(a small change")
+        m["before"] = {"answers": 500, "visibility": me, "margin": 0.02}
+        self.assertIn(", the same as the month before.", monthly.narrative(m, "November 2026", [])[0])
+        m["before"] = {"answers": 0}
+        self.assertNotIn("the month before", monthly.narrative(m, "November 2026", [])[0])
 
     def test_two_pages_light_and_branded(self):
         page = monthly.render(self.d, {"name": "Northlight Growth", "contact": "hello@northlight.example", "colour": "#0f766e", "whitelabel": True})
