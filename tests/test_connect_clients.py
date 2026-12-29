@@ -429,17 +429,22 @@ class Windows(unittest.TestCase):
 
 class Printed(Base):
     def test_each_names_the_folder_quoted_for_a_shell_and_writes_nothing(self):
-        line = shlex.join(PROGRAM + self.args)
-        self.assertIn(shlex.quote(str(self.root)), line)
+        words = PROGRAM + self.args
+        if os.name == "nt":                     # no quoting holds in every Windows shell for this folder's name: the words come one to a line
+            said = "The program and its arguments, one per line:\n" + "\n".join(words) + "\n"
+        else:
+            line = shlex.join(words)
+            self.assertIn(shlex.quote(str(self.root)), line)
+            self.assertEqual(shlex.split(line)[-2], str(self.root))
+            said = f"To try the server yourself: {line}\n"
         for client in connect.PRINTED:
             with self.subTest(client):
                 before = sorted(self.tmp.rglob("*"))
                 out = self.connect("--client", client)
-                self.assertIn(f"To try the server yourself: {line}\n", out)
+                self.assertIn(said, out)
                 made = {p.relative_to(self.root).as_posix() for p in set(self.tmp.rglob("*")) - set(before)}
                 self.assertLessEqual(made, {"AGENTS.md", ".gitignore"})
                 self.assertEqual(list(self.home.iterdir()), [])
-                self.assertEqual(shlex.split(line)[-2], str(self.root))
 
     def test_the_goose_block_adds_no_second_extensions_line(self):
         out = self.connect("--client", "goose")
@@ -448,8 +453,11 @@ class Printed(Base):
 
     def test_the_cline_command_and_the_printed_settings_carry_the_same_server(self):
         out = self.connect("--client", "cline")
-        command = next(x for x in out.splitlines() if x.startswith("cline mcp add "))
-        self.assertEqual(shlex.split(command), ["cline", "mcp", "add", "marmalade", "--yes", "--", *PROGRAM, *self.args])
+        if os.name != "nt":                     # on Windows this folder's name is one no quoting holds for, so no command is offered
+            command = next(x for x in out.splitlines() if x.startswith("cline mcp add "))
+            self.assertEqual(shlex.split(command), ["cline", "mcp", "add", "marmalade", "--yes", "--", *PROGRAM, *self.args])
+        else:
+            self.assertNotIn("cline mcp add marmalade --yes", out)
         for client in ("cline", "lmstudio", "claude-desktop"):
             text = connect.printed(client, PROGRAM[0], self.args)["text"]
             self.assertEqual(json.loads(text[text.index("{\n"):])["mcpServers"]["marmalade"], {"command": PROGRAM[0], "args": self.args})
@@ -462,12 +470,13 @@ class Command(Base):
     def test_plain_connect_writes_and_prints_what_it_did_before(self):
         out = self.connect()
         self.assertEqual(out, "wrote      .mcp.json\nwrote      .cursor/mcp.json\nwrote      .vscode/mcp.json\nwrote      AGENTS.md\n" + NEXT)
+        read = lambda name: self.read(name).replace("\r\n", "\n")        # a new file gets the system's own line ends, as it always did
         for name, key, extra in ((".mcp.json", "mcpServers", {"type": "stdio"}), (".cursor/mcp.json", "mcpServers", {}),
                                  (".vscode/mcp.json", "servers", {"type": "stdio"})):
-            self.assertEqual(self.read(name), json.dumps({key: {"marmalade": {**extra, "command": PROGRAM[0], "args": self.args}}}, indent=2) + "\n")
+            self.assertEqual(read(name), json.dumps({key: {"marmalade": {**extra, "command": PROGRAM[0], "args": self.args}}}, indent=2) + "\n")
         self.assertIn("\n- The MCP server (`marmalade mcp`) has settings in this folder for Claude Code, Cursor and VS Code. "
-                      "An agent may ask you to trust or approve it the first time.\n", self.read("AGENTS.md"))
-        self.assertEqual(self.read(".gitignore"), ".env\nmarmalade.log\n.mcp.json\n.cursor/mcp.json\n.vscode/mcp.json\n")
+                      "An agent may ask you to trust or approve it the first time.\n", read("AGENTS.md"))
+        self.assertEqual(read(".gitignore"), ".env\nmarmalade.log\n.mcp.json\n.cursor/mcp.json\n.vscode/mcp.json\n")
         self.assertEqual(sorted(p.name for p in self.root.iterdir() if p.name.startswith(".")), [".cursor", ".gitignore", ".mcp.json", ".vscode"])
 
     def test_agents_md_points_at_guides_the_docs_command_has(self):
