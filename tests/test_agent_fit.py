@@ -411,8 +411,11 @@ class Disk(unittest.TestCase):
         (site / "index.html").write_text("<html><head><title>x</title></head><body><p>hi</p></body></html>", encoding="utf-8")
         if not shutil.which("git"):
             return None
-        git = ["git", "-C", str(site), "-c", "user.email=a@b.example", "-c", "user.name=a"]
-        for words in (["init", "-q"], ["add", "."], ["commit", "-qm", "x"]):
+        # no tidying in the background after the commit: its lock file comes and goes while the test reads the folder
+        git = ["git", "-C", str(site), "-c", "user.email=a@b.example", "-c", "user.name=a", "-c", "commit.gpgsign=false",
+               "-c", "maintenance.auto=false", "-c", "gc.auto=0"]
+        for words in (["init", "-q"], ["config", "maintenance.auto", "false"], ["config", "gc.auto", "0"], ["config", "gc.autoDetach", "false"],
+                      ["add", "."], ["commit", "-qm", "x"]):
             subprocess.run(git + words, check=True, capture_output=True)
         return site
 
