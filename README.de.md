@@ -102,7 +102,9 @@ Neu bei pipx? [Installiere es zuerst](https://pipx.pypa.io). Mit uv stattdessen:
 GitHub aus, eingerichtet im Browser, und [die Agentur-Vorlage](https://github.com/AlexjComeau/marmalade-agency-template)
 macht dasselbe für jeden Kunden.
 
-Tab-Vervollständigung für bash, zsh und fish: [docs/completion.md](docs/completion.md).
+Tab-Vervollständigung für bash, zsh und fish: [docs/completion.md](docs/completion.md). `marmalade docs` gibt die
+Anleitungen aus, die zu deiner installierten Version gehören, für dich oder deinen Agenten:
+[docs/docs-command.md](docs/docs-command.md).
 
 1. **Bewerte deine Website kostenlos.** `marmalade audit yoursite.com` prüft mit bis zu 19 Checks, ob KI-Bots deine
    Website lesen können, vergibt einen Score von 0 bis 100 und sagt, welcher Anteil einer Reihe von
@@ -418,12 +420,14 @@ jeder verantwortlichen Person. `marmalade agency demo --open` baut kostenlos ein
 ## Aus deinem Agenten nutzen
 
 `marmalade init` bindet deine KI-Agenten an, während es ein Projekt einrichtet. Es schreibt die
-MCP-Einstellungen, die Claude Code, Cursor und VS Code beim Öffnen des Ordners lesen (MCP ist der
-Standard, über den ein Agent Tools aufruft), und eine `AGENTS.md`, die jedem Agenten sagt, welche Befehle
-Geld kosten. `marmalade connect` macht dasselbe für ein bestehendes Projekt, und jeder Befehl, den ein Agent
-braucht, gibt mit `--json` JSON aus. Der Server bietet außerdem die
-Abläufe des Plugins als MCP-Prompts und den Report, den Plan und die Fakten als Ressourcen an, und
-`marmalade schema` beschreibt jeden Befehl für einen Agenten in einem einzigen JSON-Dokument. Für einen anderen MCP-Client fügst du den Server selbst hinzu:
+MCP-Einstellungen, die Claude Code, Cursor und VS Code beim Öffnen des Ordners lesen (MCP ist der Standard, über
+den ein Agent Tools aufruft), und eine `AGENTS.md`, die jedem Agenten sagt, welche Befehle Geld kosten.
+`marmalade connect` macht dasselbe für ein bestehendes Projekt, und `marmalade connect --client NAME` schreibt
+die Einstellungen für Codex, Gemini CLI, Zed und weitere Agenten ([docs/install.md](docs/install.md)). Jeder
+Befehl, den ein Agent braucht, gibt mit `--json` JSON aus. Der Server bietet außerdem die Abläufe des Plugins
+als MCP-Prompts und den Report, den Plan und die Fakten als Ressourcen an, und `marmalade schema` beschreibt
+jeden Befehl für einen Agenten in einem einzigen JSON-Dokument. Für einen anderen MCP-Client fügst du den Server
+selbst hinzu:
 
 ```bash
 claude mcp add marmalade -- marmalade -C /path/to/project mcp
@@ -441,6 +445,8 @@ für Agenturen `/marmalade:monday` und `/marmalade:pitch`. Für jeden muss Marma
 | Codex | `codex plugin marketplace add AlexjComeau/marmalade`, dann Marmalade über `/plugins` installieren |
 | Cursor | Kopiere den Ordner [plugin](plugin/) nach `~/.cursor/plugins/local/marmalade` und führe dann Developer: Reload Window aus. Der Button unten fügt nur den MCP-Server hinzu. |
 | Andere Agenten | `npx skills add AlexjComeau/marmalade` installiert die sieben Skills unten (es braucht Node.js 22.20 oder neuer) |
+| Jeder andere Agent, nur der MCP-Server | `marmalade connect --list`, dann `marmalade connect --client NAME` in deinem Projekt |
+| Installationslinks | [VS Code, Kiro, Cursor, LM Studio und Goose](docs/install.md#install-links): Ein Link fügt den MCP-Server hinzu, danach trägst du deinen Projektordner ein |
 
 <a href="https://cursor.com/install-mcp?name=marmalade&amp;config=eyJjb21tYW5kIjoibWFybWFsYWRlIiwiYXJncyI6WyJtY3AiXX0="><img src="https://cursor.com/deeplink/mcp-install-dark.svg" alt="Marmalades MCP-Server zu Cursor hinzufügen" height="32"></a>
 
@@ -462,12 +468,14 @@ zum Beispiel `.claude/skills/` in deinem Projekt für Claude Code.
 Die Tools richten ein Projekt ein, lesen die gespeicherten Antworten, arbeiten den Plan ab, schreiben Briefings und
 prüfen Entwürfe. Sie können auch das Website-Audit ausführen, deine Website mit denen deiner Wettbewerber
 vergleichen, sagen, was sich seit dem letzten `marmalade watch` geändert hat, und zeigen, was `marmalade fix`
-schreiben würde, ohne es zu schreiben. `/marmalade:build-page` schreibt die Seite und stellt sie nur dann als Pull
-Request bereit, wenn du es sagst. Kein MCP-Tool gibt Geld aus. Ein kostenpflichtiger Befehl ist für deinen Agenten
-als solcher gekennzeichnet, und der Agent führt ihn erst aus, nachdem er dir den Preis genannt hat und du zugestimmt
-hast. `get_report` gibt deinem Agenten die Zahlen des Reports und den Pfad der geschriebenen Seite, sodass ein
-Agent mit Artefakten, Canvas oder Vorschaufenster den Report dort zeigt. Die Einrichtung für andere Clients und die
-vollständige Tool-Liste: [docs/agent.md](docs/agent.md).
+schreiben würde, ohne es zu schreiben. Die Website-Prüfungen funktionieren in jedem Ordner, auch ohne Projekt, und
+`start_project` legt ein Projekt für einen Agenten an, der kein Terminal hat. `/marmalade:build-page` schreibt die
+Seite und stellt sie nur dann als Pull Request bereit, wenn du es sagst. Die Antworten sind auf ein Modell
+zugeschnitten, lange Listen kommen seitenweise, und kein MCP-Tool gibt Geld aus. Ein kostenpflichtiger Befehl ist
+für deinen Agenten als solcher gekennzeichnet, und der Agent führt ihn erst aus, nachdem er dir den Preis genannt
+hat und du zugestimmt hast. `get_report` gibt deinem Agenten die Zahlen des Reports und den Pfad der geschriebenen
+Seite, sodass der Agent dir sagen kann, wo der Report liegt, oder ihn für dich öffnet. Die Einrichtung für andere
+Clients und die vollständige Tool-Liste: [docs/agent.md](docs/agent.md).
 
 ## Was es kostet
 
@@ -635,9 +643,9 @@ Mehr Fragen, auch zu Windows: [docs/faq.md](docs/faq.md). Wenn etwas schiefgeht:
 
 | Hier anfangen | Im Alltag einsetzen | Referenz |
 | - | - | - |
-| [Deine ersten zehn Minuten](docs/quickstart.md) | [Jeden Tag ein Report in Slack, Discord oder Teams](docs/slack.md), [Agency Mode](docs/agencies.md) | [Jeder Befehl](docs/commands.md), [Tab-Vervollständigung](docs/completion.md) |
+| [Deine ersten zehn Minuten](docs/quickstart.md) | [Jeden Tag ein Report in Slack, Discord oder Teams](docs/slack.md), [Agency Mode](docs/agencies.md) | [Jeder Befehl](docs/commands.md), [Tab-Vervollständigung](docs/completion.md), [die Anleitungen zu deiner Version](docs/docs-command.md) |
 | [Von der Antwort zur Seite](docs/next-steps.md) | [Nach Zeitplan ausführen](docs/schedule.md), [ein Gate für Pull Requests](docs/gate.md), [eine tägliche Überwachung](docs/watch.md) | [Jeder Konfigurationsschlüssel](docs/configuration.md) |
-| [FAQ](docs/faq.md) und das [Glossar](docs/glossary.md) | [Aus deinem Agenten nutzen](docs/agent.md), [aus Muse](docs/muse.md) | [Wie die Zahlen berechnet werden](docs/scoring.md), [der Benchmark](docs/benchmark.md) |
+| [FAQ](docs/faq.md) und das [Glossar](docs/glossary.md) | [Aus deinem Agenten nutzen](docs/agent.md), [zu deinem Agenten hinzufügen](docs/install.md), [aus Muse](docs/muse.md) | [Wie die Zahlen berechnet werden](docs/scoring.md), [der Benchmark](docs/benchmark.md) |
 | [Fehlerbehebung](docs/troubleshooting.md) | [Was die bezahlten Tracker kosten](docs/compare.md), [andere Open-Source-Werkzeuge](docs/alternatives.md) | [Engines und Kosten](docs/engines.md), [wie es gebaut ist](docs/architecture.md), [welche Pakete die KI wählt](docs/picks.md) |
 | [Ein echter Beispiel-Report](examples/live-report/), [wen die KI nennt](examples/who-gets-named/) | [KI auf deiner Website](docs/traffic.md), [hat es gewirkt?](docs/impact.md), [ein Bericht zum Anklicken](docs/ui.md), [die Korrekturen in deinem Code](docs/fix.md) | [Das Runbook für KI-Agenten](AGENTS.md) |
 | [Ein Fragenpaket oder eine andere Erweiterung hinzufügen](CONTRIBUTING.md) | [Das Website-Audit und der Score für die KI-Tauglichkeit](docs/audit.md), [wer du für eine Engine bist](docs/identity.md), [Markdown-Zwillinge](docs/twins.md) | [Die KI-Zahlen von Bing und Google](docs/webmaster.md) |

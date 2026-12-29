@@ -82,7 +82,7 @@ pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 
 没用过 pipx？[先安装它](https://pipx.pypa.io)。如果用 uv：`uv tool install marmalade-ai`。之后用 `pipx upgrade marmalade-ai` 升级，用 `pipx uninstall marmalade-ai` 卸载。Windows 的说明见 [FAQ](docs/faq.md)。不用终端？[这个模板](https://github.com/AlexjComeau/marmalade-template)在 GitHub 的服务器上每周运行 Marmalade，全程在浏览器里设置；[代理机构模板](https://github.com/AlexjComeau/marmalade-agency-template)为每个客户做同样的事。
 
-bash、zsh 和 fish 的 Tab 补全：[docs/completion.md](docs/completion.md)。
+bash、zsh 和 fish 的 Tab 补全：[docs/completion.md](docs/completion.md)。`marmalade docs` 会打印随你所装版本一起发布的指南，供你或你的智能体阅读：[docs/docs-command.md](docs/docs-command.md)。
 
 1. **免费给你的网站打分。** `marmalade audit yoursite.com` 会用最多 19 项检查看 AI 机器人能否读取你的网站，给出一个满分 100 的得分，并告诉你一组初创公司网站中有多大比例得分更低（[是哪些网站](docs/benchmark.md)）。加上 `--kit fixes`，它会把能做的每一处修复都起草好，写进一个文件夹，并附一份最后合成一个拉取请求的清单。加上 `--all` 可以读取 sitemap 中最多 500 个页面（用 `--pages` 可提高到 5,000），并指出 AI 机器人读不了或用不了的页面；`--vs rival.com` 把你的网站和最多另外四个网站逐项并排比较；`--html` 把检查结果写成一个可以转交给别人的页面（[检查说明](docs/audit.md)）。无需密钥，无需项目。`marmalade gate` 在每个拉取请求上运行同样的检查，哪个请求让情况变差，就判它不通过（[门禁说明](docs/gate.md)）。
 2. **选择 Marmalade 怎么提问。** 没有 Marmalade 账户，三种方式可以在同一个项目里混用。
@@ -249,7 +249,7 @@ Marmalade 按你选择的方式提出每个问题，并把完整回答存储在�
 
 ## 在你的智能体中使用
 
-`marmalade init` 在设置项目时会连接你的 AI 智能体。它会写入 Claude Code、Cursor 和 VS Code 在打开文件夹时读取的 MCP 设置（MCP 是智能体调用工具的标准方式），以及一个 `AGENTS.md`，告诉任何智能体哪些命令要花钱。对已有项目，`marmalade connect` 做同样的事，智能体需要的每条命令都支持用 `--json` 输出 JSON。服务器还把插件的常用流程作为 MCP prompts 提供，把报告、计划和事实作为 resources 提供；`marmalade schema` 用一份 JSON 文档向智能体描述每一条命令。对于其他 MCP 客户端，请自行添加服务器：
+`marmalade init` 在设置项目时会连接你的 AI 智能体。它会写入 Claude Code、Cursor 和 VS Code 在打开文件夹时读取的 MCP 设置（MCP 是智能体调用工具的标准方式），以及一个 `AGENTS.md`，告诉任何智能体哪些命令要花钱。对已有项目，`marmalade connect` 做同样的事；`marmalade connect --client NAME` 会为 Codex、Gemini CLI、Zed 等其他智能体写入设置（[docs/install.md](docs/install.md)）。智能体需要的每条命令都支持用 `--json` 输出 JSON。服务器还把插件的常用流程作为 MCP prompts 提供，把报告、计划和事实作为 resources 提供；`marmalade schema` 用一份 JSON 文档向智能体描述每一条命令。对于其他 MCP 客户端，请自行添加服务器：
 
 ```bash
 claude mcp add marmalade -- marmalade -C /path/to/project mcp
@@ -265,6 +265,8 @@ claude mcp add marmalade -- marmalade -C /path/to/project mcp
 | Codex | `codex plugin marketplace add AlexjComeau/marmalade`，然后在 `/plugins` 中安装 Marmalade |
 | Cursor | 把 [plugin](plugin/) 文件夹复制到 `~/.cursor/plugins/local/marmalade`，然后运行 Developer: Reload Window。下面的按钮只添加 MCP 服务器。 |
 | 其他智能体 | `npx skills add AlexjComeau/marmalade` 会安装下面的七个技能（需要 Node.js 22.20 或更高版本） |
+| 任何其他智能体（只装 MCP 服务器） | 先运行 `marmalade connect --list`，再在你的项目里运行 `marmalade connect --client NAME` |
+| 安装链接 | [VS Code、Kiro、Cursor、LM Studio 和 Goose](docs/install.md#install-links)：链接会添加 MCP 服务器，之后你再填上项目文件夹 |
 
 <a href="https://cursor.com/install-mcp?name=marmalade&amp;config=eyJjb21tYW5kIjoibWFybWFsYWRlIiwiYXJncyI6WyJtY3AiXX0="><img src="https://cursor.com/deeplink/mcp-install-dark.svg" alt="将 Marmalade 的 MCP 服务器添加到 Cursor" height="32"></a>
 
@@ -282,7 +284,7 @@ claude mcp add marmalade -- marmalade -C /path/to/project mcp
 
 没有 Node.js 22？把 [plugin/skills](plugin/skills/) 中的文件夹复制到你的智能体的技能文件夹，例如 Claude Code 在项目里的 `.claude/skills/`。
 
-这些工具可以设置项目、读取已存的回答、推进计划、写简报和检查草稿。它们还可以运行网站检查、把你的网站和竞争对手的网站比较、说明自上次 `marmalade watch` 以来的变化，以及显示 `marmalade fix` 会写什么（不实际写入）。`/marmalade:build-page` 会写出页面，只有在你同意时才会把它作为拉取请求提交。没有任何 MCP 工具会花钱。付费命令传到智能体手里时会标明是付费的，智能体只有在告诉你价格、并得到你的确认后，才会运行它。`get_report` 会把报告的数字和它写出的报告页面路径交给智能体，因此带有 artifact、画布或预览面板的智能体会直接在那里展示报告。其他客户端的设置和完整工具列表：[docs/agent.md](docs/agent.md)。
+这些工具可以设置项目、读取已存的回答、推进计划、写简报和检查草稿。它们还可以运行网站检查、把你的网站和竞争对手的网站比较、说明自上次 `marmalade watch` 以来的变化，以及显示 `marmalade fix` 会写什么（不实际写入）。网站检查在任何文件夹里都能运行，不需要项目；`start_project` 可以为没有终端的智能体创建项目。`/marmalade:build-page` 会写出页面，只有在你同意时才会把它作为拉取请求提交。回复的长度是为模型控制过的，长列表一次只返回一页；没有任何 MCP 工具会花钱。付费命令传到智能体手里时会标明是付费的，智能体只有在告诉你价格、并得到你的确认后，才会运行它。`get_report` 会把报告的数字和它写出的报告页面路径交给智能体，这样智能体就能告诉你报告在哪里，或者替你打开它。其他客户端的设置和完整工具列表：[docs/agent.md](docs/agent.md)。
 
 ## 费用
 
@@ -405,9 +407,9 @@ Marmalade 没有自己的服务器，没有账户，也没有遥测。你的问�
 
 | 从这里开始 | 真正用起来 | 参考 |
 | - | - | - |
-| [上手十分钟](docs/quickstart.md) | [每天在 Slack、Discord 或 Teams 收到报告](docs/slack.md)、[Agency Mode](docs/agencies.md) | [所有命令](docs/commands.md)、[Tab 补全](docs/completion.md) |
+| [上手十分钟](docs/quickstart.md) | [每天在 Slack、Discord 或 Teams 收到报告](docs/slack.md)、[Agency Mode](docs/agencies.md) | [所有命令](docs/commands.md)、[Tab 补全](docs/completion.md)、[与你的版本对应的指南](docs/docs-command.md) |
 | [从回答到页面](docs/next-steps.md) | [按计划运行](docs/schedule.md)、[拉取请求门禁](docs/gate.md)、[每日监视](docs/watch.md) | [所有配置项](docs/configuration.md) |
-| [FAQ](docs/faq.md) 和[术语表](docs/glossary.md) | [在你的智能体中使用](docs/agent.md)、[在 Muse 中使用](docs/muse.md) | [数字如何计算](docs/scoring.md)、[基准对比](docs/benchmark.md) |
+| [FAQ](docs/faq.md) 和[术语表](docs/glossary.md) | [在你的智能体中使用](docs/agent.md)、[添加到你的智能体](docs/install.md)、[在 Muse 中使用](docs/muse.md) | [数字如何计算](docs/scoring.md)、[基准对比](docs/benchmark.md) |
 | [故障排查](docs/troubleshooting.md) | [付费追踪工具的费用](docs/compare.md)、[其他开源工具](docs/alternatives.md) | [引擎和费用](docs/engines.md)、[它是如何构建的](docs/architecture.md)、[AI 选了哪些软件包](docs/picks.md) |
 | [一份真实的示例报告](examples/live-report/)、[AI 提到了谁](examples/who-gets-named/) | [你网站上的 AI](docs/traffic.md)、[有效果吗](docs/impact.md)、[可以点击的报告](docs/ui.md)、[写进代码的修复](docs/fix.md) | [AI 智能体操作手册](AGENTS.md) |
 | [添加问题包或其他扩展](CONTRIBUTING.md) | [网站检查和 AI 就绪得分](docs/audit.md)、[引擎眼中的你](docs/identity.md)、[Markdown 副本](docs/twins.md) | [Bing 和 Google 的 AI 数据](docs/webmaster.md) |

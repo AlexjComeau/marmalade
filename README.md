@@ -97,7 +97,8 @@ remove it with `pipx uninstall marmalade-ai`. Windows notes are in the [FAQ](doc
 [The template](https://github.com/AlexjComeau/marmalade-template) runs Marmalade every week on GitHub's machines, set up
 from your browser, and [the agency template](https://github.com/AlexjComeau/marmalade-agency-template) does the same for every client.
 
-Tab completion for bash, zsh and fish: [docs/completion.md](docs/completion.md).
+Tab completion for bash, zsh and fish: [docs/completion.md](docs/completion.md). `marmalade docs` prints the guides
+that came with the version you installed, for you or your agent: [docs/docs-command.md](docs/docs-command.md).
 
 1. **Score your site for free.** `marmalade audit yoursite.com` runs up to 19 checks of whether AI bots
    can read your site, gives one score out of 100 and says what share of a set of startup sites got a
@@ -391,9 +392,11 @@ the portfolio with its trends, and the work board: every client's work by stage,
 `marmalade init` connects your AI agents as it sets up a project. It writes the MCP settings that Claude
 Code, Cursor and VS Code read when they open the folder (MCP is the standard way an agent calls a tool),
 and an `AGENTS.md` that tells any agent which commands cost money. `marmalade connect` does the same for an
-existing project, and every command an agent needs prints JSON with `--json`. The server also offers the
-plugin's routines as MCP prompts and the report, plan and facts as resources, and `marmalade schema` describes
-every command for an agent in one JSON document. For another MCP client, add the server yourself:
+existing project, and `marmalade connect --client NAME` writes the settings for Codex, Gemini CLI, Zed and
+other agents ([docs/install.md](docs/install.md)). Every command an agent needs prints JSON with `--json`. The
+server also offers the plugin's routines as MCP prompts and the report, plan and facts as resources, and
+`marmalade schema` describes every command for an agent in one JSON document. For another MCP client, add
+the server yourself:
 
 ```bash
 claude mcp add marmalade -- marmalade -C /path/to/project mcp
@@ -411,6 +414,8 @@ of your site), `/marmalade:report`, `/marmalade:next-action`, `/marmalade:build-
 | Codex | `codex plugin marketplace add AlexjComeau/marmalade`, then install Marmalade from `/plugins` |
 | Cursor | Copy the [plugin](plugin/) folder to `~/.cursor/plugins/local/marmalade`, then run Developer: Reload Window. The button below adds the MCP server alone. |
 | Other agents | `npx skills add AlexjComeau/marmalade` installs the seven skills below (it needs Node.js 22.20 or newer) |
+| Any other agent, the MCP server alone | `marmalade connect --list`, then `marmalade connect --client NAME` in your project |
+| Install links | [VS Code, Kiro, Cursor, LM Studio and Goose](docs/install.md#install-links): a link adds the MCP server, then you add your project folder |
 
 <a href="https://cursor.com/install-mcp?name=marmalade&amp;config=eyJjb21tYW5kIjoibWFybWFsYWRlIiwiYXJncyI6WyJtY3AiXX0="><img src="https://cursor.com/deeplink/mcp-install-dark.svg" alt="Add Marmalade's MCP server to Cursor" height="32"></a>
 
@@ -431,12 +436,14 @@ example `.claude/skills/` in your project for Claude Code.
 
 The tools set up a project, read the stored answers, work the plan, write briefs and check drafts. They
 can also run the site audit, compare your site with your competitors', say what changed since the last
-`marmalade watch` and show what `marmalade fix` would write, without writing it. `/marmalade:build-page`
-writes the page, and puts it up as a pull request only when you say so. No MCP tool spends money. A paid
-command reaches your agent marked as paid, and the agent runs it only after it tells you the price and you
-say yes. `get_report` gives your agent the report's numbers and the path of the page it wrote, so an agent
-with an artifact, canvas or preview pane shows the report there. Setup for other clients and the full list of
-tools: [docs/agent.md](docs/agent.md).
+`marmalade watch` and show what `marmalade fix` would write, without writing it. The site checks work in any
+folder, with no project, and `start_project` makes a project for an agent that has no terminal.
+`/marmalade:build-page` writes the page, and puts it up as a pull request only when you say so. Replies are
+sized for a model, with a long list a page at a time, and no MCP tool spends money. A paid command reaches
+your agent marked as paid, and the agent runs it only after it tells you the price and you say yes.
+`get_report` gives your agent the report's numbers and the path of the page it wrote, so it can tell you
+where the report is or open it for you. Setup for other clients and the full list of tools:
+[docs/agent.md](docs/agent.md).
 
 ## What it costs
 
@@ -599,9 +606,9 @@ More questions, including Windows: [docs/faq.md](docs/faq.md). When something go
 
 | Start here | Run it for real | Reference |
 | - | - | - |
-| [Your first ten minutes](docs/quickstart.md) | [A report in Slack, Discord or Teams every day](docs/slack.md), [Agency Mode](docs/agencies.md) | [Every command](docs/commands.md), [tab completion](docs/completion.md) |
+| [Your first ten minutes](docs/quickstart.md) | [A report in Slack, Discord or Teams every day](docs/slack.md), [Agency Mode](docs/agencies.md) | [Every command](docs/commands.md), [tab completion](docs/completion.md), [the guides for your version](docs/docs-command.md) |
 | [From an answer to a page](docs/next-steps.md) | [Run it on a schedule](docs/schedule.md), [a pull request gate](docs/gate.md), [a daily watch](docs/watch.md) | [Every config key](docs/configuration.md) |
-| [FAQ](docs/faq.md) and the [glossary](docs/glossary.md) | [Use it from your agent](docs/agent.md), [from Muse](docs/muse.md) | [How the numbers are computed](docs/scoring.md), [the benchmark](docs/benchmark.md) |
+| [FAQ](docs/faq.md) and the [glossary](docs/glossary.md) | [Use it from your agent](docs/agent.md), [add it to your agent](docs/install.md), [from Muse](docs/muse.md) | [How the numbers are computed](docs/scoring.md), [the benchmark](docs/benchmark.md) |
 | [Troubleshooting](docs/troubleshooting.md) | [What the paid trackers cost](docs/compare.md), [other open source tools](docs/alternatives.md) | [Engines and costs](docs/engines.md), [how it is built](docs/architecture.md), [which packages AI picks](docs/picks.md) |
 | [A real example report](examples/live-report/), [who AI names](examples/who-gets-named/) | [AI on your site](docs/traffic.md), [did it work?](docs/impact.md), [the report you can click](docs/ui.md), [the fixes in your code](docs/fix.md) | [The runbook for AI agents](AGENTS.md) |
 | [Add a question pack, or another extension](CONTRIBUTING.md) | [The site audit and the AI-readiness score](docs/audit.md), [who you are, to an engine](docs/identity.md), [Markdown twins](docs/twins.md) | [Bing's and Google's AI numbers](docs/webmaster.md) |

@@ -16,7 +16,10 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 - [A report in Slack, Discord or Teams every day](slack.md)
 - [Run it on a schedule, with no server](schedule.md)
 - [The gate](gate.md): fail a pull request that makes the site worse for AI bots, held against a baseline in the repo, with a GitHub Action.
-- [Using it from your agent](agent.md): let your AI coding agent call Marmalade, with the Claude Code plugin and JSON output.
+- [Using it from your agent](agent.md): the MCP server, tool by tool: what each returns, how replies are sized, what a tool writes and how outside text is marked. Also the Claude Code plugin and JSON output.
+- [Add Marmalade to your agent](install.md): `marmalade connect --client NAME` for Codex, Gemini CLI, Zed and other agents, and install links.
+- [Marmalade in Claude's desktop app](desktop.md): one file that adds it to the app, with no terminal. Built to the app's bundle format, and not yet installed in the app itself.
+- [The views a chat app can draw](apps.md): what the MCP server draws, which apps say they draw it, and how to try it. Tried in a stand-in host, and not yet seen in a real app.
 - [From Muse](muse.md): Meta's agent sets Marmalade up on its own computer from one message, with your key in its credential store; Muse Code runs the MCP server.
 - [Your own key](own-key.md): start with the coding agent you already have (Claude Code, Codex, Gemini CLI), or ask models through OpenRouter or another router of your own, with no Treg key, and what each kind of answer does and does not measure.
 - [The site audit and the AI-readiness score](audit.md): up to 20 checks, how the score is computed, the fix kit, every page, your rivals, a page to hand on, robots.txt, many sites at once and IndexNow.
@@ -38,6 +41,7 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 - [How the numbers are computed](scoring.md)
 - [The benchmark](benchmark.md): the startup sites a score is compared with, and what the number does not mean.
 - [Tab completion](completion.md): bash, zsh and fish.
+- [The docs that match your version](docs-command.md): `marmalade docs` prints the guides that came with the version you are running.
 - [How answers are graded, and how well](judging.md), with [the grader's report card](../evals/README.md): the labelled cases and the script that scores them.
 - [Engines and what each costs](engines.md)
 - [What the paid trackers cost](compare.md)

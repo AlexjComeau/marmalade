@@ -82,7 +82,7 @@ pipx install marmalade-ai    # Python 3.12 or newer, no other dependencies
 
 pipxが初めての場合は、[先にpipxをインストールしてください](https://pipx.pypa.io)。uvを使う場合は `uv tool install marmalade-ai` です。アップグレードは `pipx upgrade marmalade-ai`、削除は `pipx uninstall marmalade-ai` です。Windowsに関する注意点は[FAQ](docs/faq.md)にあります。ターミナルを使わない場合は、[テンプレート](https://github.com/AlexjComeau/marmalade-template)を使うと、GitHubのマシン上で毎週Marmaladeを実行できます。設定はブラウザだけで完了します。[代理店向けテンプレート](https://github.com/AlexjComeau/marmalade-agency-template)は、すべてのクライアントについて同じことをします。
 
-bash、zsh、fishのタブ補完: [docs/completion.md](docs/completion.md)。
+bash、zsh、fishのタブ補完: [docs/completion.md](docs/completion.md)。`marmalade docs` は、インストールしたバージョンに付属するガイドを表示します。あなたにもエージェントにも役立ちます: [docs/docs-command.md](docs/docs-command.md)。
 
 1. **サイトのスコアを無料で出します。** `marmalade audit yoursite.com` は、AIボットがサイトを読み取れるかどうかを最大19項目でチェックし、100点満点のスコアを1つ出して、スタートアップのサイト群のうちどれだけがそれより低いスコアかを示します([対象のサイト](docs/benchmark.md))。`--kit fixes` を付けると、作成できる修正すべての下書きを1つのフォルダに書き出し、最後に1つのプルリクエストにまとめるチェックリストも付けます。`--all` を付けるとsitemapのページを最大500件読み(`--pages` で5,000件まで増やせます)、AIボットが読めない、または使えないページを挙げます。`--vs rival.com` は最大4つの他サイトと項目ごとに並べて比較し、`--html` は監査結果を人に渡せる1ページにまとめます([監査について](docs/audit.md))。キーもプロジェクトも不要です。`marmalade gate` は同じチェックをすべてのプルリクエストで実行し、状態を悪化させるものを不合格にします([ゲートについて](docs/gate.md))。
 2. **Marmaladeの質問方法を選びます。** Marmaladeのアカウントはありません。3つの方法は、1つのプロジェクトで併用できます。
@@ -247,7 +247,7 @@ TregまたはOpenRouterのキーがあれば、すべての回答を、TypeSafe�
 
 ## エージェントから使う
 
-`marmalade init` は、プロジェクトの設定と同時にAIエージェントも接続します。Claude Code、Cursor、VS Codeがフォルダを開くときに読むMCP設定(MCPは、エージェントがツールを呼び出すための標準的な方法です)と、どのコマンドに費用がかかるかをあらゆるエージェントに伝える `AGENTS.md` を書き出します。既存のプロジェクトには `marmalade connect` で同じことができます。エージェントが必要とするすべてのコマンドは、`--json` を付けるとJSONを出力します。サーバーは、プラグインの定型手順をMCPプロンプトとして、レポート、プラン、事実ファイルをリソースとしても提供します。`marmalade schema` は、全コマンドをエージェント向けに1つのJSONドキュメントで説明します。ほかのMCPクライアントでは、サーバーを自分で追加してください。
+`marmalade init` は、プロジェクトの設定と同時にAIエージェントも接続します。Claude Code、Cursor、VS Codeがフォルダを開くときに読むMCP設定(MCPは、エージェントがツールを呼び出すための標準的な方法です)と、どのコマンドに費用がかかるかをあらゆるエージェントに伝える `AGENTS.md` を書き出します。既存のプロジェクトには `marmalade connect` で同じことができます。`marmalade connect --client NAME` は、Codex、Gemini CLI、Zedなど、ほかのエージェント向けの設定を書き出します([docs/install.md](docs/install.md))。エージェントが必要とするすべてのコマンドは、`--json` を付けるとJSONを出力します。サーバーは、プラグインの定型手順をMCPプロンプトとして、レポート、プラン、事実ファイルをリソースとしても提供します。`marmalade schema` は、全コマンドをエージェント向けに1つのJSONドキュメントで説明します。ほかのMCPクライアントでは、サーバーを自分で追加してください。
 
 ```bash
 claude mcp add marmalade -- marmalade -C /path/to/project mcp
@@ -263,6 +263,8 @@ claude mcp add marmalade -- marmalade -C /path/to/project mcp
 | Codex | `codex plugin marketplace add AlexjComeau/marmalade`、その後 `/plugins` からMarmaladeをインストール |
 | Cursor | [plugin](plugin/)フォルダを `~/.cursor/plugins/local/marmalade` にコピーし、Developer: Reload Windowを実行します。下のボタンはMCPサーバーだけを追加します。 |
 | その他のエージェント | `npx skills add AlexjComeau/marmalade` で下の7つのスキルをインストールします(Node.js 22.20以降が必要です) |
+| どのエージェントでも(MCPサーバーのみ) | `marmalade connect --list` で対応するエージェントを確認し、プロジェクトで `marmalade connect --client NAME` を実行します |
+| インストールリンク | [VS Code、Kiro、Cursor、LM Studio、Goose](docs/install.md#install-links): リンクでMCPサーバーを追加し、そのあとプロジェクトのフォルダを指定します |
 
 <a href="https://cursor.com/install-mcp?name=marmalade&amp;config=eyJjb21tYW5kIjoibWFybWFsYWRlIiwiYXJncyI6WyJtY3AiXX0="><img src="https://cursor.com/deeplink/mcp-install-dark.svg" alt="MarmaladeのMCPサーバーをCursorに追加" height="32"></a>
 
@@ -280,7 +282,7 @@ claude mcp add marmalade -- marmalade -C /path/to/project mcp
 
 Node.js 22がない場合は、[plugin/skills](plugin/skills/)のフォルダを、エージェントのスキルフォルダにコピーしてください。たとえばClaude Codeなら、プロジェクトの `.claude/skills/` です。
 
-これらのツールは、プロジェクトの設定、保存済みの回答の読み取り、プランに沿った作業、ブリーフの作成、下書きのチェックを行います。サイト監査の実行、競合サイトとの比較、前回の `marmalade watch` からの変化の確認、`marmalade fix` が書き込む内容の表示(書き込みはしません)もできます。`/marmalade:build-page` はページを書き、あなたが指示したときだけプルリクエストにします。お金を使うMCPツールはありません。費用がかかるコマンドは、有料と明示されてエージェントに届きます。エージェントは、費用をあなたに伝え、あなたが承諾したあとにだけ実行します。`get_report` はレポートの数値と、書き出したレポートページのパスをエージェントに返すので、アーティファクトやキャンバス、プレビュー画面を持つエージェントはそこにレポートを表示します。ほかのクライアントの設定方法と、ツールの全一覧: [docs/agent.md](docs/agent.md)。
+これらのツールは、プロジェクトの設定、保存済みの回答の読み取り、プランに沿った作業、ブリーフの作成、下書きのチェックを行います。サイト監査の実行、競合サイトとの比較、前回の `marmalade watch` からの変化の確認、`marmalade fix` が書き込む内容の表示(書き込みはしません)もできます。サイトのチェックは、プロジェクトのないフォルダでも実行できます。ターミナルを持たないエージェントのためには、`start_project` がプロジェクトを作成します。`/marmalade:build-page` はページを書き、あなたが指示したときだけプルリクエストにします。応答はモデルが扱いやすい大きさに収められ、長い一覧は1ページずつ返されます。お金を使うMCPツールはありません。費用がかかるコマンドは、有料と明示されてエージェントに届きます。エージェントは、費用をあなたに伝え、あなたが承諾したあとにだけ実行します。`get_report` はレポートの数値と、書き出したレポートページのパスをエージェントに返すので、エージェントはレポートの場所をあなたに伝えるか、代わりに開くことができます。ほかのクライアントの設定方法と、ツールの全一覧: [docs/agent.md](docs/agent.md)。
 
 ## 費用
 
@@ -403,9 +405,9 @@ Windowsを含む、そのほかの質問: [docs/faq.md](docs/faq.md)。問題が
 
 | はじめに | 本番で使う | リファレンス |
 | - | - | - |
-| [最初の10分](docs/quickstart.md) | [毎日のレポートをSlack、Discord、Teamsで](docs/slack.md)、[Agency Mode](docs/agencies.md) | [すべてのコマンド](docs/commands.md)、[タブ補完](docs/completion.md) |
+| [最初の10分](docs/quickstart.md) | [毎日のレポートをSlack、Discord、Teamsで](docs/slack.md)、[Agency Mode](docs/agencies.md) | [すべてのコマンド](docs/commands.md)、[タブ補完](docs/completion.md)、[バージョンに合ったガイド](docs/docs-command.md) |
 | [回答からページへ](docs/next-steps.md) | [スケジュール実行](docs/schedule.md)、[プルリクエストのゲート](docs/gate.md)、[毎日の見張り](docs/watch.md) | [すべての設定キー](docs/configuration.md) |
-| [FAQ](docs/faq.md)と[用語集](docs/glossary.md) | [エージェントから使う](docs/agent.md)、[Museから使う](docs/muse.md) | [数値の算出方法](docs/scoring.md)、[ベンチマーク](docs/benchmark.md) |
+| [FAQ](docs/faq.md)と[用語集](docs/glossary.md) | [エージェントから使う](docs/agent.md)、[エージェントに追加する](docs/install.md)、[Museから使う](docs/muse.md) | [数値の算出方法](docs/scoring.md)、[ベンチマーク](docs/benchmark.md) |
 | [トラブルシューティング](docs/troubleshooting.md) | [有料トラッカーの費用](docs/compare.md)、[ほかのオープンソースのツール](docs/alternatives.md) | [エンジンと費用](docs/engines.md)、[内部構成](docs/architecture.md)、[AIが選ぶパッケージ](docs/picks.md) |
 | [実際のレポート例](examples/live-report/)、[AIが挙げる名前](examples/who-gets-named/) | [サイトに来るAI](docs/traffic.md)、[効果はあったか](docs/impact.md)、[クリックできるレポート](docs/ui.md)、[コードに入れる修正](docs/fix.md) | [AIエージェント向けの手順書](AGENTS.md) |
 | [質問パックなどの拡張を追加する](CONTRIBUTING.md) | [サイト監査とAI対応スコア](docs/audit.md)、[エンジンから見たあなた](docs/identity.md)、[Markdown版ページ](docs/twins.md) | [BingとGoogleのAI関連の数値](docs/webmaster.md) |
