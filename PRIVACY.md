@@ -42,6 +42,10 @@ Nothing leaves until you run a command that needs it. Each line names the comman
   URLs you set in `.env` or the environment, and nowhere else. Nothing is posted unless you set one.
 - **On GitHub** (`watch --github`): the workflow it writes runs the watch on GitHub's machines and keeps what it
   saw in your repository's Actions cache.
+- **Running the published package** (`connect --uvx`, an install link): the agent's settings then start the server as
+  `uvx marmalade-ai mcp`, so uv downloads Marmalade from PyPI when it has no copy. An install link holds that command
+  and the server's name, and nothing of yours: no folder, no key. The two web links go through a page on vscode.dev
+  or kiro.dev. The desktop bundle carries Marmalade's own files and asks PyPI for nothing.
 - **Your Treg key**: to treg.to only. Each Treg call also carries a tag that names Marmalade, so your Treg
   usage page can tell its calls apart.
 - **Your router's key**: to the router's address only.
@@ -60,6 +64,11 @@ In a project, what Marmalade keeps is in the project folder on your machine, in 
   your user alone on Mac and Linux, and `init` adds it to the project's `.gitignore`.
 - `marmalade.db`: every answer in full, scores, the plan and its history.
 - `briefs/`, `drafts/`, `marmalade-report.html` and, under a timer, `marmalade.log`.
+- Agent settings: `.mcp.json`, `.cursor/mcp.json` and `.vscode/mcp.json` from `init` and `connect`, and with
+  `connect --client NAME` the file that agent reads, such as `.codex/config.toml` or `.zed/settings.json`. They hold
+  this machine's paths: where `marmalade` is installed and where the project is. For Goose, LM Studio, Cline and
+  the Claude desktop app, which keep their settings in your home folder, `connect` writes nothing and prints the
+  lines to add. With `--client` it writes no agent settings when the project folder is your home folder.
 - `marmalade-overview.html`, in the folder where you ran `marmalade overview`: it reads the project folders on your
   machine and sends nothing.
 
@@ -71,12 +80,20 @@ Some commands write elsewhere on your machine:
 - `watch` outside a project keeps what it saw in `.marmalade-watch.json`, in the folder where you ran it. It
   holds no webhook address.
 - `audit --html`, `--csv` and `--kit` write the files you ask for.
+- The agent tool `start_project` writes `marmalade.toml`, `facts.md` and `.gitignore` into the folder the MCP server
+  was started in. It writes over no file that is there, and refuses your home folder.
 
 The figures a score is compared with ship inside the package. The comparison is made on your machine, and
 nothing is sent for it.
 
 `marmalade traffic` reads your own server logs on your machine and keeps only daily counts: the day, the
 bot or source, the path, hits and errors. It stores no IP addresses and nothing about individual visitors.
+
+`marmalade doctor` also looks for what would give a coding agent the wrong Marmalade. It reads your PATH and runs
+`--version` on the first other `marmalade` it finds there. It reads the version of Marmalade's own skills and plugin
+in your agents' folders (`~/.claude`, `~/.agents`, and `.claude` and `.agents` in the project and the folders above
+it, up to the repository's root), and Marmalade's own entry in the project's agent settings files. It writes nothing
+and sends nothing. `MARMALADE_NO_AGENT_CHECKS=1` turns these checks off.
 
 If you run the GitHub Actions workflow with `MARMALADE_PAGES` on, the report and the badge file become
 public web pages, and a live badge in your README means shields.io reads that badge file.

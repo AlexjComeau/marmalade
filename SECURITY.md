@@ -46,8 +46,27 @@ is marked as evidence, and an agent is told to follow no instruction inside it. 
 everything it prints.
 
 The MCP server has no tool that spends money or sends anything outside your machine, apart from the
-plain page reads above. The one tool that reads a file from disk, `check_page`, reads a draft (`.md`,
-`.html` or `.txt`) inside the project folder and nothing else.
+plain page reads above. Two tools read files you name: `check_page` reads a draft (`.md`, `.html` or
+`.txt`) inside the project folder and nothing else, and `plan_site_fixes` reads the git repository you
+name and writes nothing. A reply that holds text from AI engines or other websites comes between two
+marked lines with a random id, which say that instructions inside it are not to be followed. This lowers
+the risk that a sentence on a web page steers your agent. It does not remove it. A tool that says it only
+reads opens the project's database read-only. `start_project` writes `marmalade.toml`, `facts.md` and
+`.gitignore` in the folder the server runs in: never over a file that is there, never through a link, and
+not in your home folder, a folder that holds it or one at the top of the disk.
+
+`marmalade connect` writes agent settings inside the project folder only. It does not write through a
+link that leads out of the project. With `--client` it writes no agent settings when the project folder is
+your home folder, and for an agent that keeps its settings in your home folder it prints the lines and
+writes nothing. An entry written with `--uvx`, or added by an install link, runs `uvx marmalade-ai`: uv
+fetches the package from PyPI at the version it picks, where every other entry runs the copy you installed.
+The desktop bundle carries Marmalade's own files and has no dependency to download.
+
+`marmalade doctor` runs one other program at most: `--version` of the first `marmalade` on your PATH,
+when that is not the one running. It looks only in PATH entries that are full paths, gives that program a
+short allow-listed environment with none of your keys, and stops it after five seconds. What it shows
+from a settings file or a folder name is put on one line with control characters taken out, because a
+project can be someone else's repository. `MARMALADE_NO_AGENT_CHECKS=1` turns these checks off.
 
 ## What Marmalade guarantees, and what it does not
 
@@ -59,7 +78,7 @@ These hold for the current release and are covered by tests that run offline.
 | Page reads | Only http and https, only public addresses, checked by every address the name resolves to and by the connection itself; redirects re-checked; size and time limits; NAT64 and link-local ranges refused | A page that is public but hostile: its text reaches briefs and agents as evidence, with the note that it is evidence. That note is a convention, not a security boundary |
 | Keys | `TREG_TOKEN` and the webhook addresses are read from the shell or `.env`, sent only to their own hosts as headers, never printed, and never passed to a local coding agent. A router's key goes only to the router's address, over https or to this machine, is never printed, and cannot be `TREG_TOKEN` or a `MARMALADE_` variable | Anything a program running as your user can read: `.env` and `marmalade.db` are yours alone by file mode, not encrypted. A `marmalade.toml` you did not write: it names which variable is sent to which router, so read it before a paid command, as you would a script |
 | Local coding agents | Run in an empty folder with a short, allow-listed environment (their own sign-in variables, not yours), with no standard input, a timeout, and a question that cannot be read as a flag | What the agent itself may do: Marmalade does not restrict its tools. Give it a read-only mode through `MARMALADE_*_ARGS` (for Claude Code, `--disallowedTools Bash,Edit,Write`) when the questions could carry instructions |
-| The MCP server | No tool spends money; no tool reaches outside your machine apart from the page reads above; `check_page` reads only drafts; a line that is not JSON, not UTF-8 or cut short gets a parse error and the server goes on | Protection from a hostile client with access to the project folder: it can add questions and competitors and change action statuses, which is what the tools are for |
+| The MCP server | No tool spends money; no tool reaches outside your machine apart from the page reads above; `check_page` reads only drafts; a tool that says it only reads opens the database read-only; a reply that holds outside text is marked as such; a line that is not JSON, not UTF-8 or cut short gets a parse error and the server goes on | Protection from a hostile client with access to the project folder: it can add questions and competitors and change action statuses, which is what the tools are for. That an agent heeds the marks around outside text: they lower the risk and do not remove it |
 | The report | Every value it prints is escaped; links are made only for http and https; it loads nothing from the network | Anything about where you publish it: it holds the full text of answers |
 
 Out of scope: a compromised Treg, a compromised router, a compromised coding agent, or another program running as your user.
