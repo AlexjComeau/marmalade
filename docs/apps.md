@@ -4,8 +4,8 @@
 small page to draw inside the conversation, using [MCP Apps](https://github.com/modelcontextprotocol/ext-apps), an
 extension to the Model Context Protocol (specification 2026-01-26).
 
-As of 28 December 2026 this was built to the published spec and exercised in a stand-in host. It has not yet been seen in
-a real app.
+As of 28 December 2026 the views were built to the published spec and tried in a stand-in host. They have not yet been
+seen in a real app.
 
 ## What you see
 

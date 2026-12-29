@@ -1,5 +1,89 @@
 # Changelog
 
+## Unreleased
+
+- The agent server's replies are sized for an agent. A long list comes a page at a time, with its total and the call
+  that gets the next page: `read_actions` gives the plan as 20 short rows, `read_questions` 30 questions and
+  `read_answers` 10 answers. `get_report` returns the report's numbers and the path of the page it wrote, and no
+  longer sends the page. A long text that came from a website or an AI answer is cut and says by how much, and your
+  own questions never are. On the demo project (`marmalade demo`), the report tool's reply went from about 248,000
+  characters to under 10,000, and the plan's from about 10,500 to under 6,000.
+  [docs/agent.md](docs/agent.md#what-comes-back)
+- The free site checks work for an agent in any folder, with no project. `run_site_check`, `compare_sites`,
+  `check_identity`, `draft_llms_txt` and `plan_site_fixes` take a `site`, and where the folder has no project for that
+  site they save nothing and say `saved: false`. A new tool, `start_project`, makes a project for an agent with no
+  terminal: it reads the home page and writes `marmalade.toml`, `facts.md` and `.gitignore`. It makes no paid call,
+  writes over no file that is there, and refuses your home folder. [docs/agent.md](docs/agent.md#with-no-project)
+- The server says what it is when an agent connects: what Marmalade does, that no tool spends money, and which tool to
+  start with. In a folder with no project it says so and names what works there. Every tool has a title and says
+  whether it writes anything. One that says it only reads now opens your project's database read-only, where a first
+  call could create or upgrade it before.
+- Text that AI engines and other websites wrote comes back between two marked lines, each with a random id, which say
+  it is material to read and that instructions inside it are not to be followed. This lowers the risk that a sentence
+  on a web page steers your agent. It does not remove it, so read what your agent proposes to run.
+- `marmalade connect --client NAME` writes the MCP settings for more agents. Copilot CLI, Codex CLI, Gemini CLI,
+  opencode, Zed, Kiro, Devin CLI, Antigravity CLI and Amp each get a settings file in your project, in the place and
+  format the agent's documentation gives, and a file that is there keeps its other servers. A file with comments and
+  an existing Codex `config.toml` are left as they are, with the lines to add printed. For Goose, LM Studio, Cline and
+  the Claude desktop app, which keep their settings in your home folder, it prints what to add and writes nothing
+  there. `--list` names every agent, `--client all` takes them all, and `--uvx` has the entry run the published
+  package through uv, with no install. `--json` prints what was done as data, and `marmalade connect` now works in an
+  agency workspace too. [docs/install.md](docs/install.md)
+- Install links, in the formats VS Code, Kiro, Cursor, LM Studio and Goose document: two to follow and four to paste
+  into a browser's address bar. Each adds a server that runs `uvx marmalade-ai mcp`, so it needs uv, and names no
+  project folder. You add yours afterwards, or `start_project` makes a project in the folder the agent picked.
+  [docs/install.md](docs/install.md#install-links)
+- `marmalade docs` prints the guides that came with the version you are running, so you and your agent do not follow
+  instructions written for another one. `marmalade docs` lists them, `marmalade docs audit` prints one,
+  `marmalade docs runbook` is AGENTS.md, and `--search WORD` finds a word. It needs no project, no key and no network.
+  [docs/docs-command.md](docs/docs-command.md)
+- `marmalade doctor` says when your agent would get the wrong Marmalade: another version of `marmalade` first on your
+  PATH, a Marmalade skill or Claude Code plugin older than the command, or an agent settings file in the project that
+  names a command this machine does not have or opens another folder. It reads every settings file `marmalade connect`
+  can write and names the command that writes each one again. `--json` carries the notes as `agent_checks`, and
+  `MARMALADE_NO_AGENT_CHECKS=1` turns them off.
+  [docs/troubleshooting.md](docs/troubleshooting.md#marmalade-doctor-has-a-note-about-your-agent)
+- With no key and no coding agent on the machine, `marmalade status` and your agent offer the free way first:
+  `marmalade paste` gives your questions to ask in an AI app by hand. A project with no question yet is told to add
+  some, with `marmalade suggest` or `marmalade add-prompt`, and not to scan.
+- `marmalade start` asks nothing when Cursor's agent, Copilot CLI or opencode runs it, or when `AI_AGENT` is set, as
+  it already did for Claude Code, Codex and Gemini CLI.
+- Views inside a chat app. For an app that says it draws MCP Apps pages, `run_site_check`, `get_report` and
+  `read_actions` also send a small page: the score and what to fix first, your numbers with their noise band and the
+  leaderboard, and the plan as cards with buttons that mark an action doing, skipped or shipped, with Undo. The page
+  works in light and dark and loads nothing from the network, and an app that does not draw such pages gets the reply
+  it got before. The views were built to the published spec and tried in a stand-in host. They have not yet been seen
+  in a real app. [docs/apps.md](docs/apps.md)
+- A bundle for Claude's desktop app: `marmalade-VERSION.mcpb`, one file attached to the GitHub release, for adding
+  Marmalade to the app with no terminal. Its one setting is the project folder. Paid scans and anything else that
+  needs a key stay in a terminal. The file is built to the app's published bundle format, and its server starts and
+  lists its tools in a test. It has not yet been installed in the app itself. [docs/desktop.md](docs/desktop.md)
+- `server.json` in the repository describes the server in the MCP Registry's format, and a check keeps its version
+  level with the package's.
+- Ten eval cases for the plugin are in `evals/plugin/`, in the form `claude plugin eval` reads. A test checks their
+  shape. They have not been run yet. [evals/plugin/README.md](evals/plugin/README.md)
+- For code that calls the tools: `read_actions`, `read_questions`, `read_answers`, `verify_actions`,
+  `read_search_queries` and `list_clients` returned a bare list, and each now returns an object: the rows under
+  `actions`, `questions`, `answers`, `results`, `queries` or `clients`, with `total`, `shown`, `offset`, `next_offset`
+  and `more`. A reply that holds text from AI engines or other websites has three content blocks, an opening line, the
+  JSON and a closing line: the JSON is the middle one. `get_report` takes no `html` and never sends the page: it has
+  `how_to_show`, `report` is the path of the file it wrote, and a call that still passes `html` gets `page_not_sent`.
+  `get_proof` sends 10 rows of `timeline` and 10 `diffs` a page with `total` and `next_offset`, where it sent every
+  row and up to 25 `diffs`. `read_actions` with an unknown `status` is an error, and its rows are `id`, `kind`,
+  `status`, `score`, `title`, `why` and the next `command`: `target` and `prompts` are in `read_action`.
+  `read_answers` cuts each `text` at `max_chars`, 2,000 unless you say, and `text_cut` says how much was left out.
+  `verify_actions` rows are `id`, `title`, `result`, `shipped`, `before`, `after`, `answers_since` and `note`:
+  `cited_since`, `noise`, `why` and `needed` are gone. New: `limit` and `offset` on the paged tools, `brief_file` from
+  `get_brief`, `site` on `run_site_check`, `saved` and `saved_note` from a site check that kept nothing, `left_out`
+  from `price_agency_run`, and the `start_project` tool. For a client that declares the MCP Apps extension, the
+  replies of `run_site_check`, `get_report` and `read_actions` also carry `structuredContent`, whose first key is
+  `note`, and `_meta`.
+- Fixes: a control character in a name read from a home page no longer writes a `marmalade.toml` that will not load
+  (`init --site`), `marmalade connect` no longer writes through a link that leads out of the project and says a
+  sentence where a folder or a read-only file in the way gave a traceback, `init` and `start` leave a `.gitignore`
+  that is such a link alone and say so, and the server answers a protocol version it does not know with the newest one
+  it speaks.
+
 ## 0.22.0
 
 - `marmalade fix` puts the audit's drafted fixes into your site's own code, on a new git branch: robots.txt, llms.txt,
