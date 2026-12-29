@@ -18,7 +18,7 @@ Which guide suits you: a marketer starts with [your first ten minutes](quickstar
 - [The gate](gate.md): fail a pull request that makes the site worse for AI bots, held against a baseline in the repo, with a GitHub Action.
 - [Using it from your agent](agent.md): the MCP server, tool by tool: what each returns, how replies are sized, what a tool writes and how outside text is marked. Also the Claude Code plugin and JSON output.
 - [Add Marmalade to your agent](install.md): `marmalade connect --client NAME` for Codex, Gemini CLI, Zed and other agents, and install links.
-- [Marmalade in Claude's desktop app](desktop.md): one file that adds it to the app, with no terminal. Built to the app's bundle format, and not yet installed in the app itself.
+- [Marmalade in Claude's desktop app](desktop.md): one file that adds it to the app, with no terminal. Version 0.23.0 was tried in the app on a Mac, and nothing yet on Windows.
 - [The views a chat app can draw](apps.md): what the MCP server draws, which apps say they draw it, and how to try it. Tried in a stand-in host, and not yet seen in a real app.
 - [From Muse](muse.md): Meta's agent sets Marmalade up on its own computer from one message, with your key in its credential store; Muse Code runs the MCP server.
 - [Your own key](own-key.md): start with the coding agent you already have (Claude Code, Codex, Gemini CLI), or ask models through OpenRouter or another router of your own, with no Treg key, and what each kind of answer does and does not measure.

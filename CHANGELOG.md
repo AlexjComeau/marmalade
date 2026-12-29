@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- The desktop bundle no longer needs a setting before it can start. Its project folder is now optional: with none
+  set, Marmalade keeps its files in a folder named `Marmalade` in your home folder, which it makes if it is not there.
+  Claude's app leaves a bundle switched off while a required setting is empty and does not ask for it, which is what
+  happened with 0.23.0: the install finished and nothing else did. If your 0.23.0 is switched off, switch it on once
+  on the app's Extensions page, because the app keeps that through an update. A folder you already set is kept.
+  Version 0.23.0 was installed in the app on a Mac on 29 December 2026 with its folder set by hand, where it started
+  and ran a site check. The start with no folder set has been tried outside the app only, and nothing has been tried
+  in the app on Windows. [docs/desktop.md](docs/desktop.md)
+
 ## 0.23.0
 
 - The agent server's replies are sized for an agent. A long list comes a page at a time, with its total and the call

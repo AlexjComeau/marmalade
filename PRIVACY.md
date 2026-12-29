@@ -82,6 +82,8 @@ Some commands write elsewhere on your machine:
 - `audit --html`, `--csv` and `--kit` write the files you ask for.
 - The agent tool `start_project` writes `marmalade.toml`, `facts.md` and `.gitignore` into the folder the MCP server
   was started in. It writes over no file that is there, and refuses your home folder.
+- With no project folder set, the desktop bundle runs in a folder named `Marmalade` in your home folder, and makes it
+  if it is not there.
 
 The figures a score is compared with ship inside the package. The comparison is made on your machine, and
 nothing is sent for it.

@@ -4,8 +4,9 @@ Marmalade checks whether AI bots can read a site and tracks whether AI answers n
 file, ending in `.mcpb`, that adds Marmalade to Claude's desktop app on Mac or Windows. The app brings Python, so
 you do not install it yourself. The first start may need an internet connection while the app fetches it.
 
-As of 27 December 2026 the file is built to the app's published bundle format, and its server starts and lists its tools
-in a test. It has not yet been installed in the app itself.
+Version 0.23.0 was installed in the app on a Mac on 29 December 2026 with its folder set by hand, where it started and
+ran a site check. The start with no folder set, new in 0.23.1, has been tried outside the app only. Nothing has been
+tried in the app on Windows.
 
 ## Install it
 
@@ -16,6 +17,10 @@ Then, in the Claude desktop app, signed in:
 2. Drag the `.mcpb` file onto the page. Claude opens a preview of the extension.
 3. Select **Install**, then confirm.
 
+Marmalade needs no setting before it can start. When the install finishes, start a new chat and ask for a site check.
+If the chat does not find Marmalade, open **Marmalade** on the Extensions page and switch it on. The app keeps it
+switched off through an update if it was off before, as it was for anyone who installed 0.23.0 and set no folder.
+
 Double-clicking the file opens the same kind of install screen. These steps are from Claude's pages on
 [installing a local connector](https://claude.com/docs/connectors/custom/add-unlisted.md#install-a-local-connector-in-the-desktop-app) and on
 [building bundles](https://claude.com/docs/connectors/building/mcpb.md), read on 27 December 2026.
@@ -24,11 +29,16 @@ If there is no **Extensions** in your settings, your organisation has turned ext
 
 A newer version does not install itself. Download the new file and install it the same way.
 
-## Pick the folder
+## Where it keeps its files
 
-The install asks for one setting, **Project folder**. Marmalade keeps this site's project there: the questions, the
-answers, the report and the plan. Pick an empty folder, or one that already holds a `marmalade.toml`. Use one folder
-for each site. Do not pick your home folder.
+Marmalade keeps one site's project in one folder: the questions, the answers, the report and the plan. With nothing
+set, that is a folder named `Marmalade` in your home folder, which it makes if it is not there: `/Users/NAME/Marmalade`
+on a Mac, `C:\Users\NAME\Marmalade` on Windows.
+
+To use another folder, open **Marmalade** on the Extensions page and set **Project folder**. Pick an empty folder, or
+one that already holds a `marmalade.toml`. Use one folder for each site. Do not pick your home folder. If the folder
+you set cannot be reached, Marmalade still starts and checks sites, but it cannot read your project or make one until
+the folder is back.
 
 ## What you can ask for, free
 
