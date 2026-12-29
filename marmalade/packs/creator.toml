@@ -1,0 +1,103 @@
+label = "Online courses and creators"
+category_hint = "singular, for example: photography course"
+example_category = "photography course"
+
+[[prompt]]
+text = "best {category} for a complete beginner"
+topic = "Finding the right fit"
+intent = "shortlist"
+
+[[prompt]]
+text = "how do i find a {category} for my skill level"
+topic = "Finding the right fit"
+intent = "problem"
+
+[[prompt]]
+text = "which {category} is taught by people with practical experience"
+topic = "Finding the right fit"
+intent = "choosing"
+
+[[prompt]]
+text = "should i take a {category} or learn on my own"
+topic = "Finding the right fit"
+intent = "versus"
+
+[[prompt]]
+text = "which {category} can i fit around a full time job"
+topic = "Time and format"
+intent = "shortlist"
+
+[[prompt]]
+text = "can i work through a {category} at my own pace"
+topic = "Time and format"
+intent = "problem"
+
+[[prompt]]
+text = "live or recorded {category}, which is better for me"
+topic = "Time and format"
+intent = "versus"
+
+[[prompt]]
+text = "which {category} has short lessons i can fit into my week"
+topic = "Time and format"
+intent = "choosing"
+
+[[prompt]]
+text = "best affordable {category} that includes all the materials"
+topic = "Price and access"
+intent = "shortlist"
+
+[[prompt]]
+text = "how much does a good {category} cost"
+topic = "Price and access"
+intent = "problem"
+
+[[prompt]]
+text = "one time purchase or a subscription for a {category}, which is better value"
+topic = "Price and access"
+intent = "versus"
+
+[[prompt]]
+text = "which {category} offers a trial or free sample before i pay"
+topic = "Price and access"
+intent = "choosing"
+
+[[prompt]]
+text = "which {category} has an active community where i can ask questions"
+topic = "Community and feedback"
+intent = "shortlist"
+
+[[prompt]]
+text = "can i get feedback on my work in a {category}"
+topic = "Community and feedback"
+intent = "problem"
+
+[[prompt]]
+text = "is a {category} with group mentoring worth paying more for"
+topic = "Community and feedback"
+intent = "choosing"
+
+[[prompt]]
+text = "is a self guided {category} or one with personal feedback better"
+topic = "Community and feedback"
+intent = "versus"
+
+[[prompt]]
+text = "how can i tell if a {category} is worth the money"
+topic = "Trust and quality"
+intent = "problem"
+
+[[prompt]]
+text = "where can i find independent reviews of a {category}"
+topic = "Trust and quality"
+intent = "checking_you"
+
+[[prompt]]
+text = "which {category} explains what i'll actually be able to do after finishing"
+topic = "Trust and quality"
+intent = "choosing"
+
+[[prompt]]
+text = "which {category} has clear refund terms and recent updates"
+topic = "Trust and quality"
+intent = "shortlist"
