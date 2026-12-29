@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.23.0
 
 - The agent server's replies are sized for an agent. A long list comes a page at a time, with its total and the call
   that gets the next page: `read_actions` gives the plan as 20 short rows, `read_questions` 30 questions and
