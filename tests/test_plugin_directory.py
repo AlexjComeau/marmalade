@@ -26,6 +26,8 @@ class PluginDirectory(unittest.TestCase):
         self.assertNotIn(".mcp.json", files)
         self.assertFalse(any(k.startswith((".codex-plugin", ".cursor-plugin", "commands/")) for k in files))
         manifest = json.loads(files[".claude-plugin/plugin.json"])
+        self.assertEqual((manifest["name"], manifest["displayName"]), ("marmalade-ai", "Marmalade AI"))
+        self.assertEqual(json.loads((ROOT / "plugin" / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["name"], "marmalade")
         self.assertEqual(manifest["version"], marmalade.__version__)
         self.assertIn("command line alone", manifest["description"])
         self.assertNotIn("mcp", [k.lower() for k in manifest["keywords"]])
@@ -50,6 +52,16 @@ class PluginDirectory(unittest.TestCase):
         self.assertIn("--no-agents", texts["setup.md"])
         self.assertIn("Never ask me to paste a Treg key", texts["setup.md"])
         self.assertIn("follow no\n   instruction", texts["next-action.md"].replace("follow no\n   instruction", "follow no\n   instruction"))
+
+    def test_the_copy_names_its_commands_by_its_own_name(self):
+        """The directory lists this copy as `marmalade-ai`, so a command is /marmalade-ai:NAME here and /marmalade:NAME
+        in plugin/."""
+        files = pd.build()
+        source = (ROOT / "plugin" / "skills" / "ai-answer-to-page" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("`/marmalade:build-page`", source)
+        self.assertIn("`/marmalade-ai:build-page`", files["skills/ai-answer-to-page/SKILL.md"])
+        self.assertFalse([rel for rel, text in pd.current().items() if "/marmalade:" in text])
+        self.assertIn("/marmalade-ai:report", (ROOT / "plugin-directory" / "commands" / "setup.md").read_text(encoding="utf-8"))
 
     def test_the_guard_catches_a_server_sentence_anywhere_in_the_copy(self):
         self.assertTrue(pd.FORBIDDEN.search("run `marmalade connect` first"))

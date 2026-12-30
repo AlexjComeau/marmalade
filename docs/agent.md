@@ -79,7 +79,9 @@ seven skills, and seven commands that run the `marmalade` command line and read 
 of calling the MCP tools, because the directory accepts a bundled local server only from verified
 organizations and refuses plugin text that adds one. Those commands are written by hand in
 `plugin-directory/commands/`; the manifest, skills and logo are derived from `plugin/` by
-`scripts/plugin_directory.py`, which also fails when any file in the copy mentions a server.
+`scripts/plugin_directory.py`, which also fails when any file in the copy mentions a server. The copy is named
+`marmalade-ai`, as the Python package is, because the directory wants a name that no other listing has. Its
+commands start `/marmalade-ai:`, where the plugin you install from this repository has `/marmalade:`.
 
 ## Cursor, VS Code and other clients
 

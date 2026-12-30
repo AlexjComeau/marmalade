@@ -4,9 +4,11 @@ The directory accepts a bundled local MCP server only from verified organization
 tells Claude or the user to add one, directly or through a command that writes one into the project (`init` and
 `start` without --no-agents), or that gives the install command or address of the fuller plugin that has one. So the copy has no .mcp.json and its commands drive the `marmalade`
 command line instead of MCP tools; they live in plugin-directory/commands/ and are written by hand. Everything
-else is derived from plugin/ by this script: the manifest (with its own description and no "mcp" keyword), the
-skills, the logo and a README. A test fails when the derived files are out of step, when the commands do not
-match plugin/commands/ by name, or when any file in the copy mentions a server.
+else is derived from plugin/ by this script: the manifest (with its own name, its own description and no "mcp"
+keyword), the skills, the logo and a README. The copy is named `marmalade-ai`, so its commands start
+`/marmalade-ai:`. A test fails when the derived files are out of step, when the commands do not
+match plugin/commands/ by name, when a file names a command by the other plugin's prefix, or when any file in the
+copy mentions a server.
 
     python3 scripts/plugin_directory.py            # refresh the derived files
     python3 scripts/plugin_directory.py --check    # exit 1 when something is out of step
@@ -20,6 +22,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "plugin"
 TARGET = ROOT / "plugin-directory"
 OWN = "commands/"                                     # written by hand in plugin-directory/, not derived
+NAME = "marmalade-ai"                                 # the directory wants a name no other listing has; `marmalade` is taken there
+SHOWN = "Marmalade AI"
+PREFIX = re.compile(r"/marmalade:")                   # a command of the plugin/ folder, which this copy has under its own name
 NOTE = " This copy, for the Claude plugin directory, works through the marmalade command line alone."
 # "server logs" and "server-side rendering" in the skills are fine; a server to add, or MCP in any form, is not
 FORBIDDEN = re.compile(r"(?i)\bmcp\b|\.mcp\.json|\bmcpServers\b|marmalade connect|\blocal server\b|\badds? (?:a|an|the) [a-z ]*server\b"
@@ -32,6 +37,8 @@ The same seven skills as the `plugin/` folder of this repository, and seven comm
 `marmalade` command line alone: they run it in the project folder and read its `--json` output. Install the
 command with `pipx install marmalade-ai`.
 
+This copy is named `marmalade-ai`, as the Python package is, so its commands start `/marmalade-ai:`.
+
 The commands in `commands/` are written by hand. Everything else here is derived from `plugin/` by
 `scripts/plugin_directory.py`: edit `plugin/`, then run the script.
 """
@@ -41,13 +48,14 @@ def build():
     """-> {relative path: text} for every derived file of the copy."""
     out = {}
     manifest = json.loads((SOURCE / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    manifest = {"name": NAME, "displayName": SHOWN, **{k: v for k, v in manifest.items() if k not in ("name", "displayName")}}
     manifest["description"] = manifest["description"].rstrip() + NOTE
     manifest["keywords"] = [k for k in manifest.get("keywords", []) if k.lower() != "mcp"]
     out[".claude-plugin/plugin.json"] = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
     for path in sorted(SOURCE.rglob("*")):
         rel = path.relative_to(SOURCE).as_posix()
         if path.is_file() and (rel.startswith("skills/") or rel.startswith("assets/")):
-            out[rel] = path.read_text(encoding="utf-8")
+            out[rel] = PREFIX.sub(f"/{NAME}:", path.read_text(encoding="utf-8"))
     out["README.md"] = README
     return out
 
@@ -67,6 +75,8 @@ def problems():
     if mine != theirs:
         out.append(f"commands/ holds {mine}, plugin/commands/ holds {theirs}")
     for rel, text in sorted(have.items()):
+        if PREFIX.search(text):
+            out.append(f"{rel} names a command as /marmalade:, and in this copy it is /{NAME}:")
         if (m := FORBIDDEN.search(text)):
             out.append(f"{rel} mentions {m.group(0)!r}: the directory refuses plugin text that adds a server")
         for m in SETUP.finditer(text):
