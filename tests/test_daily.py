@@ -234,6 +234,18 @@ class StarterPacks(unittest.TestCase):
         with self.assertRaises(SystemExit):
             packs.load("nonsense")
 
+    def test_marketplace_pack_preserves_buyer_and_seller_audiences(self):
+        from collections import Counter
+        from marmalade import packs
+        filled = packs.fill(packs.load("marketplace"), "freelance design marketplace")
+        self.assertEqual(Counter(q["audience"] for q in filled), {"Buyer": 10, "Seller": 10})
+        self.assertTrue(all(q["audience"] is None for q in packs.fill(packs.load("saas"), "help desk software")))
+        d = tempfile.mkdtemp()
+        code, out = run("-C", d, "init", "--example", "marketplace", "--category", "freelance design marketplace")
+        self.assertEqual(code, 0)
+        self.assertIn("No paid call was made", out)
+        self.assertEqual(Counter(q["audience"] for q in config.load(d).prompts), {"Buyer": 10, "Seller": 10})
+
     def test_init_from_a_pack_makes_a_project_without_a_call(self):
         d = tempfile.mkdtemp()
         code, out = run("-C", d, "init", "--example", "saas", "--category", "Help Desk  Software")
