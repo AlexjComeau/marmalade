@@ -26,7 +26,7 @@ class PluginDirectory(unittest.TestCase):
         self.assertNotIn(".mcp.json", files)
         self.assertFalse(any(k.startswith((".codex-plugin", ".cursor-plugin", "commands/")) for k in files))
         manifest = json.loads(files[".claude-plugin/plugin.json"])
-        self.assertEqual((manifest["name"], manifest["displayName"]), ("marmalade-ai", "Marmalade AI"))
+        self.assertEqual((manifest["name"], manifest["displayName"]), ("marmalade-ai", "Marmalade AI Visibility"))
         self.assertEqual(json.loads((ROOT / "plugin" / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["name"], "marmalade")
         self.assertEqual(manifest["version"], marmalade.__version__)
         self.assertIn("command line alone", manifest["description"])

@@ -23,7 +23,7 @@ SOURCE = ROOT / "plugin"
 TARGET = ROOT / "plugin-directory"
 OWN = "commands/"                                     # written by hand in plugin-directory/, not derived
 NAME = "marmalade-ai"                                 # the directory wants a name no other listing has; `marmalade` is taken there
-SHOWN = "Marmalade AI"
+SHOWN = "Marmalade AI Visibility"                     # the listing's title: it says what this is, apart from any other Marmalade
 PREFIX = re.compile(r"/marmalade:")                   # a command of the plugin/ folder, which this copy has under its own name
 NOTE = " This copy, for the Claude plugin directory, works through the marmalade command line alone."
 # "server logs" and "server-side rendering" in the skills are fine; a server to add, or MCP in any form, is not
