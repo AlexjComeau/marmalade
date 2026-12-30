@@ -4,9 +4,9 @@ Marmalade checks whether AI bots can read a site and tracks whether AI answers n
 file, ending in `.mcpb`, that adds Marmalade to Claude's desktop app on Mac or Windows. The app brings Python, so
 you do not install it yourself. The first start may need an internet connection while the app fetches it.
 
-Version 0.23.0 was installed in the app on a Mac on 29 December 2026 with its folder set by hand, where it started and
-ran a site check. The start with no folder set, new in 0.23.1, has been tried outside the app only. Nothing has been
-tried in the app on Windows.
+Version 0.23.1 was installed in the app on a Mac on 30 December 2026 with no folder set. The app switched it on when
+the install finished, it made its `Marmalade` folder, and it ran a site check. Nothing has been tried in the app on
+Windows.
 
 ## Install it
 
