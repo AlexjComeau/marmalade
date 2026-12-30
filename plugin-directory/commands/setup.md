@@ -36,5 +36,5 @@ ChatGPT, Google AI Overviews and Perplexity for about 5 cents with a Treg key.
 7. Stop and tell me the first-look command from `doctor` and its cost. Run it only if I say yes. With no
    key and my coding agent set as the engine in step 2, the first look is `marmalade run --sample 10`: 10
    questions on my own plan, at no charge. Run it once, and only if I say yes. If an answer names my own
-   tools or files, tell me. When it is done, suggest /marmalade-ai:report, and /marmalade-ai:site-check for the free
+   tools or files, tell me. When it is done, suggest /marmalade-ai-visibility:report, and /marmalade-ai-visibility:site-check for the free
    checks of my site.

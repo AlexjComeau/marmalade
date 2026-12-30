@@ -80,8 +80,8 @@ of calling the MCP tools, because the directory accepts a bundled local server o
 organizations and refuses plugin text that adds one. Those commands are written by hand in
 `plugin-directory/commands/`; the manifest, skills and logo are derived from `plugin/` by
 `scripts/plugin_directory.py`, which also fails when any file in the copy mentions a server. The copy is named
-`marmalade-ai`, as the Python package is, because the directory wants a name that no other listing has. Its
-commands start `/marmalade-ai:`, where the plugin you install from this repository has `/marmalade:`.
+`marmalade-ai-visibility`, because the directory wants a name that no other listing has. Its commands start
+`/marmalade-ai-visibility:`, where the plugin you install from this repository has `/marmalade:`.
 
 ## Cursor, VS Code and other clients
 

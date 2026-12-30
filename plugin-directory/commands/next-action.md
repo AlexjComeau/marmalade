@@ -7,7 +7,7 @@ Use the `marmalade` command in this project folder. Work on the action with id `
 given, run `marmalade next --json`, tell me the steps it returns in one line each, and take the first one whose
 `action` field names an action. Tell me which earlier steps you skipped. If the plan looks out of date, run
 `marmalade analyse` first (it is free). If the action is a page (its step's command starts with `marmalade
-brief`, or with `marmalade check`, which means I already started the page), follow /marmalade-ai:build-page for
+brief`, or with `marmalade check`, which means I already started the page), follow /marmalade-ai-visibility:build-page for
 it instead of the steps below.
 
 1. Run `marmalade action ID` and read all of it. If the action has questions, also run `marmalade why ID`, so

@@ -2,10 +2,10 @@
 
 ## Unreleased
 
-- The copy of the plugin for the Claude plugin directory, `plugin-directory/`, is now named `marmalade-ai`, as the
-  Python package is, and its commands start `/marmalade-ai:`. The directory wants a name that no other listing has.
-  The plugin in `plugin/`, the one you install from this repository, keeps the name `marmalade` and its
-  `/marmalade:` commands. [docs/agent.md](docs/agent.md)
+- The copy of the plugin for the Claude plugin directory, `plugin-directory/`, is now named
+  `marmalade-ai-visibility`, and its commands start `/marmalade-ai-visibility:`. The directory wants a name that no
+  other listing has. The plugin in `plugin/`, the one you install from this repository, keeps the name `marmalade`
+  and its `/marmalade:` commands. [docs/agent.md](docs/agent.md)
 
 ## 0.23.1
 

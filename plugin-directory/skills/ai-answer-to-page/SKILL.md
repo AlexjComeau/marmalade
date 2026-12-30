@@ -34,7 +34,7 @@ free except the new scans that step 7 needs.
    `marmalade verify` later shows whether answers moved. It needs new scans, which are paid: tell the user
    the command and price first, and wait for a yes.
 
-In Claude Code with the Marmalade plugin, `/marmalade-ai:build-page` runs these steps for the top action.
+In Claude Code with the Marmalade plugin, `/marmalade-ai-visibility:build-page` runs these steps for the top action.
 
 ## Good pages for AI answers
 

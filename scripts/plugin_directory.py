@@ -5,8 +5,8 @@ tells Claude or the user to add one, directly or through a command that writes o
 `start` without --no-agents), or that gives the install command or address of the fuller plugin that has one. So the copy has no .mcp.json and its commands drive the `marmalade`
 command line instead of MCP tools; they live in plugin-directory/commands/ and are written by hand. Everything
 else is derived from plugin/ by this script: the manifest (with its own name, its own description and no "mcp"
-keyword), the skills, the logo and a README. The copy is named `marmalade-ai`, so its commands start
-`/marmalade-ai:`. A test fails when the derived files are out of step, when the commands do not
+keyword), the skills, the logo and a README. The copy is named `marmalade-ai-visibility`, so its
+commands start `/marmalade-ai-visibility:`. A test fails when the derived files are out of step, when the commands do not
 match plugin/commands/ by name, when a file names a command by the other plugin's prefix, or when any file in the
 copy mentions a server.
 
@@ -22,7 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "plugin"
 TARGET = ROOT / "plugin-directory"
 OWN = "commands/"                                     # written by hand in plugin-directory/, not derived
-NAME = "marmalade-ai"                                 # the directory wants a name no other listing has; `marmalade` is taken there
+NAME = "marmalade-ai-visibility"                      # the directory wants a name no other listing has or comes close to;
+#                                                       `marmalade` is taken there, and it reads `marmalade-ai` as the same name
 SHOWN = "Marmalade AI Visibility"                     # the listing's title: it says what this is, apart from any other Marmalade
 PREFIX = re.compile(r"/marmalade:")                   # a command of the plugin/ folder, which this copy has under its own name
 NOTE = " This copy, for the Claude plugin directory, works through the marmalade command line alone."
@@ -37,7 +38,7 @@ The same seven skills as the `plugin/` folder of this repository, and seven comm
 `marmalade` command line alone: they run it in the project folder and read its `--json` output. Install the
 command with `pipx install marmalade-ai`.
 
-This copy is named `marmalade-ai`, as the Python package is, so its commands start `/marmalade-ai:`.
+This copy is named `marmalade-ai-visibility`, so its commands start `/marmalade-ai-visibility:`.
 
 The commands in `commands/` are written by hand. Everything else here is derived from `plugin/` by
 `scripts/plugin_directory.py`: edit `plugin/`, then run the script.
