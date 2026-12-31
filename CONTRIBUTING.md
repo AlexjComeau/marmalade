@@ -78,8 +78,9 @@ formats are branches in `Lang`, so adding a language takes more than one file. A
 `tests/test_languages.py`. `python3 -m marmalade.i18n` lists missing text.
 
 **An agent prompt or plugin command.** `marmalade/prompts/` and `plugin/commands/` hold identical copies, and
-the name goes in `PROJECT_PROMPTS` or `AGENCY_PROMPTS` in `mcp.py`. A new command also needs a hand-written
-version in `plugin-directory/commands/` that uses the command line. Run `python3 scripts/plugin_directory.py`
+the name goes in `PROJECT_PROMPTS` or `AGENCY_PROMPTS` in `mcp.py`. The copy for the Claude plugin directory has only
+`site-check`, written by hand in `plugin-directory/commands/`: add a command to `COMMANDS` in
+`scripts/plugin_directory.py` only if it is free and only reads the site. Run `python3 scripts/plugin_directory.py`
 after any change under `plugin/`. Tests: `tests/test_agent_surface.py` and `tests/test_plugin_directory.py`.
 
 ## Ground rules

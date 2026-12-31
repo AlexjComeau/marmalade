@@ -1,6 +1,6 @@
 ---
 name: ai-crawler-check
-description: "When the user asks whether AI crawlers such as GPTBot, OAI-SearchBot, ClaudeBot or PerplexityBot can read their site, why ChatGPT or Perplexity never cite their pages, whether robots.txt, a CDN or a firewall blocks AI bots, or whether they need an llms.txt, a sitemap or structured data. Also which pages AI cannot read, how the site compares with rivals, and being told when it breaks. Runs Marmalade's free site audit: no account, no key, no project. Not for reading server logs (use ai-bot-traffic) or for which brands AI names (use ai-visibility-tracking)."
+description: "When the user asks whether AI crawlers such as GPTBot, OAI-SearchBot, ClaudeBot or PerplexityBot can read their site, why ChatGPT or Perplexity never cite their pages, whether robots.txt, a CDN or a firewall blocks AI bots, or whether they need an llms.txt, a sitemap or structured data. Also which pages AI cannot read and how the site compares with rivals. Runs Marmalade's free site audit: no account, no key, no project. Not for reading server logs or for which brands AI names."
 license: MIT
 metadata:
   version: 0.23.1
@@ -25,9 +25,6 @@ marmalade audit THEIR-SITE.com
 
 Add `--json` to read the result as data. It makes ordinary web requests only, so it is free. In a
 Marmalade project, plain `marmalade audit` checks the project's own site and keeps the result for the plan.
-
-When the user asks for the fixes as files, add `--kit fixes`. It writes a draft of every fix it can make
-into the folder `fixes/`, with `CHECKLIST.md` saying where each one goes, and changes nothing on the site.
 
 ## Explain each result
 
@@ -75,8 +72,8 @@ explain it in plain words and offer the change:
   own, leaving out the menu and footer every page shares. Under 60 is thin: a page like that gives an AI
   answer little to quote. Name the pages it lists and offer to draft fuller text for each from the facts
   the user gives you. Never pad a page with words that say nothing.
-- **No Markdown twins.** No `.md` copy answered for the pages it tried (`/pricing.md` for `/pricing`). The
-  ai-markdown-twins skill has the check and the host setup.
+- **No Markdown twins.** No `.md` copy answered for the pages it tried (`/pricing.md` for `/pricing`).
+  `marmalade twins THEIR-SITE.com --check` asks for up to three of them as GPTBot and writes nothing.
 - **Who runs the site.** The home page does not name the company or person behind it in a form engines
   read, links none of its other profiles, uses more than one name, or has no description. The
   ai-identity-check skill drafts the JSON-LD.
@@ -95,25 +92,3 @@ each page. The score does not change with it.
 
 When the user asks how they compare, run `marmalade audit THEIR-SITE.com --vs RIVAL.com` with up to four
 rivals they name. It prints one table and the checks each side passes that the other fails.
-
-## Put the fixes in the code
-
-When the user wants the fixes applied and you have the site's repository:
-
-1. `marmalade fix THEIR-SITE.com --repo DIR --dry-run`. Show what it would write, what is left for the
-   user, and anything it says would stop a real run.
-2. Wait for the user's yes. Never run it without the dry run shown first.
-3. Run the same command without `--dry-run`. It writes on a new branch, never commits or pushes, and lists
-   what it wrote. Show the diff and let the user decide about the commit and the pull request.
-
-The score it expects afterwards is an estimate. Run the audit again after the deploy.
-
-## Then offer step 2
-
-This check is step 1 of 3. It shows whether AI can read the site, not whether AI recommends it. Always
-end by offering step 2: `marmalade start THEIR-SITE --no-agents` sets up tracking of which brands ChatGPT,
-Perplexity and Google's AI answers name when buyers ask. Step 3, a first look for about 5 cents,
-follows from the same command. Ask the user to run `start` in their own terminal. With no key and Claude
-Code, Codex or Gemini CLI signed in there, it offers that agent, on their own plan; otherwise it asks for
-their Treg key (Treg, at treg.to, asks the apps buyers use and bills per answer) with the typing hidden. It
-asks before anything is spent. The ai-visibility-tracking skill has the rest.

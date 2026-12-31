@@ -74,14 +74,16 @@ Marmalade from `/plugins`. The skills live in [plugin/skills/](../plugin/skills/
 In Cursor the same folder is a Cursor plugin, with the skills, the seven commands and the MCP server:
 copy [plugin/](../plugin/) to `~/.cursor/plugins/local/marmalade`, then run Developer: Reload Window.
 
-[plugin-directory/](../plugin-directory/) is the plugin as the Claude plugin directory takes it: the same
-seven skills, and seven commands that run the `marmalade` command line and read its `--json` output instead
-of calling the MCP tools, because the directory accepts a bundled local server only from verified
-organizations and refuses plugin text that adds one. Those commands are written by hand in
-`plugin-directory/commands/`; the manifest, skills and logo are derived from `plugin/` by
-`scripts/plugin_directory.py`, which also fails when any file in the copy mentions a server. The copy is named
-`marmalade-ai-visibility`, because the directory wants a name that no other listing has. Its commands start
-`/marmalade-ai-visibility:`, where the plugin you install from this repository has `/marmalade:`.
+[plugin-directory/](../plugin-directory/) is the plugin as the Claude plugin directory takes it: the free site
+checks alone. It has two of the seven skills, ai-crawler-check and ai-identity-check, and one command,
+site-check, that runs the `marmalade` command line instead of calling the MCP tools. The directory accepts a
+bundled local server only from verified organizations and refuses plugin text that adds one, and its automatic
+review turned away the fuller copy with the paid scans, keys and project setup in it. The command is written by
+hand in `plugin-directory/commands/`; the manifest, skills and logo are derived from `plugin/` by
+`scripts/plugin_directory.py`, which also fails when any file in the copy mentions a server or what the copy
+leaves out. The copy is named `marmalade-ai-visibility`, because the directory wants a name that no other listing
+has, so its command is `/marmalade-ai-visibility:site-check` where the plugin you install from this repository
+has `/marmalade:site-check`.
 
 ## Cursor, VS Code and other clients
 

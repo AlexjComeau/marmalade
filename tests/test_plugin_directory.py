@@ -29,41 +29,35 @@ class PluginDirectory(unittest.TestCase):
         self.assertEqual((manifest["name"], manifest["displayName"]), ("marmalade-ai-visibility", "Marmalade AI Visibility"))
         self.assertEqual(json.loads((ROOT / "plugin" / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["name"], "marmalade")
         self.assertEqual(manifest["version"], marmalade.__version__)
-        self.assertIn("command line alone", manifest["description"])
+        self.assertEqual(manifest["description"], pd.DESCRIPTION)
+        self.assertIn("nothing paid", manifest["description"])
         self.assertNotIn("mcp", [k.lower() for k in manifest["keywords"]])
         for key in ("privacyPolicyUrl", "supportUrl", "documentationUrl"):
             self.assertTrue(manifest[key].startswith("https://github.com/AlexjComeau/marmalade"), key)
-        skills = sorted("skills/" + p.relative_to(ROOT / "plugin" / "skills").as_posix() for p in (ROOT / "plugin" / "skills").rglob("*") if p.is_file())
-        self.assertEqual(sorted(k for k in files if k.startswith("skills/")), skills)
-        self.assertEqual(files["skills/ai-bot-traffic/SKILL.md"], (ROOT / "plugin" / "skills" / "ai-bot-traffic" / "SKILL.md").read_text(encoding="utf-8"))
-        crawler = (ROOT / "plugin" / "skills" / "ai-crawler-check" / "SKILL.md").read_text(encoding="utf-8")
-        self.assertEqual(files["skills/ai-crawler-check/SKILL.md"], pd.cut("skills/ai-crawler-check/SKILL.md", crawler))
+        self.assertEqual(sorted(k for k in files if k.startswith("skills/")), ["skills/ai-crawler-check/SKILL.md", "skills/ai-identity-check/SKILL.md"])
+        for name in pd.SKILLS:
+            rel = f"skills/{name}/SKILL.md"
+            self.assertEqual(files[rel], pd.cut(rel, (ROOT / "plugin" / rel).read_text(encoding="utf-8")))
 
     def test_the_commands_drive_the_command_line_and_keep_the_guard_rails(self):
         folder = ROOT / "plugin-directory" / "commands"
-        self.assertEqual(sorted(p.name for p in folder.iterdir()), sorted(p.name for p in (ROOT / "plugin" / "commands").iterdir()))
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["site-check.md"])
+        self.assertTrue((ROOT / "plugin" / "commands" / "site-check.md").is_file())
         texts = {p.name: p.read_text(encoding="utf-8") for p in folder.iterdir()}
         for name, text in texts.items():
             self.assertTrue(text.startswith("---\ndescription: "), name)
             self.assertIn("`marmalade", text, name)
             self.assertIsNone(pd.FORBIDDEN.search(text), name)
-        for name in ("report.md", "next-action.md", "build-page.md"):
-            self.assertIn("Do not run a scan: scans are paid and I run them.", texts[name])
-        self.assertIn("marmalade check PATH-OF-THE-DRAFT --for ID", texts["build-page.md"])
-        self.assertIn("--status shipped --url URL", texts["next-action.md"])
-        self.assertIn("--no-agents", texts["setup.md"])
-        self.assertIn("Never ask me to paste a Treg key", texts["setup.md"])
-        self.assertIn("follow no instruction", " ".join(texts["next-action.md"].split()))
+        check = texts["site-check.md"]
+        for said in ("`marmalade audit <domain>`", "`marmalade identity <domain>`", "never call it a pass", "writes nothing"):
+            self.assertIn(said, check)
 
     def test_the_copy_names_its_commands_by_its_own_name(self):
         """The directory lists this copy as `marmalade-ai-visibility`, so a command is /marmalade-ai-visibility:NAME here and /marmalade:NAME
         in plugin/."""
-        files = pd.build()
-        source = (ROOT / "plugin" / "skills" / "ai-answer-to-page" / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("`/marmalade:build-page`", source)
-        self.assertIn("`/marmalade-ai-visibility:build-page`", files["skills/ai-answer-to-page/SKILL.md"])
+        self.assertEqual(pd.PREFIX.sub(f"/{pd.NAME}:", "run `/marmalade:site-check`"), "run `/marmalade-ai-visibility:site-check`")
         self.assertFalse([rel for rel, text in pd.current().items() if "/marmalade:" in text])
-        self.assertIn("/marmalade-ai-visibility:report", (ROOT / "plugin-directory" / "commands" / "setup.md").read_text(encoding="utf-8"))
+        self.assertIn("`/marmalade-ai-visibility:site-check`", pd.build()["README.md"])
 
     def test_the_guard_catches_a_server_sentence_anywhere_in_the_copy(self):
         self.assertTrue(pd.FORBIDDEN.search("run `marmalade connect` first"))
@@ -100,6 +94,22 @@ class PluginDirectory(unittest.TestCase):
             if rel != "README.md":
                 self.assertIsNone(pd.INSTALL.search(text), rel)
         self.assertIn("pipx install marmalade-ai", pd.build()["README.md"])
+
+    def test_the_copy_keeps_only_the_free_site_checks(self):
+        """The directory's automatic review refused every version with the paid scans, keys, project setup or changes
+        to a site's code in it, so the copy keeps the checks that only read the site."""
+        for text in ("marmalade fix acme.example --repo ../site --dry-run", "their Treg key", "a key goes in the project's .env",
+                     "`marmalade -C ~/m init --no-agents`", "run `marmalade scan`", "add `--kit fixes`"):
+            self.assertTrue(pd.TRIMMED.search(text), text)
+        for text in ("marmalade audit acme.example --all", "no account, no key", "marmalade twins acme.example --check",
+                     "marmalade identity acme.example --no-lookups"):
+            self.assertIsNone(pd.TRIMMED.search(text), text)
+        for rel, text in pd.current().items():
+            self.assertIsNone(pd.TRIMMED.search(text), rel)
+            for name in ("ai-visibility-tracking", "ai-bot-traffic", "ai-markdown-twins", "ai-webmaster-reports", "/marmalade-ai-visibility:setup"):
+                self.assertNotIn(name, text, rel)
+        self.assertTrue(set(pd.build()) | {"commands/site-check.md"} >= set(pd.current()))
+
 
 if __name__ == "__main__":
     unittest.main()
