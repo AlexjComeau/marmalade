@@ -20,7 +20,7 @@ Every skill and command here runs one program, `marmalade`: the command line of 
 package on PyPI. Its source is in this repository, under the MIT licence. It needs Python 3.12 or newer and nothing
 else: it has no dependencies.
 
-Claude does not install it for you. It shows the install line and waits for you to run it:
+Install it yourself before you use the plugin. Claude does not install it for you:
 
 ```bash
 pipx install marmalade-ai

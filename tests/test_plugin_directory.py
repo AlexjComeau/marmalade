@@ -94,6 +94,12 @@ class PluginDirectory(unittest.TestCase):
             self.assertIsNone(pd.LEFT_OUT.search(text), rel)
         with self.assertRaises(SystemExit):
             pd.cut("skills/ai-identity-check/SKILL.md", "a skill with none of the text the cuts expect")
+        self.assertTrue(pd.INSTALL.search("give the user the install line, `pipx install marmalade-ai`"))
+        self.assertIsNone(pd.INSTALL.search("it has to be installed first, as the plugin's README says"))
+        for rel, text in pd.current().items():
+            if rel != "README.md":
+                self.assertIsNone(pd.INSTALL.search(text), rel)
+        self.assertIn("pipx install marmalade-ai", pd.build()["README.md"])
 
 if __name__ == "__main__":
     unittest.main()

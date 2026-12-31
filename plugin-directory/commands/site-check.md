@@ -6,8 +6,8 @@ argument-hint: "[your domain]"
 Check the site `$ARGUMENTS` for AI readers (ask me for the domain if none was given). Every command here is
 free and needs no key. Change nothing on the site, and nothing in its code without my yes.
 
-1. Run `marmalade --version`. If the command is missing, tell me the install line
-   (`pipx install marmalade-ai`, which needs Python 3.12 or newer) and wait for me to run it.
+1. Run `marmalade --version`. If the command is missing, tell me it has to be installed first, as this
+   plugin's README says, and wait for me to do it.
 2. Run `marmalade audit <domain>`. It prints a score out of 100 and up to 19 checks in five groups. Tell me the
    score and what holds it down, then explain each `FIX` line in plain words with its fix. A `SKIP` could not
    be checked, so never call it a pass. Blocking the bots that only collect training data is my choice and

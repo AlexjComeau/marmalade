@@ -11,8 +11,8 @@ Gemini CLI, on my own plan, no key), a router key of my own, or Treg (treg.to) f
 per answer with its key in `.env`. A first look is a small first scan: 10 questions on my coding agent, or on
 ChatGPT, Google AI Overviews and Perplexity for about 5 cents with a Treg key.
 
-1. Run `marmalade --version`. If the command is missing, tell me the install line
-   (`pipx install marmalade-ai`, which needs Python 3.12 or newer) and wait for me to run it.
+1. Run `marmalade --version`. If the command is missing, tell me it has to be installed first, as this
+   plugin's README says, and wait for me to do it.
 2. Run `marmalade init --site <domain> --no-draft --no-agents`. It makes no paid call: it reads my home page
    and creates the project here, with `marmalade.toml` and `facts.md`. With no key, I can ask through my
    coding agent instead: set `engines = ["claude_code"]` (or `"codex"`, `"gemini_cli"`) in `marmalade.toml`. Never ask me to paste a Treg key into this chat. For the apps' own answers, tell me to put

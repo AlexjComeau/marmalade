@@ -45,14 +45,17 @@ CUTS = [
     ("skills/ai-crawler-check/SKILL.md", re.compile(r"## Notice when it breaks\n\n.*?before those\.\n\n", re.S), ""),
     ("skills/ai-visibility-tracking/SKILL.md", " Switching on `marmalade schedule` starts paid scans too.", ""),
     ("skills/ai-visibility-tracking/SKILL.md",
-     " and\n   wait. To try it with nothing installed (needs uv): `uvx --from marmalade-ai marmalade demo`.",
-     " and\n   wait."),
+     re.compile(r"If it is missing, give the user the install line,\n   `pipx install marmalade-ai` \(Python 3\.12 or newer, nothing else\), and\n"
+                r"   wait\. To try it with nothing installed \(needs uv\): `uvx --from marmalade-ai marmalade demo`\."),
+     "If it is missing, tell the user it has to be\n   installed first, as the plugin's README says, and wait."),
     ("skills/ai-visibility-tracking/SKILL.md",
      re.compile(r"\*\*Share and repeat\.\*\* (`marmalade card` draws a \"who AI names\" image to post\.) `marmalade schedule`\n.*?or wait for their yes\.", re.S),
      r"**Share.** \1"),
 ]
 # what the cuts take out may not come back from plugin/ or the hand-written commands
 LEFT_OUT = re.compile(r"\buvx\b|--launchd|--cron\b|--windows\b|watch --github|marmalade schedule|marmalade watch|\bwebhook", re.I)
+# the directory's checklist: a skill or command must not install a package; ask people in the README instead
+INSTALL = re.compile(r"\b(?:pipx|pip|uv tool|npm|brew) install\b|\binstall with pipx\b", re.I)
 
 
 def cut(rel, text):
@@ -89,7 +92,7 @@ Every skill and command here runs one program, `marmalade`: the command line of 
 package on PyPI. Its source is in this repository, under the MIT licence. It needs Python 3.12 or newer and nothing
 else: it has no dependencies.
 
-Claude does not install it for you. It shows the install line and waits for you to run it:
+Install it yourself before you use the plugin. Claude does not install it for you:
 
 ```bash
 pipx install marmalade-ai
@@ -141,7 +144,11 @@ def build():
     out = {}
     manifest = json.loads((SOURCE / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
     manifest = {"name": NAME, "displayName": SHOWN, **{k: v for k, v in manifest.items() if k not in ("name", "displayName")}}
-    manifest["description"] = manifest["description"].rstrip() + NOTE
+    described = manifest["description"].rstrip()
+    said = "Needs the marmalade command, which you install with pipx (see the project page)."
+    if described.count(said) != 1:
+        raise SystemExit("plugin/'s description changed; update the install sentence in scripts/plugin_directory.py")
+    manifest["description"] = described.replace(said, "Needs the marmalade command line (its README says how to install it).") + NOTE
     manifest["keywords"] = [k for k in manifest.get("keywords", []) if k.lower() != "mcp"]
     out[".claude-plugin/plugin.json"] = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
     for path in sorted(SOURCE.rglob("*")):
@@ -171,6 +178,8 @@ def problems():
             out.append(f"{rel} names a command as /marmalade:, and in this copy it is /{NAME}:")
         if (m := FORBIDDEN.search(text)):
             out.append(f"{rel} mentions {m.group(0)!r}: the directory refuses plugin text that adds a server")
+        if rel != "README.md" and (m := INSTALL.search(text)):
+            out.append(f"{rel} mentions {m.group(0)!r}: in this copy only the README says how to install")
         if (m := LEFT_OUT.search(text)):
             out.append(f"{rel} mentions {m.group(0)!r}: this copy leaves launchers, schedules and webhooks out")
         for m in SETUP.finditer(text):
