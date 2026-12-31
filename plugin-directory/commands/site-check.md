@@ -28,10 +28,6 @@ free and needs no key. Change nothing on the site, and nothing in its code witho
    - Bing's and Google's own AI numbers. If I have an export from Bing Webmaster Tools or Search Console,
      run `marmalade webmaster FILE` in my Marmalade project folder. It needs a project: if I have none, say
      so and offer /marmalade-ai-visibility:setup.
-   - A daily watch. `marmalade watch <domain>` saves today's result, and later runs say what broke or got
-     fixed. It keeps a small state file in the current folder (in a project, its database) and posts to Slack,
-     Discord or Teams when `.env` holds a webhook: tell me both first, or add `--no-post`. For a schedule,
-     `--cron` and `--windows` print the lines, `--launchd` and `--github` write a file, so ask me before those.
 6. If I want the fixes put into the site's own code and you have its repository, first run
    `marmalade fix <domain> --repo DIR --dry-run` and show me what it would write and what it leaves to me.
    Wait for my yes before you run it without `--dry-run`. It writes on a new branch and commits nothing:

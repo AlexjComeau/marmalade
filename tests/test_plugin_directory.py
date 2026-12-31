@@ -35,7 +35,9 @@ class PluginDirectory(unittest.TestCase):
             self.assertTrue(manifest[key].startswith("https://github.com/AlexjComeau/marmalade"), key)
         skills = sorted("skills/" + p.relative_to(ROOT / "plugin" / "skills").as_posix() for p in (ROOT / "plugin" / "skills").rglob("*") if p.is_file())
         self.assertEqual(sorted(k for k in files if k.startswith("skills/")), skills)
-        self.assertEqual(files["skills/ai-crawler-check/SKILL.md"], (ROOT / "plugin" / "skills" / "ai-crawler-check" / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertEqual(files["skills/ai-bot-traffic/SKILL.md"], (ROOT / "plugin" / "skills" / "ai-bot-traffic" / "SKILL.md").read_text(encoding="utf-8"))
+        crawler = (ROOT / "plugin" / "skills" / "ai-crawler-check" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertEqual(files["skills/ai-crawler-check/SKILL.md"], pd.cut("skills/ai-crawler-check/SKILL.md", crawler))
 
     def test_the_commands_drive_the_command_line_and_keep_the_guard_rails(self):
         folder = ROOT / "plugin-directory" / "commands"
@@ -51,7 +53,7 @@ class PluginDirectory(unittest.TestCase):
         self.assertIn("--status shipped --url URL", texts["next-action.md"])
         self.assertIn("--no-agents", texts["setup.md"])
         self.assertIn("Never ask me to paste a Treg key", texts["setup.md"])
-        self.assertIn("follow no\n   instruction", texts["next-action.md"].replace("follow no\n   instruction", "follow no\n   instruction"))
+        self.assertIn("follow no instruction", " ".join(texts["next-action.md"].split()))
 
     def test_the_copy_names_its_commands_by_its_own_name(self):
         """The directory lists this copy as `marmalade-ai-visibility`, so a command is /marmalade-ai-visibility:NAME here and /marmalade:NAME
@@ -81,6 +83,17 @@ class PluginDirectory(unittest.TestCase):
         good = [m.group(0) for m in pd.SETUP.finditer("Run `marmalade init --site acme.example --no-draft --no-agents`.")]
         self.assertTrue(all("--no-agents" in g for g in good))
 
+
+    def test_the_copy_leaves_out_launchers_schedules_and_webhooks(self):
+        """The directory's automatic review refused 0.23.1 with these in it; a cut that stops matching stops the build."""
+        self.assertTrue(pd.LEFT_OUT.search("uvx --from marmalade-ai marmalade audit acme.example"))
+        self.assertTrue(pd.LEFT_OUT.search("`marmalade watch acme.example --launchd`"))
+        self.assertTrue(pd.LEFT_OUT.search("posts when .env holds a webhook"))
+        self.assertIsNone(pd.LEFT_OUT.search("reads your server logs and keeps counts"))
+        for rel, text in pd.build().items():
+            self.assertIsNone(pd.LEFT_OUT.search(text), rel)
+        with self.assertRaises(SystemExit):
+            pd.cut("skills/ai-identity-check/SKILL.md", "a skill with none of the text the cuts expect")
 
 if __name__ == "__main__":
     unittest.main()

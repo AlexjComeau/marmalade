@@ -26,7 +26,7 @@ price line before a scan names who bills.
 ## The money rule
 
 Only these commands cost money: `marmalade scan`, `marmalade run`, `marmalade volume`,
-`init --site` unless it has `--no-draft`, and in an agency workspace `agency add`, `agency pitch` and `agency run`. Switching on `marmalade schedule` starts paid scans too.
+`init --site` unless it has `--no-draft`, and in an agency workspace `agency add`, `agency pitch` and `agency run`.
 Before any of them, tell the user the exact command and its
 price, and wait for a yes. Get the price from that exact command with `--dry-run` (scan, volume) or from
 `marmalade doctor --json`. `marmalade start --no-agents` asks the user y/N in their terminal before each paid
@@ -41,7 +41,7 @@ Never ask the user to paste a key into the chat. The key goes in a `.env` file i
 
 1. **Check the install.** Run `marmalade --version`. If it is missing, give the user the install line,
    `pipx install marmalade-ai` (Python 3.12 or newer, nothing else), and
-   wait. To try it with nothing installed (needs uv): `uvx --from marmalade-ai marmalade demo`.
+   wait.
 2. **Step 1 of 3, free: check the site.** `marmalade audit THEIR-SITE` shows whether AI crawlers can read
    it (see the ai-crawler-check skill). For a look with no key, `marmalade demo` builds a made-up project
    and its report.
@@ -115,9 +115,7 @@ Never ask the user to paste a key into the chat. The key goes in a `.env` file i
    `marmalade discover` lists brands the answers keep naming that are not tracked yet, with the command to
    track each. While a scan runs, `status --json` says `"partial": true`: wait for it to end before you
    quote a number.
-9. **Share and repeat.** `marmalade card` draws a "who AI names" image to post. `marmalade schedule`
-   writes a daily or weekly run. Switching it on starts paid scans: tell the user the monthly price it
-   prints, and let them switch it on, or wait for their yes.
+9. **Share.** `marmalade card` draws a "who AI names" image to post.
 
 ## Reading the numbers
 

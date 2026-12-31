@@ -19,12 +19,6 @@ structured data that says who the company is. Free.
 marmalade identity THEIR-SITE.com
 ```
 
-With nothing installed (needs [uv](https://docs.astral.sh/uv/)):
-
-```bash
-uvx --from marmalade-ai marmalade identity THEIR-SITE.com
-```
-
 Besides the home page, it tries the company's name at other endings (.com, .ai, .io and so on);
 `--no-lookups` skips that. Add `--json` to read the result as data. In a Marmalade project, plain
 `marmalade identity` checks the project's site and also looks for namesakes in the stored answers.

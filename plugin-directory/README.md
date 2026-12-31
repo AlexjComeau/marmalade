@@ -26,10 +26,7 @@ Claude does not install it for you. It shows the install line and waits for you 
 pipx install marmalade-ai
 ```
 
-For a single check with nothing installed, a skill may use `uvx --from marmalade-ai marmalade ...`, which needs
-[uv](https://docs.astral.sh/uv/), downloads the same package into uv's cache and runs it.
-
-This plugin has no hooks, no scripts and no background process, and it asks for no tools to be approved ahead of
+This plugin has no hooks, no scripts, no background process and no schedule, and it asks for no tools to be approved ahead of
 time. Every instruction in it is in this folder's files. None is fetched from anywhere.
 
 ## What it changes on your machine
@@ -42,8 +39,6 @@ time. Every instruction in it is in this folder's files. None is fetched from an
 - **Your site's repository, only when you ask.** `marmalade fix --repo DIR` writes files such as `robots.txt` and
   `llms.txt` into the repository you name, on a new git branch. It never commits or pushes. Claude runs it with
   `--dry-run` first and shows you what it would write.
-- **A daily schedule, only when you ask.** `--cron` and `--windows` print lines for you to add. `--launchd` and
-  `--github` write one file each, and Claude asks you first. Nothing is switched on for you.
 
 ## What leaves your machine
 

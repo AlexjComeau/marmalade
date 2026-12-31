@@ -41,8 +41,6 @@ home page's links, into `twins/` (`--out` changes it), ready to upload to the si
 marmalade twins THEIR-SITE.com
 ```
 
-With nothing installed (needs [uv](https://docs.astral.sh/uv/)), put `uvx --from marmalade-ai` in front.
-
 A Markdown file of theirs is never overwritten.
 
 ## Explain the result

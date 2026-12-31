@@ -32,6 +32,41 @@ FORBIDDEN = re.compile(r"(?i)\bmcp\b|\.mcp\.json|\bmcpServers\b|marmalade connec
                        r"|agent settings|/plugin install|--marketplace|\.\./plugin")
 # `init` and `start` write agent settings, which name a server, unless they are told not to
 SETUP = re.compile(r"marmalade(?: -C \S+)? (?:init|start)\b[^`\n]*")
+# The directory's automatic review refuses a plugin that runs a package through a launcher, writes a schedule
+# or posts to a webhook, so this copy leaves those out. Each cut must match exactly once: when plugin/ changes,
+# the build stops here instead of quietly keeping the text.
+UVX = "With nothing installed (needs [uv](https://docs.astral.sh/uv/))"
+CUTS = [
+    ("skills/ai-identity-check/SKILL.md",
+     UVX + ":\n\n```bash\nuvx --from marmalade-ai marmalade identity THEIR-SITE.com\n```\n\n", ""),
+    ("skills/ai-markdown-twins/SKILL.md", UVX + ", put `uvx --from marmalade-ai` in front.\n\n", ""),
+    ("skills/ai-crawler-check/SKILL.md",
+     UVX + ":\n\n```bash\nuvx --from marmalade-ai marmalade audit THEIR-SITE.com\n```\n\n", ""),
+    ("skills/ai-crawler-check/SKILL.md", re.compile(r"## Notice when it breaks\n\n.*?before those\.\n\n", re.S), ""),
+    ("skills/ai-visibility-tracking/SKILL.md", " Switching on `marmalade schedule` starts paid scans too.", ""),
+    ("skills/ai-visibility-tracking/SKILL.md",
+     " and\n   wait. To try it with nothing installed (needs uv): `uvx --from marmalade-ai marmalade demo`.",
+     " and\n   wait."),
+    ("skills/ai-visibility-tracking/SKILL.md",
+     re.compile(r"\*\*Share and repeat\.\*\* (`marmalade card` draws a \"who AI names\" image to post\.) `marmalade schedule`\n.*?or wait for their yes\.", re.S),
+     r"**Share.** \1"),
+]
+# what the cuts take out may not come back from plugin/ or the hand-written commands
+LEFT_OUT = re.compile(r"\buvx\b|--launchd|--cron\b|--windows\b|watch --github|marmalade schedule|marmalade watch|\bwebhook", re.I)
+
+
+def cut(rel, text):
+    """Apply this file's cuts -> text; stops when a cut no longer matches exactly once."""
+    for name, old, new in CUTS:
+        if name != rel:
+            continue
+        hits = len(old.findall(text)) if isinstance(old, re.Pattern) else text.count(old)
+        if hits != 1:
+            raise SystemExit(f"{rel}: a cut matched {hits} times; update CUTS in scripts/plugin_directory.py")
+        text = old.sub(new, text) if isinstance(old, re.Pattern) else text.replace(old, new)
+    return text
+
+
 README = """# Marmalade AI Visibility
 
 Marmalade shows which brands ChatGPT, Gemini, Perplexity, Google's AI answers, Copilot and Claude name for your
@@ -60,10 +95,7 @@ Claude does not install it for you. It shows the install line and waits for you 
 pipx install marmalade-ai
 ```
 
-For a single check with nothing installed, a skill may use `uvx --from marmalade-ai marmalade ...`, which needs
-[uv](https://docs.astral.sh/uv/), downloads the same package into uv's cache and runs it.
-
-This plugin has no hooks, no scripts and no background process, and it asks for no tools to be approved ahead of
+This plugin has no hooks, no scripts, no background process and no schedule, and it asks for no tools to be approved ahead of
 time. Every instruction in it is in this folder's files. None is fetched from anywhere.
 
 ## What it changes on your machine
@@ -76,8 +108,6 @@ time. Every instruction in it is in this folder's files. None is fetched from an
 - **Your site's repository, only when you ask.** `marmalade fix --repo DIR` writes files such as `robots.txt` and
   `llms.txt` into the repository you name, on a new git branch. It never commits or pushes. Claude runs it with
   `--dry-run` first and shows you what it would write.
-- **A daily schedule, only when you ask.** `--cron` and `--windows` print lines for you to add. `--launchd` and
-  `--github` write one file each, and Claude asks you first. Nothing is switched on for you.
 
 ## What leaves your machine
 
@@ -117,7 +147,7 @@ def build():
     for path in sorted(SOURCE.rglob("*")):
         rel = path.relative_to(SOURCE).as_posix()
         if path.is_file() and (rel.startswith("skills/") or rel.startswith("assets/")):
-            out[rel] = PREFIX.sub(f"/{NAME}:", path.read_text(encoding="utf-8"))
+            out[rel] = cut(rel, PREFIX.sub(f"/{NAME}:", path.read_text(encoding="utf-8")))
     out["README.md"] = README
     return out
 
@@ -141,6 +171,8 @@ def problems():
             out.append(f"{rel} names a command as /marmalade:, and in this copy it is /{NAME}:")
         if (m := FORBIDDEN.search(text)):
             out.append(f"{rel} mentions {m.group(0)!r}: the directory refuses plugin text that adds a server")
+        if (m := LEFT_OUT.search(text)):
+            out.append(f"{rel} mentions {m.group(0)!r}: this copy leaves launchers, schedules and webhooks out")
         for m in SETUP.finditer(text):
             if "--no-agents" not in m.group(0):
                 out.append(f"{rel} runs {m.group(0).strip()!r} without --no-agents: it would write agent settings, which add a server")

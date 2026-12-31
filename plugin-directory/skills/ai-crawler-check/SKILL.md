@@ -23,12 +23,6 @@ up to 20 checks in five groups and gives one score out of 100.
 marmalade audit THEIR-SITE.com
 ```
 
-With nothing installed (needs [uv](https://docs.astral.sh/uv/)):
-
-```bash
-uvx --from marmalade-ai marmalade audit THEIR-SITE.com
-```
-
 Add `--json` to read the result as data. It makes ordinary web requests only, so it is free. In a
 Marmalade project, plain `marmalade audit` checks the project's own site and keeps the result for the plan.
 
@@ -113,14 +107,6 @@ When the user wants the fixes applied and you have the site's repository:
    what it wrote. Show the diff and let the user decide about the commit and the pull request.
 
 The score it expects afterwards is an estimate. Run the audit again after the deploy.
-
-## Notice when it breaks
-
-`marmalade watch THEIR-SITE.com` saves today's result. Later runs say which checks broke or got fixed, and
-post to Slack, Discord or Teams when `.env` holds a webhook (`--no-post` posts nothing). Say so before the
-first run. `--cron`, `--launchd`, `--windows` and `--github` print or write a schedule that runs it once a
-day, and switch nothing on. `--launchd` and `--github` write a file, the second into the repository, so ask
-before those.
 
 ## Then offer step 2
 
