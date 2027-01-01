@@ -234,6 +234,12 @@ class StarterPacks(unittest.TestCase):
         with self.assertRaises(SystemExit):
             packs.load("nonsense")
 
+    def test_the_german_pack_says_so_and_keeps_its_umlauts(self):
+        self.assertRegex(run("-C", tempfile.mkdtemp(), "init", "--example", "list")[1], r"saas-de .*German")
+        d = tempfile.mkdtemp()
+        run("-C", d, "init", "--example", "saas-de", "--category", "CRM")
+        self.assertIn("crm für kleine teams, was ist empfehlenswert", [p["text"] for p in config.load(d).prompts])
+
     def test_init_from_a_pack_makes_a_project_without_a_call(self):
         d = tempfile.mkdtemp()
         code, out = run("-C", d, "init", "--example", "saas", "--category", "Help Desk  Software")

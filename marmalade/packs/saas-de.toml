@@ -1,0 +1,103 @@
+label = "Software sold to teams, questions in German"
+category_hint = "singular and in German, for example: helpdesk-software"
+example_category = "helpdesk-software"
+
+[[prompt]]
+text = "{category} für kleine teams, was ist empfehlenswert"
+topic = "Kleine Teams"
+intent = "shortlist"
+
+[[prompt]]
+text = "gibt es {category} speziell für teams mit fünf leuten"
+topic = "Kleine Teams"
+intent = "problem"
+
+[[prompt]]
+text = "{category} mit kostenlosem tarif für fünf nutzer"
+topic = "Kleine Teams"
+intent = "choosing"
+
+[[prompt]]
+text = "lohnt sich {category} oder reicht eine gemeinsame tabelle"
+topic = "Kleine Teams"
+intent = "versus"
+
+[[prompt]]
+text = "welche anbieter für {category} sind dsgvo-konform"
+topic = "Datenschutz und Hosting"
+intent = "shortlist"
+
+[[prompt]]
+text = "{category} mit serverstandort in deutschland"
+topic = "Datenschutz und Hosting"
+intent = "choosing"
+
+[[prompt]]
+text = "wir speichern sensible kundendaten, welcher anbieter für {category} ist sicher genug"
+topic = "Datenschutz und Hosting"
+intent = "problem"
+
+[[prompt]]
+text = "{category} in der cloud oder auf eigenen servern, was ist besser"
+topic = "Datenschutz und Hosting"
+intent = "versus"
+
+[[prompt]]
+text = "{category} ohne it-abteilung einrichten, womit geht das am einfachsten"
+topic = "Einführung und Support"
+intent = "shortlist"
+
+[[prompt]]
+text = "{category} mit deutschsprachigem support"
+topic = "Einführung und Support"
+intent = "choosing"
+
+[[prompt]]
+text = "unser team ist nicht besonders technikaffin, welcher anbieter für {category} passt zu uns"
+topic = "Einführung und Support"
+intent = "problem"
+
+[[prompt]]
+text = "{category} selbst einführen oder lieber mit einem dienstleister"
+topic = "Einführung und Support"
+intent = "versus"
+
+[[prompt]]
+text = "{category} für start-ups mit kleinem budget"
+topic = "Preise und Kosten"
+intent = "shortlist"
+
+[[prompt]]
+text = "welcher anbieter für {category} hat das beste preis-leistungs-verhältnis für zehn leute"
+topic = "Preise und Kosten"
+intent = "choosing"
+
+[[prompt]]
+text = "bei welchem anbieter für {category} wird es nicht mit jedem neuen mitarbeiter teurer"
+topic = "Preise und Kosten"
+intent = "problem"
+
+[[prompt]]
+text = "{category} pro nutzer oder zum festpreis, was ist bei 20 leuten günstiger"
+topic = "Preise und Kosten"
+intent = "versus"
+
+[[prompt]]
+text = "{category} für unternehmen, die von 20 auf 200 mitarbeiter wachsen"
+topic = "Wechsel und Wachstum"
+intent = "shortlist"
+
+[[prompt]]
+text = "{category} wechseln, bei welchem anbieter ist der umstieg am einfachsten"
+topic = "Wechsel und Wachstum"
+intent = "choosing"
+
+[[prompt]]
+text = "welcher anbieter für {category} hat gute schnittstellen zu anderen programmen"
+topic = "Wechsel und Wachstum"
+intent = "problem"
+
+[[prompt]]
+text = "{category} open source oder kostenpflichtig, was passt besser zum mittelstand"
+topic = "Wechsel und Wachstum"
+intent = "versus"
